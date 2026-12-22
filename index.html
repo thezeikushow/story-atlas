@@ -111,8 +111,8 @@ const plot=gv==='plot'&&!fokus,pk=plot?'pos2':gv==='chars'?'pos':'pos_'+gv;let i
 if(fokus){const n=near(fokus);ids=[fokus,...n];const R=Math.max(165,n.length*17);T={[fokus]:{x:0,y:0}};n.forEach((i,k)=>{const a=k/n.length*6.283-1.57;T[i]={x:Math.cos(a)*R,y:Math.sin(a)*R*1.25}});
 edges=all.filter(e=>(e.a===fokus||e.b===fokus));n.filter(i=>!edges.some(e=>e.a===i||e.b===i)).forEach(i=>edges.push({a:fokus,b:i}))}
 else{const of=t=>data.filter(x=>x.type===t).map(x=>x.id);
-ids=gv==='all'?data.map(x=>x.id):gv==='chars'?[...new Set([...of('characters'),...all.flatMap(e=>[e.a,e.b])])]:of(plot?'events':gv);
-if(!plot&&gv!=='chars')ids=[...new Set([...ids,...ids.flatMap(near)])];
+ids=gv==='all'?data.map(x=>x.id):gv==='chars'?[...new Set([...of('characters'),...all.flatMap(e=>[e.a,e.b]).filter(i=>['characters','groups'].includes(byId(i).type))])]:of(plot?'events':gv);
+if(gv==='places'||gv==='lore')ids=[...new Set([...ids,...ids.flatMap(near).filter(i=>byId(i).type==='groups')])];
 const S=new Set(ids),pair=(a,b)=>a<b?a+'|'+b:b+'|'+a;
 edges=plot?ids.slice(1).map((b,k)=>({a:ids[k],b})):all.filter(e=>S.has(e.a)&&S.has(e.b));
 const seen=new Set(edges.map(e=>pair(e.a,e.b))),web=!plot;
