@@ -45,3 +45,6 @@ html,body{overflow-x:hidden}#shell{overflow-x:clip}nav,#fab,#fab summary svg{ani
 #editor{position:fixed;top:0;left:0;right:0;bottom:env(keyboard-inset-height,0px);z-index:9;display:flex;flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top)}
 .eh,.ebar{display:flex;align-items:center;gap:8px;padding:4px 10px;border-bottom:1px solid var(--line)}.eh b{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ebar label{padding:8px 10px;cursor:pointer}
 .ebody{flex:1;min-height:0;overflow:auto;width:100%;max-width:720px;margin:auto;padding:16px 20px 40px;outline:0;font:17px/1.8 'Noto Serif',Georgia,serif}.ebody img{display:block;max-width:100%;margin:12px auto}.ebody:empty::before{content:attr(data-ph);color:var(--muted)}
+
+@media (display-mode:fullscreen){nav{padding-bottom:max(env(safe-area-inset-bottom),18px)}#fab{bottom:calc(94px + env(safe-area-inset-bottom))}main{padding-bottom:110px}}
+.prev{max-height:30vh;overflow:auto;border-block:1px solid var(--line);margin:8px 0}.prev img{max-width:31%;margin:1%}
