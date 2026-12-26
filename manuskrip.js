@@ -27,14 +27,14 @@ async function dropProject(id){if(!confirm('Hapus manuskrip ini beserta semua ch
 async function saveHtml(id){const p=await get('projects',id),body=(await chaptersOf(id)).map(c=>`<h1>${esc(c.title)}</h1>${c.html}`).join('');download(p.title.replace(/[\\/:*?"<>|]/g,'-')+'.html',new Blob([`<!doctype html><meta charset="utf-8"><style>body{max-width:40em;margin:2em auto;font-family:serif;line-height:1.7}img{max-width:100%}</style><title>${esc(p.title)}</title>${body}`],{type:'text/html'}))}
 async function openEditor(id){const c=await get('chapters',id),e=document.createElement('div');if(isComic(await get('projects',c.pid)))return openPages(c);const vk=navigator.virtualKeyboard,vv=window.visualViewport;e.id='editor';
 e.innerHTML=`<div class="eh"><button id="e_back">← Selesai</button><b>${esc(c.title)}</b><small id="e_state">Tersimpan</small></div><div class="ebar"><button data-c="bold"><b>B</b></button><button data-c="italic"><i>I</i></button><button data-c="h">Judul</button><button data-c="p">Teks</button><label>＋ Ilustrasi<input id="e_img" type="file" accept="image/*" hidden></label></div><div class="ebody" contenteditable="true" data-ph="Mulai menulis…">${c.html}</div>`;
-document.body.append(e);const b=e.querySelector('.ebody');let timer,range;
-const save=()=>{clearTimeout(timer);c.html=b.innerHTML;c.words=(b.innerText.match(/\S+/g)||[]).length;return put('chapters',c).then(()=>$('e_state')&&($('e_state').textContent=c.words+' kata · tersimpan'))};
+document.body.append(e);const b=e.querySelector('.ebody');let timer,range;const count=t=>(t.match(/\S+/g)||[]).length;c.hi=Math.max(c.hi||0,count(b.innerText));
+const save=()=>{clearTimeout(timer);c.html=b.innerHTML;c.words=(b.innerText.match(/\S+/g)||[]).length;if(c.words>c.hi){atlaWords(c.words-c.hi);c.hi=c.words}return put('chapters',c).then(()=>$('e_state')&&($('e_state').textContent=c.words+' kata · tersimpan'))};
 const dirty=()=>{$('e_state').textContent='Menyimpan…';clearTimeout(timer);timer=setTimeout(save,600)};
 const keep=()=>{const s=getSelection();if(s.rangeCount&&b.contains(s.anchorNode))range=s.getRangeAt(0)};
 document.addEventListener('selectionchange',keep);
 const fit=()=>{e.style.bottom=Math.max(0,innerHeight-vv.height-vv.offsetTop)+'px'};
 if(vk)vk.overlaysContent=true;else if(vv)vv.addEventListener('resize',fit);
-b.oninput=dirty;b.onpaste=ev=>{ev.preventDefault();document.execCommand('insertText',false,ev.clipboardData.getData('text/plain'))};
+b.oninput=dirty;b.onpaste=ev=>{ev.preventDefault();c.hi+=count(ev.clipboardData.getData('text/plain'));document.execCommand('insertText',false,ev.clipboardData.getData('text/plain'))};
 e.querySelector('.ebar').onpointerdown=ev=>{if(ev.target.closest('button'))ev.preventDefault()};
 e.querySelector('.ebar').onclick=ev=>{const k=ev.target.closest('button')?.dataset.c;if(!k)return;b.focus();k==='h'||k==='p'?document.execCommand('formatBlock',false,k==='h'?'h2':'div'):document.execCommand(k);dirty()};
 $('e_img').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const src=await shrink(f,1200);b.focus();if(range){const s=getSelection();s.removeAllRanges();s.addRange(range)}document.execCommand('insertHTML',false,`<img src="${src}" alt=""><div><br></div>`);ev.target.value='';dirty()};
