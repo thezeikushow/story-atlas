@@ -13,20 +13,160 @@ const AtriaData = (() => {
     { id: 'wolf',  name: 'Wolf Cut',     price: 150, salonSec: 48, bond: 4 }
   ];
 
-  // --- 3D Modeling Catalog (Starter / Atlopedia Recipe / Client Bond Reward) ---
+  // --- Stack & Durability Constants ---
+  const ING_STACK_MAX = 64;
+  const SPOOL_STACK_MAX = 5;
+  const SEAS_USE_PCT = 20; // 5 successful cooks per seasoning bottle; 0% on burnt!
+
+  // --- Room Levels (Resin UV Printer requires Room Lv.2+) ---
+  const ROOM_LVL = { bedroom: 1, workshop: 2, living: 3, garden: 4, penthouse: 5 };
+
+  // --- Per-Room Wallpapers, Floors & Decors (5 variations EACH, room-locked!) ---
+  const ROOM_THEMES = {
+    bedroom: {
+      name: 'Cozy Bedroom', lvl: 1,
+      walls: [
+        { id: 'br_w1', name: 'Warm Cream',     price: 0,  color: '#ecd9b7', pat: 'speck' },
+        { id: 'br_w2', name: 'Plum Dusk',      price: 35, color: '#7a6187', pat: 'stripe' },
+        { id: 'br_w3', name: 'Sage Mist',      price: 40, color: '#bdd1be', pat: 'dots' },
+        { id: 'br_w4', name: 'Blush Linen',    price: 45, color: '#ebd0cc', pat: 'wainscot' },
+        { id: 'br_w5', name: 'Sky Pastel',     price: 50, color: '#c4d8eb', pat: 'stripe' }
+      ],
+      floors: [
+        { id: 'br_f1', name: 'Oak Planks',     price: 0,  color: '#ba8d61', pat: 'plank' },
+        { id: 'br_f2', name: 'Honey Pine',     price: 35, color: '#d4a96a', pat: 'plank' },
+        { id: 'br_f3', name: 'Walnut Strip',   price: 45, color: '#6e4e38', pat: 'plank' },
+        { id: 'br_f4', name: 'Cream Checker',  price: 50, color: '#d9ceb8', pat: 'checker' },
+        { id: 'br_f5', name: 'Tatami Mat',     price: 60, color: '#b8b07a', pat: 'tatami' }
+      ],
+      decors: [
+        { id: 'br_d1', name: 'Fairy Lights',   price: 45, kind: 'led',    col: '#ffd875' },
+        { id: 'br_d2', name: 'Oak Bookshelf',  price: 55, kind: 'shelf',  col: '#694a36' },
+        { id: 'br_d3', name: 'Potted Monstera',price: 35, kind: 'plant',  col: '#589c5c' },
+        { id: 'br_d4', name: 'Patchwork Quilt',price: 60, kind: 'quilt',  col: '#bf645a' },
+        { id: 'br_d5', name: 'Poster Frame',   price: 40, kind: 'poster', col: '#5c82a6' }
+      ]
+    },
+    workshop: {
+      name: 'Maker Workshop', lvl: 2,
+      walls: [
+        { id: 'ws_w1', name: 'Studio Slate',   price: 0,  color: '#cfd4d9', pat: 'speck' },
+        { id: 'ws_w2', name: 'Loft Brick',     price: 55, color: '#a86454', pat: 'brick' },
+        { id: 'ws_w3', name: 'Pegboard Grey',  price: 60, color: '#8e99a6', pat: 'dots' },
+        { id: 'ws_w4', name: 'Blueprint Wall', price: 70, color: '#3b649c', pat: 'grid' },
+        { id: 'ws_w5', name: 'Graphite Matte', price: 80, color: '#454c59', pat: 'stripe' }
+      ],
+      floors: [
+        { id: 'ws_f1', name: 'Concrete Grey',  price: 0,  color: '#8f8479', pat: 'tile' },
+        { id: 'ws_f2', name: 'Epoxy Slate',    price: 55, color: '#586270', pat: 'tile' },
+        { id: 'ws_f3', name: 'Safety Checker', price: 65, color: '#696e75', pat: 'checker' },
+        { id: 'ws_f4', name: 'Birch Deck',     price: 70, color: '#bfa17c', pat: 'plank' },
+        { id: 'ws_f5', name: 'Dark Rubber',    price: 80, color: '#3d4147', pat: 'tile' }
+      ],
+      decors: [
+        { id: 'ws_d1', name: 'Tool Rack',      price: 65, kind: 'poster', col: '#d98a3c' },
+        { id: 'ws_d2', name: 'Work LED Strip', price: 60, kind: 'led',    col: '#74e8ff' },
+        { id: 'ws_d3', name: 'Parts Shelf',    price: 75, kind: 'shelf',  col: '#4a5568' },
+        { id: 'ws_d4', name: 'Steel Cactus',   price: 50, kind: 'plant',  col: '#4c8f60' },
+        { id: 'ws_d5', name: 'Workshop Throw', price: 70, kind: 'quilt',  col: '#4a6b8c' }
+      ]
+    },
+    living: {
+      name: 'Warm Living', lvl: 3,
+      walls: [
+        { id: 'lv_w1', name: 'Almond Cream',   price: 0,  color: '#ebd5ba', pat: 'speck' },
+        { id: 'lv_w2', name: 'Terracotta',     price: 70, color: '#c47b60', pat: 'wainscot' },
+        { id: 'lv_w3', name: 'Olive Panel',    price: 75, color: '#8f9c78', pat: 'stripe' },
+        { id: 'lv_w4', name: 'Cocoa Velvet',   price: 85, color: '#785a4d', pat: 'wainscot' },
+        { id: 'lv_w5', name: 'Amber Damask',   price: 95, color: '#d9b57c', pat: 'dots' }
+      ],
+      floors: [
+        { id: 'lv_f1', name: 'Teak Wood',      price: 0,  color: '#a87d59', pat: 'plank' },
+        { id: 'lv_f2', name: 'Herringbone',    price: 70, color: '#9e6f4a', pat: 'tatami' },
+        { id: 'lv_f3', name: 'Marble Cream',   price: 85, color: '#ded8cc', pat: 'checker' },
+        { id: 'lv_f4', name: 'Mahogany',       price: 90, color: '#5c3b2e', pat: 'plank' },
+        { id: 'lv_f5', name: 'Sand Tile',      price: 80, color: '#c9b89c', pat: 'tile' }
+      ],
+      decors: [
+        { id: 'lv_d1', name: 'Gallery Art',    price: 80, kind: 'poster', col: '#c26f61' },
+        { id: 'lv_d2', name: 'Warm Sconces',   price: 75, kind: 'led',    col: '#ffe082' },
+        { id: 'lv_d3', name: 'Walnut Library', price: 95, kind: 'shelf',  col: '#593b28' },
+        { id: 'lv_d4', name: 'Fiddle Fig',     price: 65, kind: 'plant',  col: '#4a854f' },
+        { id: 'lv_d5', name: 'Velvet Duvet',   price: 85, kind: 'quilt',  col: '#b85c52' }
+      ]
+    },
+    garden: {
+      name: 'Garden Veranda', lvl: 4,
+      walls: [
+        { id: 'gd_w1', name: 'Mint Breeze',    price: 0,  color: '#dde6cf', pat: 'speck' },
+        { id: 'gd_w2', name: 'Moss Trellis',   price: 85, color: '#9eb88c', pat: 'grid' },
+        { id: 'gd_w3', name: 'Buttercream',    price: 90, color: '#f2e4bd', pat: 'wainscot' },
+        { id: 'gd_w4', name: 'Sky Glass',      price: 95, color: '#bfd9e8', pat: 'stripe' },
+        { id: 'gd_w5', name: 'Floral Paper',   price: 105,color: '#ebd5de', pat: 'dots' }
+      ],
+      floors: [
+        { id: 'gd_f1', name: 'Garden Stone',   price: 0,  color: '#b5ae99', pat: 'tile' },
+        { id: 'gd_f2', name: 'Cedar Deck',     price: 85, color: '#a87d52', pat: 'plank' },
+        { id: 'gd_f3', name: 'Grass Lawn',     price: 95, color: '#70a365', pat: 'dots' },
+        { id: 'gd_f4', name: 'Terracotta Tile',price: 100,color: '#c47b54', pat: 'checker' },
+        { id: 'gd_f5', name: 'Moss Cobble',    price: 110,color: '#8e9e86', pat: 'tile' }
+      ],
+      decors: [
+        { id: 'gd_d1', name: 'Vine Lights',    price: 90, kind: 'led',    col: '#a8e6cf' },
+        { id: 'gd_d2', name: 'Herb Rack',      price: 100,kind: 'shelf',  col: '#6e523a' },
+        { id: 'gd_d3', name: 'Bloom Pot',      price: 80, kind: 'plant',  col: '#6bbd6f' },
+        { id: 'gd_d4', name: 'Botanic Print',  price: 85, kind: 'poster', col: '#5c946e' },
+        { id: 'gd_d5', name: 'Picnic Quilt',   price: 95, kind: 'quilt',  col: '#d98a4a' }
+      ]
+    },
+    penthouse: {
+      name: 'Skyscraper Penthouse', lvl: 5,
+      walls: [
+        { id: 'ph_w1', name: 'Obsidian',       price: 0,  color: '#242833', pat: 'speck' },
+        { id: 'ph_w2', name: 'Royal Plum',     price: 120,color: '#2f243d', pat: 'stripe' },
+        { id: 'ph_w3', name: 'Emerald Noir',   price: 130,color: '#1d302d', pat: 'wainscot' },
+        { id: 'ph_w4', name: 'Midnight Gold',  price: 145,color: '#2e2b24', pat: 'grid' },
+        { id: 'ph_w5', name: 'Arctic Marble',  price: 160,color: '#4f5766', pat: 'dots' }
+      ],
+      floors: [
+        { id: 'ph_f1', name: 'Smoked Oak',     price: 0,  color: '#3b2e28', pat: 'plank' },
+        { id: 'ph_f2', name: 'Black Marble',   price: 125,color: '#262930', pat: 'checker' },
+        { id: 'ph_f3', name: 'Champagne Tile', price: 135,color: '#756857', pat: 'tile' },
+        { id: 'ph_f4', name: 'Espresso Deck',  price: 140,color: '#2e201b', pat: 'plank' },
+        { id: 'ph_f5', name: 'Silver Terrazzo',price: 155,color: '#5a606b', pat: 'dots' }
+      ],
+      decors: [
+        { id: 'ph_d1', name: 'Halo Strip',     price: 120,kind: 'led',    col: '#fff2cf' },
+        { id: 'ph_d2', name: 'Brass Library',  price: 140,kind: 'shelf',  col: '#2d2420' },
+        { id: 'ph_d3', name: 'Marble Palm',    price: 110,kind: 'plant',  col: '#3f7349' },
+        { id: 'ph_d4', name: 'Modern Canvas',  price: 130,kind: 'poster', col: '#d9a441' },
+        { id: 'ph_d5', name: 'Silk Duvet',     price: 135,kind: 'quilt',  col: '#4e5d73' }
+      ]
+    }
+  };
+
+  // --- UV Resin Bottles (for Resin UV Printer — minimum Grade C, NO Grade D!) ---
+  const RESINS = [
+    { id: 'resin_std',  name: 'Standard Resin', price: 24, score: 10, mult: 1.45, desc: 'Crisp smooth UV detail.' },
+    { id: 'resin_tough',name: 'Tough Resin',    price: 38, score: 22, mult: 1.85, desc: 'Impact-resistant resin.' },
+    { id: 'resin_abs',  name: 'ABS-Like Resin', price: 52, score: 34, mult: 2.25, desc: 'Engineering-grade strength.' },
+    { id: 'resin_cast', name: 'Castable Resin', price: 72, score: 46, mult: 2.8,  desc: 'Ultra-fine luxury finish.' }
+  ];
+
+  // --- 3D Modeling Catalog (Starter / Atlopedia Recipe / Client Bond Reward; includes matPct %) ---
   const PRODUCTS = [
-    { id: 'stand',      name: 'Ergonomic Phone Stand',   cat: 'Desk',      energy: 15, modelMin: 6,  printMin: 30,  base: 22,  diff: 0,  unlock: 'start',  desc: 'Tilted dock with charging slot.' },
-    { id: 'cable',      name: 'Modular Cable Dock',      cat: 'Desk',      energy: 18, modelMin: 8,  printMin: 45,  base: 30,  diff: 4,  unlock: 'start',  desc: 'Snap-fit desk cord organizer.' },
-    { id: 'grip',       name: 'Accessibility Grip Aid',  cat: 'Assistive', energy: 22, modelMin: 12, printMin: 75,  base: 48,  diff: 10, unlock: 'start',  desc: 'Ergonomic jar & utensil helper.' },
-    { id: 'sensor',     name: 'IoT Sensor Enclosure',    cat: 'Tech',      energy: 25, modelMin: 15, printMin: 90,  base: 62,  diff: 14, unlock: 'shop',   recipePrice: 45,  desc: 'Weather-sealed electronics shell.' },
-    { id: 'drone',      name: 'Micro Drone Frame',       cat: 'Hardware',  energy: 30, modelMin: 20, printMin: 150, base: 95,  diff: 20, unlock: 'shop',   recipePrice: 80,  desc: 'Lightweight quadcopter airframe.' },
-    { id: 'prosthetic', name: 'Assistive Joint Bracket', cat: 'Assistive', energy: 35, modelMin: 25, printMin: 210, base: 130, diff: 26, unlock: 'shop',   recipePrice: 120, desc: 'High-strength adaptive hinge.' },
-    { id: 'planter',    name: 'Self-Watering Planter',   cat: 'Home',      energy: 20, modelMin: 10, printMin: 60,  base: 42,  diff: 8,  unlock: 'shop',   recipePrice: 35,  desc: 'Dual-chamber desk herb pot.' },
-    { id: 'keycap',     name: 'Artisan Keycap Set',      cat: 'Desk',      energy: 24, modelMin: 14, printMin: 80,  base: 58,  diff: 15, unlock: 'shop',   recipePrice: 60,  desc: 'Sculpted mechanical keycap trio.' },
-    { id: 'lantern',    name: 'Lattice Desk Lamp',       cat: 'Home',      energy: 28, modelMin: 18, printMin: 120, base: 85,  diff: 18, unlock: 'shop',   recipePrice: 95,  desc: 'Geometric warm lampshade shell.' },
-    { id: 'medcase',    name: 'Emergency Med Case',      cat: 'Assistive', energy: 28, modelMin: 16, printMin: 110, base: 110, diff: 22, unlock: 'client', clientId: 'hana',  desc: 'Sealed pocket clinic organizer.' },
-    { id: 'gimbal',     name: 'Micro Drone Gimbal',      cat: 'Hardware',  energy: 34, modelMin: 22, printMin: 165, base: 145, diff: 25, unlock: 'client', clientId: 'sera',  desc: 'Two-axis FPV camera stabilizer.' },
-    { id: 'gearbox',    name: 'Servo Gearbox',           cat: 'Hardware',  energy: 32, modelMin: 20, printMin: 140, base: 135, diff: 24, unlock: 'client', clientId: 'tama',  desc: 'Compact planetary torque housing.' }
+    { id: 'stand',      name: 'Ergonomic Phone Stand',   cat: 'Desk',      energy: 15, modelMin: 6,  printMin: 30,  matPct: 20, base: 22,  diff: 0,  unlock: 'start',  desc: 'Tilted dock with charging slot.' },
+    { id: 'cable',      name: 'Modular Cable Dock',      cat: 'Desk',      energy: 18, modelMin: 8,  printMin: 45,  matPct: 25, base: 30,  diff: 4,  unlock: 'start',  desc: 'Snap-fit desk cord organizer.' },
+    { id: 'grip',       name: 'Accessibility Grip Aid',  cat: 'Assistive', energy: 22, modelMin: 12, printMin: 75,  matPct: 30, base: 48,  diff: 10, unlock: 'start',  desc: 'Ergonomic jar & utensil helper.' },
+    { id: 'sensor',     name: 'IoT Sensor Enclosure',    cat: 'Tech',      energy: 25, modelMin: 15, printMin: 90,  matPct: 32, base: 62,  diff: 14, unlock: 'shop',   recipePrice: 45,  desc: 'Weather-sealed electronics shell.' },
+    { id: 'drone',      name: 'Micro Drone Frame',       cat: 'Hardware',  energy: 30, modelMin: 20, printMin: 150, matPct: 40, base: 95,  diff: 20, unlock: 'shop',   recipePrice: 80,  desc: 'Lightweight quadcopter airframe.' },
+    { id: 'prosthetic', name: 'Assistive Joint Bracket', cat: 'Assistive', energy: 35, modelMin: 25, printMin: 210, matPct: 55, base: 130, diff: 26, unlock: 'shop',   recipePrice: 120, desc: 'High-strength adaptive hinge.' },
+    { id: 'planter',    name: 'Self-Watering Planter',   cat: 'Home',      energy: 20, modelMin: 10, printMin: 60,  matPct: 35, base: 42,  diff: 8,  unlock: 'shop',   recipePrice: 35,  desc: 'Dual-chamber desk herb pot.' },
+    { id: 'keycap',     name: 'Artisan Keycap Set',      cat: 'Desk',      energy: 24, modelMin: 14, printMin: 80,  matPct: 18, base: 58,  diff: 15, unlock: 'shop',   recipePrice: 60,  desc: 'Sculpted mechanical keycap trio.' },
+    { id: 'lantern',    name: 'Lattice Desk Lamp',       cat: 'Home',      energy: 28, modelMin: 18, printMin: 120, matPct: 45, base: 85,  diff: 18, unlock: 'shop',   recipePrice: 95,  desc: 'Geometric warm lampshade shell.' },
+    { id: 'medcase',    name: 'Emergency Med Case',      cat: 'Assistive', energy: 28, modelMin: 16, printMin: 110, matPct: 38, base: 110, diff: 22, unlock: 'client', clientId: 'hana',  desc: 'Sealed pocket clinic organizer.' },
+    { id: 'gimbal',     name: 'Micro Drone Gimbal',      cat: 'Hardware',  energy: 34, modelMin: 22, printMin: 165, matPct: 48, base: 145, diff: 25, unlock: 'client', clientId: 'sera',  desc: 'Two-axis FPV camera stabilizer.' },
+    { id: 'gearbox',    name: 'Servo Gearbox',           cat: 'Hardware',  energy: 32, modelMin: 20, printMin: 140, matPct: 42, base: 135, diff: 24, unlock: 'client', clientId: 'tama',  desc: 'Compact planetary torque housing.' }
   ];
 
   // --- Cookware (must be purchased 1 by 1 in Atlopedia!) ---
@@ -477,5 +617,9 @@ const AtriaData = (() => {
     </svg>`;
   }
 
-  return { HAIR, PRODUCTS, COOKWARE, INGREDIENTS, SEASONINGS, RECIPES, CLIENTS, clientAvatar };
+  return {
+    ING_STACK_MAX, SPOOL_STACK_MAX, SEAS_USE_PCT,
+    ROOM_LVL, ROOM_THEMES, RESINS,
+    HAIR, PRODUCTS, COOKWARE, INGREDIENTS, SEASONINGS, RECIPES, CLIENTS, clientAvatar
+  };
 })();

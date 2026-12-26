@@ -159,25 +159,95 @@ const AtriaArt = (() => {
     }
   }
 
-  function drawRoom(g, st, hf, season, ev, frame) {
+  function drawWallPattern(g, x, y, w, h, baseCol, pat) {
+    px(g, x, y, w, h, baseCol);
+    const grain = mix(baseCol, '#3b2b20', 0.14);
+    const hi = mix(baseCol, '#fffaf0', 0.16);
+    if (pat === 'stripe') {
+      for (let sx = x; sx < x + w; sx += 8) px(g, sx, y, 3, h, hi);
+    } else if (pat === 'dots') {
+      for (let sy = y + 5; sy < y + h - 4; sy += 9)
+        for (let sx = x + ((sy / 9 | 0) % 2) * 5; sx < x + w; sx += 10) px(g, sx, sy, 2, 2, hi);
+    } else if (pat === 'wainscot') {
+      const ly = y + Math.floor(h * 0.56);
+      px(g, x, ly, w, h - (ly - y), mix(baseCol, '#4a3525', 0.16));
+      px(g, x, ly, w, 2, hi);
+      for (let sx = x + 6; sx < x + w; sx += 16) px(g, sx, ly + 4, 1, h - (ly - y) - 6, grain);
+    } else if (pat === 'brick') {
+      for (let sy = y; sy < y + h; sy += 6) {
+        px(g, x, sy, w, 1, mix(baseCol, '#e8dfd1', 0.22));
+        const off = ((sy / 6 | 0) % 2) * 6;
+        for (let sx = x + off; sx < x + w; sx += 12) px(g, sx, sy, 1, 6, mix(baseCol, '#e8dfd1', 0.22));
+      }
+    } else if (pat === 'grid') {
+      for (let sy = y; sy < y + h; sy += 8) px(g, x, sy, w, 1, 'rgba(255,255,255,0.14)');
+      for (let sx = x; sx < x + w; sx += 8) px(g, sx, y, 1, h, 'rgba(255,255,255,0.14)');
+    } else {
+      for (let sx = x + 6; sx < x + w; sx += 18) {
+        const sy = y + 6 + Math.floor(h2(sx, 4) * (h * 0.52));
+        px(g, sx, sy, 2, 7, grain);
+        dot(g, sx + 1, sy - 3, grain);
+      }
+    }
+  }
+
+  function drawFloorPattern(g, y, h, baseCol, pat) {
+    px(g, 0, y, W, h, baseCol);
+    const seam = mix(baseCol, '#291c15', 0.24);
+    const hi = mix(baseCol, '#fff5e0', 0.14);
+    if (pat === 'checker') {
+      for (let fy = y; fy < y + h; fy += 10)
+        for (let fx = 0; fx < W; fx += 12)
+          if ((((fy - y) / 10 | 0) + (fx / 12 | 0)) % 2 === 0) px(g, fx, fy, 12, 10, hi);
+    } else if (pat === 'tile') {
+      for (let fy = y; fy < y + h; fy += 12) px(g, 0, fy, W, 1, seam);
+      for (let fx = 0; fx < W; fx += 16) px(g, fx, y, 1, h, seam);
+    } else if (pat === 'tatami') {
+      for (let fy = y; fy < y + h; fy += 12) {
+        px(g, 0, fy, W, 1, seam);
+        const off = ((fy / 12 | 0) % 2) * 18;
+        for (let fx = off; fx < W; fx += 36) { px(g, fx, fy, 1, 12, seam); px(g, fx + 2, fy + 4, 28, 1, hi); }
+      }
+    } else if (pat === 'dots') {
+      for (let fy = y + 3; fy < y + h; fy += 7)
+        for (let fx = ((fy / 7 | 0) % 2) * 5; fx < W; fx += 10) dot(g, fx, fy, h2(fx, fy) > 0.5 ? hi : seam);
+    } else {
+      for (let fy = y; fy < y + h; fy += 10) {
+        px(g, 0, fy, W, 1, seam);
+        const off = ((fy / 10 | 0) % 2) * 14;
+        for (let fx = off; fx < W; fx += 28) {
+          px(g, fx, fy, 1, 10, seam);
+          if (h2(fx, fy) > 0.45) px(g, fx + 4, fy + 4, 8, 1, 'rgba(255,235,200,0.12)');
+        }
+      }
+    }
+  }
+
+  function resolveRoomTheme(st) {
     const room = st.room || 'bedroom';
+    const def = (typeof AtriaData !== 'undefined' && AtriaData.ROOM_THEMES?.[room]) || null;
+    const cfg = (st.roomCfg && st.roomCfg[room]) || {};
+    const wall = def ? (def.walls.find(w => w.id === cfg.wall) || def.walls[0]) : { color: '#ecd9b7', pat: 'speck' };
+    const floor = def ? (def.floors.find(f => f.id === cfg.floor) || def.floors[0]) : { color: '#ba8d61', pat: 'plank' };
+    const ownDec = (st.roomOwn && st.roomOwn[room] && st.roomOwn[room].decors) || {};
+    const decors = def ? def.decors.filter(d => ownDec[d.id]) : [];
+    return { room, wall, floor, decors };
+  }
+
+  function drawRoom(g, st, hf, season, ev, frame) {
+    const { room, wall, floor } = resolveRoomTheme(st);
     const isNight = hf < 6.2 || hf > 18.8;
-    const wallPlum = !!st.own.wall_plum;
+    const wCol = isNight ? mix(wall.color, '#1b1e2e', 0.42) : wall.color;
+    const fCol = isNight ? mix(floor.color, '#191824', 0.35) : floor.color;
 
     if (room === 'penthouse') {
-      // Late-game Skyscraper Penthouse
-      px(g, 0, 0, W, 62, wallPlum ? '#2c2436' : '#242833');
+      drawWallPattern(g, 0, 0, W, 62, wCol, wall.pat);
       for (let sx = 0; sx < 14; sx += 4) px(g, sx, 0, 2, 62, '#423026');
       box(g, 18, 6, 188, 52, '#1f232b', '#12151a');
       drawSky(g, 20, 8, 184, 48, hf, season, ev, frame, 'penthouse');
       for (let mx = 66; mx < 200; mx += 46) px(g, mx, 8, 2, 48, '#20242d');
       px(g, 0, 62, W, 3, '#171920');
-      // Smoked-oak floor
-      px(g, 0, 65, W, H - 65, '#3b2e28');
-      for (let y = 65; y < H; y += 8) {
-        px(g, 0, y, W, 1, '#29201c');
-        for (let x = ((y / 8 | 0) % 2) * 14; x < W; x += 28) px(g, x, y, 1, 8, '#2d231e');
-      }
+      drawFloorPattern(g, 65, H - 65, fCol, floor.pat);
       // Designer rug
       box(g, 52, 92, 120, 38, '#414654', '#262933');
       px(g, 56, 96, 112, 30, '#505666');
@@ -185,44 +255,17 @@ const AtriaArt = (() => {
       return;
     }
 
-    // Cozy warm cream/wood walls like Image 1!
-    const wall = {
-      bedroom: wallPlum ? '#7a6187' : isNight ? '#594c52' : '#ecd9b7',
-      workshop: wallPlum ? '#5c4f6b' : isNight ? '#3e4452' : '#cfd4d9',
-      living: wallPlum ? '#73577a' : isNight ? '#52464b' : '#ebd5ba',
-      garden: isNight ? '#303e38' : '#dde6cf'
-    }[room] || '#ecd9b7';
-    const wallGrain = mix(wall, '#523b2c', 0.14);
-    px(g, 0, 0, W, 62, wall);
-    // Subtle vertical speck texture just like Image 1!
-    for (let x = 6; x < W; x += 18) {
-      const sy = 6 + Math.floor(h2(x, 4) * 32);
-      px(g, x, sy, 2, 7, wallGrain);
-      dot(g, x + 1, sy - 3, wallGrain);
-    }
+    drawWallPattern(g, 0, 0, W, 62, wCol, wall.pat);
     // Baseboard trim
-    px(g, 0, 59, W, 3, mix('#7a5d54', wall, 0.25));
+    px(g, 0, 59, W, 3, mix('#7a5d54', wCol, 0.25));
     px(g, 0, 62, W, 2, OUT);
 
-    // Warm wooden plank floor matching Image 1!
-    const floor = room === 'workshop' ? (isNight ? '#4f4a45' : '#8f8479')
-      : room === 'garden' ? (isNight ? '#434a45' : '#b5ae99')
-      : (isNight ? '#75563f' : '#ba8d61');
-    const seam = mix(floor, '#3b261b', 0.22);
-    px(g, 0, 64, W, H - 64, floor);
-    for (let y = 64; y < H; y += 10) {
-      px(g, 0, y, W, 1, seam);
-      const off = ((y / 10 | 0) % 2) * 14;
-      for (let x = off; x < W; x += 28) {
-        px(g, x, y, 1, 10, seam);
-        if (h2(x, y) > 0.45) px(g, x + 4, y + 4, 8, 1, 'rgba(255,235,200,0.12)');
-      }
-    }
+    drawFloorPattern(g, 64, H - 64, fCol, floor.pat);
 
     // Outlined Window on left wall
     const wx = 12, wy = 10, ww = room === 'garden' ? 68 : 44, wh = 34;
     box(g, wx, wy, ww, wh, '#6e4e3a', OUT);
-    drawSky(g, wx + 2, wy + 2, ww - 4, wh - 4, hf, season, ev, frame, st.own.window_city ? 'city' : 'nature');
+    drawSky(g, wx + 2, wy + 2, ww - 4, wh - 4, hf, season, ev, frame, room === 'living' ? 'city' : 'nature');
     px(g, wx + Math.floor(ww / 2), wy + 2, 2, wh - 4, '#6e4e3a');
     px(g, wx + 2, wy + Math.floor(wh / 2), ww - 4, 2, '#6e4e3a');
     box(g, wx - 2, wy + wh - 1, ww + 4, 5, '#8f674b', OUT);
@@ -235,12 +278,12 @@ const AtriaArt = (() => {
       g.fillRect(wx + 6 + shift, 66, ww - 8, 22);
     }
 
-    // Cozy wall calendar (like Image 1!)
+    // Cozy wall calendar
     if (room !== 'garden') {
-      box(g, 64, 10, 18, 22, '#faf3e6', OUT);
-      px(g, 65, 11, 16, 4, '#b85c52');
+      box(g, 62, 10, 18, 22, '#faf3e6', OUT);
+      px(g, 63, 11, 16, 4, '#b85c52');
       for (let ry = 18; ry < 29; ry += 3)
-        for (let rx = 67; rx < 79; rx += 3) dot(g, rx, ry, '#8f7b6a');
+        for (let rx = 65; rx < 77; rx += 3) dot(g, rx, ry, '#8f7b6a');
     }
 
     // Cozy rug on floor
@@ -249,41 +292,53 @@ const AtriaArt = (() => {
     px(g, 60, 102, 104, 22, mix(rCol, '#faf0de', 0.32));
   }
 
+  // Room-locked decor! Each room shows ONLY its own owned decor items!
   function drawDecor(g, st, isNight, frame) {
-    const lux = st.room === 'penthouse';
+    const { room, decors } = resolveRoomTheme(st);
+    const lux = room === 'penthouse';
+    const byKind = k => decors.find(d => d.kind === k);
 
-    if (st.own.led) {
+    const led = byKind('led');
+    if (led) {
       if (lux) {
-        px(g, 18, 6, 188, 1, '#fff2cf');
+        px(g, 18, 6, 188, 1, led.col || '#fff2cf');
       } else {
-        const cols = ['#ffd875', '#ffbfa3', '#fff3c4', '#a8e6cf'];
         for (let i = 0; i < 14; i++) {
           const lx = 8 + i * 16;
           px(g, lx, 6 + (i % 2), 16, 1, OUT);
-          px(g, lx + 7, 7 + (i % 2), 2, 2, cols[(i + (frame >> 2)) % cols.length]);
+          px(g, lx + 7, 7 + (i % 2), 2, 2, (i + (frame >> 2)) % 2 === 0 ? led.col : '#fff3c4');
         }
       }
     }
-    if (st.own.shelf) {
-      const bx = lux ? 148 : 148, by = 10, bw = 28, bh = 28;
-      box(g, bx, by, bw, bh, lux ? '#2d2420' : '#694a36', OUT);
+    const shelf = byKind('shelf');
+    if (shelf) {
+      const bx = 132, by = 10, bw = 28, bh = 26;
+      box(g, bx, by, bw, bh, shelf.col || '#694a36', OUT);
       const bk = ['#d1685e', '#5d8ab0', '#7ca872', '#e0b150', '#9671a6'];
       for (let s = 0; s < 2; s++) {
-        const sy = by + 3 + s * 12;
-        px(g, bx + 2, sy, bw - 4, 9, lux ? '#1f1816' : '#402c1f');
-        if (lux) px(g, bx + 2, sy + 9, bw - 4, 1, '#b59250');
+        const sy = by + 3 + s * 11;
+        px(g, bx + 2, sy, bw - 4, 8, lux ? '#1f1816' : '#402c1f');
+        if (lux) px(g, bx + 2, sy + 8, bw - 4, 1, '#b59250');
         for (let b = 0; b < 4; b++) {
-          px(g, bx + 4 + b * 5, sy + 2 + (b % 2), 3, 7 - (b % 2), bk[(b + s) % bk.length]);
+          px(g, bx + 4 + b * 5, sy + 1 + (b % 2), 3, 7 - (b % 2), bk[(b + s) % bk.length]);
         }
       }
     }
-    if (st.own.plant) {
-      const px0 = lux ? 4 : 4, py0 = 112;
+    const poster = byKind('poster');
+    if (poster && !lux) {
+      box(g, 92, 12, 22, 18, '#faf3e6', OUT);
+      px(g, 94, 14, 18, 14, poster.col || '#5c82a6');
+      px(g, 97, 17, 12, 3, 'rgba(255,255,255,0.45)');
+      px(g, 97, 22, 8, 2, 'rgba(255,255,255,0.35)');
+    }
+    const plant = byKind('plant');
+    if (plant) {
+      const px0 = 4, py0 = 112;
       shd(g, px0 - 1, py0 + 18, 16, 4);
       box(g, px0 + 1, py0 + 8, 12, 11, lux ? '#e8e5df' : '#bf734e', OUT);
       disc(g, px0 + 4, py0 + 3, 4, OUT); disc(g, px0 + 10, py0 + 1, 5, OUT);
-      disc(g, px0 + 4, py0 + 3, 3, lux ? '#3f7349' : '#589c5c');
-      disc(g, px0 + 10, py0 + 1, 4, lux ? '#4d8a58' : '#70b874');
+      disc(g, px0 + 4, py0 + 3, 3, plant.col || '#589c5c');
+      disc(g, px0 + 10, py0 + 1, 4, mix(plant.col || '#589c5c', '#e6ffe8', 0.25));
     }
   }
 
@@ -344,8 +399,10 @@ const AtriaArt = (() => {
 
   // --- Cozy Vertical Bed (proper length downwards, headboard at top, lamp on side!) ---
   function drawBed(g, st, isNight, sleeping) {
-    const lux = st.room === 'penthouse';
-    const x = 14, y = 52;
+    const { room, decors } = resolveRoomTheme(st);
+    const lux = room === 'penthouse';
+    const quilt = decors.find(d => d.kind === 'quilt');
+    const x = 10, y = 52;
     shd(g, x, y + 48, 30, 6);
     // Headboard at top against wall
     box(g, x - 1, y - 2, 32, 8, lux ? '#241e1c' : '#593b28', OUT);
@@ -356,23 +413,22 @@ const AtriaArt = (() => {
     // Fluffy horizontal pillow at top!
     box(g, x + 4, y + 8, 22, 10, '#fffbf5', OUT);
     px(g, x + 6, y + 15, 18, 2, '#e3d9cc');
-    // Long cozy blanket / quilt covering lower 2/3
-    const blk = lux ? (st.own.bed_quilt ? '#4e5d73' : '#636873') : st.own.bed_quilt ? '#bf645a' : '#7294a6';
+    // Long cozy blanket / quilt covering lower 2/3 (uses room-specific quilt decor!)
+    const blk = quilt ? quilt.col : lux ? '#636873' : '#7294a6';
     const blkY = sleeping ? y + 16 : y + 20;
     const blkH = sleeping ? 32 : 28;
     box(g, x + 2, blkY, 26, blkH, blk, OUT);
-    // Folded top cuff of blanket
     px(g, x + 3, blkY + 1, 24, 3, lux ? '#cfd6e0' : '#f2e8dc');
-    if (!lux && st.own.bed_quilt) {
+    if (quilt) {
       for (let r = 0; r < 2; r++)
         for (let c = 0; c < 3; c++)
           px(g, x + 5 + c * 7, blkY + 7 + r * 9, 5, 6, (r + c) % 2 ? '#e3b45b' : '#f2ded4');
     }
     // Nightstand & cozy lamp neatly beside headboard
-    box(g, x + 31, y + 2, 12, 14, lux ? '#2c2523' : '#694934', OUT);
-    if (st.own.bed_quilt) {
-      box(g, x + 32, y - 3, 10, 9, isNight ? '#ffe082' : '#f0e1c6', OUT);
-      if (isNight) disc(g, x + 37, y + 2, 12, 'rgba(255,216,120,0.2)');
+    box(g, x + 31, y + 2, 10, 14, lux ? '#2c2523' : '#694934', OUT);
+    if (quilt) {
+      box(g, x + 31, y - 3, 10, 9, isNight ? '#ffe082' : '#f0e1c6', OUT);
+      if (isNight) disc(g, x + 36, y + 2, 11, 'rgba(255,216,120,0.2)');
     }
   }
 
@@ -439,89 +495,114 @@ const AtriaArt = (() => {
 
   function drawDesk(g, st, modeling, frame, buffItem) {
     const lux = st.room === 'penthouse';
-    const x = 82, y = 52;
-    shd(g, x, y + 24, 62, 5);
-    // Desk body (solid cozy counter/desk facing DOWN so seated Atria sits BELOW it facing UP!)
-    box(g, x, y, 62, 22, lux ? '#2f3542' : '#8c6445', OUT);
-    px(g, x + 2, y + 2, 58, 10, lux ? '#404859' : '#ad7f58'); // top surface
+    const x = 58, y = 52;
+    shd(g, x, y + 24, 54, 5);
+    // Desk body (shifted slightly left so Resin UV Printer fits to the left of FDM printer!)
+    box(g, x, y, 54, 22, lux ? '#2f3542' : '#8c6445', OUT);
+    px(g, x + 2, y + 2, 50, 10, lux ? '#404859' : '#ad7f58');
     // Drawers on front
-    box(g, x + 44, y + 12, 16, 9, lux ? '#242933' : '#755237', OUT);
-    px(g, x + 50, y + 16, 4, 1, '#e8c468');
+    box(g, x + 38, y + 12, 14, 9, lux ? '#242933' : '#755237', OUT);
+    px(g, x + 43, y + 16, 4, 1, '#e8c468');
 
-    // Monitors sitting on desk (screen glows UP/toward Atria!)
+    // Monitors sitting on desk
     const pcLvl = st.pcLvl || 1;
     const glow = modeling ? (frame % 2 ? '#78e6ff' : '#58c7e8') : '#4e83a3';
     if (pcLvl === 1) {
-      box(g, x + 16, y - 4, 22, 13, '#343a47', OUT);
-      px(g, x + 18, y - 2, 18, 9, modeling ? glow : '#587894');
+      box(g, x + 13, y - 4, 22, 13, '#343a47', OUT);
+      px(g, x + 15, y - 2, 18, 9, modeling ? glow : '#587894');
     } else if (pcLvl === 2) {
-      box(g, x + 6, y - 6, 20, 14, '#2b303a', OUT);
-      px(g, x + 8, y - 4, 16, 10, modeling ? glow : '#547b99');
-      box(g, x + 28, y - 6, 18, 14, '#2b303a', OUT);
-      px(g, x + 30, y - 4, 14, 10, modeling ? '#9df5c2' : '#4a6e7c');
+      box(g, x + 5, y - 6, 18, 14, '#2b303a', OUT);
+      px(g, x + 7, y - 4, 14, 10, modeling ? glow : '#547b99');
+      box(g, x + 24, y - 6, 17, 14, '#2b303a', OUT);
+      px(g, x + 26, y - 4, 13, 10, modeling ? '#9df5c2' : '#4a6e7c');
     } else {
-      box(g, x + 6, y - 8, 36, 16, '#1e212a', OUT);
-      px(g, x + 8, y - 6, 32, 12, modeling ? glow : '#3d5c7a');
-      if (modeling) px(g, x + 18 + (frame % 4), y - 2, 7, 5, '#ffffffcc');
-      // RGB tower beside desk
-      box(g, x - 11, y + 2, 11, 20, '#1b1d24', OUT);
+      box(g, x + 5, y - 8, 34, 16, '#1e212a', OUT);
+      px(g, x + 7, y - 6, 30, 12, modeling ? glow : '#3d5c7a');
+      if (modeling) px(g, x + 16 + (frame % 4), y - 2, 7, 5, '#ffffffcc');
+      // Subtle RGB strip along desk front
       const rgb = ['#ff6b9d', '#74e8ff', '#a288ff', '#7dffb2'];
-      px(g, x - 8, y + 5, 2, 13, rgb[frame % 4]);
+      px(g, x + 3, y + 12, 32, 2, rgb[frame % 4]);
     }
     // Active buff product sits on the desk to the right of the laptop/monitor!
     if (buffItem) {
-      drawDeskBuff(g, buffItem, x + 48, y + 1, frame);
+      drawDeskBuff(g, buffItem, x + 41, y + 1, frame);
     }
     // Notebook on left side of desk
-    box(g, x + 4, y + 4, 9, 6, '#e6dcc8', OUT);
+    box(g, x + 3, y + 4, 8, 6, '#e6dcc8', OUT);
   }
 
   // Upgradable Chair (visually improves Lv 1..4!)
   function drawChair(g, st) {
     const lvl = st.chairLvl || 1;
-    const cx = 104, cy = 78;
+    const cx = 77, cy = 78;
     const col = lvl === 1 ? '#8c6445' : lvl === 2 ? '#5d85a6' : lvl === 3 ? '#3b4252' : '#b84f5c';
     const hi = lvl === 1 ? '#b0825b' : lvl === 2 ? '#7ea8cc' : lvl === 3 ? '#5e6b82' : '#de6f7c';
     shd(g, cx - 1, cy + 12, 18, 4);
     box(g, cx, cy, 16, 12, col, OUT);
     px(g, cx + 2, cy + 2, 12, 3, hi);
     if (lvl >= 3) {
-      // Armrests & headrest for ergonomic / pro chair!
       box(g, cx - 2, cy + 2, 3, 8, '#262933', OUT);
       box(g, cx + 15, cy + 2, 3, 8, '#262933', OUT);
     }
-    if (lvl === 4) {
-      // Gold accent trim on Pro Studio Chair
-      px(g, cx + 2, cy + 1, 12, 1, '#f2c85b');
+    if (lvl === 4) px(g, cx + 2, cy + 1, 12, 1, '#f2c85b');
+  }
+
+  // Resin UV Printer (sits to the LEFT of the FDM printer when owned; requires Room Lv.2+)
+  function drawResinPrinter(g, st, printing, washCount, frame) {
+    if (!st.own?.resinPrinter) return;
+    const x = 120, y = 44;
+    shd(g, x, y + 36, 32, 5);
+    // Stand table
+    box(g, x, y + 22, 32, 16, st.room === 'penthouse' ? '#242933' : '#5e4b45', OUT);
+    // Resin bottles underneath
+    box(g, x + 4, y + 27, 7, 9, '#6e4ab8', OUT);
+    box(g, x + 13, y + 27, 7, 9, '#3a86b8', OUT);
+    if (st.own?.ultraclean) {
+      // Mini ultrasound wash tank indicator on bottom-right!
+      box(g, x + 22, y + 28, 7, 8, '#cfe8f2', OUT);
+      px(g, x + 23, y + 30, 5, 4, frame % 2 ? '#74e8ff' : '#4aa6d8');
     }
+    // UV Acrylic Hood (iconic purple/cyan glow!)
+    box(g, x + 2, y - 4, 28, 28, '#2d2642', OUT);
+    box(g, x + 4, y - 2, 24, 18, printing ? (frame % 2 ? '#7b4be8' : '#5c34b8') : '#3d2f63', OUT);
+    // Translucent glass shine
+    px(g, x + 6, y, 2, 12, 'rgba(200,220,255,0.4)');
+    // Build plate inside
+    const py = printing ? y + 4 + (frame % 5) : y + 3;
+    px(g, x + 10, py, 12, 2, '#cbd5e1');
+    px(g, x + 15, y - 1, 2, py - y + 2, '#94a3b8');
+    // VAT glow at bottom when UV printing
+    px(g, x + 6, y + 13, 20, 2, printing ? '#90e0ff' : '#4c3e73');
+    // Control panel bezel
+    box(g, x + 10, y + 17, 12, 5, '#151822', OUT);
+    px(g, x + 12, y + 19, 8, 1, printing ? '#74e8ff' : washCount > 0 ? '#f7c84d' : '#64748b');
   }
 
   function drawPrinter(g, st, printing, readyCount, frame) {
     const lvl = st.printerLvl || 1;
-    const x = 150, y = 44;
-    shd(g, x, y + 36, 42, 5);
-    box(g, x, y + 22, 42, 16, st.room === 'penthouse' ? '#2c303a' : '#73543d', OUT);
-    // Filament spools on table shelf
-    for (const [sx, sc] of [[4, '#69b5db'], [16, '#de8759'], [28, '#7ac998']]) {
-      box(g, x + sx, y + 27, 9, 8, sc, OUT);
+    const x = 156, y = 44;
+    shd(g, x, y + 36, 36, 5);
+    box(g, x, y + 22, 36, 16, st.room === 'penthouse' ? '#2c303a' : '#73543d', OUT);
+    for (const [sx, sc] of [[3, '#69b5db'], [13, '#de8759'], [23, '#7ac998']]) {
+      box(g, x + sx, y + 27, 8, 8, sc, OUT);
     }
     const body = lvl === 1 ? '#575e6b' : lvl === 2 ? '#3a4e66' : lvl === 3 ? '#29313d' : '#1f232b';
     const accent = lvl === 1 ? '#de8c52' : lvl === 2 ? '#59c7de' : lvl === 3 ? '#6ee6a4' : '#f2c14e';
-    box(g, x + 2, y - 4, 38, 28, body, OUT);
-    box(g, x + 5, y, 32, 19, '#151a24', OUT);
-    px(g, x + 3, y - 3, 36, 2, accent);
-    px(g, x + 8, y + 15, 26, 3, printing ? '#f0864f' : '#3a414f');
+    box(g, x + 1, y - 4, 34, 28, body, OUT);
+    box(g, x + 4, y, 28, 19, '#151a24', OUT);
+    px(g, x + 2, y - 3, 32, 2, accent);
+    px(g, x + 6, y + 15, 24, 3, printing ? '#f0864f' : '#3a414f');
     if (printing) {
-      const gx = x + 10 + Math.abs(((frame * 4) % 24) - 12);
-      px(g, x + 6, y + 7, 30, 1, '#9aa3b2');
+      const gx = x + 8 + Math.abs(((frame * 4) % 20) - 10);
+      px(g, x + 5, y + 7, 26, 1, '#9aa3b2');
       box(g, gx, y + 5, 5, 6, accent, OUT);
-      px(g, x + 15, y + 15 - (3 + (frame % 4)), 12, 3 + (frame % 4), '#e6edf5');
+      px(g, x + 12, y + 15 - (3 + (frame % 4)), 12, 3 + (frame % 4), '#e6edf5');
     } else if (readyCount > 0) {
-      box(g, x + 14, y + 9, 14, 7, '#f5d273', OUT);
-      if (frame % 2) dot(g, x + 30, y + 6, '#fff7c2');
+      box(g, x + 11, y + 9, 14, 7, '#f5d273', OUT);
+      if (frame % 2) dot(g, x + 27, y + 6, '#fff7c2');
     } else {
-      px(g, x + 6, y + 6, 30, 1, '#697282');
-      box(g, x + 18, y + 4, 6, 6, '#8b95a6', OUT);
+      px(g, x + 5, y + 6, 26, 1, '#697282');
+      box(g, x + 15, y + 4, 6, 6, '#8b95a6', OUT);
     }
   }
 
@@ -634,7 +715,7 @@ const AtriaArt = (() => {
 
     if (pose === 'sleep') {
       // Properly aligned vertically inside the bed: head on top pillow, tucked beneath blanket!
-      const cx = 29, hy = 62;
+      const cx = 25, hy = 62;
       box(g, cx - 7, hy - 3, 14, 12, hair[1], OUT);
       px(g, cx - 5, hy - 1, 10, 9, skin);
       px(g, cx - 5, hy - 2, 10, 4, hair[2]);
@@ -646,7 +727,7 @@ const AtriaArt = (() => {
 
     if (pose === 'lounge') {
       // Cozy vertical lounging on bed, propped on pillow scrolling her phone!
-      const cx = 29, hy = 61;
+      const cx = 25, hy = 61;
       box(g, cx - 8, hy - 2, 16, 14, hair[1], OUT);
       px(g, cx - 6, hy + 1, 12, 9, skin);
       px(g, cx - 6, hy - 1, 12, 4, hair[2]);
@@ -662,8 +743,8 @@ const AtriaArt = (() => {
     }
 
     if (pose === 'desk') {
-      // SEATED BACK VIEW FACING UP (TOWARD DESK & MONITOR!)
-      const cx = 112, cy = 76;
+      // SEATED BACK VIEW FACING UP (TOWARD SHIFTED DESK & MONITOR!)
+      const cx = 85, cy = 76;
       const ty = frame % 2;
       box(g, cx - 9, cy - 8 + ty, 4, 7, top[1], OUT);
       box(g, cx + 5, cy - 7 - ty, 4, 7, top[1], OUT);
@@ -861,6 +942,7 @@ const AtriaArt = (() => {
     drawEventDecor(g, st, ev, isNight, frame);
     drawBed(g, st, isNight, pose === 'sleep');
     drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null);
+    drawResinPrinter(g, st, !!opts.resinPrinting, opts.resinWashCount || 0, frame);
     drawPrinter(g, st, !!opts.printing, opts.readyCount || 0, frame);
     drawFridge(g, st, opts.fridgeCount || 0, frame);
     // Subtle front doormat at bottom-center door position
@@ -882,14 +964,17 @@ const AtriaArt = (() => {
       drawBubble(g, 112, by - 2, '!', '#03ac0e', '#f0fff2', bob);
     }
 
-    // Unread Atlobook DM / pending client order badge above PC monitor!
+    // Unread Atlobook DM / pending client order badge above shifted PC monitor!
     if ((opts.pcNotif || 0) > 0) {
-      drawBubble(g, 112, 34, '!', '#1877f2', '#f0f6ff', bob);
+      drawBubble(g, 85, 34, '!', '#1877f2', '#f0f6ff', bob);
     } else if (opts.modelDone && !opts.modeling) {
-      drawBubble(g, 112, 42, '...', '#4a6b8c', '#fffdf7', bob);
+      drawBubble(g, 85, 42, '...', '#4a6b8c', '#fffdf7', bob);
+    }
+    if ((opts.resinWashCount || 0) > 0 && st.own?.resinPrinter) {
+      drawBubble(g, 136, 36, '?', '#7b4be8', '#f3edff', bob);
     }
     if ((opts.readyCount || 0) > 0) {
-      drawBubble(g, 171, 36, 'BOX', '#a66d28', '#fff8e0', bob);
+      drawBubble(g, 174, 36, 'BOX', '#a66d28', '#fff8e0', bob);
     }
 
     if (isNight) { g.fillStyle = 'rgba(12,16,36,0.22)'; g.fillRect(0, 0, W, H); }
@@ -913,6 +998,17 @@ const AtriaArt = (() => {
       coffee: R(3,5,8,8,'#3b3532')+R(4,6,6,2,'#6e4730')+R(11,7,2,4,'#262220')+R(5,2,1,2,'#b8c7d4')+R(8,3,1,2,'#b8c7d4'),
       energydrink: R(5,2,6,12,'#2e78b0')+R(6,3,4,10,'#4aa6d8')+R(6,2,4,2,'#dce8f2')+R(7,5,2,2,'#ffe066')+R(8,7,2,2,'#ffe066')+R(6,13,4,1,'#1e4f75'),
       fridge: R(3,1,10,14,'#d8ebe5')+R(3,6,10,1,OUT)+R(5,3,1,2,'#697585')+R(5,8,1,4,'#697585')+R(9,9,3,3,'#fff8db')+R(10,3,1,1,'#e86f6f'),
+      // Resin Printer, Ultrasound Cleaner & Resin Bottles
+      resinPrinter: R(3,2,10,12,'#2d2642')+R(4,3,8,8,'#7b4be8')+R(6,5,4,1,'#cbd5e1')+R(5,9,6,1,'#90e0ff')+R(6,12,4,1,'#74e8ff'),
+      ultraclean: R(2,5,12,9,'#cbd5e1')+R(3,6,10,6,'#74e8ff')+R(4,7,8,2,'#bae6fd')+R(5,3,6,2,'#475569')+R(6,12,4,1,'#1e293b'),
+      resin_std: R(5,3,6,11,'#5c34b8')+R(6,1,4,2,'#1e293b')+R(6,6,4,4,'#d8b4fe'),
+      resin_tough: R(5,3,6,11,'#2e78b0')+R(6,1,4,2,'#1e293b')+R(6,6,4,4,'#93c5fd'),
+      resin_abs: R(5,3,6,11,'#334155')+R(6,1,4,2,'#1e293b')+R(6,6,4,4,'#6ee6a4'),
+      resin_cast: R(5,3,6,11,'#9e602a')+R(6,1,4,2,'#1e293b')+R(6,6,4,4,'#fde68a'),
+      // Wallpaper/floor/decor generic icons
+      wallpaper: R(2,2,12,12,'#c4d8eb')+R(5,2,2,12,'#e6f0fa')+R(10,2,2,12,'#e6f0fa'),
+      floor_ico: R(2,3,12,10,'#ba8d61')+R(2,6,12,1,'#6e4e38')+R(2,9,12,1,'#6e4e38')+R(7,3,1,3,'#6e4e38')+R(4,6,1,3,'#6e4e38'),
+      decor_ico: R(3,3,10,10,'#f5ebd6')+R(4,4,8,8,'#5c82a6')+R(6,6,4,2,'#fff'),
       // Filaments
       pla: R(3,3,10,10,'#3b4252')+R(4,4,8,8,'#69b5db')+R(6,6,4,4,'#242933')+R(7,7,2,2,bg),
       plaplus: R(3,3,10,10,'#3b4252')+R(4,4,8,8,'#e09155')+R(6,6,4,4,'#242933')+R(7,7,2,2,bg),

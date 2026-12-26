@@ -248,6 +248,46 @@
     base.inventory = base.inventory || [];
     base.market = base.market || [];
     base.fridge = base.fridge || {};
+    base.seasDur = base.seasDur || {};
+    // Migrate legacy count-based seasonings into durability (%)
+    AtriaData.SEASONINGS.forEach(s => {
+      if ((base.fridge[s.id] || 0) > 0) {
+        if ((base.seasDur[s.id] || 0) <= 0) base.seasDur[s.id] = 100;
+        delete base.fridge[s.id];
+      }
+    });
+    // Migrate legacy whole spools into per-spool durability arrays (max 5 each!)
+    base.spoolInv = base.spoolInv || {};
+    FILAMENTS.forEach(f => {
+      if (!Array.isArray(base.spoolInv[f.id])) {
+        const n = Math.min(AtriaData.SPOOL_STACK_MAX, Math.max(0, base.spools[f.id] || 0));
+        base.spoolInv[f.id] = Array.from({ length: n }, () => 100);
+      }
+      base.spools[f.id] = base.spoolInv[f.id].length;
+    });
+    // UV Resin bottle durability arrays (max 5 each!)
+    base.resinInv = base.resinInv || {};
+    AtriaData.RESINS.forEach(r => {
+      if (!Array.isArray(base.resinInv[r.id])) base.resinInv[r.id] = [];
+    });
+    base.resinJobs = base.resinJobs || [];
+    base.resinWash = base.resinWash || []; // finished UV prints waiting for Ultrasound cleaning
+    // Per-room wallpapers, floors & decors (room-locked: never carries over to another room!)
+    base.roomCfg = base.roomCfg || {};
+    base.roomOwn = base.roomOwn || {};
+    Object.keys(AtriaData.ROOM_THEMES).forEach(rk => {
+      const th = AtriaData.ROOM_THEMES[rk];
+      base.roomOwn[rk] = {
+        walls: { [th.walls[0].id]: 1, ...(base.roomOwn[rk]?.walls || {}) },
+        floors: { [th.floors[0].id]: 1, ...(base.roomOwn[rk]?.floors || {}) },
+        decors: { ...(base.roomOwn[rk]?.decors || {}) }
+      };
+      base.roomCfg[rk] = {
+        wall: base.roomCfg[rk]?.wall || th.walls[0].id,
+        floor: base.roomCfg[rk]?.floor || th.floors[0].id
+      };
+    });
+    base.selectedResin = base.selectedResin || 'resin_std';
     base.deliveries = base.deliveries || [];
     base.cart = base.cart || [];
     base.cookware = base.cookware || {};
@@ -745,20 +785,28 @@
     }
   }
 
-  // --- Grade Calculation ---
-  function gradeDistribution(prodId, filId) {
+  // --- Grade Calculation (Resin prints have minimum Grade C — NO Grade D!) ---
+  const RESIN_MAP = Object.fromEntries(AtriaData.RESINS.map(r => [r.id, r]));
+  const MAT_MAP = { ...FIL_MAP, ...RESIN_MAP };
+  const isResinMat = id => !!RESIN_MAP[id];
+  const matPool = id => isResinMat(id) ? A.resinInv[id] : A.spoolInv[id];
+  const syncSpoolCount = id => { if (FIL_MAP[id]) A.spools[id] = (A.spoolInv[id] || []).length; };
+  const roomLevel = () => AtriaData.ROOM_LVL[A.room] || 1;
+
+  function gradeDistribution(prodId, matId) {
     const p = PROD_MAP[prodId] || PRODUCTS[0];
-    const f = FIL_MAP[filId] || FILAMENTS[0];
+    const m = MAT_MAP[matId] || FILAMENTS[0];
     const pc = PC_TIERS[A.pcLvl] || PC_TIERS[1];
     const pr = PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1];
     const bondBonus = A.bond >= 80 ? 4 : A.bond >= 60 ? 2 : 0;
-    const score = clamp(pr.score + f.score + pc.score + bondBonus - p.diff, 0, 100);
-    // Smooth weights across [D, C, B, A, S]
-    const wD = Math.max(2, 32 - score * 0.55);
-    const wC = Math.max(6, 36 - score * 0.35);
+    const isResin = isResinMat(matId);
+    const score = clamp((isResin ? 24 : pr.score) + m.score + pc.score + bondBonus - p.diff, 0, 100);
+    // Smooth weights across [D, C, B, A, S] — Resin guarantees NO Grade D!
+    const wD = isResin ? 0 : Math.max(2, 32 - score * 0.55);
+    const wC = Math.max(6, (isResin ? 30 : 36) - score * 0.35);
     const wB = Math.max(12, 26 - Math.abs(score - 40) * 0.18);
     const wA = Math.max(4, 6 + score * 0.38);
-    const wS = Math.max(1, Math.pow(score / 100, 1.55) * 44);
+    const wS = Math.max(2, Math.pow(score / 100, 1.45) * (isResin ? 50 : 44));
     const arr = [wD, wC, wB, wA, wS];
     const sum = arr.reduce((a, b) => a + b, 0);
     return arr.map((v, i) => ({ ...GRADES[i], pct: (v / sum) * 100 }));
@@ -769,17 +817,18 @@
     const r = (hashStr(seedStr) % 10000) / 100;
     let acc = 0;
     for (const d of dist) {
+      if (d.pct <= 0) continue;
       acc += d.pct;
       if (r <= acc) return d.g;
     }
     return dist[dist.length - 1].g;
   }
 
-  function salePrice(prodId, filId, grade) {
+  function salePrice(prodId, matId, grade) {
     const p = PROD_MAP[prodId] || PRODUCTS[0];
-    const f = FIL_MAP[filId] || FILAMENTS[0];
+    const m = MAT_MAP[matId] || FILAMENTS[0];
     const g = GRADES[GRADE_RANK[grade] ?? 1];
-    return Math.max(1, Math.round(p.base * f.mult * g.mult));
+    return Math.max(1, Math.round(p.base * m.mult * g.mult));
   }
 
   // --- Daily Client Orders (seeded deterministically per day) ---
@@ -930,7 +979,7 @@
       }
     }
 
-    // Auto-start queued prints when an active slot frees up!
+    // Auto-start queued FDM prints when an active slot frees up!
     const maxSlots = A.own.slot2 ? 2 : 1;
     while (A.printQueue.length > 0 && A.printJobs.length < maxSlots && (A.inventory.length + A.printJobs.length) < STORAGE_MAX) {
       const next = A.printQueue.shift();
@@ -939,6 +988,35 @@
       const dur = printDurMs(prod);
       A.printJobs.push({ id: next.id, pid: next.pid, fil: next.fil, start: now, dur, end: now + dur });
       showToast(`Auto-printing queued ${prod.name}!`);
+    }
+
+    // Complete finished UV Resin prints -> move to resinWash queue (needs Ultrasound cleaning!)
+    const doneResin = A.resinJobs.filter(j => j.end <= now);
+    if (doneResin.length) {
+      A.resinJobs = A.resinJobs.filter(j => j.end > now);
+      doneResin.forEach(j => {
+        const grade = rollGrade('rsn:' + j.id + ':' + j.end + ':' + j.pid + ':' + j.fil, j.pid, j.fil);
+        A.resinWash.push({ id: 'rw_' + j.id, pid: j.pid, fil: j.fil, grade, at: now, washingEnd: 0 });
+      });
+      sfx('doneModel');
+      showToast(`UV resin print finished! Clean it in Ultrasound Cleaner.`);
+    }
+
+    // Complete finished Ultrasound resin washes -> finished Storage!
+    const cleaned = A.resinWash.filter(w => w.washingEnd > 0 && w.washingEnd <= now);
+    if (cleaned.length) {
+      const space = Math.max(0, STORAGE_MAX - A.inventory.length);
+      const ready = cleaned.slice(0, space);
+      if (ready.length) {
+        const ids = new Set(ready.map(x => x.id));
+        A.resinWash = A.resinWash.filter(x => !ids.has(x.id));
+        ready.forEach(w => {
+          if (w.grade === 'S') A.total.gradeS = (A.total.gradeS || 0) + 1;
+          A.inventory.push({ id: 'it_' + w.id, pid: w.pid, fil: w.fil, grade: w.grade, isResin: true, at: now });
+        });
+        sfx('donePrint');
+        showToast(`Resin washed & ready! ${ready.length} Grade ${ready.map(x => x.grade).join('/')} item(s).`);
+      }
     }
 
     // Client order deadline expiration (only ACCEPTED expired orders reduce client Bond!)
@@ -1278,9 +1356,12 @@
     }
     const seaNeed = countMap(seas);
     for (const [id, n] of Object.entries(seaNeed)) {
-      if ((A.fridge[id] || 0) < n) { showToast(`Not enough ${id} in fridge.`); return false; }
+      if (n > 1 || (A.seasDur[id] || 0) < AtriaData.SEAS_USE_PCT) {
+        showToast(`Need ${id} seasoning (check durability in Fridge).`);
+        return false;
+      }
     }
-    // Consume ingredients now; seasonings ONLY consumed on successful recipe!
+    // Consume ingredients now; seasonings ONLY lose durability (%) on successful recipe!
     for (const [id, n] of Object.entries(ingNeed)) {
       A.fridge[id] -= n;
       if (A.fridge[id] <= 0) delete A.fridge[id];
@@ -1288,9 +1369,9 @@
     const rec = findMatchingRecipe(tools, seas, ing);
     const isBurnt = !rec;
     if (!isBurnt) {
-      for (const [id, n] of Object.entries(seaNeed)) {
-        A.fridge[id] -= n;
-        if (A.fridge[id] <= 0) delete A.fridge[id];
+      for (const id of Object.keys(seaNeed)) {
+        A.seasDur[id] = Math.max(0, (A.seasDur[id] || 0) - AtriaData.SEAS_USE_PCT);
+        if (A.seasDur[id] <= 0) delete A.seasDur[id];
       }
     }
     const dur = (rec ? rec.cookSec : 8) * 1000;
@@ -1326,32 +1407,84 @@
     studioPage();
   }
 
-  function queueOrPrint(bpId, filId) {
+  // --- Consume % durability from a spool/bottle (lowest non-empty covering matPct) ---
+  function takeMaterialPct(matId, pctNeed) {
+    const arr = matPool(matId);
+    if (!arr || !arr.length) return -1;
+    // Pick smallest durability >= pctNeed so spools finish cleanly
+    let pickIdx = -1;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i] >= pctNeed && (pickIdx < 0 || arr[i] < arr[pickIdx])) pickIdx = i;
+    }
+    if (pickIdx < 0) {
+      // Allow summing across two spools if total >= pctNeed
+      const sum = arr.reduce((s, v) => s + v, 0);
+      if (sum < pctNeed) return -1;
+      let rem = pctNeed;
+      while (rem > 0 && arr.length) {
+        if (arr[0] <= rem) { rem -= arr[0]; arr.shift(); }
+        else { arr[0] = Math.round(arr[0] - rem); rem = 0; }
+      }
+      syncSpoolCount(matId);
+      return pctNeed;
+    }
+    arr[pickIdx] = Math.round(arr[pickIdx] - pctNeed);
+    if (arr[pickIdx] <= 0) arr.splice(pickIdx, 1);
+    syncSpoolCount(matId);
+    return pctNeed;
+  }
+
+  function refundMaterialPct(matId, pct) {
+    const arr = matPool(matId);
+    if (!arr) return;
+    if (arr.length && arr[0] + pct <= 100) arr[0] += pct;
+    else if (arr.length < AtriaData.SPOOL_STACK_MAX) arr.unshift(Math.min(100, pct));
+    syncSpoolCount(matId);
+  }
+
+  function queueOrPrint(bpId, matId) {
     tick();
     const bp = A.blueprints.find(b => b.id === bpId);
     if (!bp) return showToast('Model blueprint not found.');
-    const f = FIL_MAP[filId];
-    if (!f) return;
-    if ((A.spools[f.id] || 0) < 1) {
-      return showToast(`No ${f.name} spool left. Buy one in Atlopedia!`);
-    }
-    const maxSlots = A.own.slot2 ? 2 : 1;
+    const m = MAT_MAP[matId];
+    if (!m) return;
+    const isResin = isResinMat(matId);
     const p = PROD_MAP[bp.pid];
+    const pctNeed = p.matPct || 25;
+    if (isResin && !A.own.resinPrinter) {
+      return showToast('Buy the Resin UV Printer first (requires Room Lv.2+).');
+    }
+    const totalPct = (matPool(matId) || []).reduce((s, v) => s + v, 0);
+    if (totalPct < pctNeed) {
+      return showToast(`Need ${pctNeed}% ${m.name} (have ${totalPct}%). Buy more in Atlopedia!`);
+    }
     const now = Date.now();
     const id = now.toString(36) + Math.random().toString(36).slice(2, 5);
+    if (isResin) {
+      if (A.resinJobs.length >= 1) return showToast('Resin UV Printer is busy!');
+      takeMaterialPct(matId, pctNeed);
+      A.blueprints = A.blueprints.filter(b => b.id !== bpId);
+      const dur = Math.max(120000, Math.round(p.printMin * 60000 * 0.72 * buffMult('print')));
+      A.resinJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, start: now, dur, end: now + dur });
+      sfx('startPrint');
+      showToast(`UV printing ${p.name} (-${pctNeed}% ${m.name})!`);
+      keep();
+      return studioPage();
+    }
+    const maxSlots = A.own.slot2 ? 2 : 1;
     if (A.printJobs.length < maxSlots && (A.inventory.length + A.printJobs.length) < STORAGE_MAX) {
       const dur = printDurMs(p);
-      A.spools[f.id] -= 1;
+      takeMaterialPct(matId, pctNeed);
       A.blueprints = A.blueprints.filter(b => b.id !== bpId);
-      A.printJobs.push({ id, pid: p.id, fil: f.id, start: now, dur, end: now + dur });
+      A.printJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, start: now, dur, end: now + dur });
       sfx('startPrint');
-      showToast(`Printing ${p.name} with ${f.name}!`);
+      showToast(`Printing ${p.name} (-${pctNeed}% ${m.name})!`);
     } else if (A.printQueue.length < maxQueueLen()) {
-      A.spools[f.id] -= 1;
+      takeMaterialPct(matId, pctNeed);
       A.blueprints = A.blueprints.filter(b => b.id !== bpId);
-      A.printQueue.push({ id, pid: p.id, fil: f.id });
+      A.printQueue.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed });
       sfx('tap');
-      showToast(`Queued ${p.name} (#${A.printQueue.length}/${maxQueueLen()})!`);
+      showToast(`Queued ${p.name} (-${pctNeed}% ${m.name}) · #${A.printQueue.length}/${maxQueueLen()}`);
     } else {
       return showToast(`Print queue full (${A.printQueue.length}/${maxQueueLen()})! Upgrade PC for more queue.`);
     }
@@ -1363,10 +1496,21 @@
     const q = A.printQueue.find(x => x.id === qid);
     if (!q) return;
     A.printQueue = A.printQueue.filter(x => x.id !== qid);
-    A.spools[q.fil] = (A.spools[q.fil] || 0) + 1;
+    refundMaterialPct(q.fil, q.pctUsed || PROD_MAP[q.pid]?.matPct || 25);
     A.blueprints.push({ id: 'bp_' + q.id, pid: q.pid, at: Date.now() });
     keep();
-    showToast(`Removed ${PROD_MAP[q.pid]?.name} from queue (spool & blueprint refunded).`);
+    showToast(`Removed ${PROD_MAP[q.pid]?.name} from queue (material % & blueprint refunded).`);
+  }
+  function washResinItem(washId) {
+    tick();
+    if (!A.own.ultraclean) return showToast('Buy the Ultrasound Cleaner in Atlopedia → Upgrades first!');
+    const w = A.resinWash.find(x => x.id === washId);
+    if (!w || w.washingEnd > 0) return;
+    if (A.inventory.length >= STORAGE_MAX) return showToast(`Storage full (${STORAGE_MAX}/${STORAGE_MAX})!`);
+    w.washingEnd = Date.now() + 15000;
+    keep();
+    sfx('startPrint');
+    showToast(`Cleaning ${PROD_MAP[w.pid]?.name} in Ultrasound tank (15s)…`);
   }
 
   function sellItem(itemId, orderId, viaMarket) {
@@ -1423,7 +1567,9 @@
     }
     if (cat === 'Seasonings') {
       const x = AtriaData.SEASONINGS.find(i => i.id === id);
-      return x ? { cat, id: x.id, name: x.name, price: x.price, once: false } : null;
+      if (!x) return null;
+      if ((A.seasDur[id] || 0) > 0) return null; // Can only buy again once empty (0%)!
+      return { cat, id: x.id, name: x.name, price: x.price, once: true };
     }
     if (cat === 'Cookware') {
       const x = AtriaData.COOKWARE.find(i => i.id === id);
@@ -1441,6 +1587,10 @@
       const x = FILAMENTS.find(i => i.id === id);
       return x ? { cat, id: x.id, name: x.name + ' spool', price: x.price, once: false } : null;
     }
+    if (cat === 'Resins') {
+      const x = AtriaData.RESINS.find(i => i.id === id);
+      return x ? { cat, id: x.id, name: x.name, price: x.price, once: false } : null;
+    }
     if (cat === 'Upgrades') {
       if (id === 'pc') {
         const next = PC_TIERS[A.pcLvl + 1];
@@ -1457,7 +1607,23 @@
       if (id === 'slot2') {
         return !A.own.slot2 ? { cat, id, name: '2nd Printer Slot', price: 180, once: true } : null;
       }
+      if (id === 'resinPrinter') {
+        if (roomLevel() < 2) return null; // Requires Room Lv.2+!
+        return !A.own.resinPrinter ? { cat, id, name: 'Resin UV Printer', price: 240, once: true } : null;
+      }
+      if (id === 'ultraclean') {
+        return !A.own.ultraclean ? { cat, id, name: 'Ultrasound Cleaner', price: 95, once: true } : null;
+      }
       return null;
+    }
+    if (cat === 'RoomWall' || cat === 'RoomFloor' || cat === 'RoomDecor') {
+      const rk = A.room || 'bedroom';
+      const th = AtriaData.ROOM_THEMES[rk];
+      if (!th) return null;
+      const key = cat === 'RoomWall' ? 'walls' : cat === 'RoomFloor' ? 'floors' : 'decors';
+      const item = th[key].find(i => i.id === id);
+      if (!item || A.roomOwn[rk]?.[key]?.[id]) return null;
+      return { cat, id: item.id, name: `${th.name}: ${item.name}`, price: item.price, once: true, roomKey: rk };
     }
     if (['Wardrobe', 'Hair', 'Tops', 'Acc', 'Rooms', 'Decor'].includes(cat)) {
       const pool = cat === 'Hair' ? HAIR : cat === 'Tops' ? TOPS : cat === 'Acc' ? ACCS : cat === 'Rooms' ? ROOMS : DECOR;
@@ -1470,12 +1636,25 @@
   function addToCart(cat, id) {
     tick();
     const spec = resolveShopItem(cat, id);
-    if (!spec) return showToast('Item unavailable or already owned.');
+    if (!spec) {
+      if (cat === 'Upgrades' && id === 'resinPrinter' && roomLevel() < 2) return showToast('Upgrade to Room Lv.2 (Maker Workshop) first!');
+      if (cat === 'Seasonings' && (A.seasDur[id] || 0) > 0) return showToast(`Still have ${A.seasDur[id]}% left — buy again when empty!`);
+      return showToast('Item unavailable or already owned.');
+    }
     // Prevent re-ordering one-time items already in transit
     if (spec.once && A.deliveries.some(d => d.items.some(i => i.cat === cat && i.id === id))) {
       return showToast(`${spec.name} is already being delivered!`);
     }
+    // Enforce ingredient stack max 64 & filament/resin spool stack max 5!
     const existing = A.cart.find(x => x.cat === cat && x.id === id);
+    const inCartQty = existing ? existing.qty : 0;
+    if (cat === 'Ingredients') {
+      const held = A.fridge[id] || 0;
+      if (held + inCartQty >= AtriaData.ING_STACK_MAX) return showToast(`Max stack (${AtriaData.ING_STACK_MAX}) reached for ${spec.name}!`);
+    } else if (cat === 'Filaments' || cat === 'Resins') {
+      const held = (matPool(id) || []).length;
+      if (held + inCartQty >= AtriaData.SPOOL_STACK_MAX) return showToast(`Max stack (${AtriaData.SPOOL_STACK_MAX}) reached for ${spec.name}!`);
+    }
     if (existing) {
       if (spec.once) return showToast(`${spec.name} is already in your cart.`);
       existing.qty += 1;
@@ -1492,6 +1671,12 @@
     if (idx < 0) return;
     const it = A.cart[idx];
     if (it.once && delta > 0) return;
+    if (delta > 0 && cat === 'Ingredients' && (A.fridge[id] || 0) + it.qty >= AtriaData.ING_STACK_MAX) {
+      return showToast(`Max stack ${AtriaData.ING_STACK_MAX}!`);
+    }
+    if (delta > 0 && (cat === 'Filaments' || cat === 'Resins') && (matPool(id) || []).length + it.qty >= AtriaData.SPOOL_STACK_MAX) {
+      return showToast(`Max stack ${AtriaData.SPOOL_STACK_MAX}!`);
+    }
     it.qty += delta;
     if (it.qty <= 0) A.cart.splice(idx, 1);
     keep();
@@ -1526,7 +1711,7 @@
     for (const it of A.cart) {
       const dur = deliveryDurMs(it.cat);
       if (!groups.has(dur)) groups.set(dur, []);
-      groups.get(dur).push({ cat: it.cat, id: it.id, name: it.name, qty: it.qty || 1, price: it.price, lvl: it.lvl });
+      groups.get(dur).push({ cat: it.cat, id: it.id, name: it.name, qty: it.qty || 1, price: it.price, lvl: it.lvl, roomKey: it.roomKey });
     }
     const now = Date.now();
     let idx = 0;
@@ -1559,10 +1744,18 @@
     if (idx < 0) return;
     const d = A.deliveries.splice(idx, 1)[0];
     d.items.forEach(it => {
-      if (['Food', 'Drinks', 'Ingredients', 'Seasonings'].includes(it.cat)) {
+      if (it.cat === 'Ingredients') {
+        A.fridge[it.id] = Math.min(AtriaData.ING_STACK_MAX, (A.fridge[it.id] || 0) + (it.qty || 1));
+      } else if (it.cat === 'Seasonings') {
+        A.seasDur[it.id] = 100;
+      } else if (['Food', 'Drinks'].includes(it.cat)) {
         A.fridge[it.id] = (A.fridge[it.id] || 0) + (it.qty || 1);
-      } else if (it.cat === 'Filaments') {
-        A.spools[it.id] = (A.spools[it.id] || 0) + (it.qty || 1);
+      } else if (it.cat === 'Filaments' || it.cat === 'Resins') {
+        const arr = matPool(it.id);
+        for (let k = 0; k < (it.qty || 1); k++) {
+          if (arr.length < AtriaData.SPOOL_STACK_MAX) arr.push(100);
+        }
+        syncSpoolCount(it.id);
       } else if (it.cat === 'Cookware') {
         A.cookware[it.id] = 1;
       } else if (it.cat === 'ModelRecipe') {
@@ -1574,6 +1767,14 @@
         else if (it.id === 'printer') A.printerLvl = Math.max(A.printerLvl, it.lvl || A.printerLvl + 1);
         else if (it.id === 'chair') A.chairLvl = Math.max(A.chairLvl || 1, it.lvl || (A.chairLvl || 1) + 1);
         else if (it.id === 'slot2') A.own.slot2 = 1;
+        else if (it.id === 'resinPrinter') A.own.resinPrinter = 1;
+        else if (it.id === 'ultraclean') A.own.ultraclean = 1;
+      } else if (it.cat === 'RoomWall' || it.cat === 'RoomFloor' || it.cat === 'RoomDecor') {
+        const rk = it.roomKey || A.room || 'bedroom';
+        const key = it.cat === 'RoomWall' ? 'walls' : it.cat === 'RoomFloor' ? 'floors' : 'decors';
+        if (A.roomOwn[rk]) A.roomOwn[rk][key][it.id] = 1;
+        if (it.cat === 'RoomWall') A.roomCfg[rk].wall = it.id;
+        if (it.cat === 'RoomFloor') A.roomCfg[rk].floor = it.id;
       } else {
         A.own[it.id] = 1;
       }
@@ -1794,7 +1995,7 @@
     const ownedFoods = FOODS.filter(f => (A.fridge[f.id] || 0) > 0);
     const ownedDishes = AtriaData.RECIPES.filter(r => (A.fridge[r.id] || 0) > 0);
     const ownedIng = AtriaData.INGREDIENTS.filter(i => (A.fridge[i.id] || 0) > 0);
-    const ownedSeas = AtriaData.SEASONINGS.filter(s => (A.fridge[s.id] || 0) > 0);
+    const ownedSeas = AtriaData.SEASONINGS.filter(s => (A.seasDur[s.id] || 0) > 0);
 
     const showReady = fridgeFilter === 'all' || fridgeFilter === 'ready';
     const showDishes = fridgeFilter === 'all' || fridgeFilter === 'dishes';
@@ -1818,11 +2019,18 @@
         <button class="btn-solid" onclick="consume('${r.id}')" ${r.buff && active ? 'disabled' : ''}>${r.buff && active ? 'Buffed' : 'Eat'}</button>
       </div>`).join('');
 
-    const pantryRows = [...ownedIng, ...ownedSeas].map(x => `
-      <div class="fridge-row">
-        <div class="item-l">${AtriaArt.icon(x.id)}<div><b>${x.name}</b> <span class="qty-b">×${A.fridge[x.id]}</span><small>${esc(x.desc)}</small></div></div>
-        <small class="muted">Kitchen</small>
-      </div>`).join('');
+    const pantryRows = [
+      ...ownedIng.map(x => `
+        <div class="fridge-row">
+          <div class="item-l">${AtriaArt.icon(x.id)}<div><b>${x.name}</b> <span class="qty-b">${A.fridge[x.id]}/${AtriaData.ING_STACK_MAX}</span><small>${esc(x.desc)}</small></div></div>
+          <small class="muted">Kitchen</small>
+        </div>`),
+      ...ownedSeas.map(s => `
+        <div class="fridge-row">
+          <div class="item-l">${AtriaArt.icon(s.id)}<div><b>${s.name}</b> <span class="qty-b">${A.seasDur[s.id]}%</span><small>${esc(s.desc)} · Durability</small></div></div>
+          <small class="muted">Bumbu</small>
+        </div>`)
+    ].join('');
 
     const html = `
       <div class="fridge-card">
@@ -1893,20 +2101,26 @@
       return openFridge();
     }
 
-    // 1. Printer tapped -> open 3D Printer stock & queue modal!
-    if (x >= 146 && x <= 194 && y >= 14 && y <= 88) {
+    // 1a. Resin UV Printer tapped (left of FDM printer, when owned!)
+    if (A.own.resinPrinter && x >= 118 && x <= 154 && y >= 18 && y <= 86) {
       sfx('tap');
       return AtriaUI.openPrinter();
     }
 
-    // 2. Desk/PC tapped -> open PC Monitor OS (Atlopedia, Atlo Bank, 3D Studio, Atlobook)!
-    if (x >= 78 && x <= 146 && y >= 18 && y <= 78) {
+    // 1b. FDM Printer tapped -> open 3D Printer stock & queue modal!
+    if (x >= 154 && x <= 194 && y >= 14 && y <= 88) {
+      sfx('tap');
+      return AtriaUI.openPrinter();
+    }
+
+    // 2. Desk/PC tapped -> open PC Monitor OS (shifted left!)
+    if (x >= 56 && x <= 114 && y >= 18 && y <= 78) {
       sfx('tap');
       return AtriaUI.openPC();
     }
 
     // 3. Bed tapped (wake sleeping Atria or nap/lounge!)
-    if (x >= 10 && x <= 48 && y >= 48 && y <= 108 && !A.modelJobs.length) {
+    if (x >= 8 && x <= 52 && y >= 46 && y <= 108 && !A.modelJobs.length) {
       if (sc.pose === 'sleep' && !A.sleepLock) {
         A.awakeUntil = Date.now() + 60000;
         quoteOverride = bondTier() === 'high' ? 'Mm… awake for you, love. Going back to sleep in a minute…' : 'Yawn… did you wake me up?';
@@ -2054,6 +2268,8 @@
       fridgeCount: fridgeTotal(),
       deliveryReady: deliveryReadyCount(),
       pcNotif: pcNotifCount(),
+      resinPrinting: A.resinJobs.length > 0,
+      resinWashCount: A.resinWash.length,
       inSalon: !!A.salon
     });
   }
@@ -2130,32 +2346,55 @@
     `;
   }
 
-  // Room tab (replaces Workshop — shows equipment levels, quality scores, owned cookware & decor!)
+  // Room tab — per-room Wallpaper, Floor & Decor (room-locked!) + Resin/Ultrasound status
   function renderRoomTab() {
     const pc = PC_TIERS[A.pcLvl] || PC_TIERS[1];
     const ch = CHAIR_TIERS[A.chairLvl || 1] || CHAIR_TIERS[1];
     const pr = PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1];
-    const roomObj = ROOMS.find(r => r.id === A.room) || ROOMS[0];
-    const ownedDecor = DECOR.filter(d => A.own[d.id]);
+    const rk = A.room || 'bedroom';
+    const th = AtriaData.ROOM_THEMES[rk] || AtriaData.ROOM_THEMES.bedroom;
+    const cfg = A.roomCfg[rk];
+    const rOwn = A.roomOwn[rk];
+    const ownedDecor = th.decors.filter(d => rOwn.decors[d.id]);
     const ownedTools = AtriaData.COOKWARE.filter(t => A.cookware[t.id]);
-    const qualityScore = pc.score + pr.score + (A.chairLvl || 1) * 5 + ownedDecor.length * 6;
+    const qualityScore = pc.score + pr.score + (A.chairLvl || 1) * 5 + ownedDecor.length * 6 + (A.own.resinPrinter ? 18 : 0);
     const maxSlots = A.own.slot2 ? 2 : 1;
 
     return `
       <div class="ws-summary ws-3">
         <div><b>Rating</b><small>${qualityScore} pts</small></div>
-        <div><b>Room</b><small>${roomObj.name}</small></div>
+        <div><b>Lv.${th.lvl}</b><small>${th.name}</small></div>
         <div><b>Queue Cap</b><small>${maxQueueLen()} prints</small></div>
       </div>
       <h3>Studio Equipment</h3>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>${pc.name}</b> (Lv.${A.pcLvl}/3)<br><small>Model speed ${Math.round(pc.mult * 100)}% · +${pc.score} quality · Queue cap ${maxQueueLen()}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
-      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>${pr.name}</b> (Lv.${A.printerLvl}/4)<br><small>Print speed ${Math.round(pr.mult * 100)}% · +${pr.score} quality · ${maxSlots} active slot${maxSlots > 1 ? 's' : ''}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>${pr.name}</b> (Lv.${A.printerLvl}/4)<br><small>Print speed ${Math.round(pr.mult * 100)}% · +${pr.score} quality · ${maxSlots} slot${maxSlots > 1 ? 's' : ''}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('resinPrinter')}<span><b>Resin UV Printer</b><br><small>${A.own.resinPrinter ? (A.own.ultraclean ? 'Ready + Ultrasound Cleaner ✓' : 'Owned · buy Ultrasound Cleaner!') : (th.lvl >= 2 ? 'Available in Atlopedia!' : 'Requires Room Lv.2+')}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>${ch.name}</b> (Lv.${A.chairLvl || 1}/4)<br><small>Energy ${Math.round(ch.energyMult * 100)}% · Speed ${Math.round(ch.speedMult * 100)}%</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+
+      <h3>${th.name} — Wallpaper (5 styles)</h3>
+      <div class="chips">${th.walls.map(w => {
+        const owned = !!rOwn.walls[w.id], on = cfg.wall === w.id;
+        return `<button class="${on ? 'primary' : ''}" onclick="${owned ? `setRoomStyle('wall','${w.id}')` : `AtriaUI.openAtlopedia('Room')`}">${w.name}${on ? ' ✓' : owned ? '' : ' 🔒'}</button>`;
+      }).join('')}</div>
+      <h3>${th.name} — Floor (5 styles)</h3>
+      <div class="chips">${th.floors.map(f => {
+        const owned = !!rOwn.floors[f.id], on = cfg.floor === f.id;
+        return `<button class="${on ? 'primary' : ''}" onclick="${owned ? `setRoomStyle('floor','${f.id}')` : `AtriaUI.openAtlopedia('Room')`}">${f.name}${on ? ' ✓' : owned ? '' : ' 🔒'}</button>`;
+      }).join('')}</div>
+      <h3>${th.name} — Decor (${ownedDecor.length}/5 · room-only)</h3>
+      <div class="chips">${th.decors.map(d => `<button onclick="AtriaUI.openAtlopedia('Room')">${d.name}${rOwn.decors[d.id] ? ' ✓' : ' 🔒'}</button>`).join('')}</div>
       <h3>Kitchen Equipment (${ownedTools.length}/${AtriaData.COOKWARE.length})</h3>
-      <div class="chips">${AtriaData.COOKWARE.map(t => `<button onclick="${A.cookware[t.id] ? 'AtriaUI.openKitchen()' : `AtriaUI.openAtlopedia('Cookware')`}">${t.name}${A.cookware[t.id] ? ' ✓' : ' (🔒)'}</button>`).join('')}</div>
-      <h3>Owned Decor (${ownedDecor.length}/${DECOR.length})</h3>
-      <div class="chips">${DECOR.map(d => `<button onclick="AtriaUI.openAtlopedia('Room')">${d.name}${A.own[d.id] ? ' ✓' : ' (🔒)'}</button>`).join('')}</div>
+      <div class="chips">${AtriaData.COOKWARE.map(t => `<button onclick="${A.cookware[t.id] ? 'AtriaUI.openKitchen()' : `AtriaUI.openAtlopedia('Cookware')`}">${t.name}${A.cookware[t.id] ? ' ✓' : ' 🔒'}</button>`).join('')}</div>
     `;
+  }
+  function setRoomStyle(kind, id) {
+    const rk = A.room || 'bedroom';
+    const key = kind === 'wall' ? 'walls' : 'floors';
+    if (!A.roomOwn[rk]?.[key]?.[id]) return;
+    A.roomCfg[rk][kind] = id;
+    keep();
+    studioPage();
   }
 
   function renderMissionsTab() {
@@ -2281,7 +2520,7 @@
       <div class="atria-head">
         <div><h2>Atria${realEv ? ` <span class="event-pill">${esc(realEv.name)}</span>` : ''}</h2><small class="muted">${season} · ${ev.name} · ${phase} · ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>
         <div class="head-acts">
-          <button class="fridge-btn" onclick="openFridge()" aria-label="Open Fridge">${AtriaArt.icon('fridge')}<span>Fridge</span>${fCount ? `<i class="badge-dot">${fCount}</i>` : ''}</button>
+          <button class="fridge-btn" onclick="openFridge()" aria-label="Open Fridge">${AtriaArt.icon('fridge')}<span>Fridge</span></button>
           <button class="market-btn" onclick="AtriaUI.openAtlopedia('Food')" aria-label="Open Atlopedia">${AtriaArt.icon('atlopedia')}<span>Atlopedia</span></button>
         </div>
       </div>
@@ -2467,6 +2706,7 @@
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
     isModelUnlocked, maxQueueLen, startModel, queueOrPrint, cancelQueue,
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, claimDelivery, applyHairDye,
+    RESIN_MAP, MAT_MAP, isResinMat, matPool, roomLevel, washResinItem, setRoomStyle,
     findMatchingRecipe, startCooking,
     clientState, chatClient, giftFoodToClient, acceptOrder, declineOrder, deliverOrder, pcNotifCount
   };
@@ -2487,6 +2727,8 @@
     openFridge,
     consume,
     onRoomTap,
+    setRoomStyle,
+    washResinItem,
     startModel,
     startPrint,
     queueOrPrint,
