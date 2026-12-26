@@ -1,47 +1,1202 @@
-(()=>{
-const day=()=>new Date().toLocaleDateString('en-CA'),week=()=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return d.toLocaleDateString('en-CA')};
-let A;try{A=JSON.parse(localStorage.getItem('atla'))}catch(e){}
-A={credits:0,hunger:80,bond:40,last:Date.now(),hair:'pony',top:'sage',own:{pony:1,sage:1},jobs:[],d:{},w:{days:[]},total:{words:0,pages:0,sold:0},done:{},seen:[],worked:0,...A};
-const keep=()=>localStorage.setItem('atla',JSON.stringify(A)),clamp=n=>Math.max(0,Math.min(100,n));
-function tick(){const h=(Date.now()-A.last)/36e5;A.last=Date.now();A.hunger=clamp(A.hunger-h*2);A.bond=Math.max(20,clamp(A.bond-h/12));if(A.d.date!==day())A.d={date:day(),words:0,panels:0};if(A.w.week!==week())A.w={week:week(),pages:0,days:[]};keep()}
-const dailyDone=()=>A.d.words>=500||A.d.panels>=2,pay=(n,key,note)=>{A.bond=clamp(A.bond+n/5);Atlo.earn(n,key,note).then(()=>{if($('room'))studioPage()})};
-const M=[['Daily','500 new words',()=>A.d.words,500,'10 per 500'],['Daily','2 comic panels',()=>A.d.panels,2,'5 per panel'],['Weekly','2 finished pages',()=>A.w.pages,2,50,'wp'],['Weekly','Work on 4 days',()=>A.w.days.length,4,30,'wd'],['Common','10,000 words in total',()=>A.total.words,10000,100,'cw'],['Common','10 comic pages in total',()=>A.total.pages,10,100,'cp'],['Common','First print sold',()=>A.total.sold,1,20,'cs']];
-function check(){for(const[type,,val,goal,reward,id]of M){const key=id&&(type==='Weekly'?id+A.w.week:id);if(key&&!A.done[key]&&val()>=goal){A.done[key]=1;pay(reward,'mission:'+key,'Mission reward')}}keep()}
-function worked(){A.worked=Date.now();if(!A.w.days.includes(day()))A.w.days.push(day())}
-function atlaWords(n){tick();const b=Math.floor(A.total.words/500);A.total.words+=n;A.d.words+=n;for(let i=b+1;i<=Math.floor(A.total.words/500);i++)pay(10,'words:'+i,'500 new words');worked();check()}
-async function logComic(){const f=$('cf').files[0],n=Math.max(1,Math.min(8,+$('cn').value||1)),page_=$('cp').checked,today=$('cd').checked;if(!f)return alert('Add a snapshot of your progress.');
-const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))].join('.');if(A.seen.includes(hash))return alert('That picture was already logged.');
-tick();A.seen.push(hash);const add=Math.min(n,8-A.d.panels);A.d.panels+=add;add&&pay(add*5,'panels:'+hash,'Comic panels');if(page_&&!A.d.page){A.d.page=1;A.w.pages++;A.total.pages++;pay(today?50:20,'page:'+hash,'Finished page')}worked();check();studioPage()}
-const SHOP={Food:[['onigiri','Onigiri',3,20],['tea','Bubble tea',5,30],['ramen','Ramen',8,55]],Printer:[['filament','Filament (1 print)',10],['fast','Faster printer',80],['slot','Second print slot',150]],Hair:[['pony','Ponytail',0],['long','Long hair',80],['bob','Bob',80]],Hoodie:[['sage','Sage',0],['plum','Plum',60],['mustard','Mustard',60],['ink','Ink black',60]],Room:[['pc','Gaming PC',120],['bed','Cozy quilt and lamp',100],['window','City window',90],['wall','Plum wall',50]]};
-let buying=false;
-async function buy(cat,id){if(buying)return;tick();const[,name,price,food]=SHOP[cat].find(x=>x[0]===id),wear=cat==='Hair'?'hair':cat==='Hoodie'?'top':0,once=!food&&id!=='filament';
-if(wear&&A.own[id]){A[wear]=id;keep();return studioPage()}if(A.own[id])return;if(id==='filament'&&A.jobs.length>=(A.own.slot?2:1))return alert('The printer is busy.');if(food&&A.hunger>=95)return alert("She's full.");
-buying=true;let r;try{r=await Atlo.spend(price,once?'buy:'+id:'buy:'+id+':'+Date.now(),name)}finally{buying=false}
-if(!r.ok&&r.reason!=='duplicate')return alert('Not enough ATLO yet.');
-if(id==='filament')A.jobs.push({end:Date.now()+(A.own.fast?2:4)*36e5});else if(food){A.hunger=clamp(A.hunger+food);A.bond=clamp(A.bond+2)}else{A.own[id]=1;if(wear)A[wear]=id}keep();studioPage()}
-function sell(){tick();const ready=A.jobs.filter(j=>j.end<=Date.now());if(!ready.length)return;if(!dailyDone())return alert("Finish today's mission first: 500 words or 2 panels.");A.jobs=A.jobs.filter(j=>j.end>Date.now());ready.forEach(j=>pay(14,'sale:'+j.end,'Print sold'));A.total.sold+=ready.length;check();studioPage()}
-const IM={};for(const k in ART){IM[k]=new Image();IM[k].src=ART[k]}
-let tab='Missions',frame=0;
-const scene=()=>{const h=new Date().getHours();return Date.now()-A.worked<18e5?'desk':h>=23||h<7?'sleep':h>=9&&h<18?'desk':'idle'};
-function paint(cv){const g=cv.getContext('2d'),s=scene(),h=new Date().getHours(),night=h>=18||h<6,R=(c,x,y,w,q)=>{g.fillStyle=c;g.fillRect(x,y,w,q)};g.imageSmoothingEnabled=false;
-R(A.own.wall?'#8d7696':'#d6dae6',0,0,96,96);R('#b79a80',0,88,96,8);R('#4a4d63',4,6,24,24);R(night?'#1d2547':'#a9d4f0',6,8,20,20);
-if(A.own.window)for(const[x,y,w]of[[7,18,5],[13,14,5],[19,20,6]]){R('#343b5c',x,y,w,28-y);R('#ffd97a',x+1,y+2,1,1);R('#ffd97a',x+3,y+5,1,1)}else R(night?'#f4efd0':'#fff3b0',18,11,4,4);
-const put=k=>IM[k].complete&&g.drawImage(IM[k],frame*96,0,96,96,s==='idle'?12:0,0,96,96),H=A.hair;
-if(s==='sleep'){put('sleep_'+H);if(A.own.bed){R('#c9746a',52,70,8,8);R('#e2b25a',68,70,8,8);R('#4a4d63',89,48,2,26);R('#ffd97a',86,42,8,6)}}
-else if(s==='desk'){for(const k of['chair','bd_'+H,'td_'+A.top,'face_d','fd_'+H,A.own.pc?'desk1':'desk0',A.jobs.some(j=>j.end>Date.now())?'pr1':'pr0'])put(k)}
-else for(const k of['bi_'+H,'legs','ti_'+A.top,'face_i','fi_'+H])put(k)}
-const line=()=>A.hunger<25?"I'm getting hungry… snack break?":dailyDone()?'Nice work today. Proud of you.':scene()==='sleep'?'Zzz…':A.bond>75?'I like working next to you.':'Ready when you are. A few hundred words?';
-function studioPage(){tick();const bar=(n,v,c)=>`<div class="bar2"><span>${n}</span><i><b style="width:${v}%;background:${c}"></b></i></div>`,btn=(c,[id,n,p])=>{const wear=c==='Hair'||c==='Hoodie',on=A.hair===id&&c==='Hair'||A.top===id&&c==='Hoodie';return`<button class="row2" onclick="buy('${c}','${id}')"><span>${n}</span><small>${on?'Wearing':A.own[id]?(wear?'Wear':'Owned'):p+' ATLO'}</small></button>`};
-const ready=A.jobs.filter(j=>j.end<=Date.now()).length,wait=A.jobs.filter(j=>j.end>Date.now()).map(j=>Math.ceil((j.end-Date.now())/6e4)+' min');
-const body=tab==='Missions'?M.map(([t,n,v,goal,r])=>`<div class="row2"><span>${n}<br><small>${t} · ${r} ATLO</small></span><small>${Math.min(v(),goal)}/${goal}${v()>=goal?' ✓':''}</small></div>`).join('')
-:tab==='Log comic'?`<div class="field"><label>Panels drawn</label><input id="cn" type="number" min="1" max="8" value="1"></div><div class="field"><label>Snapshot of your progress</label><input id="cf" type="file" accept="image/*"></div><label class="row2"><span>I finished a page (+20)</span><input id="cp" type="checkbox"></label><label class="row2"><span>Whole page drawn today (+30 more)</span><input id="cd" type="checkbox"></label><button class="primary" onclick="logComic()">Log it</button>`
-:tab==='Wallet'?'<button onclick="atloBackup()">Back up wallet and Studio</button><div id="hist"></div>':Object.entries(SHOP).map(([c,l])=>`<h3>${c}</h3>${l.map(x=>btn(c,x)).join('')}`).join('');
-main.innerHTML=`<div class="modalhead"><h2>Studio Atla</h2><b>${Atlo.balance()} ATLO</b></div><canvas id="room" width="96" height="96"></canvas><p class="muted">“${line()}”</p>${bar('Hunger',A.hunger,'#d98c4a')}${bar('Bond',A.bond,'#c4627a')}${A.jobs.length?`<div class="row2"><span>3D printer: ${ready?ready+' print ready':wait.join(', ')}</span>${ready?'<button class="primary" onclick="sell()">Sell</button>':''}</div>`:''}<div class="chips">${['Missions','Shop','Log comic','Wallet'].map(t=>`<button class="${tab===t?'primary':''}" onclick="atlaTab('${t}')">${t}</button>`).join('')}</div>${body}`;paint($('room'));if($('hist'))Atlo.history().then(h=>{if($('hist'))$('hist').innerHTML=h.map(x=>`<div class="row2"><span>${esc(x.note)}<br><small>${new Date(x.at).toLocaleString()}</small></span><b>${x.amount>0?'+':''}${x.amount}</b></div>`).join('')||'<p class="muted">No transactions yet.</p>'})}
-async function atloBackup(){download('atlo-backup.json',new Blob([JSON.stringify({ledger:await Atlo.history(),studio:A})],{type:'application/json'}))}
-setInterval(()=>{const c=$('room');if(c){frame=(frame+1)%8;paint(c)}},200);
-const prevHome=home;home=()=>{prevHome();document.querySelector('.cover')?.insertAdjacentHTML('beforeend',`<button class="go" onclick="page='studio';render()">Studio Atla<span>→</span></button>`)};
-const prevRender=render;render=()=>{if(page!=='studio')return prevRender();$('mmenu').hidden=true;$('amenu').hidden=false;document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));studioPage()};
-Atlo.ready.then(async()=>{if(A.credits>0){if(!localStorage.getItem('atla_backup_v1'))localStorage.setItem('atla_backup_v1',JSON.stringify(A));await Atlo.earn(Math.round(A.credits),'migrate:studio-credits','Earlier Studio credits');A.credits=0;keep()}if(page==='studio')studioPage()});
-Object.assign(window,{atloBackup,atlaWords,buy,sell,logComic,studioPage,atla:A,atlaTab:t=>{tab=t;studioPage()}});
-tick();if(page==='home')render();
+(() => {
+  const day = () => new Date().toLocaleDateString('en-CA');
+  const week = () => {
+    const d = new Date();
+    d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    return d.toLocaleDateString('en-CA');
+  };
+  const clamp = (n, min = 0, max = 100) => Math.max(min, Math.min(max, n));
+  const fmtTime = ms => {
+    if (ms <= 0) return 'Ready';
+    const s = Math.ceil(ms / 1000);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${sec < 10 ? '0' : ''}${sec}s`;
+    return `${sec}s`;
+  };
+  // Deterministic hash for daily client orders & grade rolls (no refresh rerolls)
+  const hashStr = str => {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0);
+  };
+
+  // --- Data Catalogs ---
+  const PRODUCTS = [
+    { id: 'stand', name: 'Ergonomic Phone Stand', cat: 'Desk', energy: 15, modelMin: 6, printMin: 30, base: 22, diff: 0, desc: 'Tilted dock with charging slot.' },
+    { id: 'cable', name: 'Modular Cable Dock', cat: 'Desk', energy: 18, modelMin: 8, printMin: 45, base: 30, diff: 4, desc: 'Snap-fit desk cord organizer.' },
+    { id: 'grip', name: 'Accessibility Grip Aid', cat: 'Assistive', energy: 22, modelMin: 12, printMin: 75, base: 48, diff: 10, desc: 'Ergonomic jar & utensil helper.' },
+    { id: 'sensor', name: 'IoT Sensor Enclosure', cat: 'Tech', energy: 25, modelMin: 15, printMin: 90, base: 62, diff: 14, desc: 'Weather-sealed electronics shell.' },
+    { id: 'drone', name: 'Micro Drone Frame', cat: 'Hardware', energy: 30, modelMin: 20, printMin: 150, base: 95, diff: 20, desc: 'Lightweight quadcopter airframe.' },
+    { id: 'prosthetic', name: 'Assistive Joint Bracket', cat: 'Assistive', energy: 35, modelMin: 25, printMin: 210, base: 130, diff: 26, desc: 'High-strength adaptive hinge.' }
+  ];
+  const PROD_MAP = Object.fromEntries(PRODUCTS.map(p => [p.id, p]));
+
+  const FILAMENTS = [
+    { id: 'pla', name: 'Standard PLA', price: 10, score: 0, mult: 1.0, desc: 'Easy prototyping spool.' },
+    { id: 'plaplus', name: 'Tough PLA+', price: 20, score: 12, mult: 1.35, desc: 'Higher strength & cleaner finish.' },
+    { id: 'petg', name: 'Pro PETG', price: 35, score: 24, mult: 1.75, desc: 'Heat-resistant functional grade.' },
+    { id: 'carbon', name: 'Carbon Fiber', price: 55, score: 38, mult: 2.3, desc: 'Ultra-rigid engineering spool.' }
+  ];
+  const FIL_MAP = Object.fromEntries(FILAMENTS.map(f => [f.id, f]));
+
+  const PC_TIERS = [
+    null,
+    { lvl: 1, name: 'Basic Laptop', price: 0, mult: 1.0, score: 0 },
+    { lvl: 2, name: 'Dual Monitor Rig', price: 110, mult: 0.65, score: 8 },
+    { lvl: 3, name: 'CAD Workstation PC', price: 260, mult: 0.4, score: 16 }
+  ];
+
+  const PRINTER_TIERS = [
+    null,
+    { lvl: 1, name: 'Open-Frame Basic', price: 0, mult: 1.0, score: 0 },
+    { lvl: 2, name: 'Enclosed Advanced', price: 95, mult: 0.65, score: 14 },
+    { lvl: 3, name: 'Pro CoreXY', price: 220, mult: 0.42, score: 28 },
+    { lvl: 4, name: 'Industrial Precision', price: 420, mult: 0.28, score: 42 }
+  ];
+
+  const CHAIR_TIERS = [
+    null,
+    { lvl: 1, name: 'Wooden Stool', price: 0, speedMult: 1.0, energyMult: 1.0 },
+    { lvl: 2, name: 'Cushioned Chair', price: 80, speedMult: 0.9, energyMult: 0.88 },
+    { lvl: 3, name: 'Ergonomic Mesh Chair', price: 175, speedMult: 0.78, energyMult: 0.74 },
+    { lvl: 4, name: 'Pro Studio Chair', price: 320, speedMult: 0.65, energyMult: 0.6 }
+  ];
+
+  const GRADES = [
+    { g: 'D', mult: 0.75, color: '#8f7d72' },
+    { g: 'C', mult: 1.0, color: '#6f8799' },
+    { g: 'B', mult: 1.2, color: '#5c946e' },
+    { g: 'A', mult: 1.5, color: '#d48d3b' },
+    { g: 'S', mult: 2.0, color: '#c45274' }
+  ];
+  const GRADE_RANK = { D: 0, C: 1, B: 2, A: 3, S: 4 };
+
+  const FOODS = [
+    { id: 'onigiri', name: 'Onigiri', price: 4, energy: 20, bond: 1 },
+    { id: 'tea', name: 'Bubble Tea', price: 7, energy: 30, bond: 2 },
+    { id: 'cake', name: 'Matcha Cake', price: 10, energy: 40, bond: 3 },
+    { id: 'ramen', name: 'Hot Ramen', price: 14, energy: 55, bond: 3 },
+    { id: 'bento', name: 'Deluxe Bento', price: 22, energy: 80, bond: 5 }
+  ];
+
+  const HAIR = [
+    { id: 'pony', name: 'Ponytail', price: 0 },
+    { id: 'long', name: 'Long Hair', price: 80 },
+    { id: 'bob', name: 'Short Bob', price: 80 },
+    { id: 'twin', name: 'Twin-Tails', price: 110 }
+  ];
+
+  const HAIR_DYES = [
+    { id: 'brown', name: 'Chestnut Brown', hex: '#6b4735' },
+    { id: 'darkbrown', name: 'Espresso', hex: '#3d2a22' },
+    { id: 'black', name: 'Natural Black', hex: '#272a36' },
+    { id: 'auburn', name: 'Warm Auburn', hex: '#7d3c2b' },
+    { id: 'honey', name: 'Honey Blonde', hex: '#ab7c3c' },
+    { id: 'ash', name: 'Ash Gray', hex: '#636775' }
+  ];
+
+  const TOPS = [
+    { id: 'sage', name: 'Sage Hoodie', price: 0 },
+    { id: 'plum', name: 'Plum Hoodie', price: 60 },
+    { id: 'mustard', name: 'Mustard Cardigan', price: 70 },
+    { id: 'ink', name: 'Ink Techwear', price: 90 },
+    { id: 'apron', name: 'Maker Apron', price: 85 }
+  ];
+
+  const ACCS = [
+    { id: 'none', name: 'None', price: 0 },
+    { id: 'glasses', name: 'Studio Glasses', price: 45 },
+    { id: 'headphones', name: 'Headphones', price: 75 }
+  ];
+
+  const ROOMS = [
+    { id: 'bedroom', name: 'Cozy Bedroom', price: 0 },
+    { id: 'workshop', name: 'Maker Workshop', price: 120 },
+    { id: 'living', name: 'Warm Living', price: 140 },
+    { id: 'garden', name: 'Garden Veranda', price: 180 },
+    { id: 'penthouse', name: 'Skyscraper Penthouse', price: 450 }
+  ];
+
+  const DECOR = [
+    { id: 'wall_plum', name: 'Plum Accent Wall', price: 50 },
+    { id: 'window_city', name: 'City Skyline Window', price: 90 },
+    { id: 'bed_quilt', name: 'Quilt & Bedside Lamp', price: 100 },
+    { id: 'shelf', name: 'Wooden Bookshelf', price: 85 },
+    { id: 'plant', name: 'Potted Monstera', price: 45 },
+    { id: 'led', name: 'Warm Fairy Lights', price: 65 }
+  ];
+
+  const CLIENTS = [
+    'Dr. Hana (Clinic)', 'Raka (Maker Lab)', 'Sera (Drone Club)',
+    'Kurose Tech', 'Pak Budi (Repair)', 'Maya (Ergonomics)',
+    'Studio Naru', 'Tama (Robotics)'
+  ];
+
+  // --- Load & Migrate State ---
+  function loadState() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem('atria')); } catch (e) {}
+    if (!raw) {
+      let old = null;
+      try { old = JSON.parse(localStorage.getItem('atla')); } catch (e) {}
+      if (old) {
+        if (!localStorage.getItem('atla_backup_v1')) {
+          localStorage.setItem('atla_backup_v1', JSON.stringify(old));
+        }
+        const own = {
+          pony: 1, sage: 1, none: 1, bedroom: 1,
+          ...(old.own || {})
+        };
+        if (old.own?.wall) own.wall_plum = 1;
+        if (old.own?.window) own.window_city = 1;
+        if (old.own?.bed) own.bed_quilt = 1;
+        if (old.own?.slot) own.slot2 = 1;
+        raw = {
+          energy: clamp(typeof old.hunger === 'number' ? old.hunger : 85),
+          bond: clamp(typeof old.bond === 'number' ? old.bond : 40, 20, 100),
+          last: old.last || Date.now(),
+          hair: old.hair || 'pony',
+          top: old.top || 'sage',
+          acc: 'none',
+          room: 'bedroom',
+          pcLvl: old.own?.pc ? 3 : 1,
+          printerLvl: old.own?.fast ? 2 : 1,
+          own,
+          spools: { pla: 2, plaplus: 0, petg: 0, carbon: 0 },
+          modelJobs: [],
+          blueprints: [],
+          printJobs: [],
+          inventory: [],
+          d: old.d || { date: day(), words: 0, panels: 0, pages: 0 },
+          w: old.w || { week: week(), words: 0, pages: 0, days: [] },
+          total: { words: 0, pages: 0, sold: 0, gradeS: 0, ...(old.total || {}) },
+          done: old.done || {},
+          seen: old.seen || [],
+          worked: old.worked || 0,
+          credits: old.credits || 0,
+          selectedProd: 'stand',
+          selectedFil: 'pla'
+        };
+        // Convert any legacy active print jobs cleanly
+        if (Array.isArray(old.jobs) && old.jobs.length) {
+          old.jobs.forEach((j, idx) => {
+            raw.printJobs.push({
+              id: 'leg_' + idx + '_' + (j.end || Date.now()),
+              pid: 'stand',
+              fil: 'pla',
+              start: (j.end || Date.now()) - 36e5,
+              dur: 36e5,
+              end: j.end || Date.now()
+            });
+          });
+        }
+      }
+    }
+    const base = {
+      energy: 85,
+      bond: 40,
+      last: Date.now(),
+      hair: 'pony',
+      hairColor: 'brown',
+      top: 'sage',
+      acc: 'none',
+      room: 'bedroom',
+      pcLvl: 1,
+      printerLvl: 1,
+      chairLvl: 1,
+      sleepLock: false,
+      lounging: false,
+      idleSince: Date.now(),
+      own: { pony: 1, sage: 1, none: 1, bedroom: 1 },
+      spools: { pla: 2, plaplus: 0, petg: 0, carbon: 0 },
+      modelJobs: [],
+      blueprints: [],
+      printJobs: [],
+      inventory: [],
+      d: { date: day(), words: 0, panels: 0, pages: 0 },
+      w: { week: week(), words: 0, pages: 0, days: [] },
+      total: { words: 0, pages: 0, sold: 0, gradeS: 0 },
+      done: {},
+      seen: [],
+      worked: 0,
+      credits: 0,
+      selectedProd: 'stand',
+      selectedFil: 'pla',
+      eventPreview: 'auto',
+      ...(raw || {})
+    };
+    base.own = { pony: 1, sage: 1, none: 1, bedroom: 1, ...(base.own || {}) };
+    base.spools = { pla: 0, plaplus: 0, petg: 0, carbon: 0, ...(base.spools || {}) };
+    base.modelJobs = base.modelJobs || [];
+    base.blueprints = base.blueprints || [];
+    base.printJobs = base.printJobs || [];
+    base.inventory = base.inventory || [];
+    base.done = base.done || {};
+    base.seen = base.seen || [];
+    base.d = { date: day(), words: 0, panels: 0, pages: 0, ...(base.d || {}) };
+    base.w = { week: week(), words: 0, pages: 0, days: [], ...(base.w || {}) };
+    base.total = { words: 0, pages: 0, sold: 0, gradeS: 0, ...(base.total || {}) };
+    return base;
+  }
+
+  let A = loadState();
+  let tab = 'Studio', marketCat = 'Food', frame = 0, eatUntil = 0, toast = '', toastTimer = null;
+  let walkX = 112, walkDir = 1, walkPause = 0;
+  let tapEmote = '', emoteUntil = 0, tapCount = 0, lastTapAt = 0, quoteOverride = '';
+
+  const modelCost = prod => Math.max(5, Math.round(prod.energy * (CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1]).energyMult));
+  const modelDurMs = prod => {
+    const pc = PC_TIERS[A.pcLvl] || PC_TIERS[1];
+    const ch = CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1];
+    return Math.max(60000, Math.round(prod.modelMin * 60000 * pc.mult * ch.speedMult));
+  };
+
+  const keep = () => {
+    try { localStorage.setItem('atria', JSON.stringify(A)); } catch (e) {}
+  };
+
+  function showToast(msg) {
+    toast = msg;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast = '';
+      const el = document.getElementById('atriaToast');
+      if (el) el.hidden = true;
+    }, 3200);
+    const el = document.getElementById('atriaToast');
+    if (el) {
+      el.textContent = msg;
+      el.hidden = false;
+    } else if (page !== 'studio') {
+      console.log('[Atria]', msg);
+    }
+  }
+
+  // --- Grade Calculation ---
+  function gradeDistribution(prodId, filId) {
+    const p = PROD_MAP[prodId] || PRODUCTS[0];
+    const f = FIL_MAP[filId] || FILAMENTS[0];
+    const pc = PC_TIERS[A.pcLvl] || PC_TIERS[1];
+    const pr = PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1];
+    const bondBonus = A.bond >= 80 ? 4 : A.bond >= 60 ? 2 : 0;
+    const score = clamp(pr.score + f.score + pc.score + bondBonus - p.diff, 0, 100);
+    // Smooth weights across [D, C, B, A, S]
+    const wD = Math.max(2, 32 - score * 0.55);
+    const wC = Math.max(6, 36 - score * 0.35);
+    const wB = Math.max(12, 26 - Math.abs(score - 40) * 0.18);
+    const wA = Math.max(4, 6 + score * 0.38);
+    const wS = Math.max(1, Math.pow(score / 100, 1.55) * 44);
+    const arr = [wD, wC, wB, wA, wS];
+    const sum = arr.reduce((a, b) => a + b, 0);
+    return arr.map((v, i) => ({ ...GRADES[i], pct: (v / sum) * 100 }));
+  }
+
+  function rollGrade(seedStr, prodId, filId) {
+    const dist = gradeDistribution(prodId, filId);
+    const r = (hashStr(seedStr) % 10000) / 100;
+    let acc = 0;
+    for (const d of dist) {
+      acc += d.pct;
+      if (r <= acc) return d.g;
+    }
+    return dist[dist.length - 1].g;
+  }
+
+  function salePrice(prodId, filId, grade) {
+    const p = PROD_MAP[prodId] || PRODUCTS[0];
+    const f = FIL_MAP[filId] || FILAMENTS[0];
+    const g = GRADES[GRADE_RANK[grade] ?? 1];
+    return Math.max(1, Math.round(p.base * f.mult * g.mult));
+  }
+
+  // --- Daily Client Orders (seeded deterministically per day) ---
+  function dailyOrders() {
+    const today = A.d.date;
+    const h1 = hashStr(today + ':o1');
+    const h2 = hashStr(today + ':o2');
+    const p1 = PRODUCTS[h1 % 3]; // accessible everyday items
+    const p2 = PRODUCTS[2 + (h2 % 4)]; // higher-tier functional items
+    const c1 = CLIENTS[h1 % CLIENTS.length];
+    const c2 = CLIENTS[(h2 + 3) % CLIENTS.length];
+    const bonus1 = Math.round(p1.base * 0.45);
+    const bonus2 = Math.round(p2.base * 0.55);
+    const minG2 = (h2 % 2 === 0) ? 'B' : 'A';
+    return [
+      { id: 'co1:' + today, client: c1, pid: p1.id, minGrade: 'C', bonus: bonus1, label: `${c1}: ${p1.name}`, req: `Any C+ · +${bonus1} ATLO bonus` },
+      { id: 'co2:' + today, client: c2, pid: p2.id, minGrade: minG2, bonus: bonus2, label: `${c2}: ${p2.name}`, req: `Grade ${minG2}+ · +${bonus2} ATLO bonus` }
+    ];
+  }
+
+  const dailyDone = () => A.d.words >= 150 || A.d.pages >= 1 || A.d.panels >= 2;
+
+  function updateHud() {
+    const hud = document.getElementById('hud');
+    if (!hud) return;
+    hud.innerHTML = `<button class="hud-pill" onclick="page='studio';render()" title="ATLO & Atria Energy">${AtriaArt.ICONS.coin}<b>${Atlo.balance()}</b><span class="hud-sep"></span>${AtriaArt.ICONS.energy}<b>${Math.round(A.energy)}</b></button>`;
+  }
+
+  // --- Time Tick (local phone clock, rollback-safe) ---
+  function tick() {
+    const now = Date.now();
+    // Always clamp job timers so phone clock changes never push remaining time past duration
+    A.modelJobs.forEach(j => { if (j.end - now > j.dur) j.end = now + j.dur; });
+    A.printJobs.forEach(j => { if (j.end - now > j.dur) j.end = now + j.dur; });
+    const rawDt = now - A.last;
+    if (rawDt < 0) {
+      A.last = now;
+      keep();
+      return;
+    }
+    const hrs = Math.min(rawDt / 36e5, 48);
+    A.last = now;
+
+    // Energy drain while awake, gentle sleep recharge (2x faster when forced sleepLock < 20!)
+    const hr = new Date(now).getHours();
+    const asleep = hr >= 23 || hr < 7 || A.sleepLock;
+    if (A.sleepLock) {
+      A.energy = clamp(A.energy + hrs * 12, 0, 100);
+      if (A.energy >= 20) {
+        A.sleepLock = false;
+        showToast('Atria rested up! Back to minimum energy (20+).');
+      }
+    } else if (asleep && A.energy < 65) {
+      A.energy = clamp(A.energy + hrs * 6, 0, 65);
+    } else if (!asleep) {
+      A.energy = clamp(A.energy - hrs * 1.0);
+    }
+    // Auto-lounge on bed if idle for 30+ minutes with enough energy
+    if (!A.modelJobs.length && !A.sleepLock && !A.lounging && A.energy > 30 && (now - (A.idleSince || now)) >= 18e5) {
+      A.lounging = true;
+    }
+    A.bond = clamp(A.bond - hrs / 18, 20, 100);
+
+    // Rollover daily & weekly buckets on phone date
+    if (A.d.date !== day()) A.d = { date: day(), words: 0, panels: 0, pages: 0 };
+    if (A.w.week !== week()) A.w = { week: week(), words: 0, pages: 0, days: [] };
+
+    // Complete finished 3D modeling jobs → blueprints
+    const doneModels = A.modelJobs.filter(j => j.end <= now);
+    if (doneModels.length) {
+      A.modelJobs = A.modelJobs.filter(j => j.end > now);
+      doneModels.forEach(j => {
+        A.blueprints.push({ id: 'bp_' + j.id, pid: j.pid, at: now });
+      });
+      showToast(`3D model ready: ${doneModels.map(j => PROD_MAP[j.pid]?.name).join(', ')}`);
+    }
+
+    // Complete finished 3D printing jobs → finished inventory with locked grade
+    const donePrints = A.printJobs.filter(j => j.end <= now);
+    if (donePrints.length) {
+      A.printJobs = A.printJobs.filter(j => j.end > now);
+      donePrints.forEach(j => {
+        const grade = j.grade || rollGrade(j.id + ':' + j.end + ':' + j.pid + ':' + j.fil, j.pid, j.fil);
+        if (grade === 'S') A.total.gradeS = (A.total.gradeS || 0) + 1;
+        A.inventory.push({ id: 'it_' + j.id, pid: j.pid, fil: j.fil, grade, at: now });
+      });
+      showToast(`Print finished! ${donePrints.length} item${donePrints.length > 1 ? 's' : ''} ready.`);
+    }
+
+    keep();
+    updateHud();
+  }
+
+  function pay(n, key, note) {
+    A.bond = clamp(A.bond + Math.min(4, n / 15), 20, 100);
+    Atlo.earn(n, key, note).then(r => {
+      updateHud();
+      if (r.ok && page === 'studio') studioPage();
+    });
+  }
+
+  function markWorked() {
+    const now = Date.now();
+    A.worked = now;
+    A.idleSince = now;
+    A.lounging = false;
+    const today = day();
+    if (!A.w.days.includes(today)) A.w.days.push(today);
+  }
+
+  // --- Missions ---
+  const MISSIONS = () => [
+    { key: 'dw:' + A.d.date, type: 'Daily', name: 'Write a paragraph (150 words)', val: A.d.words, goal: 150, reward: 15, note: 'Unlocks print sales' },
+    { key: 'dc:' + A.d.date, type: 'Daily', name: 'Add 1 comic page (or 2 panels)', val: A.d.pages >= 1 ? 1 : A.d.panels >= 2 ? 1 : 0, goal: 1, reward: 20, note: 'Unlocks print sales' },
+    { key: 'ww:' + A.w.week, type: 'Weekly', name: 'Write 2,000 words this week', val: A.w.words || 0, goal: 2000, reward: 60 },
+    { key: 'wp:' + A.w.week, type: 'Weekly', name: 'Finish 2 comic pages this week', val: A.w.pages, goal: 2, reward: 50 },
+    { key: 'wd:' + A.w.week, type: 'Weekly', name: 'Create on 4 different days', val: A.w.days.length, goal: 4, reward: 40 },
+    { key: 'cw', type: 'Milestone', name: '10,000 total words written', val: A.total.words, goal: 10000, reward: 120 },
+    { key: 'cp', type: 'Milestone', name: '10 total comic pages added', val: A.total.pages, goal: 10, reward: 120 },
+    { key: 'cs', type: 'Milestone', name: 'First 3D print sold', val: A.total.sold, goal: 1, reward: 25 },
+    { key: 'gs', type: 'Milestone', name: 'Craft your first Grade S print', val: A.total.gradeS || 0, goal: 1, reward: 60 }
+  ];
+
+  function checkMissions() {
+    for (const m of MISSIONS()) {
+      if (!A.done[m.key] && m.val >= m.goal) {
+        A.done[m.key] = 1;
+        pay(m.reward, 'mission:' + m.key, 'Mission: ' + m.name);
+        showToast(`Mission complete! +${m.reward} ATLO`);
+      }
+    }
+    keep();
+  }
+
+  // --- Creative Hooks ---
+  function atriaWords(n) {
+    if (!n || n <= 0) return;
+    tick();
+    const before = Math.floor(A.total.words / 500);
+    A.total.words += n;
+    A.d.words += n;
+    A.w.words = (A.w.words || 0) + n;
+    const after = Math.floor(A.total.words / 500);
+    for (let i = before + 1; i <= after; i++) {
+      pay(25, 'words:' + i, '500 new words written');
+      showToast('+25 ATLO for 500 new words!');
+    }
+    markWorked();
+    checkMissions();
+  }
+
+  function atriaComicPage(hash) {
+    if (!hash) return;
+    tick();
+    if (A.seen.includes(hash)) return;
+    A.seen.push(hash);
+    A.d.pages = (A.d.pages || 0) + 1;
+    A.w.pages += 1;
+    A.total.pages += 1;
+    pay(30, 'page:' + hash, 'New comic page uploaded');
+    showToast('+30 ATLO for new comic page!');
+    markWorked();
+    checkMissions();
+  }
+
+  async function logComic() {
+    const f = document.getElementById('cf')?.files[0];
+    const n = Math.max(1, Math.min(8, +(document.getElementById('cn')?.value) || 1));
+    const isPage = !!document.getElementById('cp')?.checked;
+    if (!f) return showToast('Attach a snapshot of your progress first.');
+    const buf = await f.arrayBuffer();
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(x => x.toString(16).padStart(2, '0')).join('');
+    if (A.seen.includes(hash)) return showToast('That snapshot was already logged.');
+    tick();
+    A.seen.push(hash);
+    if (isPage) {
+      A.d.pages = (A.d.pages || 0) + 1;
+      A.w.pages += 1;
+      A.total.pages += 1;
+      pay(30, 'page:' + hash, 'Finished comic page');
+      showToast('+30 ATLO for comic page!');
+    } else {
+      const add = Math.min(n, 8 - A.d.panels);
+      A.d.panels += add;
+      if (add > 0) {
+        pay(add * 5, 'panels:' + hash, `${add} comic panel${add > 1 ? 's' : ''}`);
+        showToast(`+${add * 5} ATLO for comic panels!`);
+      } else {
+        showToast('Daily panel limit (8) reached.');
+      }
+    }
+    markWorked();
+    checkMissions();
+    studioPage();
+  }
+
+  // --- 3D Modeling & Printing Actions ---
+  function startModel(prodId) {
+    tick();
+    if (A.sleepLock && A.energy < 20) return showToast('Atria is resting! She needs at least 20 Energy first.');
+    const p = PROD_MAP[prodId];
+    if (!p) return;
+    if (A.modelJobs.length >= 1) return showToast('PC is busy modeling another design.');
+    const eCost = modelCost(p);
+    if (A.energy < eCost) {
+      showToast(`Need ${eCost} Energy! Buy food in Market.`);
+      tab = 'Market'; marketCat = 'Food';
+      return studioPage();
+    }
+    const dur = modelDurMs(p);
+    const now = Date.now();
+    A.energy = clamp(A.energy - eCost);
+    A.lounging = false;
+    A.modelJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, start: now, dur, end: now + dur });
+    markWorked();
+    keep();
+    updateHud();
+    showToast(`Atria started modeling ${p.name}! (-${eCost} Energy)`);
+    studioPage();
+  }
+
+  function startPrint(bpId, filId) {
+    tick();
+    const bp = A.blueprints.find(b => b.id === bpId);
+    if (!bp) return showToast('Model blueprint not found.');
+    const f = FIL_MAP[filId];
+    if (!f) return;
+    const maxSlots = A.own.slot2 ? 2 : 1;
+    if (A.printJobs.length >= maxSlots) return showToast(`Printer busy (${A.printJobs.length}/${maxSlots} slots).`);
+    if ((A.spools[f.id] || 0) < 1) {
+      showToast(`No ${f.name} spool left. Buy one in Market!`);
+      tab = 'Market'; marketCat = 'Filaments';
+      return studioPage();
+    }
+    const p = PROD_MAP[bp.pid];
+    const pr = PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1];
+    const dur = Math.max(120000, Math.round(p.printMin * 60000 * pr.mult));
+    const now = Date.now();
+    A.spools[f.id] -= 1;
+    A.blueprints = A.blueprints.filter(b => b.id !== bpId);
+    A.printJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, fil: f.id, start: now, dur, end: now + dur });
+    keep();
+    showToast(`Printing ${p.name} with ${f.name}!`);
+    studioPage();
+  }
+
+  function sellItem(itemId, orderId) {
+    tick();
+    if (!dailyDone()) {
+      return showToast("Finish today's creative goal first (150 words or 1 comic page / 2 panels).");
+    }
+    const item = A.inventory.find(x => x.id === itemId);
+    if (!item) return;
+    let payout = salePrice(item.pid, item.fil, item.grade);
+    let note = `Sold ${PROD_MAP[item.pid]?.name} (Grade ${item.grade})`;
+
+    if (orderId) {
+      const ord = dailyOrders().find(o => o.id === orderId);
+      if (!ord || A.done[ord.id]) return;
+      if (item.pid !== ord.pid) return showToast('Wrong product for this client order.');
+      if ((GRADE_RANK[item.grade] ?? 0) < (GRADE_RANK[ord.minGrade] ?? 0)) {
+        return showToast(`Client needs Grade ${ord.minGrade}+.`);
+      }
+      payout += ord.bonus;
+      A.done[ord.id] = 1;
+      note = `Client order: ${ord.label} (Grade ${item.grade})`;
+    }
+
+    A.inventory = A.inventory.filter(x => x.id !== itemId);
+    A.total.sold += 1;
+    pay(payout, 'sale:' + item.id, note);
+    showToast(`+${payout} ATLO · ${note}`);
+    checkMissions();
+    studioPage();
+  }
+
+  // --- Market Purchases & Equip ---
+  let buying = false;
+  async function buy(cat, id) {
+    if (buying) return;
+    tick();
+    let price = 0, name = id, once = false, fn = null;
+
+    if (cat === 'Food') {
+      const x = FOODS.find(i => i.id === id);
+      if (!x) return;
+      if (A.energy >= 98) return showToast("Atria's energy is already full!");
+      price = x.price; name = x.name;
+      fn = () => {
+        A.energy = clamp(A.energy + x.energy);
+        A.bond = clamp(A.bond + x.bond, 20, 100);
+        eatUntil = Date.now() + 4000;
+        showToast(`Yum! +${x.energy} Energy`);
+      };
+    } else if (cat === 'Filaments') {
+      const x = FILAMENTS.find(i => i.id === id);
+      if (!x) return;
+      price = x.price; name = x.name + ' spool';
+      fn = () => {
+        A.spools[x.id] = (A.spools[x.id] || 0) + 1;
+        showToast(`Bought 1x ${x.name} spool`);
+      };
+    } else if (cat === 'Upgrades') {
+      if (id === 'pc') {
+        const next = PC_TIERS[A.pcLvl + 1];
+        if (!next) return;
+        price = next.price; name = 'PC: ' + next.name; once = true;
+        fn = () => { A.pcLvl = next.lvl; showToast(`Upgraded PC to ${next.name}!`); };
+      } else if (id === 'printer') {
+        const next = PRINTER_TIERS[A.printerLvl + 1];
+        if (!next) return;
+        price = next.price; name = 'Printer: ' + next.name; once = true;
+        fn = () => { A.printerLvl = next.lvl; showToast(`Upgraded Printer to ${next.name}!`); };
+      } else if (id === 'chair') {
+        const next = CHAIR_TIERS[A.chairLvl + 1];
+        if (!next) return;
+        price = next.price; name = 'Chair: ' + next.name; once = true;
+        fn = () => { A.chairLvl = next.lvl; showToast(`Upgraded Chair to ${next.name}!`); };
+      } else if (id === 'slot2') {
+        if (A.own.slot2) return;
+        price = 180; name = '2nd Printer Slot'; once = true;
+        fn = () => { A.own.slot2 = 1; showToast('Unlocked 2nd Printer Slot!'); };
+      }
+    } else if (cat === 'Wardrobe' || cat === 'Hair' || cat === 'Tops' || cat === 'Acc' || cat === 'Rooms' || cat === 'Decor') {
+      const pool = cat === 'Hair' ? HAIR : cat === 'Tops' ? TOPS : cat === 'Acc' ? ACCS : cat === 'Rooms' ? ROOMS : DECOR;
+      const x = pool.find(i => i.id === id);
+      if (!x) return;
+      const field = cat === 'Hair' ? 'hair' : cat === 'Tops' ? 'top' : cat === 'Acc' ? 'acc' : cat === 'Rooms' ? 'room' : null;
+      if (A.own[id]) {
+        if (field) { A[field] = id; keep(); studioPage(); }
+        return;
+      }
+      price = x.price; name = x.name; once = true;
+      fn = () => {
+        A.own[id] = 1;
+        if (field) A[field] = id;
+        showToast(`Unlocked ${x.name}!`);
+      };
+    }
+
+    if (!fn) return;
+    buying = true;
+    const lvlSuffix = id === 'pc' ? A.pcLvl + 1 : id === 'printer' ? A.printerLvl + 1 : id === 'chair' ? A.chairLvl + 1 : 1;
+    const key = once ? `buy:${cat}:${id}:${lvlSuffix}` : `buy:${id}:${Date.now()}`;
+    let r;
+    try { r = await Atlo.spend(price, key, name); } finally { buying = false; }
+    if (!r.ok && r.reason !== 'duplicate') return showToast(`Need ${price} ATLO (you have ${r.balance}).`);
+    fn();
+    keep();
+    updateHud();
+    studioPage();
+  }
+
+  function equip(field, id) {
+    if (!A.own[id]) return;
+    A[field] = id;
+    keep();
+    studioPage();
+  }
+
+  // Affordable hair dye (2 ATLO each time!)
+  async function dyeHair(colorId) {
+    if (buying) return;
+    const c = HAIR_DYES.find(x => x.id === colorId);
+    if (!c) return;
+    if ((A.hairColor || 'brown') === colorId) return showToast(`Already using ${c.name}.`);
+    buying = true;
+    let r;
+    try { r = await Atlo.spend(2, 'dye:' + colorId + ':' + Date.now(), 'Hair color: ' + c.name); } finally { buying = false; }
+    if (!r.ok && r.reason !== 'duplicate') return showToast(`Need 2 ATLO to change hair color.`);
+    A.hairColor = colorId;
+    keep();
+    updateHud();
+    showToast(`Hair dyed ${c.name}! (-2 ATLO)`);
+    studioPage();
+  }
+
+  // --- Quality Showcase Card + Box / Stamp / Whoosh Shipping Animation ---
+  function openPrintCard(itemId) {
+    const it = itemId ? A.inventory.find(x => x.id === itemId) : A.inventory[0];
+    if (!it) return;
+    const p = PROD_MAP[it.pid];
+    const f = FIL_MAP[it.fil];
+    const gMeta = GRADES[GRADE_RANK[it.grade] ?? 1];
+    const orders = dailyOrders();
+    const matchOrd = orders.find(o => !A.done[o.id] && o.pid === it.pid && (GRADE_RANK[it.grade] ?? 0) >= (GRADE_RANK[o.minGrade] ?? 0));
+    const basePay = salePrice(it.pid, it.fil, it.grade);
+    const totalPay = basePay + (matchOrd ? matchOrd.bonus : 0);
+    const canShip = dailyDone();
+
+    modal(`
+      <div class="ship-card" style="--gc:${gMeta.color}">
+        <div class="ship-top">
+          <span class="ship-cat">${p.cat.toUpperCase()}</span>
+          <button class="ship-x" onclick="closeModal()">✕</button>
+        </div>
+        <div class="ship-grade" style="background:${gMeta.color}">★ GRADE ${it.grade}</div>
+        <div class="ship-stage" id="shipStage">
+          <div class="ship-prod" id="shipProd">${AtriaArt.icon(it.pid)}</div>
+          <div class="ship-box" id="shipBox" hidden>
+            <div class="box-lid"></div>
+            <div class="box-body">
+              <div class="box-stamp" id="boxStamp" hidden>SENT</div>
+            </div>
+          </div>
+        </div>
+        <h2 class="ship-name">${esc(p.name)}</h2>
+        <div class="ship-pills">
+          <span>${esc(f.name)}</span>
+          <b>+${totalPay} ATLO</b>
+        </div>
+        <div class="ship-info" id="shipInfo">
+          ${matchOrd ? `Client match: <b>${esc(matchOrd.client)}</b> (+${matchOrd.bonus} bonus!)` : 'Standard market sale'}
+          ${canShip ? '' : '<br><span style="color:#ffbe99">Complete today’s goal first (150w or 1p) to ship!</span>'}
+        </div>
+        <button class="ship-btn" id="shipBtn" ${canShip ? '' : 'disabled'}>Send the Package</button>
+      </div>
+    `);
+
+    const btn = document.getElementById('shipBtn');
+    const prod = document.getElementById('shipProd');
+    const boxEl = document.getElementById('shipBox');
+    const stamp = document.getElementById('boxStamp');
+    const info = document.getElementById('shipInfo');
+    if (!btn) return;
+    btn.onclick = () => {
+      if (!dailyDone()) return;
+      btn.hidden = true;
+      info.innerHTML = '<b>Tap the box to stamp it!</b>';
+      prod.classList.add('drop-in');
+      setTimeout(() => {
+        prod.hidden = true;
+        boxEl.hidden = false;
+        boxEl.classList.add('pop-in');
+      }, 360);
+      let stamped = false;
+      boxEl.onclick = () => {
+        if (stamped) return;
+        stamped = true;
+        stamp.hidden = false;
+        stamp.classList.add('slam');
+        info.innerHTML = '<b>Stamped! Whoosh…</b>';
+        setTimeout(() => {
+          boxEl.classList.add('whoosh');
+          setTimeout(() => {
+            closeModal();
+            sellItem(it.id, matchOrd ? matchOrd.id : undefined);
+          }, 420);
+        }, 420);
+      };
+    };
+  }
+
+  // --- Interactive Canvas Taps (Atria / Bed / Printer / Desk) ---
+  function onRoomTap(ev) {
+    const cv = document.getElementById('room');
+    if (!cv) return;
+    const rect = cv.getBoundingClientRect();
+    const x = ((ev.clientX - rect.left) / rect.width) * AtriaArt.W;
+    const y = ((ev.clientY - rect.top) / rect.height) * AtriaArt.H;
+    const sc = sceneState();
+
+    // 1. Printer tapped with finished prints -> open quality showcase card!
+    if (x >= 162 && x <= 214 && y >= 14 && y <= 88 && A.inventory.length > 0) {
+      return openPrintCard(A.inventory[0].id);
+    }
+
+    // 2. Desk/PC tapped with blueprint ready -> jump to Workshop (no card!)
+    if (x >= 78 && x <= 148 && y >= 22 && y <= 78 && A.blueprints.length > 0) {
+      tab = 'Workshop';
+      return studioPage();
+    }
+
+    // 3. Bed tapped while idle -> sleep (<10 energy, 2x recharge, locked till 20) OR lounge (>30 energy)!
+    if (x >= 8 && x <= 60 && y >= 50 && y <= 90 && !A.modelJobs.length) {
+      if (A.sleepLock) {
+        quoteOverride = `Still recharging… (${Math.round(A.energy)}/20 Energy)`;
+        showToast('Sleeping deeply — won’t wake up until 20 Energy.');
+        return studioPage();
+      }
+      if (A.energy < 10) {
+        A.sleepLock = true;
+        A.lounging = false;
+        keep();
+        quoteOverride = 'Too tired… taking a real nap! (2× recharge)';
+        showToast('Atria fell asleep! 2× recharge until 20 Energy.');
+        return studioPage();
+      }
+      if (A.energy > 30) {
+        A.lounging = !A.lounging;
+        A.idleSince = Date.now();
+        keep();
+        quoteOverride = A.lounging ? 'Just scrolling my phone for a bit…' : 'Okay, up and stretching!';
+        return studioPage();
+      }
+      showToast('A little drowsy — grab a snack or rest below 10 Energy.');
+      return;
+    }
+
+    // 4. Atria tapped (idle or lounging) -> stop, look at user, show Bond emote (or annoyed spam!)
+    const hitIdle = sc.pose === 'idle' && Math.abs(x - walkX) <= 18 && y >= 76 && y <= 118;
+    const hitLounge = sc.pose === 'lounge' && x >= 14 && x <= 52 && y >= 48 && y <= 82;
+    if (hitIdle || hitLounge) {
+      const now = Date.now();
+      tapCount = (now - lastTapAt < 2500) ? tapCount + 1 : 1;
+      lastTapAt = now;
+      walkPause = 10; // stop and look at us!
+      emoteUntil = now + 2600;
+      if (tapCount >= 3) {
+        tapEmote = Math.random() < 0.5 ? '💢' : '?!';
+        quoteOverride = 'Hey! Stop poking me so much!';
+        A.bond = clamp(A.bond - 0.5, 20, 100);
+        keep();
+      } else {
+        if (A.bond < 40) {
+          tapEmote = Math.random() < 0.5 ? '!' : '...';
+          quoteOverride = 'Oh—did you need something?';
+        } else if (A.bond < 70) {
+          tapEmote = Math.random() < 0.5 ? '?' : '♪';
+          quoteOverride = 'Hm? Taking a quick break with me?';
+        } else {
+          const pool = ['♥', '✦', '♪'];
+          tapEmote = pool[Math.floor(Math.random() * pool.length)];
+          quoteOverride = 'Hehe, glad you’re here! Ready when you are.';
+        }
+      }
+      paintLive();
+      const q = document.querySelector('.atria-quote');
+      if (q) q.textContent = `“${quoteOverride}”`;
+    }
+  }
+
+  // --- Backup & Restore ---
+  async function atloBackup() {
+    const payload = { version: 2, exportedAt: new Date().toISOString(), ledger: await Atlo.history(), atria: A };
+    download('atria-atlo-backup.json', new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+  }
+
+  // --- Scene / Pose / Dialogue ---
+  function sceneState() {
+    const h = new Date().getHours();
+    const modeling = A.modelJobs.length > 0;
+    const printing = A.printJobs.length > 0;
+    const eating = Date.now() < eatUntil;
+    const sleeping = !eating && !modeling && (A.sleepLock || h >= 23 || h < 7);
+    const lounging = !eating && !modeling && !sleeping && !!A.lounging;
+    const pose = eating ? 'eat' : sleeping ? 'sleep' : lounging ? 'lounge' : modeling ? 'desk' : 'idle';
+    const expr = eating || A.bond >= 75 || dailyDone() ? 'happy' : A.energy < 25 ? 'tired' : pose === 'sleep' ? 'sleepy' : 'neutral';
+    return { pose, expr, modeling, printing, readyCount: A.inventory.length, modelDone: A.blueprints.length > 0 };
+  }
+
+  function dialogueLine(sc) {
+    if (Date.now() < emoteUntil && quoteOverride) return quoteOverride;
+    if (Date.now() < eatUntil) return 'Mmm, that hits the spot! Thanks!';
+    if (A.sleepLock) return `Zzz… deep nap (2× recharge, ${Math.round(A.energy)}/20 Energy).`;
+    if (sc.pose === 'lounge') return 'Relaxing on bed scrolling my phone… tap me or start a model!';
+    if (A.energy < 10) return 'Exhausted… tap the bed so I can sleep (2× recharge).';
+    if (A.energy < 20) return "Running low on energy... a snack from the Market would help.";
+    if (sc.modeling) return `Modeling ${PROD_MAP[A.modelJobs[0].pid]?.name} right now...`;
+    if (sc.printing) return `Printer is humming! ${sc.readyCount ? sc.readyCount + ' finished on shelf.' : 'Watching the first layer.'}`;
+    if (dailyDone()) return 'Daily goal cleared! Shop sales & client deliveries are open.';
+    if (sc.pose === 'sleep') return 'Zzz... recharging for tomorrow.';
+    if (A.bond >= 75) return "I love working alongside you. Ready to write or print?";
+    return 'Write 150 words or add a comic page to open today’s deliveries!';
+  }
+
+  function paintLive() {
+    const cv = document.getElementById('room');
+    if (!cv) return;
+    const sc = sceneState();
+    const emote = Date.now() < emoteUntil ? tapEmote : '';
+    AtriaArt.paintRoom(cv, A, { ...sc, frame, walkX, walkDir: sc.pose === 'idle' && walkPause <= 0 ? walkDir : 0, emote });
+  }
+
+  // --- Render Views ---
+  function gradePill(g) {
+    const meta = GRADES[GRADE_RANK[g] ?? 1];
+    return `<span class="grade-b" style="background:${meta.color}">${g}</span>`;
+  }
+
+  function renderStudioTab() {
+    const now = Date.now();
+    const maxSlots = A.own.slot2 ? 2 : 1;
+    const orders = dailyOrders();
+    const openOrders = orders.filter(o => !A.done[o.id]);
+
+    const modelHtml = A.modelJobs.length
+      ? A.modelJobs.map(j => `<div class="job-card"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Modeling: ${PROD_MAP[j.pid]?.name}</b><small>PC Lv.${A.pcLvl} · Chair Lv.${A.chairLvl || 1} · <span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div></div>`).join('')
+      : `<div class="job-card muted-card"><span>PC idle — start a 3D model in Workshop</span><button class="chip-btn" onclick="atriaTab('Workshop')">Model</button></div>`;
+
+    const printHtml = A.printJobs.length
+      ? A.printJobs.map(j => `<div class="job-card"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Printing: ${PROD_MAP[j.pid]?.name}</b><small>${FIL_MAP[j.fil]?.name} · <span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div></div>`).join('')
+      : `<div class="job-card muted-card"><span>Printer idle (0/${maxSlots} slots)</span><button class="chip-btn" onclick="atriaTab('Workshop')">Print</button></div>`;
+
+    const invHtml = A.inventory.length
+      ? A.inventory.map(it => {
+          const p = PROD_MAP[it.pid];
+          const price = salePrice(it.pid, it.fil, it.grade);
+          const matchOrd = orders.find(o => !A.done[o.id] && o.pid === it.pid && (GRADE_RANK[it.grade] ?? 0) >= (GRADE_RANK[o.minGrade] ?? 0));
+          return `<div class="job-card" onclick="openPrintCard('${it.id}')" style="cursor:pointer">
+            <div class="item-l">${AtriaArt.icon(it.pid)}<div>${gradePill(it.grade)} <b>${p?.name}</b><small>${FIL_MAP[it.fil]?.name} · ${price} ATLO${matchOrd ? ' · Match!' : ''}</small></div></div>
+            <div class="job-acts">
+              <button class="btn-solid" onclick="event.stopPropagation();openPrintCard('${it.id}')">Ship</button>
+            </div>
+          </div>`;
+        }).join('')
+      : '';
+
+    return `
+      <div class="atria-gate ${dailyDone() ? 'ok' : ''}">
+        <span>${dailyDone() ? 'Sales unlocked for today!' : 'Daily gate: write 150 words or add 1 comic page'}</span>
+        <b>${A.d.words}/150w · ${A.d.pages || 0}/1p</b>
+      </div>
+      <h3>Active Bench</h3>
+      ${modelHtml}
+      ${printHtml}
+      ${A.blueprints.length ? `<div class="job-card"><div class="item-l">${AtriaArt.icon(A.blueprints[0].pid)}<div><b>${A.blueprints.length} ready blueprint${A.blueprints.length > 1 ? 's' : ''}</b><small>Queue them on the 3D printer</small></div></div><button class="btn-solid" onclick="atriaTab('Workshop')">Print</button></div>` : ''}
+      ${invHtml ? `<h3>Finished Prints (${A.inventory.length})</h3>${invHtml}` : ''}
+      <h3>Today's Client Orders</h3>
+      ${openOrders.length ? openOrders.map(o => `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(o.pid)}<span><b>${esc(o.label)}</b><br><small>${o.req}</small></span></div><button class="chip-btn" onclick="atriaTab('Workshop')">Craft</button></div>`).join('') : '<p class="muted">All client orders delivered today!</p>'}
+    `;
+  }
+
+  function renderWorkshopTab() {
+    const selP = PROD_MAP[A.selectedProd] || PRODUCTS[0];
+    const selF = FIL_MAP[A.selectedFil] || FILAMENTS[0];
+    const pc = PC_TIERS[A.pcLvl] || PC_TIERS[1];
+    const ch = CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1];
+    const pr = PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1];
+    const dist = gradeDistribution(selP.id, selF.id);
+    const eCost = modelCost(selP);
+    const estModel = Math.round(modelDurMs(selP) / 60000);
+    const estPrint = Math.max(2, Math.round(selP.printMin * pr.mult));
+    const maxSlots = A.own.slot2 ? 2 : 1;
+
+    return `
+      <div class="ws-summary ws-3">
+        <div><b>PC Lv.${A.pcLvl}</b><small>${pc.name}</small></div>
+        <div><b>Chair Lv.${A.chairLvl || 1}</b><small>${ch.name}</small></div>
+        <div><b>Printer Lv.${A.printerLvl}</b><small>${A.printJobs.length}/${maxSlots} slots</small></div>
+      </div>
+
+      <h3>Step 1 — Model a 3D Design</h3>
+      <div class="chips">${PRODUCTS.map(p => `<button class="${p.id === selP.id ? 'primary' : ''}" onclick="atriaSelProd('${p.id}')">${p.name.split(' ').slice(-2).join(' ')}</button>`).join('')}</div>
+      <div class="job-card market-card">
+        <div class="item-l">${AtriaArt.icon(selP.id)}<div>
+          <b>${selP.name}</b> <span class="tag-cat">${selP.cat}</span>
+          <small>${selP.desc}<br>Cost: ${eCost} Energy · Time: ~${estModel}m · Base: ${selP.base} ATLO</small>
+        </div></div>
+        <button class="btn-solid" onclick="startModel('${selP.id}')">Model</button>
+      </div>
+
+      <h3>Step 2 — Print Blueprint</h3>
+      <div class="chips">${FILAMENTS.map(f => `<button class="${f.id === selF.id ? 'primary' : ''}" onclick="atriaSelFil('${f.id}')">${f.name} (${A.spools[f.id] || 0})</button>`).join('')}</div>
+      <div class="grade-bar">
+        ${dist.map(d => `<div class="grade-seg" style="width:${d.pct.toFixed(1)}%;background:${d.color}" title="Grade ${d.g}: ${d.pct.toFixed(0)}%">${d.pct >= 11 ? d.g + ' ' + Math.round(d.pct) + '%' : ''}</div>`).join('')}
+      </div>
+      <small class="muted">Estimated print time: ~${estPrint}m · Grade S chance: <b>${dist[4].pct.toFixed(1)}%</b> · S payout: <b>${salePrice(selP.id, selF.id, 'S')} ATLO</b></small>
+
+      ${A.blueprints.length ? A.blueprints.map(bp => `
+        <div class="job-card market-card">
+          <div class="item-l">${AtriaArt.icon(bp.pid)}<div><b>${PROD_MAP[bp.pid]?.name}</b><small>Blueprint ready · uses 1x ${selF.name}</small></div></div>
+          <button class="btn-solid" onclick="startPrint('${bp.id}','${selF.id}')">Print</button>
+        </div>`).join('') : '<p class="muted">No blueprints ready yet. Complete Step 1 first!</p>'}
+    `;
+  }
+
+  function renderMissionsTab() {
+    const orders = dailyOrders();
+    const list = MISSIONS();
+    return `
+      <h3>Daily Client Orders</h3>
+      <p class="sub">Refreshes every day at midnight on your phone clock.</p>
+      ${orders.map(o => {
+        const done = !!A.done[o.id];
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(o.pid)}<span><b>${esc(o.label)}</b><br><small>${o.req}</small></span></div><small>${done ? 'Delivered ✓' : 'Open'}</small></div>`;
+      }).join('')}
+      <h3>Creative & Studio Missions</h3>
+      <p class="sub">25 ATLO per 500 new words · 30 ATLO per unique comic page</p>
+      ${list.map(m => {
+        const done = !!A.done[m.key] || m.val >= m.goal;
+        return `<div class="row2"><span><b>${esc(m.name)}</b><br><small>${m.type} · +${m.reward} ATLO${m.note ? ' · ' + m.note : ''}</small></span><small>${Math.min(m.val, m.goal)}/${m.goal}${done ? ' ✓' : ''}</small></div>`;
+      }).join('')}
+    `;
+  }
+
+  function renderWardrobeTab() {
+    const group = (label, field, items) => `
+      <h3>${label}</h3>
+      <div class="chips">${items.map(it => {
+        const owned = !!A.own[it.id];
+        const on = A[field] === it.id;
+        return `<button class="${on ? 'primary' : ''}" onclick="${owned ? `equip('${field}','${it.id}')` : `atriaTab('Market')`}">${it.name}${on ? ' ✓' : owned ? '' : ' (🔒)'}</button>`;
+      }).join('')}</div>`;
+    const colorRow = `
+      <h3>Hair Color <small class="muted">(2 ATLO per change)</small></h3>
+      <div class="chips">${HAIR_DYES.map(c => {
+        const on = (A.hairColor || 'brown') === c.id;
+        return `<button class="${on ? 'primary' : ''}" onclick="dyeHair('${c.id}')"><i class="dye-dot" style="background:${c.hex}"></i>${c.name}${on ? ' ✓' : ''}</button>`;
+      }).join('')}</div>`;
+    const evNow = A.eventPreview || 'auto';
+    const evPicker = `
+      <h3>Seasonal Event Decor</h3>
+      <div class="chips">
+        <button class="${evNow === 'auto' ? 'primary' : ''}" onclick="atriaEvent('auto')">Auto (Calendar)</button>
+        ${AtriaArt.EVENTS.map(e => `<button class="${evNow === e.id ? 'primary' : ''}" onclick="atriaEvent('${e.id}')">${e.name}</button>`).join('')}
+      </div>`;
+    return (
+      group('Hairstyle', 'hair', HAIR) +
+      colorRow +
+      group('Outfit', 'top', TOPS) +
+      group('Accessory', 'acc', ACCS) +
+      group('Room Background', 'room', ROOMS) +
+      evPicker
+    );
+  }
+
+  function renderMarketTab() {
+    const cats = ['Food', 'Filaments', 'Upgrades', 'Hair', 'Tops', 'Acc', 'Rooms', 'Decor'];
+    let body = '';
+    if (marketCat === 'Food') {
+      body = FOODS.map(x => `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(x.id)}<span><b>${x.name}</b><br><small>+${x.energy} Energy · +${x.bond} Bond</small></span></div><button class="btn-solid" onclick="buy('Food','${x.id}')">${x.price} ATLO</button></div>`).join('');
+    } else if (marketCat === 'Filaments') {
+      body = FILAMENTS.map(x => `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(x.id)}<span><b>${x.name}</b> <small>(owned: ${A.spools[x.id] || 0})</small><br><small>${x.desc} · ×${x.mult} value</small></span></div><button class="btn-solid" onclick="buy('Filaments','${x.id}')">${x.price} ATLO</button></div>`).join('');
+    } else if (marketCat === 'Upgrades') {
+      const nextPc = PC_TIERS[A.pcLvl + 1];
+      const nextPr = PRINTER_TIERS[A.printerLvl + 1];
+      const nextCh = CHAIR_TIERS[(A.chairLvl || 1) + 1];
+      body = `
+        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>PC Upgrade</b> (${PC_TIERS[A.pcLvl].name})<br><small>${nextPc ? `Next: ${nextPc.name} (${Math.round(nextPc.mult * 100)}% time, +${nextPc.score} quality)` : 'Max level reached'}</small></span></div>${nextPc ? `<button class="btn-solid" onclick="buy('Upgrades','pc')">${nextPc.price} ATLO</button>` : '<small>MAX</small>'}</div>
+        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>Chair Upgrade</b> (${CHAIR_TIERS[A.chairLvl || 1].name})<br><small>${nextCh ? `Next: ${nextCh.name} (-${Math.round((1 - nextCh.energyMult) * 100)}% energy, -${Math.round((1 - nextCh.speedMult) * 100)}% time)` : 'Max level reached'}</small></span></div>${nextCh ? `<button class="btn-solid" onclick="buy('Upgrades','chair')">${nextCh.price} ATLO</button>` : '<small>MAX</small>'}</div>
+        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>3D Printer Upgrade</b> (${PRINTER_TIERS[A.printerLvl].name})<br><small>${nextPr ? `Next: ${nextPr.name} (${Math.round(nextPr.mult * 100)}% time, +${nextPr.score} quality)` : 'Max level reached'}</small></span></div>${nextPr ? `<button class="btn-solid" onclick="buy('Upgrades','printer')">${nextPr.price} ATLO</button>` : '<small>MAX</small>'}</div>
+        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('slot2')}<span><b>2nd Printer Slot</b><br><small>Run two prints at the same time</small></span></div>${A.own.slot2 ? '<small>Owned ✓</small>' : `<button class="btn-solid" onclick="buy('Upgrades','slot2')">180 ATLO</button>`}</div>
+      `;
+    } else {
+      const pool = marketCat === 'Hair' ? HAIR : marketCat === 'Tops' ? TOPS : marketCat === 'Acc' ? ACCS : marketCat === 'Rooms' ? ROOMS : DECOR;
+      body = pool.map(x => {
+        const owned = !!A.own[x.id];
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(x.id)}<span><b>${x.name}</b></span></div>${owned ? '<small>Owned ✓</small>' : `<button class="btn-solid" onclick="buy('${marketCat}','${x.id}')">${x.price} ATLO</button>`}</div>`;
+      }).join('');
+    }
+    return `<div class="chips">${cats.map(c => `<button class="${marketCat === c ? 'primary' : ''}" onclick="atriaMarket('${c}')">${c}</button>`).join('')}</div>${body}`;
+  }
+
+  function renderLogTab() {
+    return `
+      <h3>Manual Comic Progress</h3>
+      <p class="sub">Pages uploaded in Manuskrip auto-reward 30 ATLO. Use this for external drawings.</p>
+      <div class="field"><label>Panels drawn (if not a full page)</label><input id="cn" type="number" min="1" max="8" value="2"></div>
+      <div class="field"><label>Snapshot image (SHA-256 deduplicated)</label><input id="cf" type="file" accept="image/*"></div>
+      <label class="row2"><span>Finished full comic page (+30 ATLO)</span><input id="cp" type="checkbox" checked></label>
+      <button class="primary" onclick="logComic()">Log progress</button>
+      <h3>Wallet & Backup</h3>
+      <div class="actions"><button class="chip-btn" onclick="atloBackup()">Export Atria + ATLO JSON</button></div>
+      <div id="hist"><p class="muted">Loading ledger…</p></div>
+    `;
+  }
+
+  function studioPage() {
+    tick();
+    const sc = sceneState();
+    const now = new Date();
+    const phase = AtriaArt.timePhase(now.getHours() + now.getMinutes() / 60);
+    const season = AtriaArt.SEASON_LABEL[AtriaArt.getSeason(now)];
+    const ev = AtriaArt.getActiveEvent(A, now);
+    const tabs = ['Studio', 'Workshop', 'Missions', 'Wardrobe', 'Market', 'Log'];
+    const body = tab === 'Studio' ? renderStudioTab()
+      : tab === 'Workshop' ? renderWorkshopTab()
+      : tab === 'Missions' ? renderMissionsTab()
+      : tab === 'Wardrobe' ? renderWardrobeTab()
+      : tab === 'Market' ? renderMarketTab()
+      : renderLogTab();
+
+    const bar = (lbl, v, col) => `<div class="bar2"><span>${lbl}</span><i><b style="width:${Math.round(v)}%;background:${col}"></b></i><small>${Math.round(v)}</small></div>`;
+
+    main.innerHTML = `
+      <div class="atria-head">
+        <div><h2>Atria</h2><small class="muted">${season} · ${ev.name} · ${phase[0].toUpperCase() + phase.slice(1)} · ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>
+        <button class="market-btn" onclick="atriaTab('Market')" aria-label="Open Market">${AtriaArt.ICONS.market}<span>Market</span></button>
+      </div>
+      <div class="atria-stage">
+        <canvas id="room" width="${AtriaArt.W}" height="${AtriaArt.H}" onclick="onRoomTap(event)"></canvas>
+      </div>
+      <p class="atria-quote">“${dialogueLine(sc)}”</p>
+      <div id="atriaToast" class="atria-toast" ${toast ? '' : 'hidden'}>${esc(toast)}</div>
+      <div class="atria-bars">
+        ${bar('Energy', A.energy, '#e09a3d')}
+        ${bar('Bond', A.bond, '#c4627a')}
+      </div>
+      <div class="chips atria-tabs">${tabs.map(t => `<button class="${tab === t ? 'primary' : ''}" onclick="atriaTab('${t}')">${t}</button>`).join('')}</div>
+      <div class="atria-body">${body}</div>
+    `;
+    paintLive();
+
+    if (tab === 'Log' && document.getElementById('hist')) {
+      Atlo.history().then(h => {
+        const el = document.getElementById('hist');
+        if (!el) return;
+        el.innerHTML = h.slice(0, 40).map(x => `<div class="row2"><span>${esc(x.note)}<br><small>${new Date(x.at).toLocaleString()}</small></span><b style="color:${x.amount > 0 ? '#5c946e' : '#b85c5c'}">${x.amount > 0 ? '+' : ''}${x.amount}</b></div>`).join('') || '<p class="muted">No transactions yet.</p>';
+      });
+    }
+  }
+
+  // Live animation (idle wandering L/R + blinking + printer) + countdown timer updater
+  let timerTick = 0;
+  setInterval(() => {
+    if (document.getElementById('room')) {
+      timerTick++;
+      if (timerTick % 2 === 0) frame = (frame + 1) % 8;
+      // Idle wandering left & right with occasional happy pauses!
+      const sc = sceneState();
+      if (sc.pose === 'idle') {
+        if (walkPause > 0) {
+          walkPause--;
+        } else {
+          walkX += walkDir * 2;
+          if (walkX <= 68) { walkX = 68; walkDir = 1; walkPause = 5; }
+          else if (walkX >= 166) { walkX = 166; walkDir = -1; walkPause = 5; }
+          else if ((frame === 0 && timerTick % 14 === 0)) { walkPause = 4; }
+        }
+      }
+      paintLive();
+      const now = Date.now();
+      let completed = false;
+      document.querySelectorAll('[data-end]').forEach(el => {
+        const rem = +el.dataset.end - now;
+        el.textContent = fmtTime(rem);
+        if (rem <= 0) completed = true;
+      });
+      if (completed) studioPage();
+    }
+  }, 260);
+
+  // Hook into home & render cleanly
+  const prevHome = home;
+  home = () => {
+    prevHome();
+    document.querySelector('.cover')?.insertAdjacentHTML('beforeend', `<button class="go" onclick="page='studio';render()">Atria Studio<span>→</span></button>`);
+  };
+  const prevRender = render;
+  render = () => {
+    const fab = document.getElementById('fab');
+    if (fab) fab.hidden = (page === 'studio');
+    if (page !== 'studio') return prevRender();
+    $('mmenu').hidden = true;
+    $('amenu').hidden = false;
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.page === 'studio'));
+    studioPage();
+  };
+
+  Atlo.ready.then(async () => {
+    if (A.credits > 0) {
+      if (!localStorage.getItem('atla_backup_v1')) localStorage.setItem('atla_backup_v1', JSON.stringify(A));
+      await Atlo.earn(Math.round(A.credits), 'migrate:studio-credits', 'Earlier Studio credits');
+      A.credits = 0;
+      keep();
+    }
+    updateHud();
+    if (page === 'studio') studioPage();
+  });
+  Atlo.onChange(updateHud);
+
+  Object.assign(window, {
+    atria: A,
+    atriaWords,
+    atlaWords: atriaWords, // backwards-compat with manuskrip.js
+    atriaComicPage,
+    atloBackup,
+    buy,
+    equip,
+    dyeHair,
+    openPrintCard,
+    onRoomTap,
+    startModel,
+    startPrint,
+    sellItem,
+    logComic,
+    studioPage,
+    atriaTab: t => { tab = t; studioPage(); },
+    atriaMarket: c => { marketCat = c; studioPage(); },
+    atriaSelProd: p => { A.selectedProd = p; keep(); studioPage(); },
+    atriaSelFil: f => { A.selectedFil = f; keep(); studioPage(); },
+    atriaEvent: e => { A.eventPreview = e; keep(); studioPage(); }
+  });
+
+  tick();
+  updateHud();
+  if (page === 'home') render();
 })();
