@@ -92,6 +92,29 @@ const AtriaUI = (() => {
     document.getElementById('confModelNo').onclick = () => closeId('confirmVeil');
   }
 
+  // --- Room Move Confirmation Modal (shows travel time max 30 min!) ---
+  function confirmMoveRoom(targetId) {
+    const c = ctx();
+    const room = c.ROOMS.find(r => r.id === targetId);
+    if (!room || !c.A.own[targetId]) return;
+    if (targetId === c.A.room) return c.showToast('Already in this room.');
+    if (c.A.moving) return c.showToast(`Already on the way (${c.fmtTime(c.A.moving.end - Date.now())} left)!`);
+    const mins = AtriaData.moveTravelMin(c.A.room, targetId);
+    const curName = (c.ROOMS.find(r => r.id === c.A.room) || {}).name || c.A.room;
+    makeVeil('confirmVeil', `
+      <div class="mini-card">
+        <h3>Move to ${c.esc(room.name)}?</h3>
+        <div class="dye-prev">${AtriaArt.icon(room.id)}<div style="text-align:left"><b>${c.esc(curName)} → ${c.esc(room.name)}</b><small style="display:block">Travel time: <b>~${mins} min</b></small></div></div>
+        <p class="sub">Printers in ${c.esc(curName)} will keep running while you're away! New rooms keep their own basic equipment & decor.</p>
+        <div class="confirm-acts confirm-stack">
+          <button class="btn-solid" id="confMoveYes">Yes, Move (~${mins}m)</button>
+          <button class="chip-btn" id="confMoveNo">Cancel</button>
+        </div>
+      </div>`);
+    document.getElementById('confMoveYes').onclick = () => { closeId('confirmVeil'); c.startMoveRoom(targetId); };
+    document.getElementById('confMoveNo').onclick = () => closeId('confirmVeil');
+  }
+
   // --- 3D Printer Modal (FDM + Resin UV Printer + Ultrasound Wash + per-spool % durability!) ---
   function openPrinter() {
     const c = ctx();
@@ -146,10 +169,20 @@ const AtriaUI = (() => {
     const invHtml = c.A.inventory.length
       ? c.A.inventory.map(it => `
         <div class="fridge-row" onclick="openPrintCard('${it.id}')" style="cursor:pointer">
-          <div class="item-l">${AtriaArt.icon(it.pid)}<div><b>${c.esc(c.PROD_MAP[it.pid]?.name)}</b> <span class="qty-b">Grade ${it.grade}</span><small>${c.MAT_MAP[it.fil]?.name}${it.isResin ? ' · UV Resin' : ''} · Tap to ship</small></div></div>
+          <div class="item-l">${AtriaArt.icon(it.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[it.pid]?.name)}</b> <span class="qty-b">Grade ${it.grade}</span><small>${c.MAT_MAP[it.fil]?.name}${it.isResin ? ' · UV Resin' : it.isMetal ? ' · Metal' : ''} · Tap to ship</small></div></div>
           <button class="btn-solid" onclick="event.stopPropagation();openPrintCard('${it.id}')">Open</button>
         </div>`).join('')
       : `<p class="muted" style="font-size:12px;margin:4px 0">No finished prints waiting on shelf.</p>`;
+
+    const metalHtml = c.A.own.metalPrinter
+      ? AtriaData.METALS.map(m => {
+          const arr = c.A.metalInv[m.id] || [];
+          return `<div class="spool-chip">${AtriaArt.icon(m.id)}<div><b>${m.name}</b><small>${arr.length}/${AtriaData.SPOOL_STACK_MAX} · ${fmtDurList(arr)}</small></div></div>`;
+        }).join('')
+      : '';
+    const metalActiveHtml = c.A.metalJobs.length
+      ? c.A.metalJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} (-${j.pctUsed || 25}%) · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">METAL</span></div>`).join('')
+      : '';
 
     makeVeil('printerVeil', `
       <div class="fridge-card">
@@ -161,10 +194,12 @@ const AtriaUI = (() => {
           <div class="fridge-sec">Filament Spools (max 5 · % durability)</div>
           <div class="spool-grid">${spoolHtml}</div>
           ${c.A.own.resinPrinter ? `<div class="fridge-sec">UV Resin Bottles (max 5 · % durability)</div><div class="spool-grid">${resinHtml}</div>` : ''}
+          ${c.A.own.metalPrinter ? `<div class="fridge-sec">Metal Powders (max 5 · % durability)</div><div class="spool-grid">${metalHtml}</div>` : ''}
           ${washHtml ? `<div class="fridge-sec">Ultrasound Cleaning ${c.A.own.ultraclean ? '✓' : '(Buy in Upgrades!)'}</div>${washHtml}` : ''}
           <div class="fridge-sec">Now Printing (FDM)</div>
           ${activeHtml}
           ${resinActiveHtml ? `<div class="fridge-sec">Now Printing (Resin UV)</div>${resinActiveHtml}` : ''}
+          ${metalActiveHtml ? `<div class="fridge-sec">Now Printing (Metal 3D)</div>${metalActiveHtml}` : ''}
           <div class="fridge-sec">Auto Queue (${c.A.printQueue.length}/${maxQ})</div>
           ${qHtml}
           <div class="fridge-sec">Finished Prints (${c.A.inventory.length}/${c.STORAGE_MAX})</div>
@@ -312,8 +347,8 @@ const AtriaUI = (() => {
     });
   }
 
-  // --- 3D Studio App inside PC (2 clean tabs: Blueprint & Print + FDM/Resin UV toggle + % usage!) ---
-  let s3dTab = 'blueprint', s3dMode = 'fdm', s3dFil = null, s3dResin = null;
+  // --- 3D Studio App inside PC (Blueprint & Print + FDM / Resin UV / Metal 3D!) ---
+  let s3dTab = 'blueprint', s3dMode = 'fdm', s3dFil = null, s3dResin = null, s3dMetal = null;
   function openStudio3D(tabName) {
     if (tabName) s3dTab = tabName;
     const c = ctx();
@@ -322,7 +357,10 @@ const AtriaUI = (() => {
     const unlocked = c.PRODUCTS.filter(p => c.isModelUnlocked(p.id));
     const selP = unlocked.find(p => p.id === c.A.selectedProd) || unlocked[0];
     const useResin = s3dMode === 'resin' && !!c.A.own.resinPrinter;
-    const selMat = useResin
+    const useMetal = s3dMode === 'metal' && !!c.A.own.metalPrinter;
+    const selMat = useMetal
+      ? (c.METAL_MAP[s3dMetal || c.A.selectedMetal] || AtriaData.METALS[0])
+      : useResin
       ? (c.RESIN_MAP[s3dResin || c.A.selectedResin] || AtriaData.RESINS[0])
       : (c.FIL_MAP[s3dFil || c.A.selectedFil] || c.FILAMENTS[0]);
     const pc = c.PC_TIERS[c.A.pcLvl] || c.PC_TIERS[1];
@@ -397,10 +435,30 @@ const AtriaUI = (() => {
           }).join('')
         : `<p class="muted" style="font-size:12px;margin:4px 0">No blueprints ready — create one in the <b>Blueprint</b> tab!</p>`;
 
-      body = `
+      body = useMetal ? `
         <div class="s3d-mode">
-          <button class="${!useResin ? 'on' : ''}" onclick="AtriaUI.s3dSetMode('fdm')">FDM Printer</button>
-          <button class="${useResin ? 'on' : ''}" onclick="AtriaUI.s3dSetMode('resin')" ${c.A.own.resinPrinter ? '' : 'disabled'}>Resin UV${c.A.own.resinPrinter ? '' : ' (Lv.2+ 🔒)'}</button>
+          <button onclick="AtriaUI.s3dSetMode('fdm')">FDM</button>
+          <button onclick="AtriaUI.s3dSetMode('resin')" ${c.A.own.resinPrinter ? '' : 'disabled'}>Resin${c.A.own.resinPrinter ? '' : ' 🔒'}</button>
+          <button class="on" onclick="AtriaUI.s3dSetMode('metal')">Metal</button>
+        </div>
+        <div class="fridge-sec">Select Metal Powder (min Grade C · separate recipes!)</div>
+        <div class="s3d-fils">${AtriaData.METALS.map(m => {
+          const arr = c.A.metalInv[m.id] || [];
+          const on = m.id === selMat.id;
+          return `<button class="s3d-fil ${on ? 'on' : ''}" onclick="AtriaUI.s3dMetal('${m.id}')">${AtriaArt.icon(m.id)}<span><b>${m.name.split(' ')[0]}</b><small>${arr.length ? `${arr.length}/5 (${arr[0]}%)` : '0/5 Empty'}</small></span></button>`;
+        }).join('')}</div>
+        <div class="fridge-sec">Metal Recipes</div>
+        ${AtriaData.METAL_PRODUCTS.map(p => {
+          const tot = (c.A.metalInv[selMat.id] || []).reduce((s, v) => s + v, 0);
+          const lack = tot < p.matPct;
+          const busy = c.A.metalJobs.length > 0;
+          return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(p.id)}<div><b>${c.esc(p.name)}</b><small>${c.esc(p.desc)}<br>Uses <b>${p.matPct}% ${selMat.name}</b> · Base ${p.base} ATLO</small></div></div><button class="btn-solid" onclick="AtriaUI.s3dPrintMetal('${p.id}','${selMat.id}')" ${(lack || busy) ? 'disabled' : ''}>${busy ? 'Busy' : lack ? `Need ${p.matPct}%` : 'Sinter'}</button></div>`;
+        }).join('')}
+        ${c.A.metalJobs.length ? `<div class="fridge-sec">Sintering Now</div>` + c.A.metalJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">METAL</span></div>`).join('') : ''}` : `
+        <div class="s3d-mode">
+          <button class="${!useResin ? 'on' : ''}" onclick="AtriaUI.s3dSetMode('fdm')">FDM</button>
+          <button class="${useResin ? 'on' : ''}" onclick="AtriaUI.s3dSetMode('resin')" ${c.A.own.resinPrinter ? '' : 'disabled'}>Resin${c.A.own.resinPrinter ? '' : ' (Lv.2+ 🔒)'}</button>
+          <button onclick="AtriaUI.s3dSetMode('metal')" ${c.A.own.metalPrinter ? '' : 'disabled'}>Metal${c.A.own.metalPrinter ? '' : ' (Lv.4+ 🔒)'}</button>
         </div>
         <div class="fridge-sec">Select ${useResin ? 'UV Resin (min Grade C)' : 'Filament Material'}</div>
         <div class="s3d-fils">${matBtns}</div>
@@ -434,7 +492,7 @@ const AtriaUI = (() => {
 
   // --- Atlopedia (Tokopedia-inspired Pixel Online Shop!) ---
   let shopTab = 'Shop', shopCat = 'Food', shopQuery = '';
-  const SHOP_CATS = ['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Cookware', 'Recipes', 'Filaments', 'Resins', 'Upgrades', 'Style', 'Room'];
+  const SHOP_CATS = ['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Cookware', 'Recipes', 'Filaments', 'Resins', 'Metals', 'Upgrades', 'Style', 'Room'];
   function openAtlopedia(cat, tabName) {
     if (cat) shopCat = cat;
     if (tabName) shopTab = tabName;
@@ -512,6 +570,12 @@ const AtriaUI = (() => {
             const arr = c.A.resinInv[x.id] || [];
             return card(x.id, x.name, `${c.esc(x.desc)} · ${arr.length}/${AtriaData.SPOOL_STACK_MAX}${arr.length ? ` (${arr.map(v => v + '%').join(', ')})` : ''}`, x.price, 'MAX 5', `AtriaUI.shopAdd('Resins','${x.id}')`, arr.length >= AtriaData.SPOOL_STACK_MAX, 'Resins', x.id);
           }).join('');
+      } else if (shopCat === 'Metals') {
+        body = `<small class="atlo-note">Delivery: 10s · Metal powders (Room Lv.4+ Metal 3D Printer) · Max ${AtriaData.SPOOL_STACK_MAX}</small>` +
+          AtriaData.METALS.filter(x => match(x.name)).map(x => {
+            const arr = c.A.metalInv[x.id] || [];
+            return card(x.id, x.name, `${c.esc(x.desc)} · ${arr.length}/${AtriaData.SPOOL_STACK_MAX}${arr.length ? ` (${arr.map(v => v + '%').join(', ')})` : ''}`, x.price, 'MAX 5', `AtriaUI.shopAdd('Metals','${x.id}')`, arr.length >= AtriaData.SPOOL_STACK_MAX, 'Metals', x.id);
+          }).join('');
       } else if (shopCat === 'Upgrades') {
         const nextPc = c.PC_TIERS[c.A.pcLvl + 1];
         const nextCh = c.CHAIR_TIERS[(c.A.chairLvl || 1) + 1];
@@ -523,13 +587,14 @@ const AtriaUI = (() => {
           card('printer', '3D Printer Upgrade', nextPr ? `Next: ${nextPr.name}` : `Max (${c.PRINTER_TIERS[c.A.printerLvl].name})`, nextPr?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','printer')`, !nextPr, 'Upgrades', 'printer') +
           card('slot2', '2nd Printer Slot', 'Print two FDM jobs simultaneously', 180, 'Owned ✓', `AtriaUI.shopAdd('Upgrades','slot2')`, !!c.A.own.slot2, 'Upgrades', 'slot2') +
           card('resinPrinter', 'Resin UV Printer', rLvl >= 2 ? 'Sits left of FDM printer · min Grade C!' : `Requires Room Lv.2+ (you are Lv.${rLvl})`, 240, c.A.own.resinPrinter ? 'Owned ✓' : 'Lv.2+ 🔒', `AtriaUI.shopAdd('Upgrades','resinPrinter')`, !!c.A.own.resinPrinter || rLvl < 2, 'Upgrades', 'resinPrinter') +
-          card('ultraclean', 'Ultrasound Cleaner', 'Required to wash finished UV resin prints', 95, 'Owned ✓', `AtriaUI.shopAdd('Upgrades','ultraclean')`, !!c.A.own.ultraclean, 'Upgrades', 'ultraclean');
+          card('ultraclean', 'Ultrasound Cleaner', 'Required to wash finished UV resin prints', 95, 'Owned ✓', `AtriaUI.shopAdd('Upgrades','ultraclean')`, !!c.A.own.ultraclean, 'Upgrades', 'ultraclean') +
+          card('metalPrinter', 'Metal 3D Printer', rLvl >= 4 ? 'Prints separate metal recipes · min Grade C!' : `Requires Room Lv.4+ (you are Lv.${rLvl})`, 380, c.A.own.metalPrinter ? 'Owned ✓' : 'Lv.4+ 🔒', `AtriaUI.shopAdd('Upgrades','metalPrinter')`, !!c.A.own.metalPrinter || rLvl < 4, 'Upgrades', 'metalPrinter');
       } else if (shopCat === 'Style') {
         body = `<small class="atlo-note">Delivery: 1m · Salon applies new hairstyles!</small>` +
           `<div class="fridge-sec">Hairstyles</div>` +
           c.HAIR.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, `Salon time: ${x.salonSec}s · +${x.bond} Bond`, x.price, 'Owned ✓', `AtriaUI.shopAdd('Hair','${x.id}')`, !!c.A.own[x.id], 'Hair', x.id)).join('') +
           `<div class="fridge-sec">Outfits</div>` +
-          c.TOPS.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, 'Studio outfit', x.price, 'Owned ✓', `AtriaUI.shopAdd('Tops','${x.id}')`, !!c.A.own[x.id], 'Tops', x.id)).join('') +
+          c.TOPS.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, `Studio outfit · ${c.buffTextPct(AtriaData.OUTFIT_BUFFS[x.id])}`, x.price, 'Owned ✓', `AtriaUI.shopAdd('Tops','${x.id}')`, !!c.A.own[x.id], 'Tops', x.id)).join('') +
           `<div class="fridge-sec">Accessories</div>` +
           c.ACCS.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, 'Studio accessory', x.price, 'Owned ✓', `AtriaUI.shopAdd('Acc','${x.id}')`, !!c.A.own[x.id], 'Acc', x.id)).join('');
       } else if (shopCat === 'Room') {
@@ -540,11 +605,11 @@ const AtriaUI = (() => {
           `<div class="fridge-sec">Room Upgrades</div>` +
           c.ROOMS.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, `Room Lv.${AtriaData.ROOM_LVL[x.id] || 1} (separate decor!)`, x.price, 'Owned ✓', `AtriaUI.shopAdd('Rooms','${x.id}')`, !!c.A.own[x.id], 'Rooms', x.id)).join('') +
           `<div class="fridge-sec">${th.name} — Wallpapers (5)</div>` +
-          th.walls.filter(w => w.price > 0 && match(w.name)).map(w => card(null, w.name, `${th.name} wall pattern`, w.price, 'Owned ✓', `AtriaUI.shopAdd('RoomWall','${w.id}')`, !!rOwn.walls[w.id], 'RoomWall', w.id, AtriaArt.wallIcon(w))).join('') +
+          th.walls.filter(w => w.price > 0 && match(w.name)).map(w => card(null, w.name, `${c.buffTextPct(w.buff)} · ${th.name}`, w.price, 'Owned ✓', `AtriaUI.shopAdd('RoomWall','${w.id}')`, !!rOwn.walls[w.id], 'RoomWall', w.id, AtriaArt.wallIcon(w))).join('') +
           `<div class="fridge-sec">${th.name} — Floors (5)</div>` +
-          th.floors.filter(f => f.price > 0 && match(f.name)).map(f => card(null, f.name, `${th.name} flooring`, f.price, 'Owned ✓', `AtriaUI.shopAdd('RoomFloor','${f.id}')`, !!rOwn.floors[f.id], 'RoomFloor', f.id, AtriaArt.floorIcon(f))).join('') +
+          th.floors.filter(f => f.price > 0 && match(f.name)).map(f => card(null, f.name, `${c.buffTextPct(f.buff)} · ${th.name}`, f.price, 'Owned ✓', `AtriaUI.shopAdd('RoomFloor','${f.id}')`, !!rOwn.floors[f.id], 'RoomFloor', f.id, AtriaArt.floorIcon(f))).join('') +
           `<div class="fridge-sec">${th.name} — Decor (5)</div>` +
-          th.decors.filter(d => match(d.name)).map(d => card(null, d.name, `Stays in ${th.name}`, d.price, 'Owned ✓', `AtriaUI.shopAdd('RoomDecor','${d.id}')`, !!rOwn.decors[d.id], 'RoomDecor', d.id, AtriaArt.decorIcon(d))).join('');
+          th.decors.filter(d => match(d.name)).map(d => card(null, d.name, `${c.buffTextPct(d.buff)} · Stays in ${th.name}`, d.price, 'Owned ✓', `AtriaUI.shopAdd('RoomDecor','${d.id}')`, !!rOwn.decors[d.id], 'RoomDecor', d.id, AtriaArt.decorIcon(d))).join('');
       }
     } else if (shopTab === 'Cart') {
       if (!c.A.cart.length) {
@@ -833,6 +898,7 @@ const AtriaUI = (() => {
     anyOpen, closeTop, closeAll,
     confirmHairDye,
     confirmModel,
+    confirmMoveRoom,
     openPrinter, cancelQ, washResin,
     openDelivery,
     openPC, openAtloBank, openStudio3D,
@@ -840,6 +906,8 @@ const AtriaUI = (() => {
     s3dSetMode: m => { s3dMode = m; openStudio3D('print'); },
     s3dFil: f => { s3dFil = f; ctx().A.selectedFil = f; ctx().keep(); openStudio3D('print'); },
     s3dResin: r => { s3dResin = r; ctx().A.selectedResin = r; ctx().keep(); openStudio3D('print'); },
+    s3dMetal: m => { s3dMetal = m; ctx().A.selectedMetal = m; ctx().keep(); openStudio3D('print'); },
+    s3dPrintMetal: (pid, mid) => { ctx().startMetalPrint(pid, mid); openStudio3D('print'); },
     s3dModel: p => confirmModel(p),
     s3dPrint: (bp, fil) => { ctx().queueOrPrint(bp, fil); openStudio3D('print'); },
     s3dCancelQ: qid => { ctx().cancelQueue(qid); openStudio3D('print'); },

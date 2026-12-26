@@ -145,6 +145,56 @@ const AtriaData = (() => {
     }
   };
 
+  // --- Room Move Travel Time (ordered 1..5; max 30 min) ---
+  const moveTravelMin = (fromId, toId) => {
+    const diff = Math.abs((ROOM_LVL[toId] || 1) - (ROOM_LVL[fromId] || 1));
+    return diff <= 0 ? 0 : diff === 1 ? 6 : diff === 2 ? 12 : diff === 3 ? 20 : 30;
+  };
+
+  // --- Attach varied 2%–5% passive buffs to EVERY wallpaper, floor & decor ---
+  const BUFF_STATS = ['energy', 'model', 'print', 'all'];
+  Object.values(ROOM_THEMES).forEach((th, ri) => {
+    th.walls.forEach((w, i) => { w.buff = { stat: BUFF_STATS[(i + ri) % 4], pct: w.price === 0 ? 2 : 2 + ((i + ri) % 4) }; });
+    th.floors.forEach((f, i) => { f.buff = { stat: BUFF_STATS[(i + ri + 1) % 4], pct: f.price === 0 ? 2 : 2 + ((i + ri + 1) % 4) }; });
+    th.decors.forEach((d, i) => { d.buff = { stat: BUFF_STATS[(i + ri + 2) % 4], pct: 3 + ((i + ri) % 3) }; });
+  });
+
+  // --- Outfit passive buffs (2%–5%) ---
+  const OUTFIT_BUFFS = {
+    sage:    { stat: 'energy', pct: 2 },
+    plum:    { stat: 'model',  pct: 3 },
+    mustard: { stat: 'print',  pct: 3 },
+    ink:     { stat: 'model',  pct: 5 },
+    apron:   { stat: 'all',    pct: 4 }
+  };
+
+  // --- Metal 3D Printer (Room Lv.4+ — separate powders & recipes from plastic!) ---
+  const METALS = [
+    { id: 'mtl_alu',   name: 'Aluminum Powder', price: 48, score: 22, mult: 2.1, desc: 'Lightweight machined metal.' },
+    { id: 'mtl_steel', name: 'Stainless Steel', price: 68, score: 34, mult: 2.6, desc: 'Heavy-duty corrosion proof.' },
+    { id: 'mtl_ti',    name: 'Titanium Alloy',  price: 98, score: 48, mult: 3.3, desc: 'Aerospace-grade strength.' }
+  ];
+  const METAL_PRODUCTS = [
+    { id: 'm_bracket', name: 'Titanium Bracket',    cat: 'Metal', energy: 30, modelMin: 18, printMin: 120, matPct: 25, base: 145, diff: 18, desc: 'Sintered structural load bracket.' },
+    { id: 'm_sink',    name: 'Copper Heatsink',     cat: 'Metal', energy: 26, modelMin: 15, printMin: 95,  matPct: 22, base: 125, diff: 14, desc: 'High-density thermal fin block.' },
+    { id: 'm_gear',    name: 'Steel Gear Assembly', cat: 'Metal', energy: 34, modelMin: 22, printMin: 150, matPct: 35, base: 185, diff: 22, desc: 'Precision sintered gearbox set.' },
+    { id: 'm_mount',   name: 'Alloy Drone Mount',   cat: 'Metal', energy: 38, modelMin: 25, printMin: 180, matPct: 40, base: 230, diff: 26, desc: 'Ultra-stiff FPV motor housing.' }
+  ];
+
+  // --- Client Housewarming DMs (sent automatically if Bond >= 30 when moving rooms!) ---
+  const MOVE_CONGRATS = {
+    hana:   'Congratulations on moving into {room}! Hope the new studio keeps you calm and healthy.',
+    raka:   'WHOA congrats on the move to {room}!! Huge upgrade — save me a tour!',
+    sera:   'Nice upgrade to {room}! Way more room for drone rigs now!',
+    kurose: 'Congratulations on relocating to {room}. A strong step forward for Atria Studio.',
+    budi:   'Wah selamat pindah ke {room}, nak! Semoga makin sukses dan berkah di tempat baru.',
+    maya:   'Congrats on moving to {room}! Wishing you cozy lighting and fresh creative energy.',
+    naru:   'C-congrats on moving to {room}! It sounds super cozy and inspiring…!',
+    tama:   'OHH congrats on {room}!! Can I visit the new studio after lab?!',
+    lita:   'Yay, happy housewarming in {room}! Sending warm virtual pastries to celebrate!',
+    ardi:   'Good move settling into {room}. Solid base for bigger work ahead.'
+  };
+
   // --- UV Resin Bottles (for Resin UV Printer — minimum Grade C, NO Grade D!) ---
   const RESINS = [
     { id: 'resin_std',  name: 'Standard Resin', price: 24, score: 10, mult: 1.45, desc: 'Crisp smooth UV detail.' },
@@ -619,7 +669,7 @@ const AtriaData = (() => {
 
   return {
     ING_STACK_MAX, SPOOL_STACK_MAX, SEAS_USE_PCT,
-    ROOM_LVL, ROOM_THEMES, RESINS,
+    ROOM_LVL, ROOM_THEMES, RESINS, METALS, METAL_PRODUCTS, OUTFIT_BUFFS, MOVE_CONGRATS, moveTravelMin,
     HAIR, PRODUCTS, COOKWARE, INGREDIENTS, SEASONINGS, RECIPES, CLIENTS, clientAvatar
   };
 })();

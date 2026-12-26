@@ -920,8 +920,80 @@ const AtriaArt = (() => {
     }
   }
 
+  // --- Moving House Car Scene ("On the way"!) ---
+  function paintMoving(canvas, st, opts) {
+    if (!canvas) return;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const now = opts.now ? new Date(opts.now) : new Date();
+    const hf = now.getHours() + now.getMinutes() / 60;
+    const frame = opts.frame || 0;
+    const sky = skyGradient(hf);
+    for (let i = 0; i < 6; i++) {
+      const k = i / 5;
+      px(g, 0, i * 16, W, 17, k < 0.5 ? mix(sky[0], sky[1], k * 2) : mix(sky[1], sky[2], (k - 0.5) * 2));
+    }
+    // Scrolling clouds
+    for (let i = 0; i < 4; i++) {
+      const cx = (W + 40 - ((frame * 2 + i * 68) % (W + 60)));
+      const cy = 16 + (i % 2) * 14;
+      box(g, cx, cy, 28, 9, '#fffaf2', 'rgba(255,255,255,0.4)');
+      px(g, cx + 5, cy - 4, 16, 6, '#fffaf2');
+    }
+    // Rolling hills & distant trees
+    px(g, 0, 74, W, 24, '#5e8c58');
+    for (let i = 0; i < 7; i++) {
+      const tx = W - ((frame * 5 + i * 38) % (W + 30));
+      px(g, tx, 62, 4, 14, '#593b28');
+      disc(g, tx + 2, 57, 7, '#3f7349');
+      disc(g, tx, 55, 4, '#589c5c');
+    }
+    // Road & scrolling dashed lines
+    px(g, 0, 96, W, 44, '#3d414a');
+    px(g, 0, 96, W, 3, '#cbd5e1');
+    for (let i = 0; i < 9; i++) {
+      const dx = W - ((frame * 12 + i * 30) % (W + 30));
+      px(g, dx, 115, 16, 3, '#f7d26a');
+    }
+    // Cute studio moving car with Atria inside & boxes on roof rack!
+    const bounce = frame % 2 === 0 ? 0 : 1;
+    const cx = 74, cy = 84 + bounce;
+    // Roof luggage boxes
+    box(g, cx + 14, cy - 11, 14, 10, '#d9aa66', OUT);
+    px(g, cx + 15, cy - 6, 12, 1, '#a67638');
+    box(g, cx + 30, cy - 9, 12, 8, '#e3be84', OUT);
+    // Car cabin & window showing Atria
+    box(g, cx + 12, cy - 2, 42, 18, '#e06b5c', OUT);
+    box(g, cx + 30, cy + 1, 20, 11, '#bae6fd', OUT);
+    // Tiny Atria head smiling inside window
+    const hair = HAIR_COLORS[st.hairColor] || HAIR_COLORS.brown;
+    px(g, cx + 36, cy + 3, 8, 7, hair[1]);
+    px(g, cx + 37, cy + 5, 6, 5, '#f7d9c4');
+    dot(g, cx + 41, cy + 7, '#2b1e29');
+    // Main car body
+    box(g, cx, cy + 12, 74, 18, '#c94c3e', OUT);
+    px(g, cx + 2, cy + 14, 70, 3, '#eb7a6b');
+    // Headlight beam
+    px(g, cx + 74, cy + 18, 6, 5, '#fff09e');
+    g.fillStyle = 'rgba(255,240,160,0.22)';
+    g.fillRect(cx + 78, cy + 16, 26, 11);
+    // Spinning wheels
+    for (const wx of [cx + 15, cx + 56]) {
+      disc(g, wx, cy + 29, 7, OUT);
+      disc(g, wx, cy + 29, 4, '#94a3b8');
+      px(g, wx - 1 + (frame % 2), cy + 28, 2, 2, '#1e293b');
+    }
+    // Floating "ON THE WAY" pill at top center
+    box(g, 66, 12, 92, 16, '#172238', '#f5cf78');
+    g.fillStyle = '#fffaf2';
+    g.font = 'bold 9px monospace';
+    g.textAlign = 'center';
+    g.fillText('ON THE WAY...', 112, 23);
+  }
+
   function paintRoom(canvas, st, opts) {
     if (!canvas) return;
+    if (opts.moving) return paintMoving(canvas, st, opts);
     const g = canvas.getContext('2d');
     g.imageSmoothingEnabled = false;
     const now = opts.now ? new Date(opts.now) : new Date();
@@ -998,6 +1070,15 @@ const AtriaArt = (() => {
       coffee: R(3,5,8,8,'#3b3532')+R(4,6,6,2,'#6e4730')+R(11,7,2,4,'#262220')+R(5,2,1,2,'#b8c7d4')+R(8,3,1,2,'#b8c7d4'),
       energydrink: R(5,2,6,12,'#2e78b0')+R(6,3,4,10,'#4aa6d8')+R(6,2,4,2,'#dce8f2')+R(7,5,2,2,'#ffe066')+R(8,7,2,2,'#ffe066')+R(6,13,4,1,'#1e4f75'),
       fridge: R(3,1,10,14,'#d8ebe5')+R(3,6,10,1,OUT)+R(5,3,1,2,'#697585')+R(5,8,1,4,'#697585')+R(9,9,3,3,'#fff8db')+R(10,3,1,1,'#e86f6f'),
+      // Metal 3D Printer, Powders & Metal Products
+      metalPrinter: R(2,2,12,12,'#334155')+R(4,4,8,7,'#0f172a')+R(5,6,6,3,'#f59e0b')+R(6,9,4,1,'#cbd5e1')+R(3,12,10,1,'#94a3b8'),
+      mtl_alu: R(4,3,8,10,'#94a3b8')+R(5,2,6,2,'#cbd5e1')+R(5,6,6,4,'#e2e8f0'),
+      mtl_steel: R(4,3,8,10,'#475569')+R(5,2,6,2,'#94a3b8')+R(5,6,6,4,'#cbd5e1'),
+      mtl_ti: R(4,3,8,10,'#64748b')+R(5,2,6,2,'#f5cf78')+R(5,6,6,4,'#fde68a'),
+      m_bracket: R(3,3,4,10,'#94a3b8')+R(3,9,10,4,'#64748b')+R(9,10,2,2,'#1e293b'),
+      m_sink: R(2,4,12,8,'#d97a42')+R(4,3,1,8,'#f2a06b')+R(7,3,1,8,'#f2a06b')+R(10,3,1,8,'#f2a06b'),
+      m_gear: R(5,2,6,12,'#94a3b8')+R(2,5,12,6,'#94a3b8')+R(6,6,4,4,'#1e293b'),
+      m_mount: R(2,4,12,8,'#64748b')+R(5,6,6,4,'#cbd5e1')+R(3,5,2,2,'#f5cf78')+R(11,5,2,2,'#f5cf78'),
       // Resin Printer, Ultrasound Cleaner & Resin Bottles
       resinPrinter: R(3,2,10,12,'#2d2642')+R(4,3,8,8,'#7b4be8')+R(6,5,4,1,'#cbd5e1')+R(5,9,6,1,'#90e0ff')+R(6,12,4,1,'#74e8ff'),
       ultraclean: R(2,5,12,9,'#cbd5e1')+R(3,6,10,6,'#74e8ff')+R(4,7,8,2,'#bae6fd')+R(5,3,6,2,'#475569')+R(6,12,4,1,'#1e293b'),
@@ -1178,5 +1259,5 @@ const AtriaArt = (() => {
     return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="#f5ebd6"/>${R(4,3,8,10,hex)}${R(5,2,6,2,hex)}${R(5,4,4,2,'rgba(255,255,255,0.28)')}${R(3,5,1,6,OUT)}${R(12,5,1,6,OUT)}${R(4,13,8,1,OUT)}</svg>`;
   }
 
-  return { W, H, paintRoom, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
+  return { W, H, paintRoom, paintMoving, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
 })();

@@ -113,11 +113,11 @@
   ];
 
   const ROOMS = [
-    { id: 'bedroom', name: 'Cozy Bedroom', price: 0 },
-    { id: 'workshop', name: 'Maker Workshop', price: 120 },
-    { id: 'living', name: 'Warm Living', price: 140 },
-    { id: 'garden', name: 'Garden Veranda', price: 180 },
-    { id: 'penthouse', name: 'Skyscraper Penthouse', price: 450 }
+    { id: 'bedroom',   name: 'Cozy Bedroom',         price: 0 },
+    { id: 'workshop',  name: 'Maker Workshop',       price: 500 },
+    { id: 'living',    name: 'Warm Living',          price: 750 },
+    { id: 'garden',    name: 'Garden Veranda',       price: 1050 },
+    { id: 'penthouse', name: 'Skyscraper Penthouse', price: 1500 }
   ];
 
   const DECOR = [
@@ -287,6 +287,37 @@
         floor: base.roomCfg[rk]?.floor || th.floors[0].id
       };
     });
+    // Metal 3D Printer powder durability arrays (max 5 each; Room Lv.4+!)
+    base.metalInv = base.metalInv || {};
+    AtriaData.METALS.forEach(m => {
+      if (!Array.isArray(base.metalInv[m.id])) base.metalInv[m.id] = [];
+    });
+    base.metalJobs = base.metalJobs || [];
+    base.selectedMetal = base.selectedMetal || 'mtl_alu';
+    base.moving = base.moving || null;
+    // Per-room independent equipment & job queues (printers keep running even when you move away!)
+    base.roomsData = base.roomsData || {};
+    const curRk = base.room || 'bedroom';
+    if (!base.roomsData[curRk]) {
+      base.roomsData[curRk] = {
+        pcLvl: base.pcLvl || 1,
+        printerLvl: base.printerLvl || 1,
+        chairLvl: base.chairLvl || 1,
+        slot2: base.own?.slot2 ? 1 : 0,
+        fridgeLvl: 1,
+        resinPrinter: base.own?.resinPrinter ? 1 : 0,
+        ultraclean: base.own?.ultraclean ? 1 : 0,
+        metalPrinter: base.own?.metalPrinter ? 1 : 0,
+        cookware: { ...(base.cookware || {}) },
+        modelJobs: [...(base.modelJobs || [])],
+        blueprints: [...(base.blueprints || [])],
+        printJobs: [...(base.printJobs || [])],
+        printQueue: [...(base.printQueue || [])],
+        resinJobs: [...(base.resinJobs || [])],
+        resinWash: [...(base.resinWash || [])],
+        metalJobs: [...(base.metalJobs || [])]
+      };
+    }
     base.selectedResin = base.selectedResin || 'resin_std';
     base.deliveries = base.deliveries || [];
     base.cart = base.cart || [];
@@ -738,11 +769,31 @@
   const unlockAudio = () => { if (AudioPrefs.get().bgm) startBgm(); document.removeEventListener('pointerdown', unlockAudio); };
   document.addEventListener('pointerdown', unlockAudio, { once: true });
 
+  // --- Passive Buffs from Wallpaper, Floor, Decors & Outfit (2%–5% each!) ---
+  const buffTextPct = b => b ? `${BUFF_LABEL[b.stat]} -${b.pct}%` : '';
+  const passiveBuffMult = stat => {
+    const rk = A.room || 'bedroom';
+    const th = AtriaData.ROOM_THEMES[rk];
+    const cfg = A.roomCfg?.[rk] || {};
+    const rOwn = A.roomOwn?.[rk] || { decors: {} };
+    let mult = 1;
+    const add = b => {
+      if (b && (b.stat === stat || b.stat === 'all')) mult *= (1 - b.pct / 100);
+    };
+    if (th) {
+      add((th.walls.find(w => w.id === cfg.wall) || th.walls[0])?.buff);
+      add((th.floors.find(f => f.id === cfg.floor) || th.floors[0])?.buff);
+      th.decors.forEach(d => { if (rOwn.decors[d.id]) add(d.buff); });
+    }
+    add(AtriaData.OUTFIT_BUFFS[A.top]);
+    return Math.max(0.55, mult);
+  };
+
   // --- Food/Drink Buffs (one active at a time; max 3h; no stacking) ---
   const buffMult = stat => {
     const b = A.buff;
-    if (!b || b.until <= Date.now()) return 1;
-    return (b.stat === stat || b.stat === 'all') ? b.mult : 1;
+    const act = (b && b.until > Date.now() && (b.stat === stat || b.stat === 'all')) ? b.mult : 1;
+    return act * passiveBuffMult(stat);
   };
   const buffActive = () => !!A.buff && A.buff.until > Date.now();
   const fridgeTotal = () => Object.values(A.fridge || {}).reduce((s, n) => s + (n || 0), 0);
@@ -785,28 +836,74 @@
     }
   }
 
-  // --- Grade Calculation (Resin prints have minimum Grade C — NO Grade D!) ---
+  // --- Grade Calculation (Resin & Metal prints have minimum Grade C — NO Grade D!) ---
   const RESIN_MAP = Object.fromEntries(AtriaData.RESINS.map(r => [r.id, r]));
-  const MAT_MAP = { ...FIL_MAP, ...RESIN_MAP };
+  const METAL_MAP = Object.fromEntries(AtriaData.METALS.map(m => [m.id, m]));
+  const METAL_PROD_MAP = Object.fromEntries(AtriaData.METAL_PRODUCTS.map(p => [p.id, p]));
+  const ALL_PROD_MAP = { ...PROD_MAP, ...METAL_PROD_MAP };
+  const MAT_MAP = { ...FIL_MAP, ...RESIN_MAP, ...METAL_MAP };
   const isResinMat = id => !!RESIN_MAP[id];
-  const matPool = id => isResinMat(id) ? A.resinInv[id] : A.spoolInv[id];
+  const isMetalMat = id => !!METAL_MAP[id];
+  const matPool = id => isMetalMat(id) ? A.metalInv[id] : isResinMat(id) ? A.resinInv[id] : A.spoolInv[id];
   const syncSpoolCount = id => { if (FIL_MAP[id]) A.spools[id] = (A.spoolInv[id] || []).length; };
   const roomLevel = () => AtriaData.ROOM_LVL[A.room] || 1;
+  const freshRoomData = () => ({
+    pcLvl: 1, printerLvl: 1, chairLvl: 1, slot2: 0, fridgeLvl: 1,
+    resinPrinter: 0, ultraclean: 0, metalPrinter: 0,
+    cookware: { panci: 1, wajan: 1 }, // 2 basic kitchen tools on new room!
+    modelJobs: [], blueprints: [], printJobs: [], printQueue: [],
+    resinJobs: [], resinWash: [], metalJobs: []
+  });
+  function saveActiveRoom() {
+    const rk = A.room || 'bedroom';
+    A.roomsData[rk] = {
+      pcLvl: A.pcLvl, printerLvl: A.printerLvl, chairLvl: A.chairLvl || 1,
+      slot2: A.own.slot2 ? 1 : 0, fridgeLvl: A.fridgeLvl || 1,
+      resinPrinter: A.own.resinPrinter ? 1 : 0,
+      ultraclean: A.own.ultraclean ? 1 : 0,
+      metalPrinter: A.own.metalPrinter ? 1 : 0,
+      cookware: { ...(A.cookware || {}) },
+      modelJobs: A.modelJobs, blueprints: A.blueprints,
+      printJobs: A.printJobs, printQueue: A.printQueue,
+      resinJobs: A.resinJobs, resinWash: A.resinWash, metalJobs: A.metalJobs
+    };
+  }
+  function loadActiveRoom(rk) {
+    if (!A.roomsData[rk]) A.roomsData[rk] = freshRoomData();
+    const rd = A.roomsData[rk];
+    A.room = rk;
+    A.pcLvl = rd.pcLvl || 1;
+    A.printerLvl = rd.printerLvl || 1;
+    A.chairLvl = rd.chairLvl || 1;
+    A.fridgeLvl = rd.fridgeLvl || 1;
+    A.own.slot2 = rd.slot2 ? 1 : 0;
+    A.own.resinPrinter = rd.resinPrinter ? 1 : 0;
+    A.own.ultraclean = rd.ultraclean ? 1 : 0;
+    A.own.metalPrinter = rd.metalPrinter ? 1 : 0;
+    A.cookware = rd.cookware || { panci: 1, wajan: 1 };
+    A.modelJobs = rd.modelJobs || [];
+    A.blueprints = rd.blueprints || [];
+    A.printJobs = rd.printJobs || [];
+    A.printQueue = rd.printQueue || [];
+    A.resinJobs = rd.resinJobs || [];
+    A.resinWash = rd.resinWash || [];
+    A.metalJobs = rd.metalJobs || [];
+  }
 
   function gradeDistribution(prodId, matId) {
-    const p = PROD_MAP[prodId] || PRODUCTS[0];
+    const p = ALL_PROD_MAP[prodId] || PRODUCTS[0];
     const m = MAT_MAP[matId] || FILAMENTS[0];
     const pc = PC_TIERS[A.pcLvl] || PC_TIERS[1];
     const pr = PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1];
     const bondBonus = A.bond >= 80 ? 4 : A.bond >= 60 ? 2 : 0;
-    const isResin = isResinMat(matId);
-    const score = clamp((isResin ? 24 : pr.score) + m.score + pc.score + bondBonus - p.diff, 0, 100);
-    // Smooth weights across [D, C, B, A, S] — Resin guarantees NO Grade D!
-    const wD = isResin ? 0 : Math.max(2, 32 - score * 0.55);
-    const wC = Math.max(6, (isResin ? 30 : 36) - score * 0.35);
+    const isPrem = isResinMat(matId) || isMetalMat(matId);
+    const score = clamp((isPrem ? (isMetalMat(matId) ? 30 : 24) : pr.score) + m.score + pc.score + bondBonus - p.diff, 0, 100);
+    // Resin & Metal guarantee NO Grade D (minimum Grade C)!
+    const wD = isPrem ? 0 : Math.max(2, 32 - score * 0.55);
+    const wC = Math.max(6, (isPrem ? 28 : 36) - score * 0.35);
     const wB = Math.max(12, 26 - Math.abs(score - 40) * 0.18);
     const wA = Math.max(4, 6 + score * 0.38);
-    const wS = Math.max(2, Math.pow(score / 100, 1.45) * (isResin ? 50 : 44));
+    const wS = Math.max(2, Math.pow(score / 100, 1.45) * (isPrem ? 52 : 44));
     const arr = [wD, wC, wB, wA, wS];
     const sum = arr.reduce((a, b) => a + b, 0);
     return arr.map((v, i) => ({ ...GRADES[i], pct: (v / sum) * 100 }));
@@ -825,7 +922,7 @@
   }
 
   function salePrice(prodId, matId, grade) {
-    const p = PROD_MAP[prodId] || PRODUCTS[0];
+    const p = ALL_PROD_MAP[prodId] || PRODUCTS[0];
     const m = MAT_MAP[matId] || FILAMENTS[0];
     const g = GRADES[GRADE_RANK[grade] ?? 1];
     return Math.max(1, Math.round(p.base * m.mult * g.mult));
@@ -1000,6 +1097,90 @@
       });
       sfx('doneModel');
       showToast(`UV resin print finished! Clean it in Ultrasound Cleaner.`);
+    }
+
+    // Complete finished Room Move -> load destination room + housewarming DMs from clients with Bond >= 30!
+    if (A.moving && A.moving.end <= now) {
+      const dest = A.moving.to;
+      A.moving = null;
+      saveActiveRoom();
+      loadActiveRoom(dest);
+      const rName = (ROOMS.find(r => r.id === dest) || ROOMS[0]).name;
+      AtriaData.CLIENTS.forEach(cli => {
+        const cs = clientState(cli.id);
+        if (cs.bond >= 30) {
+          const tpl = AtriaData.MOVE_CONGRATS[cli.id] || 'Congrats on moving into {room}!';
+          addClientMsg(cli.id, 'them', tpl.replace('{room}', rName));
+        }
+      });
+      sfx('donePrint');
+      showToast(`Arrived at ${rName}! Check Atlobook for congrats messages.`);
+    }
+
+    // Complete finished Metal 3D prints -> finished Storage!
+    const doneMetal = A.metalJobs.filter(j => j.end <= now);
+    if (doneMetal.length) {
+      const space = Math.max(0, STORAGE_MAX - A.inventory.length);
+      const ready = doneMetal.slice(0, space);
+      if (ready.length) {
+        const ids = new Set(ready.map(j => j.id));
+        A.metalJobs = A.metalJobs.filter(j => !ids.has(j.id));
+        ready.forEach(j => {
+          const grade = rollGrade('mtl:' + j.id + ':' + j.end + ':' + j.pid + ':' + j.fil, j.pid, j.fil);
+          if (grade === 'S') A.total.gradeS = (A.total.gradeS || 0) + 1;
+          A.inventory.push({ id: 'it_' + j.id, pid: j.pid, fil: j.fil, grade, isMetal: true, at: now });
+        });
+        sfx('donePrint');
+        showToast(`Metal print finished! ${ready.length} item(s) ready.`);
+      }
+    }
+
+    // Keep current room snapshot synced, then advance LEFT-BEHIND rooms independently!
+    saveActiveRoom();
+    for (const [rk, rd] of Object.entries(A.roomsData)) {
+      if (rk === A.room) continue;
+      const rName = (ROOMS.find(r => r.id === rk) || {}).name || rk;
+      const fin = (rd.printJobs || []).filter(j => j.end <= now);
+      if (fin.length && A.inventory.length < STORAGE_MAX) {
+        const ready = fin.slice(0, STORAGE_MAX - A.inventory.length);
+        const ids = new Set(ready.map(j => j.id));
+        rd.printJobs = rd.printJobs.filter(j => !ids.has(j.id));
+        ready.forEach(j => {
+          const grade = rollGrade('bg:' + j.id + ':' + j.end, j.pid, j.fil);
+          if (grade === 'S') A.total.gradeS = (A.total.gradeS || 0) + 1;
+          A.inventory.push({ id: 'it_' + j.id, pid: j.pid, fil: j.fil, grade, at: now });
+        });
+        showToast(`[${rName}] Print finished!`);
+      }
+      const mSlots = rd.slot2 ? 2 : 1;
+      while ((rd.printQueue || []).length > 0 && (rd.printJobs || []).length < mSlots && A.inventory.length < STORAGE_MAX) {
+        const nxt = rd.printQueue.shift();
+        const prod = PROD_MAP[nxt.pid];
+        if (!prod) continue;
+        const dur = Math.max(120000, Math.round(prod.printMin * 60000 * (PRINTER_TIERS[rd.printerLvl || 1] || PRINTER_TIERS[1]).mult));
+        rd.printJobs.push({ id: nxt.id, pid: nxt.pid, fil: nxt.fil, pctUsed: nxt.pctUsed, start: now, dur, end: now + dur });
+      }
+      const mFin = (rd.metalJobs || []).filter(j => j.end <= now);
+      if (mFin.length && A.inventory.length < STORAGE_MAX) {
+        const ready = mFin.slice(0, STORAGE_MAX - A.inventory.length);
+        const ids = new Set(ready.map(j => j.id));
+        rd.metalJobs = rd.metalJobs.filter(j => !ids.has(j.id));
+        ready.forEach(j => {
+          const grade = rollGrade('bgm:' + j.id + ':' + j.end, j.pid, j.fil);
+          A.inventory.push({ id: 'it_' + j.id, pid: j.pid, fil: j.fil, grade, isMetal: true, at: now });
+        });
+        showToast(`[${rName}] Metal print finished!`);
+      }
+      const rFin = (rd.resinJobs || []).filter(j => j.end <= now);
+      if (rFin.length) {
+        rd.resinJobs = rd.resinJobs.filter(j => j.end > now);
+        rFin.forEach(j => {
+          const grade = rollGrade('bgr:' + j.id + ':' + j.end, j.pid, j.fil);
+          rd.resinWash = rd.resinWash || [];
+          rd.resinWash.push({ id: 'rw_' + j.id, pid: j.pid, fil: j.fil, grade, at: now, washingEnd: 0 });
+        });
+        showToast(`[${rName}] UV resin print finished!`);
+      }
     }
 
     // Complete finished Ultrasound resin washes -> finished Storage!
@@ -1386,6 +1567,7 @@
   // --- 3D Modeling & Printing Actions ---
   function startModel(prodId) {
     tick();
+    if (A.moving) return showToast(`On the way to a new room (${fmtTime(A.moving.end - Date.now())} left)!`);
     if (A.salon) return showToast(`Atria is at the salon (${fmtTime(A.salon.end - Date.now())} left) — cannot model right now!`);
     if (A.sleepLock && A.energy < 20) return showToast('Atria is resting! She needs at least 20 Energy first.');
     const p = PROD_MAP[prodId];
@@ -1502,6 +1684,40 @@
     keep();
     showToast(`Removed ${PROD_MAP[q.pid]?.name} from queue (material % & blueprint refunded).`);
   }
+  // --- Metal 3D Print Action (Room Lv.4+ separate recipes & powders!) ---
+  function startMetalPrint(metalProdId, metalMatId) {
+    tick();
+    if (!A.own.metalPrinter) return showToast('Buy the Metal 3D Printer first (requires Room Lv.4+).');
+    if (A.metalJobs.length >= 1) return showToast('Metal 3D Printer is busy!');
+    const p = METAL_PROD_MAP[metalProdId];
+    const m = METAL_MAP[metalMatId];
+    if (!p || !m) return;
+    const totalPct = (A.metalInv[m.id] || []).reduce((s, v) => s + v, 0);
+    if (totalPct < p.matPct) return showToast(`Need ${p.matPct}% ${m.name} (have ${totalPct}%).`);
+    takeMaterialPct(m.id, p.matPct);
+    const now = Date.now();
+    const dur = Math.max(120000, Math.round(p.printMin * 60000 * buffMult('print')));
+    A.metalJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, fil: m.id, pctUsed: p.matPct, start: now, dur, end: now + dur });
+    keep();
+    sfx('startPrint');
+    showToast(`Metal printing ${p.name} (-${p.matPct}% ${m.name})!`);
+    studioPage();
+  }
+
+  // --- Room Move Travel ---
+  function startMoveRoom(targetId) {
+    if (!A.own[targetId]) return showToast('Buy this room in Atlopedia first!');
+    if (targetId === A.room) return showToast('Already in this room.');
+    if (A.moving) return showToast('Already on the way!');
+    const min = AtriaData.moveTravelMin(A.room, targetId);
+    const now = Date.now();
+    A.moving = { from: A.room, to: targetId, start: now, dur: min * 60000, end: now + min * 60000 };
+    keep();
+    sfx('whoosh');
+    showToast(`On the way to ${(ROOMS.find(r => r.id === targetId) || {}).name} (~${min}m)!`);
+    studioPage();
+  }
+
   function washResinItem(washId) {
     tick();
     if (!A.own.ultraclean) return showToast('Buy the Ultrasound Cleaner in Atlopedia → Upgrades first!');
@@ -1522,7 +1738,7 @@
     const item = A.inventory.find(x => x.id === itemId);
     if (!item) return;
     let payout = salePrice(item.pid, item.fil, item.grade);
-    let note = `Sold ${PROD_MAP[item.pid]?.name} (Grade ${item.grade})`;
+    let note = `Sold ${ALL_PROD_MAP[item.pid]?.name} (Grade ${item.grade})`;
 
     A.inventory = A.inventory.filter(x => x.id !== itemId);
     A.total.sold += 1;
@@ -1592,6 +1808,10 @@
       const x = AtriaData.RESINS.find(i => i.id === id);
       return x ? { cat, id: x.id, name: x.name, price: x.price, once: false } : null;
     }
+    if (cat === 'Metals') {
+      const x = AtriaData.METALS.find(i => i.id === id);
+      return x ? { cat, id: x.id, name: x.name, price: x.price, once: false } : null;
+    }
     if (cat === 'Upgrades') {
       if (id === 'pc') {
         const next = PC_TIERS[A.pcLvl + 1];
@@ -1614,6 +1834,10 @@
       }
       if (id === 'ultraclean') {
         return !A.own.ultraclean ? { cat, id, name: 'Ultrasound Cleaner', price: 95, once: true } : null;
+      }
+      if (id === 'metalPrinter') {
+        if (roomLevel() < 4) return null; // Requires Room Lv.4+!
+        return !A.own.metalPrinter ? { cat, id, name: 'Metal 3D Printer', price: 380, once: true } : null;
       }
       return null;
     }
@@ -1652,7 +1876,7 @@
     if (cat === 'Ingredients') {
       const held = A.fridge[id] || 0;
       if (held + inCartQty >= AtriaData.ING_STACK_MAX) return showToast(`Max stack (${AtriaData.ING_STACK_MAX}) reached for ${spec.name}!`);
-    } else if (cat === 'Filaments' || cat === 'Resins') {
+    } else if (cat === 'Filaments' || cat === 'Resins' || cat === 'Metals') {
       const held = (matPool(id) || []).length;
       if (held + inCartQty >= AtriaData.SPOOL_STACK_MAX) return showToast(`Max stack (${AtriaData.SPOOL_STACK_MAX}) reached for ${spec.name}!`);
     }
@@ -1675,7 +1899,7 @@
     if (delta > 0 && cat === 'Ingredients' && (A.fridge[id] || 0) + it.qty >= AtriaData.ING_STACK_MAX) {
       return showToast(`Max stack ${AtriaData.ING_STACK_MAX}!`);
     }
-    if (delta > 0 && (cat === 'Filaments' || cat === 'Resins') && (matPool(id) || []).length + it.qty >= AtriaData.SPOOL_STACK_MAX) {
+    if (delta > 0 && (cat === 'Filaments' || cat === 'Resins' || cat === 'Metals') && (matPool(id) || []).length + it.qty >= AtriaData.SPOOL_STACK_MAX) {
       return showToast(`Max stack ${AtriaData.SPOOL_STACK_MAX}!`);
     }
     it.qty += delta;
@@ -1751,7 +1975,7 @@
         A.seasDur[it.id] = 100;
       } else if (['Food', 'Drinks'].includes(it.cat)) {
         A.fridge[it.id] = (A.fridge[it.id] || 0) + (it.qty || 1);
-      } else if (it.cat === 'Filaments' || it.cat === 'Resins') {
+      } else if (it.cat === 'Filaments' || it.cat === 'Resins' || it.cat === 'Metals') {
         const arr = matPool(it.id);
         for (let k = 0; k < (it.qty || 1); k++) {
           if (arr.length < AtriaData.SPOOL_STACK_MAX) arr.push(100);
@@ -1770,6 +1994,10 @@
         else if (it.id === 'slot2') A.own.slot2 = 1;
         else if (it.id === 'resinPrinter') A.own.resinPrinter = 1;
         else if (it.id === 'ultraclean') A.own.ultraclean = 1;
+        else if (it.id === 'metalPrinter') A.own.metalPrinter = 1;
+      } else if (it.cat === 'Rooms') {
+        A.own[it.id] = 1;
+        if (!A.roomsData[it.id]) A.roomsData[it.id] = freshRoomData();
       } else if (it.cat === 'RoomWall' || it.cat === 'RoomFloor' || it.cat === 'RoomDecor') {
         const rk = it.roomKey || A.room || 'bedroom';
         const key = it.cat === 'RoomWall' ? 'walls' : it.cat === 'RoomFloor' ? 'floors' : 'decors';
@@ -1802,6 +2030,7 @@
   function equip(field, id) {
     if (!A.own[id]) return;
     if (field === 'hair') return startSalon(id);
+    if (field === 'room') return AtriaUI.confirmMoveRoom(id);
     A[field] = id;
     keep();
     studioPage();
@@ -1832,8 +2061,8 @@
     if (!it) return;
     const old = document.getElementById('shipVeil');
     if (old) old.remove();
-    const p = PROD_MAP[it.pid];
-    const f = FIL_MAP[it.fil];
+    const p = ALL_PROD_MAP[it.pid];
+    const f = MAT_MAP[it.fil];
     const gMeta = GRADES[GRADE_RANK[it.grade] ?? 1];
     // Match accepted Atlobook project by product + REQUIRED MATERIAL (quality only adds bonus tips!)
     const matchOrd = A.orders.find(o => o.status === 'accepted' && o.pid === it.pid && o.fil === it.fil);
@@ -2083,6 +2312,7 @@
 
   // --- Interactive Canvas Taps (Door Box / Fridge / Printer / PC / Bed / Atria) ---
   function onRoomTap(ev) {
+    if (A.moving) return showToast(`On the way to ${(ROOMS.find(r => r.id === A.moving.to) || {}).name} (${fmtTime(A.moving.end - Date.now())} left)!`);
     const cv = document.getElementById('room');
     if (!cv) return;
     const rect = cv.getBoundingClientRect();
@@ -2233,6 +2463,10 @@
   }
 
   function dialogueLine(sc) {
+    if (A.moving) {
+      const rName = (ROOMS.find(r => r.id === A.moving.to) || {}).name || 'new room';
+      return `On the way to ${rName}… (${fmtTime(A.moving.end - Date.now())} left)`;
+    }
     if (A.salon) return `Going to the salon for ${A.salon.hairName}… (${fmtTime(A.salon.end - Date.now())})`;
     if (Date.now() < emoteUntil && quoteOverride) return quoteOverride;
     if (Date.now() < eatUntil) return quoteOverride || 'Mmm, that hits the spot! Thanks!';
@@ -2256,6 +2490,9 @@
   function paintLive() {
     const cv = document.getElementById('room');
     if (!cv) return;
+    if (A.moving) {
+      return AtriaArt.paintMoving(cv, A, { frame });
+    }
     const sc = sceneState();
     const emote = Date.now() < emoteUntil ? tapEmote : '';
     const moving = (sc.pose === 'idle' || sc.pose === 'sweep') && walkPause <= 0;
@@ -2294,6 +2531,7 @@
         }).join('')
       : '';
 
+    const moveHtml = A.moving ? `<div class="job-card"><div class="item-l">${AtriaArt.icon('parcel')}<div><b>On the way to ${(ROOMS.find(r => r.id === A.moving.to) || {}).name}…</b><small><span data-end="${A.moving.end}">${fmtTime(A.moving.end - now)}</span> remaining</small></div></div></div>` : '';
     const salonHtml = A.salon ? `<div class="job-card"><div class="item-l">${AtriaArt.icon(A.salon.hairId)}<div><b>Going to the salon…</b><small>${A.salon.hairName} · +${A.salon.bond} Bond · <span data-end="${A.salon.end}">${fmtTime(A.salon.end - now)}</span></small></div></div></div>` : '';
     const cookHtml = A.cooking ? `<div class="job-card" onclick="AtriaUI.openKitchen()" style="cursor:pointer"><div class="item-l">${AtriaArt.icon('kitchen')}<div><b>Cooking ${esc(A.cooking.name)}</b><small><span data-end="${A.cooking.end}">${fmtTime(A.cooking.end - now)}</span></small></div></div></div>` : '';
 
@@ -2307,10 +2545,10 @@
 
     const invHtml = A.inventory.length
       ? A.inventory.map(it => {
-          const p = PROD_MAP[it.pid];
+          const p = ALL_PROD_MAP[it.pid];
           const price = salePrice(it.pid, it.fil, it.grade);
           return `<div class="job-card" onclick="openPrintCard('${it.id}')" style="cursor:pointer">
-            <div class="item-l">${AtriaArt.icon(it.pid)}<div>${gradePill(it.grade)} <b>${p?.name}</b><small>${FIL_MAP[it.fil]?.name} · ${price} ATLO</small></div></div>
+            <div class="item-l">${AtriaArt.icon(it.pid)}<div>${gradePill(it.grade)} <b>${p?.name}</b><small>${MAT_MAP[it.fil]?.name} · ${price} ATLO</small></div></div>
             <div class="job-acts">
               <button class="btn-solid" onclick="event.stopPropagation();openPrintCard('${it.id}')">Ship</button>
               <button class="chip-btn" onclick="event.stopPropagation();listMarket('${it.id}')">Atlopedia</button>
@@ -2337,7 +2575,7 @@
         <button class="chip-btn" onclick="AtriaUI.openPrinter()">${AtriaArt.icon('printer')}Printer</button>
         <button class="chip-btn" onclick="AtriaUI.openKitchen()">${AtriaArt.icon('kitchen')}Dapur</button>
       </div>
-      ${salonHtml}${cookHtml}${delivHtml}
+      ${moveHtml}${salonHtml}${cookHtml}${delivHtml}
       <h3>Active Bench</h3>
       ${modelHtml}
       ${printHtml}
@@ -2371,24 +2609,25 @@
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>${pc.name}</b> (Lv.${A.pcLvl}/3)<br><small>Model speed ${Math.round(pc.mult * 100)}% · +${pc.score} quality · Queue cap ${maxQueueLen()}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>${pr.name}</b> (Lv.${A.printerLvl}/4)<br><small>Print speed ${Math.round(pr.mult * 100)}% · +${pr.score} quality · ${maxSlots} slot${maxSlots > 1 ? 's' : ''}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('resinPrinter')}<span><b>Resin UV Printer</b><br><small>${A.own.resinPrinter ? (A.own.ultraclean ? 'Ready + Ultrasound Cleaner ✓' : 'Owned · buy Ultrasound Cleaner!') : (th.lvl >= 2 ? 'Available in Atlopedia!' : 'Requires Room Lv.2+')}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('metalPrinter')}<span><b>Metal 3D Printer</b><br><small>${A.own.metalPrinter ? 'Ready (separate metal recipes!)' : (th.lvl >= 4 ? 'Available in Atlopedia!' : 'Requires Room Lv.4+')}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>${ch.name}</b> (Lv.${A.chairLvl || 1}/4)<br><small>Energy ${Math.round(ch.energyMult * 100)}% · Speed ${Math.round(ch.speedMult * 100)}%</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
 
-      <h3>${th.name} — Wallpaper (5 styles)</h3>
+      <h3>${th.name} — Wallpaper (5 styles · passive buff)</h3>
       ${th.walls.map(w => {
         const owned = !!rOwn.walls[w.id], on = cfg.wall === w.id;
-        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.wallIcon(w)}<span><b>${w.name}</b><br><small>Pattern: ${w.pat} · ${on ? 'Applied' : owned ? 'Owned' : `${w.price} ATLO in Atlopedia`}</small></span></div>${on ? '<small class="wd-on">Active ✓</small>' : owned ? `<button class="btn-solid" onclick="setRoomStyle('wall','${w.id}')">Use</button>` : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.wallIcon(w)}<span><b>${w.name}</b><br><small>${buffTextPct(w.buff)} · ${on ? 'Applied' : owned ? 'Owned' : `${w.price} ATLO`}</small></span></div>${on ? '<small class="wd-on">Active ✓</small>' : owned ? `<button class="btn-solid" onclick="setRoomStyle('wall','${w.id}')">Use</button>` : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
       }).join('')}
 
-      <h3>${th.name} — Floor (5 styles)</h3>
+      <h3>${th.name} — Floor (5 styles · passive buff)</h3>
       ${th.floors.map(f => {
         const owned = !!rOwn.floors[f.id], on = cfg.floor === f.id;
-        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.floorIcon(f)}<span><b>${f.name}</b><br><small>Style: ${f.pat} · ${on ? 'Applied' : owned ? 'Owned' : `${f.price} ATLO in Atlopedia`}</small></span></div>${on ? '<small class="wd-on">Active ✓</small>' : owned ? `<button class="btn-solid" onclick="setRoomStyle('floor','${f.id}')">Use</button>` : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.floorIcon(f)}<span><b>${f.name}</b><br><small>${buffTextPct(f.buff)} · ${on ? 'Applied' : owned ? 'Owned' : `${f.price} ATLO`}</small></span></div>${on ? '<small class="wd-on">Active ✓</small>' : owned ? `<button class="btn-solid" onclick="setRoomStyle('floor','${f.id}')">Use</button>` : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
       }).join('')}
 
       <h3>${th.name} — Decor (${ownedDecor.length}/5 · room-only)</h3>
       ${th.decors.map(d => {
         const owned = !!rOwn.decors[d.id];
-        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.decorIcon(d)}<span><b>${d.name}</b><br><small>Stays in ${th.name} · ${owned ? 'Placed (+6 pts)' : `${d.price} ATLO in Atlopedia`}</small></span></div>${owned ? '<small class="wd-on">Owned ✓</small>' : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.decorIcon(d)}<span><b>${d.name}</b><br><small>${buffTextPct(d.buff)} · ${owned ? 'Placed (+6 pts)' : `${d.price} ATLO`}</small></span></div>${owned ? '<small class="wd-on">Owned ✓</small>' : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
       }).join('')}
 
       <h3>Kitchen Equipment (${ownedTools.length}/${AtriaData.COOKWARE.length})</h3>
@@ -2465,10 +2704,11 @@
       group('Hairstyle (Salon < 1 min · +Bond)', 'hair', HAIR, 'Style', (it, owned, on) =>
         on ? 'Currently wearing' : `Salon: ${it.salonSec}s · +${it.bond} Bond${owned ? '' : ` · ${it.price} ATLO`}`) +
       colorRows +
-      group('Outfit', 'top', TOPS, 'Style') +
+      group('Outfit (passive buff)', 'top', TOPS, 'Style', (it, owned, on) =>
+        `${buffTextPct(AtriaData.OUTFIT_BUFFS[it.id])} · ${on ? 'Wearing' : owned ? 'Owned' : `${it.price} ATLO`}`) +
       group('Accessory', 'acc', ACCS, 'Style') +
-      group('Room Background', 'room', ROOMS, 'Room', (it, owned, on) =>
-        `Room Lv.${AtriaData.ROOM_LVL[it.id] || 1} · ${on ? 'Active room' : owned ? 'Owned' : `${it.price} ATLO in Atlopedia`}`) +
+      group('Room Background (car trip to move)', 'room', ROOMS, 'Room', (it, owned, on) =>
+        `Lv.${AtriaData.ROOM_LVL[it.id] || 1} · ${on ? 'Current room' : owned ? `Travel: ~${AtriaData.moveTravelMin(A.room, it.id)}m` : `${it.price} ATLO in Atlopedia`}`) +
       evPicker
     );
   }
@@ -2728,7 +2968,7 @@
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
     isModelUnlocked, maxQueueLen, startModel, queueOrPrint, cancelQueue,
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, claimDelivery, applyHairDye,
-    RESIN_MAP, MAT_MAP, isResinMat, matPool, roomLevel, washResinItem, setRoomStyle,
+    RESIN_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle,
     findMatchingRecipe, startCooking,
     clientState, chatClient, giftFoodToClient, acceptOrder, declineOrder, deliverOrder, pcNotifCount
   };
