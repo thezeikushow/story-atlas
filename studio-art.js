@@ -265,15 +265,15 @@ const AtriaArt = (() => {
       }
     }
     if (st.own.shelf) {
-      const bx = lux ? 196 : 150, by = 18, bw = lux ? 22 : 28, bh = 42;
+      const bx = lux ? 148 : 148, by = 10, bw = 28, bh = 28;
       box(g, bx, by, bw, bh, lux ? '#2d2420' : '#694a36', OUT);
       const bk = ['#d1685e', '#5d8ab0', '#7ca872', '#e0b150', '#9671a6'];
-      for (let s = 0; s < 3; s++) {
-        const sy = by + 3 + s * 13;
-        px(g, bx + 2, sy, bw - 4, 10, lux ? '#1f1816' : '#402c1f');
-        if (lux) px(g, bx + 2, sy + 10, bw - 4, 1, '#b59250');
-        for (let b = 0; b < (lux ? 3 : 4); b++) {
-          px(g, bx + 4 + b * 5, sy + 2 + (b % 2), 3, 8 - (b % 2), bk[(b + s) % bk.length]);
+      for (let s = 0; s < 2; s++) {
+        const sy = by + 3 + s * 12;
+        px(g, bx + 2, sy, bw - 4, 9, lux ? '#1f1816' : '#402c1f');
+        if (lux) px(g, bx + 2, sy + 9, bw - 4, 1, '#b59250');
+        for (let b = 0; b < 4; b++) {
+          px(g, bx + 4 + b * 5, sy + 2 + (b % 2), 3, 7 - (b % 2), bk[(b + s) % bk.length]);
         }
       }
     }
@@ -376,7 +376,63 @@ const AtriaArt = (() => {
     }
   }
 
-  function drawDesk(g, st, modeling, frame) {
+  function drawDeskBuff(g, id, x, y, frame) {
+    const steam = (sx, sy) => {
+      const lift = frame % 3;
+      dot(g, sx, sy - lift, 'rgba(255,255,255,0.75)');
+      if (lift < 2) dot(g, sx + 1, sy - 2 - lift, 'rgba(255,255,255,0.5)');
+    };
+    if (id === 'brewedtea') {
+      box(g, x, y + 2, 8, 6, '#f5eee4', OUT);
+      px(g, x + 1, y + 3, 6, 2, '#c98b4a');
+      px(g, x + 8, y + 4, 2, 3, OUT);
+      steam(x + 3, y);
+    } else if (id === 'chocolate') {
+      box(g, x, y + 1, 8, 7, '#f2e8dc', OUT);
+      px(g, x + 1, y + 2, 6, 2, '#6b4431');
+      dot(g, x + 2, y + 2, '#fff'); dot(g, x + 5, y + 2, '#fff');
+      px(g, x + 8, y + 3, 2, 3, OUT);
+      steam(x + 3, y - 1);
+    } else if (id === 'coffee') {
+      box(g, x, y + 1, 8, 7, '#3b3532', OUT);
+      px(g, x + 1, y + 2, 6, 2, '#6e4730');
+      px(g, x + 8, y + 3, 2, 3, OUT);
+      steam(x + 3, y - 1);
+    } else if (id === 'energydrink') {
+      box(g, x + 1, y - 1, 6, 9, '#2e78b0', OUT);
+      px(g, x + 2, y, 4, 7, '#4aa6d8');
+      px(g, x + 3, y + 2, 2, 3, '#ffe066');
+      px(g, x + 2, y, 4, 1, '#dce8f2');
+      if (frame % 4 === 0) dot(g, x + 7, y - 2, '#aef2ff');
+    } else if (id === 'onigiri') {
+      px(g, x - 1, y + 7, 10, 2, '#f0e6d6');
+      box(g, x + 1, y + 2, 6, 6, '#fffaf2', OUT);
+      px(g, x + 2, y + 5, 4, 2, '#2d3632');
+    } else if (id === 'tea') {
+      box(g, x + 1, y, 6, 8, '#e3be96', OUT);
+      px(g, x + 2, y + 1, 4, 1, '#6b4431');
+      px(g, x + 4, y - 3, 1, 4, '#e05a6d');
+      dot(g, x + 2, y + 6, '#2b1e29'); dot(g, x + 5, y + 6, '#2b1e29');
+    } else if (id === 'cake') {
+      px(g, x - 1, y + 7, 10, 2, '#f0e6d6');
+      box(g, x, y + 2, 8, 5, '#7aa872', OUT);
+      px(g, x + 1, y + 3, 6, 1, '#fffaf2');
+      px(g, x + 3, y + 1, 2, 2, '#d94f63');
+    } else if (id === 'ramen') {
+      box(g, x - 1, y + 2, 10, 6, '#c45247', OUT);
+      px(g, x, y + 3, 8, 2, '#f2c46d');
+      px(g, x + 2, y + 2, 2, 2, '#fffaf2');
+      steam(x + 3, y);
+    } else if (id === 'bento') {
+      box(g, x - 1, y + 1, 10, 7, '#423330', OUT);
+      px(g, x, y + 2, 4, 5, '#fffaf2');
+      dot(g, x + 1, y + 4, '#d94c4c');
+      px(g, x + 5, y + 2, 3, 2, '#e0893d');
+      px(g, x + 5, y + 5, 3, 2, '#6da863');
+    }
+  }
+
+  function drawDesk(g, st, modeling, frame, buffItem) {
     const lux = st.room === 'penthouse';
     const x = 82, y = 52;
     shd(g, x, y + 24, 62, 5);
@@ -407,9 +463,11 @@ const AtriaArt = (() => {
       const rgb = ['#ff6b9d', '#74e8ff', '#a288ff', '#7dffb2'];
       px(g, x - 8, y + 5, 2, 13, rgb[frame % 4]);
     }
-    // Coffee mug + notebook on desk
-    box(g, x + 48, y + 2, 8, 7, '#f5eee4', OUT);
-    if (frame % 4 < 2) dot(g, x + 51, y - 1, 'rgba(255,255,255,0.7)');
+    // Active buff product sits on the desk to the right of the laptop/monitor!
+    if (buffItem) {
+      drawDeskBuff(g, buffItem, x + 48, y + 1, frame);
+    }
+    // Notebook on left side of desk
     box(g, x + 4, y + 4, 9, 6, '#e6dcc8', OUT);
   }
 
@@ -435,7 +493,7 @@ const AtriaArt = (() => {
 
   function drawPrinter(g, st, printing, readyCount, frame) {
     const lvl = st.printerLvl || 1;
-    const x = 166, y = 44;
+    const x = 150, y = 44;
     shd(g, x, y + 36, 42, 5);
     box(g, x, y + 22, 42, 16, st.room === 'penthouse' ? '#2c303a' : '#73543d', OUT);
     // Filament spools on table shelf
@@ -460,6 +518,40 @@ const AtriaArt = (() => {
       px(g, x + 6, y + 6, 30, 1, '#697282');
       box(g, x + 18, y + 4, 6, 6, '#8b95a6', OUT);
     }
+  }
+
+  // Clickable retro studio fridge (stores purchased food & drinks separately from 3D print storage)
+  function drawFridge(g, st, fridgeCount, frame) {
+    const lux = st.room === 'penthouse';
+    const x = 196, y = 38, w = 24, h = 44;
+    shd(g, x - 1, y + h - 1, w + 2, 5);
+    const body = lux ? '#3f4757' : '#d8ebe5';
+    const shade = lux ? '#2d3340' : '#b2cfc7';
+    const trim = lux ? '#5c667a' : '#eef7f4';
+    box(g, x, y, w, h, body, OUT);
+    // Side/top bevel highlights
+    px(g, x + 1, y + 1, w - 2, 2, trim);
+    px(g, x + w - 4, y + 1, 3, h - 2, shade);
+    // Freezer/main divider seam
+    px(g, x + 1, y + 15, w - 2, 2, OUT);
+    px(g, x + 1, y + 14, w - 2, 1, shade);
+    // Chrome handles
+    box(g, x + 3, y + 5, 2, 7, '#cfd6e0', OUT);
+    box(g, x + 3, y + 20, 2, 12, '#cfd6e0', OUT);
+    // Cozy fridge magnets & tiny sticky note
+    dot(g, x + 10, y + 6, '#e86f6f');
+    dot(g, x + 14, y + 9, '#f2c85b');
+    box(g, x + 9, y + 22, 6, 6, '#fff8db', OUT);
+    px(g, x + 11, y + 21, 2, 2, '#69b5db');
+    // Subtle power/stock indicator LED on upper-right freezer corner
+    if (fridgeCount > 0) {
+      px(g, x + w - 6, y + 4, 2, 2, frame % 4 < 2 ? '#6ee6a4' : '#40b878');
+    } else {
+      px(g, x + w - 6, y + 4, 2, 2, '#8b95a6');
+    }
+    // Small feet
+    px(g, x + 2, y + h, 4, 2, '#3d2c30');
+    px(g, x + w - 6, y + h, 4, 2, '#3d2c30');
   }
 
   // --- Cozy Outlined Atria Sprite (walks L/R when idle, sits facing UP when modeling, lounges on bed!) ---
@@ -594,67 +686,118 @@ const AtriaArt = (() => {
       return;
     }
 
-    // Idle wandering left/right (or front eating/paused/tapped!)
+    // Idle / clock-based animations (idle walk, sweep, stretch, read, winddown, eat)
     const cx = pose === 'eat' ? 112 : walkX;
     const by = 114;
-    const step = (walkDir !== 0 && frame % 2 === 0) ? 1 : 0;
+    const isMoving = walkDir !== 0 && (pose === 'idle' || pose === 'sweep');
+    const step = (isMoving && frame % 2 === 0) ? 1 : 0;
+    const lift = (pose === 'stretch' && (frame % 4 === 1 || frame % 4 === 2)) ? 2 : 0;
     shd(g, cx - 8, by - 2, 16, 4);
 
     // Back hair
     const hLen = st.hair === 'bob' ? 13 : st.hair === 'long' ? 22 : 17;
-    box(g, cx - 9, by - 31 + bob, 18, hLen, hair[0], OUT);
-    px(g, cx - 7, by - 29 + bob, 14, hLen - 3, hair[1]);
+    box(g, cx - 9, by - 31 + bob - lift, 18, hLen, hair[0], OUT);
+    px(g, cx - 7, by - 29 + bob - lift, 14, hLen - 3, hair[1]);
     if (st.hair === 'twin') {
-      box(g, cx - 13, by - 26 + bob, 5, 12, hair[1], OUT);
-      box(g, cx + 8, by - 26 + bob, 5, 12, hair[1], OUT);
+      box(g, cx - 13, by - 26 + bob - lift, 5, 12, hair[1], OUT);
+      box(g, cx + 8, by - 26 + bob - lift, 5, 12, hair[1], OUT);
     }
 
     // Animated walking legs!
     box(g, cx - 6, by - 9 - step, 5, 8, '#3b4257', OUT);
-    box(g, cx + 1, by - 9 + (walkDir !== 0 ? step : 0), 5, 8, '#3b4257', OUT);
+    box(g, cx + 1, by - 9 + (isMoving ? step : 0), 5, 8, '#3b4257', OUT);
     px(g, cx - 5, by - 3 - step, 4, 2, '#f2ede6');
-    px(g, cx + 2, by - 3 + (walkDir !== 0 ? step : 0), 4, 2, '#f2ede6');
+    px(g, cx + 2, by - 3 + (isMoving ? step : 0), 4, 2, '#f2ede6');
 
     // Outfit body
-    box(g, cx - 7, by - 18 + bob, 14, 11, top[1], OUT);
-    px(g, cx - 5, by - 16 + bob, 10, 4, top[2]);
-    if (st.top === 'apron') px(g, cx - 4, by - 14 + bob, 8, 7, '#f2e8dc');
+    box(g, cx - 7, by - 18 + bob - lift, 14, 11, top[1], OUT);
+    px(g, cx - 5, by - 16 + bob - lift, 10, 4, top[2]);
+    if (st.top === 'apron') px(g, cx - 4, by - 14 + bob - lift, 8, 7, '#f2e8dc');
+
+    // Stretch: cute arms raised up!
+    if (pose === 'stretch') {
+      box(g, cx - 10, by - 30 + bob - lift, 4, 13, top[1], OUT);
+      box(g, cx + 6, by - 30 + bob - lift, 4, 13, top[1], OUT);
+      px(g, cx - 9, by - 32 + bob - lift, 2, 3, skin);
+      px(g, cx + 7, by - 32 + bob - lift, 2, 3, skin);
+      if (frame % 3 === 0) {
+        dot(g, cx - 12, by - 34, '#f7d26a');
+        dot(g, cx + 12, by - 33, '#f7d26a');
+      }
+    }
 
     // Head
-    box(g, cx - 8, by - 32 + bob, 16, 15, skin, OUT);
-    px(g, cx - 7, by - 31 + bob, 14, 5, hair[1]);
-    px(g, cx - 5, by - 30 + bob, 8, 2, hair[2]);
-    px(g, cx - 1, by - 35 + bob, 2, 3, hair[2]);
-    px(g, cx, by - 36 + bob, 4, 2, hair[1]);
+    box(g, cx - 8, by - 32 + bob - lift, 16, 15, skin, OUT);
+    px(g, cx - 7, by - 31 + bob - lift, 14, 5, hair[1]);
+    px(g, cx - 5, by - 30 + bob - lift, 8, 2, hair[2]);
+    px(g, cx - 1, by - 35 + bob - lift, 2, 3, hair[2]);
+    px(g, cx, by - 36 + bob - lift, 4, 2, hair[1]);
 
     // Eyes shifted toward walk direction (0 = looking straight at us when tapped!)
-    const look = walkDir < 0 ? -1 : walkDir > 0 ? 1 : 0;
+    const look = pose === 'read' ? 0 : (walkDir < 0 ? -1 : walkDir > 0 ? 1 : 0);
     const annoyed = emote === '💢' || emote === '?!';
-    const blink = frame === 7 && !annoyed;
+    const happyEyes = (pose === 'stretch' && lift > 0) || pose === 'winddown' && frame % 4 < 2;
+    const blink = (frame === 7 && !annoyed) || pose === 'read' && frame % 4 === 0;
+    const ey = by - 24 + bob - lift;
     if (annoyed) {
-      px(g, cx - 5, by - 24 + bob, 3, 2, '#2b1e29');
-      px(g, cx + 2, by - 24 + bob, 3, 2, '#2b1e29');
-      px(g, cx - 6, by - 25 + bob, 2, 1, OUT);
-      px(g, cx + 4, by - 25 + bob, 2, 1, OUT);
+      px(g, cx - 5, ey, 3, 2, '#2b1e29');
+      px(g, cx + 2, ey, 3, 2, '#2b1e29');
+      px(g, cx - 6, ey - 1, 2, 1, OUT);
+      px(g, cx + 4, ey - 1, 2, 1, OUT);
+    } else if (happyEyes) {
+      px(g, cx - 5, ey + 1, 3, 1, OUT); dot(g, cx - 4, ey, OUT);
+      px(g, cx + 2, ey + 1, 3, 1, OUT); dot(g, cx + 3, ey, OUT);
+      px(g, cx - 6, ey + 4, 2, 1, '#f29cb0');
+      px(g, cx + 4, ey + 4, 2, 1, '#f29cb0');
     } else if (blink) {
-      px(g, cx - 5 + look, by - 23 + bob, 3, 1, OUT);
-      px(g, cx + 2 + look, by - 23 + bob, 3, 1, OUT);
+      px(g, cx - 5 + look, ey + 1, 3, 1, OUT);
+      px(g, cx + 2 + look, ey + 1, 3, 1, OUT);
     } else {
-      px(g, cx - 5 + look, by - 24 + bob, 3, 4, '#2b1e29');
-      px(g, cx + 2 + look, by - 24 + bob, 3, 4, '#2b1e29');
-      dot(g, cx - 4 + look, by - 24 + bob, '#fff');
-      dot(g, cx + 3 + look, by - 24 + bob, '#fff');
-      px(g, cx - 6 + look, by - 20 + bob, 2, 1, '#f29cb0');
-      px(g, cx + 4 + look, by - 20 + bob, 2, 1, '#f29cb0');
+      px(g, cx - 5 + look, ey + (pose === 'read' ? 1 : 0), 3, pose === 'read' ? 3 : 4, '#2b1e29');
+      px(g, cx + 2 + look, ey + (pose === 'read' ? 1 : 0), 3, pose === 'read' ? 3 : 4, '#2b1e29');
+      dot(g, cx - 4 + look, ey + (pose === 'read' ? 1 : 0), '#fff');
+      dot(g, cx + 3 + look, ey + (pose === 'read' ? 1 : 0), '#fff');
+      px(g, cx - 6 + look, ey + 4, 2, 1, '#f29cb0');
+      px(g, cx + 4 + look, ey + 4, 2, 1, '#f29cb0');
     }
 
     if (st.acc === 'glasses') {
-      box(g, cx - 6 + look, by - 25 + bob, 5, 5, 'rgba(185,235,255,0.35)', '#242730');
-      box(g, cx + 1 + look, by - 25 + bob, 5, 5, 'rgba(185,235,255,0.35)', '#242730');
+      box(g, cx - 6 + look, ey - 1, 5, 5, 'rgba(185,235,255,0.35)', '#242730');
+      box(g, cx + 1 + look, ey - 1, 5, 5, 'rgba(185,235,255,0.35)', '#242730');
     } else if (st.acc === 'headphones') {
-      px(g, cx - 8, by - 33 + bob, 16, 2, '#323845');
-      box(g, cx - 10, by - 26 + bob, 3, 6, '#d97566', OUT);
-      box(g, cx + 7, by - 26 + bob, 3, 6, '#d97566', OUT);
+      px(g, cx - 8, by - 33 + bob - lift, 16, 2, '#323845');
+      box(g, cx - 10, by - 26 + bob - lift, 3, 6, '#d97566', OUT);
+      box(g, cx + 7, by - 26 + bob - lift, 3, 6, '#d97566', OUT);
+    }
+
+    // Pose props!
+    if (pose === 'sweep') {
+      const sway = (frame % 2 === 0) ? -2 : 2;
+      const dir = walkDir < 0 ? -1 : 1;
+      const hx = cx + dir * 7, hy = by - 16 + bob;
+      const bx = cx + dir * 13 + sway, by2 = by - 3;
+      line(g, hx, hy, bx, by2, '#8c5e3c');
+      line(g, hx - dir, hy, bx - dir, by2, '#a8764f');
+      // Broom bristle head
+      box(g, bx - 4, by2 - 2, 9, 5, '#e3be68', OUT);
+      px(g, bx - 3, by2 + 1, 7, 1, '#c4983f');
+      // Tiny animated dust puffs
+      const d = frame % 3;
+      dot(g, bx + dir * (5 + d), by2 + 1 - (d % 2), 'rgba(240,230,210,0.9)');
+      dot(g, bx + dir * (7 + d), by2 - 1, 'rgba(220,205,180,0.75)');
+    } else if (pose === 'read') {
+      box(g, cx - 6, by - 17 + bob, 12, 8, '#f5eee4', OUT);
+      px(g, cx, by - 16 + bob, 1, 6, '#c4b8a8');
+      px(g, cx - 4, by - 15 + bob, 3, 1, '#8f8273');
+      px(g, cx + 2, by - 15 + bob, 3, 1, '#8f8273');
+      if (frame % 4 === 2) dot(g, cx + 2, by - 13 + bob, '#d9952b');
+    } else if (pose === 'winddown') {
+      box(g, cx + 4, by - 16 + bob, 6, 6, '#f5eee4', OUT);
+      px(g, cx + 5, by - 15 + bob, 4, 1, '#c98b4a');
+      dot(g, cx + 6, by - 18 - (frame % 3), 'rgba(255,255,255,0.75)');
+      if (!emote && frame % 4 < 2) {
+        drawBubble(g, cx, by - 36, '♪', '#8c6a9e', '#fffdf7', bob);
+      }
     }
 
     if (pose === 'eat') {
@@ -662,7 +805,7 @@ const AtriaArt = (() => {
       px(g, cx + 7, by - 16 + bob, 2, 2, '#2d3330');
       drawBubble(g, cx, by - 36, '♥', '#d94c6e', '#fffdf7', bob);
     } else if (emote) {
-      drawBubble(g, cx, by - 36, emote, annoyed ? '#c93848' : OUT, '#fffdf7', bob);
+      drawBubble(g, cx, by - 36 - lift, emote, annoyed ? '#c93848' : OUT, '#fffdf7', bob);
     }
   }
 
@@ -687,8 +830,9 @@ const AtriaArt = (() => {
     drawDecor(g, st, isNight, frame);
     drawEventDecor(g, st, ev, isNight, frame);
     drawBed(g, st, isNight, pose === 'sleep');
-    drawDesk(g, st, !!opts.modeling, frame);
+    drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null);
     drawPrinter(g, st, !!opts.printing, opts.readyCount || 0, frame);
+    drawFridge(g, st, opts.fridgeCount || 0, frame);
     if (pose !== 'desk') drawChair(g, st);
     drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, opts.emote);
 
@@ -697,7 +841,7 @@ const AtriaArt = (() => {
       drawBubble(g, 112, 42, '...', '#4a6b8c', '#fffdf7', bob);
     }
     if ((opts.readyCount || 0) > 0) {
-      drawBubble(g, 187, 36, 'BOX', '#a66d28', '#fff8e0', bob);
+      drawBubble(g, 171, 36, 'BOX', '#a66d28', '#fff8e0', bob);
     }
 
     if (isNight) { g.fillStyle = 'rgba(12,16,36,0.22)'; g.fillRect(0, 0, W, H); }
@@ -715,6 +859,12 @@ const AtriaArt = (() => {
       cake: R(3,6,10,7,'#7aa872')+R(3,5,10,2,'#fffaf2')+R(6,3,4,2,'#d94f63')+R(3,12,10,2,'#e8c499'),
       ramen: R(2,8,12,5,'#c45247')+R(3,6,10,3,'#f2c46d')+R(5,5,3,2,'#fffaf2')+R(9,4,2,3,'#6b9e63')+R(10,3,5,1,'#7a5236'),
       bento: R(2,4,12,9,'#423330')+R(3,5,5,7,'#fffaf2')+R(5,8,2,2,'#d94c4c')+R(9,5,4,3,'#e0893d')+R(9,9,4,3,'#6da863'),
+      // Drinks
+      brewedtea: R(3,6,8,6,'#f5eee4')+R(4,7,6,2,'#c98b4a')+R(11,7,2,4,'#d9cfc1')+R(2,12,10,1,OUT)+R(5,3,1,2,'#b8c7d4')+R(8,2,1,2,'#b8c7d4'),
+      chocolate: R(3,5,8,8,'#f2e8dc')+R(4,6,6,3,'#6b4431')+R(5,6,1,1,'#fff')+R(8,6,1,1,'#fff')+R(11,7,2,4,'#d9cfc1')+R(6,2,1,2,'#b8c7d4'),
+      coffee: R(3,5,8,8,'#3b3532')+R(4,6,6,2,'#6e4730')+R(11,7,2,4,'#262220')+R(5,2,1,2,'#b8c7d4')+R(8,3,1,2,'#b8c7d4'),
+      energydrink: R(5,2,6,12,'#2e78b0')+R(6,3,4,10,'#4aa6d8')+R(6,2,4,2,'#dce8f2')+R(7,5,2,2,'#ffe066')+R(8,7,2,2,'#ffe066')+R(6,13,4,1,'#1e4f75'),
+      fridge: R(3,1,10,14,'#d8ebe5')+R(3,6,10,1,OUT)+R(5,3,1,2,'#697585')+R(5,8,1,4,'#697585')+R(9,9,3,3,'#fff8db')+R(10,3,1,1,'#e86f6f'),
       // Filaments
       pla: R(3,3,10,10,'#3b4252')+R(4,4,8,8,'#69b5db')+R(6,6,4,4,'#242933')+R(7,7,2,2,bg),
       plaplus: R(3,3,10,10,'#3b4252')+R(4,4,8,8,'#e09155')+R(6,6,4,4,'#242933')+R(7,7,2,2,bg),

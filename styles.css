@@ -87,3 +87,22 @@ header h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
 .claim-card h3{margin:4px 0 12px;color:#fff;font-size:17px}.claim-rew{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;background:#26324d;margin-bottom:14px;font-size:16px;color:#f5d57d}
 html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,html.theme-fade .set-panel,html.theme-fade .job-card,html.theme-fade .market-card,html.theme-fade .hud-pill,html.theme-fade .market-btn{transition:background-color .45s ease,color .45s ease,border-color .45s ease!important}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.45s;animation-timing-function:ease}
+.head-acts{display:flex;align-items:center;gap:6px;flex:none}
+.fridge-btn{position:relative;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:10px;background:var(--sheet);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--ink)}
+.fridge-btn .px-ico{width:18px;height:18px;border:0;background:transparent;box-shadow:none}
+.badge-dot{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--accent);color:var(--sheet);font:700 10.5px/1 system-ui,sans-serif;font-style:normal}
+.event-pill{display:inline-block;padding:2px 7px;margin-left:4px;border-radius:99px;background:color-mix(in srgb,var(--accent) 16%,var(--sheet));border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));color:var(--accent);font:600 10.5px/1.2 system-ui,sans-serif;vertical-align:3px}
+.buff-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;margin:0 0 8px;border-radius:10px;background:color-mix(in srgb,#e09a3d 14%,var(--sheet));border:1px solid color-mix(in srgb,#e09a3d 42%,var(--line));font-size:12px}
+.buff-bar .px-ico{width:24px;height:24px;border-radius:5px}.buff-bar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.buff-bar small{font-weight:700;color:var(--accent);white-space:nowrap}
+.fridge-card{width:min(360px,92vw);max-height:82vh;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:16px;background:var(--sheet);color:var(--ink);border:2px solid var(--line);box-shadow:0 18px 44px #000a;animation:pop .24s cubic-bezier(.3,1.4,.5,1)}
+.fridge-title{display:flex;align-items:center;gap:10px}.fridge-title .px-ico{width:34px;height:34px}.fridge-title h3{margin:0;font-size:17px}.fridge-title small{display:block;font-size:12px}
+.fridge-card .ship-x{color:var(--ink)}
+.fridge-buff{padding:9px 11px;border-radius:10px;border:1px dashed var(--line);background:var(--bg);font-size:12.5px;color:var(--muted)}
+.fridge-buff.on{display:flex;align-items:center;gap:10px;border-style:solid;border-color:#e09a3d;background:color-mix(in srgb,#e09a3d 12%,var(--bg));color:var(--ink)}
+.fridge-buff.on .px-ico{width:34px;height:34px}.fridge-buff.on small{display:block;font-size:11.5px;color:var(--muted)}.fridge-warn{color:var(--accent)!important;margin-top:2px}
+.fridge-list{overflow:auto;display:grid;gap:6px;padding-right:2px}
+.fridge-sec{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-top:6px}
+.fridge-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.fridge-row small{display:block;font-size:11.5px}.fridge-row .btn-solid:disabled{opacity:.45;cursor:not-allowed}
+.qty-b{display:inline-block;padding:0 6px;border-radius:99px;background:var(--line);color:var(--ink);font-size:11px;font-weight:700;margin-left:4px}
+.empty-fridge{text-align:center;padding:18px 8px}

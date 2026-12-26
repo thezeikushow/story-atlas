@@ -77,12 +77,21 @@
   ];
   const GRADE_RANK = { D: 0, C: 1, B: 2, A: 3, S: 4 };
 
+  const FOOD_BUFF_MS = 36e5, DRINK_BUFF_MS = 3 * 36e5;
+  const BUFF_LABEL = { energy: 'Energy cost', print: 'Print time', model: 'Modeling time', all: 'Modeling & print time' };
+  const buffText = (b, ms) => `${BUFF_LABEL[b.stat]} -${Math.round((1 - b.mult) * 100)}% · ${ms / 36e5}h`;
   const FOODS = [
-    { id: 'onigiri', name: 'Onigiri', price: 4, energy: 20, bond: 1 },
-    { id: 'tea', name: 'Bubble Tea', price: 7, energy: 30, bond: 2 },
-    { id: 'cake', name: 'Matcha Cake', price: 10, energy: 40, bond: 3 },
-    { id: 'ramen', name: 'Hot Ramen', price: 14, energy: 55, bond: 3 },
-    { id: 'bento', name: 'Deluxe Bento', price: 22, energy: 80, bond: 5 }
+    { id: 'onigiri', name: 'Onigiri', price: 4, energy: 20, bond: 1, buff: { stat: 'energy', mult: 0.9 } },
+    { id: 'tea', name: 'Bubble Tea', price: 7, energy: 30, bond: 2, buff: { stat: 'model', mult: 0.9 } },
+    { id: 'cake', name: 'Matcha Cake', price: 10, energy: 40, bond: 3, buff: { stat: 'print', mult: 0.9 } },
+    { id: 'ramen', name: 'Hot Ramen', price: 14, energy: 55, bond: 3, buff: { stat: 'model', mult: 0.9 } },
+    { id: 'bento', name: 'Deluxe Bento', price: 22, energy: 80, bond: 5, buff: { stat: 'all', mult: 0.9 } }
+  ];
+  const DRINKS = [
+    { id: 'brewedtea', name: 'Hot Tea', price: 12, bond: 1, buff: { stat: 'energy', mult: 0.75 }, color: '#c98b4a', desc: 'Light energy use while modeling.' },
+    { id: 'chocolate', name: 'Hot Chocolate', price: 16, bond: 2, buff: { stat: 'print', mult: 0.75 }, color: '#6b4431', desc: 'Printer runs faster.' },
+    { id: 'coffee', name: 'Black Coffee', price: 18, bond: 2, buff: { stat: 'model', mult: 0.75 }, color: '#5a3a28', desc: '3D modeling runs faster.' },
+    { id: 'energydrink', name: 'Energy Drink', price: 26, bond: 2, buff: { stat: 'all', mult: 0.7 }, color: '#4aa6d8', desc: 'Modeling & printing faster.' }
   ];
 
   const HAIR = [
@@ -221,6 +230,8 @@
       printJobs: [],
       inventory: [],
       market: [],
+      fridge: {},
+      buff: null,
       d: { date: day(), words: 0, panels: 0, pages: 0 },
       w: { week: week(), words: 0, pages: 0, days: [] },
       total: { words: 0, pages: 0, sold: 0, gradeS: 0 },
@@ -240,6 +251,7 @@
     base.printJobs = base.printJobs || [];
     base.inventory = base.inventory || [];
     base.market = base.market || [];
+    base.fridge = base.fridge || {};
     base.done = base.done || {};
     base.seen = base.seen || [];
     base.claimable = base.claimable || [];
@@ -252,7 +264,365 @@
   let A = loadState();
   let tab = 'Studio', marketCat = 'Food', frame = 0, eatUntil = 0, toast = '', toastTimer = null;
   let walkX = 112, walkDir = 1, walkPause = 0;
-  let tapEmote = '', emoteUntil = 0, tapCount = 0, lastTapAt = 0, quoteOverride = '';
+  let tapEmote = '', emoteUntil = 0, tapCount = 0, lastTapAt = 0, quoteOverride = '', lastQuote = '';
+  let eventShownCount = 0;
+
+  // --- Bond Tier, Time-of-Day Periods & Real-Life Event Calendar ---
+  const bondTier = () => A.bond <= 30 ? 'low' : A.bond <= 60 ? 'mid' : 'high';
+  const dayPeriod = (h = new Date().getHours()) => (h >= 5 && h < 12) ? 'morning' : (h >= 12 && h < 18) ? 'afternoon' : 'night';
+  const periodLabel = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' };
+
+  function pickLine(pool) {
+    if (!pool || !pool.length) return '';
+    if (pool.length === 1) return pool[0];
+    const choices = pool.filter(x => x !== lastQuote);
+    const chosen = choices[Math.floor(Math.random() * choices.length)] || pool[0];
+    lastQuote = chosen;
+    return chosen;
+  }
+
+  // Real-life red dates (tanggal merah SKB 3 Menteri 2026-2027) — movable lunar/religious holidays
+  const REAL_EVENTS_DATED = {
+    // 2026
+    '2026-01-16': {
+      name: 'Isra Mikraj',
+      low: ['Oh, it is Isra Mikraj today... I hope your day goes peacefully.'],
+      mid: ['Happy Isra Mikraj! Taking it easy on the holiday?'],
+      high: ['Happy Isra Mikraj, love. Hope today brings you calm and quiet rest.']
+    },
+    '2026-02-17': {
+      name: 'Lunar New Year',
+      low: ['Um, Gong Xi Fa Cai... Wishing you good luck this year.'],
+      mid: ['Gong Xi Fa Cai! Any red envelopes or snacks to share?'],
+      high: ['Gong Xi Fa Cai, darling! Hope the new year brings us tons of luck together.']
+    },
+    '2026-03-19': {
+      name: 'Nyepi',
+      low: ['It is Nyepi today... I will try to keep things quiet.'],
+      mid: ['Happy Nyepi! A whole day of peace actually sounds really nice.'],
+      high: ['Happy Nyepi. Let us enjoy the stillness together today, okay?']
+    },
+    '2026-03-21': {
+      name: 'Eid al-Fitr',
+      low: ['M-Minal Aidzin... Happy Eid al-Fitr. Please forgive any mistakes.'],
+      mid: ['Selamat Idulfitri! Save me some ketupat and opor, okay?'],
+      high: ['Selamat Idulfitri, my favorite person. Thank you for always being here with me.']
+    },
+    '2026-03-22': {
+      name: 'Eid al-Fitr',
+      low: ['Still Eid holiday today... I hope you are enjoying time with family.'],
+      mid: ['Day two of Eid! Too full from cookies yet?'],
+      high: ['Second day of Eid — I hope you are smiling, resting, and eating well!']
+    },
+    '2026-04-03': {
+      name: 'Good Friday',
+      low: ['It is Good Friday today... Take care of yourself on the day off.'],
+      mid: ['Good Friday holiday! Cozy quiet vibes in the studio today.'],
+      high: ['Happy Good Friday. Glad we get a gentle slow day together.']
+    },
+    '2026-04-05': {
+      name: 'Easter Sunday',
+      low: ['Happy Easter... I hope your Sunday is warm and nice.'],
+      mid: ['Happy Easter! Any chocolate eggs around the studio?'],
+      high: ['Happy Easter, sweetheart! You always brighten my days like spring.']
+    },
+    '2026-05-14': {
+      name: 'Ascension Day',
+      low: ['Oh, it is a holiday today — Ascension Day. Do you have plans?'],
+      mid: ['Ascension Day off! Perfect excuse to recharge a bit.'],
+      high: ['Happy Ascension Day! Let us take a breather from all the deadlines today.']
+    },
+    '2026-05-27': {
+      name: 'Eid al-Adha',
+      low: ['Happy Eid al-Adha... Hope today goes smoothly for you.'],
+      mid: ['Selamat Iduladha! Bet there is lots of good food around today.'],
+      high: ['Selamat Iduladha, love. Wishing you warmth, blessings, and a happy heart.']
+    },
+    '2026-05-31': {
+      name: 'Waisak',
+      low: ['Happy Waisak... Everything feels calm today.'],
+      mid: ['Happy Waisak! Hope today feels light and peaceful.'],
+      high: ['Happy Waisak, dear. Sending you warm lantern wishes and peace.']
+    },
+    '2026-06-16': {
+      name: 'Islamic New Year',
+      low: ['Happy 1 Muharam... Wishing you a good year ahead.'],
+      mid: ['Happy Islamic New Year! Fresh start, fresh projects!'],
+      high: ['Happy 1 Muharam! May this new year be gentle and bright for us.']
+    },
+    '2026-08-25': {
+      name: 'Maulid Nabi',
+      low: ['It is Maulid Nabi today... Hope you get a bit of rest.'],
+      mid: ['Happy Maulid Nabi! Good day to slow down and recharge.'],
+      high: ['Happy Maulid Nabi, love. Take a calm break with me today, alright?']
+    },
+    // 2027
+    '2027-01-05': { name: 'Isra Mikraj', low: ['Oh, it is Isra Mikraj today... Hope your day is peaceful.'], mid: ['Happy Isra Mikraj! Taking a calm holiday break?'], high: ['Happy Isra Mikraj, love. Hope today brings you quiet peace.'] },
+    '2027-02-06': { name: 'Lunar New Year', low: ['Um, Gong Xi Fa Cai... Wishing you good fortune.'], mid: ['Gong Xi Fa Cai! Ready for snacks and luck?'], high: ['Gong Xi Fa Cai, darling! May this year be lucky for both of us.'] },
+    '2027-03-08': { name: 'Nyepi', low: ['It is Nyepi today... I will keep things quiet.'], mid: ['Happy Nyepi! Enjoy the quiet day off.'], high: ['Happy Nyepi. Let us enjoy this calm stillness together.'] },
+    '2027-03-09': { name: 'Eid al-Fitr', low: ['M-Minal Aidzin... Happy Eid al-Fitr.'], mid: ['Selamat Idulfitri! Save me some ketupat!'], high: ['Selamat Idulfitri, my favorite person. Always grateful for you.'] },
+    '2027-03-10': { name: 'Eid al-Fitr', low: ['Second day of Eid... Hope you are resting well.'], mid: ['Day two of Eid! Still full of holiday cookies?'], high: ['Day two of Eid — hope you are happy, cozy, and well-fed!'] },
+    '2027-03-25': { name: 'Good Friday', low: ['It is Good Friday... Take care on the day off.'], mid: ['Good Friday holiday! Relaxed vibes today.'], high: ['Happy Good Friday. Glad we have a slow day together.'] },
+    '2027-03-28': { name: 'Easter Sunday', low: ['Happy Easter... Hope you have a pleasant Sunday.'], mid: ['Happy Easter! Found any chocolate eggs yet?'], high: ['Happy Easter, love! Wishing you a bright, sweet day.'] },
+    '2027-05-06': { name: 'Ascension Day', low: ['Ascension Day today... Enjoy the day off.'], mid: ['Ascension Day! Nice little break mid-week.'], high: ['Happy Ascension Day! Let us take it easy together today.'] },
+    '2027-05-17': { name: 'Eid al-Adha', low: ['Happy Eid al-Adha... Hope today goes peacefully.'], mid: ['Selamat Iduladha! Lots of tasty food today!'], high: ['Selamat Iduladha, love. Wishing you warmth and blessings.'] },
+    '2027-05-20': { name: 'Waisak', low: ['Happy Waisak... Everything feels serene today.'], mid: ['Happy Waisak! Hope your day feels light and calm.'], high: ['Happy Waisak, dear. Sending you warm peaceful vibes.'] },
+    '2027-06-06': { name: 'Islamic New Year', low: ['Happy 1 Muharam... Wishing you a good new year.'], mid: ['Happy Islamic New Year! Fresh chapter ahead.'], high: ['Happy 1 Muharam! May this new year be kind to us both.'] },
+    '2027-08-15': { name: 'Maulid Nabi', low: ['It is Maulid Nabi today... Hope you can rest well.'], mid: ['Happy Maulid Nabi! Good day to recharge.'], high: ['Happy Maulid Nabi, love. Stay cozy with me today.'] }
+  };
+
+  // Fixed annual red dates (tanggal merah) & celebrated real-life days (MM-DD)
+  const REAL_EVENTS_ANNUAL = {
+    '01-01': {
+      name: "New Year's Day",
+      low: ["H-Happy New Year... I hope this year is kind to you.", "New year already... Um, please take care of yourself."],
+      mid: ["Happy New Year!! Ready to make cool stuff together this year?", "New year, fresh energy! What is our first project?"],
+      high: ["Happy New Year, my love! I am so glad I get to start another year with you.", "New year, same favorite person. Stay by my side this year too, okay?"]
+    },
+    '02-14': {
+      name: "Valentine's Day",
+      low: ["Oh, it is Valentine's Day... I-I didn't forget or anything, just noticed.", "People seem really cheerful today... Happy Valentine's."],
+      mid: ["Happy Valentine's! Hey, hot chocolate from the fridge counts as a gift, right?", "Valentine's vibes today! Want to share a snack?"],
+      high: ["Happy Valentine's, sweetheart. Honestly, just being here with you is my favorite gift.", "Made room in my heart — and on the desk — just for you today. Happy Valentine's!"]
+    },
+    '03-08': {
+      name: "Women's Day",
+      low: ["It is International Women's Day today... Kind of inspiring."],
+      mid: ["Happy Women's Day! Let us cheer on every maker and dreamer out there."],
+      high: ["Happy Women's Day! Thanks for always respecting and cheering me on."]
+    },
+    '04-01': {
+      name: "April Fools' Day",
+      low: ["Wait... you are not going to prank me today, are you?"],
+      mid: ["Haha, Happy April Fools'! Your printer exploded! ...Just kidding!"],
+      high: ["April Fools'! I almost said I missed you... wait no, that part is actually true."]
+    },
+    '04-21': {
+      name: 'Kartini Day',
+      low: ["Oh, it is Kartini Day... Habis gelap terbitlah terang."],
+      mid: ["Happy Kartini Day! Keep creating boldly, okay?"],
+      high: ["Happy Kartini Day, love. Always proud of how hard you keep shining."]
+    },
+    '04-22': {
+      name: 'Earth Day',
+      low: ["It is Earth Day... Maybe I should recycle my spare filament scraps."],
+      mid: ["Happy Earth Day! Let us go easy on waste and care for the planet."],
+      high: ["Happy Earth Day! Taking care of our little corner of the world with you feels nice."]
+    },
+    '05-01': {
+      name: 'Labor Day',
+      low: ["It is May Day, a red date... You should take a break today."],
+      mid: ["Happy Labor Day! Step away from the grind for a bit, okay?"],
+      high: ["Happy Labor Day, darling. You work so hard every day — let me spoil you with rest today."]
+    },
+    '05-02': {
+      name: 'Education Day',
+      low: ["National Education Day... Always something new to learn, I guess."],
+      mid: ["Happy Education Day! Learning new 3D tricks never gets old."],
+      high: ["Happy Education Day! I still learn something sweet from you every single day."]
+    },
+    '06-01': {
+      name: 'Pancasila Day',
+      low: ["It is Pancasila Day... A national holiday. Do you have plans?"],
+      mid: ["Happy Pancasila Day! Enjoy the red date off!"],
+      high: ["Happy Pancasila Day, love. Hope our day off together feels warm and easy."]
+    },
+    '07-07': {
+      name: 'Tanabata',
+      low: ["It is Tanabata... If I write a wish, I wonder if it comes true."],
+      mid: ["Happy Tanabata! What wish would you hang on the bamboo?"],
+      high: ["Happy Tanabata, sweetheart. My wish is already right here talking to me."]
+    },
+    '08-17': {
+      name: 'Independence Day',
+      low: ["Dirgahayu RI! Um, happy 17th of August..."],
+      mid: ["Merdeka!! Happy Independence Day! Ready for neighborhood games?"],
+      high: ["Merdeka, my love! Hope today is festive, joyful, and full of laughter for us!"]
+    },
+    '10-02': {
+      name: 'Batik Day',
+      low: ["Oh, National Batik Day... Batik patterns are really detailed."],
+      mid: ["Happy Batik Day! Maybe I should design a batik pattern texture next."],
+      high: ["Happy Batik Day! You would look amazing wearing batik today, just saying."]
+    },
+    '10-28': {
+      name: 'Youth Pledge Day',
+      low: ["It is Sumpah Pemuda today... Kinda motivates me to do better."],
+      mid: ["Happy Sumpah Pemuda! Keep that creative spirit fired up!"],
+      high: ["Happy Sumpah Pemuda, love! I love watching you chase your dreams."]
+    },
+    '10-31': {
+      name: 'Halloween',
+      low: ["Eep... it is Halloween today. Please no jump scares."],
+      mid: ["Happy Halloween! Trick or treat — got any candy in the fridge?"],
+      high: ["Boo! Happy Halloween, sweetheart. If anything spooky shows up, I am holding your hand."]
+    },
+    '11-10': {
+      name: "Heroes' Day",
+      low: ["It is Heroes' Day today... Quiet respect for those who came before us."],
+      mid: ["Happy Heroes' Day! Every small good thing we do counts too."],
+      high: ["Happy Heroes' Day! Cheesy, maybe, but you are kind of my everyday hero."]
+    },
+    '11-25': {
+      name: "Teachers' Day",
+      low: ["Happy Teachers' Day... Teachers really do have endless patience."],
+      mid: ["Happy Teachers' Day! Shoutout to everyone who taught us something cool."],
+      high: ["Happy Teachers' Day! Thanks for gently teaching me so much patience and warmth."]
+    },
+    '12-22': {
+      name: "Mother's Day",
+      low: ["It is Mother's Day in Indonesia today... Have you greeted yours?"],
+      mid: ["Selamat Hari Ibu! Do not forget to send a warm message home today."],
+      high: ["Selamat Hari Ibu, love. Sending warmth to you and everyone who cares for you."]
+    },
+    '12-24': {
+      name: 'Christmas Eve',
+      low: ["It is Christmas Eve already... The lights outside look pretty."],
+      mid: ["Christmas Eve! Hot chocolate weather if you ask me!"],
+      high: ["Happy Christmas Eve, darling. Cozy nights with you are my favorite tradition."]
+    },
+    '12-25': {
+      name: 'Christmas Day',
+      low: ["M-Merry Christmas... I hope you have a warm day today."],
+      mid: ["Merry Christmas!! Time for warm drinks, fairy lights, and relaxing!"],
+      high: ["Merry Christmas, my love! Thank you for being the warmest part of my year."]
+    },
+    '12-26': {
+      name: 'Year-End Holiday',
+      low: ["Oh, the day after Christmas... Everything feels a bit slower."],
+      mid: ["Post-Christmas chill! Leftover treats and cozy vibes all day."],
+      high: ["Still glowing from Christmas — let us stay cozy and slow today, okay?"]
+    },
+    '12-27': {
+      name: 'Year-End Week',
+      low: ["Oh, almost the end of December... This year went by fast, huh."],
+      mid: ["Final stretch of the year! Thinking about any New Year resolutions?"],
+      high: ["Only a few days left in the year, and I am so happy I spent them with you."]
+    },
+    '12-31': {
+      name: "New Year's Eve",
+      low: ["New Year's Eve already... Um, thank you for this year."],
+      mid: ["Last day of the year! Ready to count down together tonight?"],
+      high: ["Happy New Year's Eve, sweetheart. Stay up a tiny bit with me for the countdown?"]
+    }
+  };
+
+  function todayRealEvent(date = new Date()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return REAL_EVENTS_DATED[`${y}-${m}-${d}`] || REAL_EVENTS_ANNUAL[`${m}-${d}`] || null;
+  }
+
+  // 3 Time-of-Day periods × 3 Bond tiers (<=30 awkward, 31-60 close friend, 61-100 affectionate partner)
+  const TAP_LINES = {
+    morning: {
+      low: [
+        'Oh—good morning. D-did you need something?',
+        'Morning... I just woke up, sorry if I look messy.',
+        'Um, hi... Have you had breakfast yet?',
+        'Oh! You startled me a little... Good morning.'
+      ],
+      mid: [
+        'Morning! Ready to tackle today together?',
+        'Hey hey, good morning! Grabbed coffee or tea yet?',
+        'Look at us starting early! What are we making today?',
+        'Morning sunshine! Feel free to grab a drink from the fridge.'
+      ],
+      high: [
+        'Good morning, love. Did you sleep well last night?',
+        'Morning, sweetheart! First thing I wanted to see today was you.',
+        'Hey there, sleepyhead. Eat something warm before working, okay?',
+        'Good morning! Come here for a second — okay, now I am energized!'
+      ]
+    },
+    afternoon: {
+      low: [
+        'Oh, hi... Just taking care of things around the studio.',
+        'Um, did you come to check on the printer?',
+        'It is getting busy this afternoon... Take care, okay?',
+        'Ah—yes? Sorry, I was zoning out a little.'
+      ],
+      mid: [
+        'Hey! Taking a quick afternoon break with me?',
+        'Halfway through the day — how is your draft going?',
+        'Afternoon check-in! Don’t forget to drink some water.',
+        'Ooh, perfect timing! Want to check the fridge for a snack?'
+      ],
+      high: [
+        'Hey, you have been working hard today. Come rest with me for a minute.',
+        'Missed you a little this afternoon! Did you remember to eat lunch?',
+        'Take a deep breath, darling. I am right here cheering you on.',
+        'You always look cute when you are focused… oh, did I say that out loud?'
+      ]
+    },
+    night: {
+      low: [
+        'Oh, it is getting late... Are you still up working?',
+        'Um, good evening... Please remember to rest soon.',
+        'It is quiet at night... Did you need anything from me?',
+        'Ah, hi. Try not to stay up too late, okay?'
+      ],
+      mid: [
+        'Still awake? Night owls club, I guess!',
+        'Cozy evening vibes in the studio. Wrapping up soon?',
+        'Hey, remember to stretch your back if you are still writing!',
+        'Evening! Maybe a warm cup of tea before turning in?'
+      ],
+      high: [
+        'Hey love, it is getting late… don’t stay up too long, okay? Go to sleep soon.',
+        'You did enough for today, sweetheart. Come wind down with me.',
+        'Stay warm tonight, okay? I hate seeing you push yourself past bedtime.',
+        'Sleep early so we can have a bright morning together. Promise me?'
+      ]
+    }
+  };
+
+  const POKE_LINES = {
+    low: [
+      'Ah—p-please stop poking me...',
+      'Um, that kind of makes me nervous... Please stop.'
+    ],
+    mid: [
+      'Hey! Stop poking me so much!',
+      'Okay, okay, I hear you! Stop poking my face!'
+    ],
+    high: [
+      'Heyy, stop poking me like that! ...Unless you want a hug instead.',
+      'No more poking, silly! You already have all my attention.'
+    ]
+  };
+
+  const FEED_LINES = {
+    food: {
+      low: [
+        'Oh... for me? Thank you, I will enjoy this {name}.',
+        'Um, thanks for the {name}. That was really thoughtful...'
+      ],
+      mid: [
+        'Ooh, {name}! Thanks a ton — I needed that boost!',
+        'Mmm, delicious {name}! You always know what hits the spot!'
+      ],
+      high: [
+        'You brought me {name}? You really spoil me, sweetheart. Thank you!',
+        'Mmm, {name} tastes even better because it is from you. Love you!'
+      ]
+    },
+    drink: {
+      low: [
+        'Oh, a {name}... Thank you. I will set it on my desk.',
+        'Thanks for the {name}. I think it will help me focus.'
+      ],
+      mid: [
+        'Sweet! {name} right on my desk — ready to speed things up!',
+        'Cheers! This {name} should keep us cruising for 3 hours!'
+      ],
+      high: [
+        'Aww, you made me {name}? Keeping it right by my laptop for the next 3 hours!',
+        'Warm {name} from my favorite person — best studio boost ever.'
+      ]
+    }
+  };
 
   // --- Cozy Web Audio Engine (BGM + SFX, 100% offline procedural audio!) ---
   const AudioPrefs = (() => {
@@ -325,12 +695,29 @@
   const unlockAudio = () => { if (AudioPrefs.get().bgm) startBgm(); document.removeEventListener('pointerdown', unlockAudio); };
   document.addEventListener('pointerdown', unlockAudio, { once: true });
 
-  const modelCost = prod => Math.max(5, Math.round(prod.energy * (CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1]).energyMult));
+  // --- Food/Drink Buffs (one active at a time; max 3h; no stacking) ---
+  const buffMult = stat => {
+    const b = A.buff;
+    if (!b || b.until <= Date.now()) return 1;
+    return (b.stat === stat || b.stat === 'all') ? b.mult : 1;
+  };
+  const buffActive = () => !!A.buff && A.buff.until > Date.now();
+  const fridgeTotal = () => Object.values(A.fridge || {}).reduce((s, n) => s + (n || 0), 0);
+  const getConsumable = id => {
+    const f = FOODS.find(x => x.id === id);
+    if (f) return { ...f, kind: 'food', durMs: FOOD_BUFF_MS };
+    const d = DRINKS.find(x => x.id === id);
+    if (d) return { ...d, kind: 'drink', durMs: DRINK_BUFF_MS };
+    return null;
+  };
+
+  const modelCost = prod => Math.max(5, Math.round(prod.energy * (CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1]).energyMult * buffMult('energy')));
   const modelDurMs = prod => {
     const pc = PC_TIERS[A.pcLvl] || PC_TIERS[1];
     const ch = CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1];
-    return Math.max(60000, Math.round(prod.modelMin * 60000 * pc.mult * ch.speedMult));
+    return Math.max(60000, Math.round(prod.modelMin * 60000 * pc.mult * ch.speedMult * buffMult('model')));
   };
+  const printDurMs = prod => Math.max(120000, Math.round(prod.printMin * 60000 * (PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1]).mult * buffMult('print')));
 
   const keep = () => {
     try { localStorage.setItem('atria', JSON.stringify(A)); } catch (e) {}
@@ -451,6 +838,11 @@
       A.lounging = true;
     }
     A.bond = clamp(A.bond - hrs / 18, 20, 100);
+
+    if (A.buff && A.buff.until <= now) {
+      A.buff = null;
+      showToast('Buff ended. Eat or drink again for a new one.');
+    }
 
     // Rollover daily & weekly buckets on phone date
     if (A.d.date !== day()) A.d = { date: day(), words: 0, panels: 0, pages: 0 };
@@ -690,8 +1082,7 @@
       return studioPage();
     }
     const p = PROD_MAP[bp.pid];
-    const pr = PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1];
-    const dur = Math.max(120000, Math.round(p.printMin * 60000 * pr.mult));
+    const dur = printDurMs(p);
     const now = Date.now();
     A.spools[f.id] -= 1;
     A.blueprints = A.blueprints.filter(b => b.id !== bpId);
@@ -762,17 +1153,13 @@
     tick();
     let price = 0, name = id, once = false, fn = null;
 
-    if (cat === 'Food') {
-      const x = FOODS.find(i => i.id === id);
+    if (cat === 'Food' || cat === 'Drinks') {
+      const x = (cat === 'Food' ? FOODS : DRINKS).find(i => i.id === id);
       if (!x) return;
-      if (A.energy >= 98) return showToast("Atria's energy is already full!");
       price = x.price; name = x.name;
       fn = () => {
-        A.energy = clamp(A.energy + x.energy);
-        A.bond = clamp(A.bond + x.bond, 20, 100);
-        eatUntil = Date.now() + 4000;
-        sfx('eat');
-        showToast(`Yum! +${x.energy} Energy`);
+        A.fridge[x.id] = (A.fridge[x.id] || 0) + 1;
+        showToast(`Stored 1x ${x.name} in the fridge`);
       };
     } else if (cat === 'Filaments') {
       const x = FILAMENTS.find(i => i.id === id);
@@ -952,7 +1339,107 @@
     };
   }
 
-  // --- Interactive Canvas Taps (Atria / Bed / Printer / Desk) ---
+  // --- Fridge Consume Action (no buff stacking!) ---
+  function consume(itemId) {
+    tick();
+    const item = getConsumable(itemId);
+    if (!item) return;
+    if ((A.fridge[itemId] || 0) < 1) {
+      return showToast(`No ${item.name} left in the fridge.`);
+    }
+    if (buffActive()) {
+      const rem = fmtTime(A.buff.until - Date.now());
+      quoteOverride = `Still enjoying my ${A.buff.name} (${rem} left) — can't stack another buff yet!`;
+      showToast(`Buff active: ${A.buff.name} (${rem} left). No stacking!`);
+      if (document.getElementById('fridgeVeil')) openFridge();
+      paintLive();
+      const q = document.querySelector('.atria-quote');
+      if (q) q.textContent = `“${quoteOverride}”`;
+      return;
+    }
+    const now = Date.now();
+    A.fridge[itemId] -= 1;
+    if (A.fridge[itemId] <= 0) delete A.fridge[itemId];
+    if (item.kind === 'food') {
+      A.energy = clamp(A.energy + item.energy);
+    }
+    A.bond = clamp(A.bond + (item.bond || 0), 20, 100);
+    A.buff = { id: item.id, name: item.name, kind: item.kind, stat: item.buff.stat, mult: item.buff.mult, until: now + item.durMs };
+    eatUntil = now + 4500;
+    const tier = bondTier();
+    quoteOverride = pickLine(FEED_LINES[item.kind][tier]).replace('{name}', item.name);
+    emoteUntil = now + 4500;
+    tapEmote = item.kind === 'drink' ? '✦' : '♥';
+    keep();
+    updateHud();
+    sfx('eat');
+    showToast(`${item.kind === 'food' ? `Ate ${item.name} (+${item.energy} Energy) · ` : `Drank ${item.name} · `}${buffText(item.buff, item.durMs)}`);
+    if (document.getElementById('fridgeVeil')) openFridge();
+    if (page === 'studio') studioPage();
+  }
+
+  // --- Clickable Fridge Modal (separate from 3D print Storage!) ---
+  function openFridge() {
+    tick();
+    const old = document.getElementById('fridgeVeil');
+    if (old) old.remove();
+    const now = Date.now();
+    const active = buffActive();
+    const total = fridgeTotal();
+
+    const buffBanner = active
+      ? `<div class="fridge-buff on">
+          ${AtriaArt.icon(A.buff.id)}
+          <div>
+            <b>Active: ${esc(A.buff.name)}</b>
+            <small>${BUFF_LABEL[A.buff.stat]} -${Math.round((1 - A.buff.mult) * 100)}% · <span data-end="${A.buff.until}">${fmtTime(A.buff.until - now)}</span> left</small>
+            <small class="fridge-warn">Cannot stack another item while a buff is active.</small>
+          </div>
+        </div>`
+      : `<div class="fridge-buff">No active buff — pick a food or drink below!</div>`;
+
+    const ownedDrinks = DRINKS.filter(d => (A.fridge[d.id] || 0) > 0);
+    const ownedFoods = FOODS.filter(f => (A.fridge[f.id] || 0) > 0);
+
+    const drinkRows = ownedDrinks.map(d => `
+      <div class="fridge-row">
+        <div class="item-l">${AtriaArt.icon(d.id)}<div><b>${d.name}</b> <span class="qty-b">×${A.fridge[d.id]}</span><small>${buffText(d.buff, DRINK_BUFF_MS)} · No energy</small></div></div>
+        <button class="btn-solid" onclick="consume('${d.id}')" ${active ? 'disabled' : ''}>${active ? 'Buffed' : 'Drink'}</button>
+      </div>`).join('');
+
+    const foodRows = ownedFoods.map(f => `
+      <div class="fridge-row">
+        <div class="item-l">${AtriaArt.icon(f.id)}<div><b>${f.name}</b> <span class="qty-b">×${A.fridge[f.id]}</span><small>+${f.energy} Energy · +${f.bond} Bond · ${buffText(f.buff, FOOD_BUFF_MS)}</small></div></div>
+        <button class="btn-solid" onclick="consume('${f.id}')" ${active ? 'disabled' : ''}>${active ? 'Buffed' : 'Feed'}</button>
+      </div>`).join('');
+
+    const veil = document.createElement('div');
+    veil.id = 'fridgeVeil';
+    veil.className = 'claim-veil';
+    veil.innerHTML = `
+      <div class="fridge-card">
+        <div class="ship-top">
+          <div class="fridge-title">${AtriaArt.icon('fridge')}<div><h3>Studio Fridge</h3><small>${total} item${total === 1 ? '' : 's'} stocked</small></div></div>
+          <button class="ship-x" id="fridgeClose">✕</button>
+        </div>
+        ${buffBanner}
+        <div class="fridge-list">
+          ${ownedDrinks.length ? `<div class="fridge-sec">Drinks (Stronger Buff · 3h · No Energy)</div>${drinkRows}` : ''}
+          ${ownedFoods.length ? `<div class="fridge-sec">Food (Restores Energy · Light Buff · 1h)</div>${foodRows}` : ''}
+          ${!total ? `<div class="empty-fridge"><p class="muted">The fridge is empty!</p><div class="actions" style="justify-content:center;gap:8px"><button class="btn-solid" id="fridgeGoDrinks">Buy Drinks</button><button class="chip-btn" id="fridgeGoFood">Buy Food</button></div></div>` : ''}
+        </div>
+      </div>`;
+    document.body.appendChild(veil);
+    const close = () => veil.remove();
+    veil.onclick = e => { if (e.target === veil) close(); };
+    document.getElementById('fridgeClose').onclick = close;
+    const goD = document.getElementById('fridgeGoDrinks');
+    if (goD) goD.onclick = () => { close(); tab = 'Market'; marketCat = 'Drinks'; studioPage(); };
+    const goF = document.getElementById('fridgeGoFood');
+    if (goF) goF.onclick = () => { close(); tab = 'Market'; marketCat = 'Food'; studioPage(); };
+  }
+
+  // --- Interactive Canvas Taps (Atria / Bed / Printer / Desk / Fridge) ---
   function onRoomTap(ev) {
     const cv = document.getElementById('room');
     if (!cv) return;
@@ -961,13 +1448,19 @@
     const y = ((ev.clientY - rect.top) / rect.height) * AtriaArt.H;
     const sc = sceneState();
 
+    // 0. Studio Fridge tapped -> open fridge storage modal!
+    if (x >= 194 && x <= 224 && y >= 34 && y <= 92) {
+      sfx('tap');
+      return openFridge();
+    }
+
     // 1. Printer tapped with finished prints -> open quality showcase card!
-    if (x >= 162 && x <= 214 && y >= 14 && y <= 88 && A.inventory.length > 0) {
+    if (x >= 146 && x <= 194 && y >= 14 && y <= 88 && A.inventory.length > 0) {
       return openPrintCard(A.inventory[0].id);
     }
 
     // 2. Desk/PC tapped with blueprint ready -> jump to Workshop (no card!)
-    if (x >= 78 && x <= 148 && y >= 22 && y <= 78 && A.blueprints.length > 0) {
+    if (x >= 78 && x <= 146 && y >= 22 && y <= 78 && A.blueprints.length > 0) {
       tab = 'Workshop';
       return studioPage();
     }
@@ -998,33 +1491,39 @@
       return;
     }
 
-    // 4. Atria tapped (idle or lounging) -> stop, look at user, show Bond emote (or annoyed spam!)
-    const hitIdle = sc.pose === 'idle' && Math.abs(x - walkX) <= 18 && y >= 76 && y <= 118;
+    // 4. Atria tapped (any idle pose or lounging) -> stop, look at user, show Event / Time / Bond line!
+    const isIdleLike = ['idle', 'sweep', 'stretch', 'read', 'winddown'].includes(sc.pose);
+    const hitIdle = isIdleLike && Math.abs(x - walkX) <= 18 && y >= 76 && y <= 118;
     const hitLounge = sc.pose === 'lounge' && x >= 14 && x <= 46 && y >= 52 && y <= 96;
     if (hitIdle || hitLounge) {
       const now = Date.now();
       tapCount = (now - lastTapAt < 2500) ? tapCount + 1 : 1;
       lastTapAt = now;
       walkPause = 10; // stop and look at us!
-      emoteUntil = now + 2600;
+      emoteUntil = now + 3200;
+      const tier = bondTier();
       if (tapCount >= 3) {
         sfx('annoyed');
         tapEmote = Math.random() < 0.5 ? '💢' : '?!';
-        quoteOverride = 'Hey! Stop poking me so much!';
+        quoteOverride = pickLine(POKE_LINES[tier]);
         A.bond = clamp(A.bond - 0.5, 20, 100);
         keep();
       } else {
         sfx('tap');
-        if (A.bond < 40) {
-          tapEmote = Math.random() < 0.5 ? '!' : '...';
-          quoteOverride = 'Oh—did you need something?';
-        } else if (A.bond < 70) {
-          tapEmote = Math.random() < 0.5 ? '?' : '♪';
-          quoteOverride = 'Hm? Taking a quick break with me?';
+        const realEv = todayRealEvent(new Date(now));
+        const period = dayPeriod(new Date(now).getHours());
+        const useEvent = !!realEv && (eventShownCount === 0 || Math.random() < 0.5);
+        if (useEvent) {
+          eventShownCount++;
+          quoteOverride = pickLine(realEv[tier]);
         } else {
+          quoteOverride = pickLine(TAP_LINES[period][tier]);
+        }
+        if (tier === 'low') tapEmote = Math.random() < 0.5 ? '!' : '...';
+        else if (tier === 'mid') tapEmote = Math.random() < 0.5 ? '?' : '♪';
+        else {
           const pool = ['♥', '✦', '♪'];
           tapEmote = pool[Math.floor(Math.random() * pool.length)];
-          quoteOverride = 'Hehe, glad you’re here! Ready when you are.';
         }
       }
       paintLive();
@@ -1039,7 +1538,17 @@
     download('atria-atlo-backup.json', new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
   }
 
-  // --- Scene / Pose / Dialogue ---
+  // --- Scene / Pose / Dialogue (clock-based idle animations!) ---
+  function idlePoseByHour(h) {
+    if (h >= 7 && h < 10) return 'sweep';      // Morning sweeping (nyapu)
+    if (h >= 10 && h < 13) return 'idle';      // Mid-morning walk
+    if (h >= 13 && h < 15) return 'stretch';   // Afternoon stretch
+    if (h >= 15 && h < 17) return 'read';      // Afternoon reading
+    if (h >= 17 && h < 20) return 'sweep';     // Evening tidy-up sweep
+    if (h >= 20 && h < 23) return 'winddown';  // Cozy evening unwind
+    return 'sleep';
+  }
+
   function sceneState() {
     const h = new Date().getHours();
     const modeling = A.modelJobs.length > 0;
@@ -1047,24 +1556,29 @@
     const eating = Date.now() < eatUntil;
     const sleeping = !eating && !modeling && (A.sleepLock || h >= 23 || h < 7);
     const lounging = !eating && !modeling && !sleeping && !!A.lounging;
-    const pose = eating ? 'eat' : sleeping ? 'sleep' : lounging ? 'lounge' : modeling ? 'desk' : 'idle';
+    const pose = eating ? 'eat' : sleeping ? 'sleep' : lounging ? 'lounge' : modeling ? 'desk' : idlePoseByHour(h);
     const expr = eating || A.bond >= 75 || dailyDone() ? 'happy' : A.energy < 25 ? 'tired' : pose === 'sleep' ? 'sleepy' : 'neutral';
     return { pose, expr, modeling, printing, readyCount: A.inventory.length, modelDone: A.blueprints.length > 0 };
   }
 
   function dialogueLine(sc) {
     if (Date.now() < emoteUntil && quoteOverride) return quoteOverride;
-    if (Date.now() < eatUntil) return 'Mmm, that hits the spot! Thanks!';
+    if (Date.now() < eatUntil) return quoteOverride || 'Mmm, that hits the spot! Thanks!';
     if (A.sleepLock) return `Zzz… deep nap (2× recharge, ${Math.round(A.energy)}/20 Energy).`;
     if (sc.pose === 'lounge') return 'Relaxing on bed scrolling my phone… tap me or start a model!';
     if (A.energy < 10) return 'Exhausted… tap the bed so I can sleep (2× recharge).';
-    if (A.energy < 20) return "Running low on energy... a snack from the Market would help.";
-    if (sc.modeling) return `Modeling ${PROD_MAP[A.modelJobs[0].pid]?.name} right now...`;
+    if (A.energy < 20) return 'Running low on energy… grab a snack from the fridge or Market.';
+    if (sc.modeling) return `Modeling ${PROD_MAP[A.modelJobs[0].pid]?.name} right now…`;
     if (sc.printing) return `Printer is humming! ${sc.readyCount ? sc.readyCount + ' finished on shelf.' : 'Watching the first layer.'}`;
+    if (sc.pose === 'sleep') return bondTier() === 'high' ? 'Zzz… sweet dreams, love.' : 'Zzz… recharging for tomorrow.';
+    if (sc.pose === 'sweep') return 'Sweeping up the filament dust! Keeping the studio tidy.';
+    if (sc.pose === 'stretch') return 'Big stretch! Remember to loosen your shoulders too.';
+    if (sc.pose === 'read') return 'Skimming some design notes while it is quiet…';
+    if (sc.pose === 'winddown') return bondTier() === 'high' ? 'Winding down for tonight… come sleep soon too, okay?' : 'Winding down with a warm cup before bedtime.';
     if (dailyDone()) return 'Daily goal cleared! Shop sales & client deliveries are open.';
-    if (sc.pose === 'sleep') return 'Zzz... recharging for tomorrow.';
-    if (A.bond >= 75) return "I love working alongside you. Ready to write or print?";
-    return 'Write 150 words or add a comic page to open today’s deliveries!';
+    const realEv = todayRealEvent();
+    if (realEv) return realEv[bondTier()][0];
+    return TAP_LINES[dayPeriod()][bondTier()][0];
   }
 
   function paintLive() {
@@ -1072,7 +1586,16 @@
     if (!cv) return;
     const sc = sceneState();
     const emote = Date.now() < emoteUntil ? tapEmote : '';
-    AtriaArt.paintRoom(cv, A, { ...sc, frame, walkX, walkDir: sc.pose === 'idle' && walkPause <= 0 ? walkDir : 0, emote });
+    const moving = (sc.pose === 'idle' || sc.pose === 'sweep') && walkPause <= 0;
+    AtriaArt.paintRoom(cv, A, {
+      ...sc,
+      frame,
+      walkX,
+      walkDir: moving ? walkDir : 0,
+      emote,
+      activeBuffId: buffActive() ? A.buff.id : null,
+      fridgeCount: fridgeTotal()
+    });
   }
 
   // --- Render Views ---
@@ -1136,8 +1659,11 @@
     const dist = gradeDistribution(selP.id, selF.id);
     const eCost = modelCost(selP);
     const estModel = Math.round(modelDurMs(selP) / 60000);
-    const estPrint = Math.max(2, Math.round(selP.printMin * pr.mult));
+    const estPrint = Math.round(printDurMs(selP) / 60000);
     const maxSlots = A.own.slot2 ? 2 : 1;
+    const eBuff = buffMult('energy') < 1 ? ' ⚡' : '';
+    const mBuff = buffMult('model') < 1 ? ' ⚡' : '';
+    const pBuff = buffMult('print') < 1 ? ' ⚡' : '';
 
     return `
       <div class="ws-summary ws-3">
@@ -1151,7 +1677,7 @@
       <div class="job-card market-card">
         <div class="item-l">${AtriaArt.icon(selP.id)}<div>
           <b>${selP.name}</b> <span class="tag-cat">${selP.cat}</span>
-          <small>${selP.desc}<br>Cost: ${eCost} Energy · Time: ~${estModel}m · Base: ${selP.base} ATLO</small>
+          <small>${selP.desc}<br>Cost: ${eCost} Energy${eBuff} · Time: ~${estModel}m${mBuff} · Base: ${selP.base} ATLO</small>
         </div></div>
         <button class="btn-solid" onclick="startModel('${selP.id}')">Model</button>
       </div>
@@ -1161,7 +1687,7 @@
       <div class="grade-bar">
         ${dist.map(d => `<div class="grade-seg" style="width:${d.pct.toFixed(1)}%;background:${d.color}" title="Grade ${d.g}: ${d.pct.toFixed(0)}%">${d.pct >= 11 ? d.g + ' ' + Math.round(d.pct) + '%' : ''}</div>`).join('')}
       </div>
-      <small class="muted">Estimated print time: ~${estPrint}m · Grade S chance: <b>${dist[4].pct.toFixed(1)}%</b> · S payout: <b>${salePrice(selP.id, selF.id, 'S')} ATLO</b></small>
+      <small class="muted">Estimated print time: ~${estPrint}m${pBuff} · Grade S chance: <b>${dist[4].pct.toFixed(1)}%</b> · S payout: <b>${salePrice(selP.id, selF.id, 'S')} ATLO</b></small>
 
       ${A.blueprints.length ? A.blueprints.map(bp => `
         <div class="job-card market-card">
@@ -1226,10 +1752,14 @@
   }
 
   function renderMarketTab() {
-    const cats = ['Food', 'Filaments', 'Upgrades', 'Hair', 'Tops', 'Acc', 'Rooms', 'Decor'];
+    const cats = ['Food', 'Drinks', 'Filaments', 'Upgrades', 'Hair', 'Tops', 'Acc', 'Rooms', 'Decor'];
     let body = '';
     if (marketCat === 'Food') {
-      body = FOODS.map(x => `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(x.id)}<span><b>${x.name}</b><br><small>+${x.energy} Energy · +${x.bond} Bond</small></span></div><button class="btn-solid" onclick="buy('Food','${x.id}')">${x.price} ATLO</button></div>`).join('');
+      body = `<p class="sub">Stored in the Fridge · restores Energy · lighter 1h buff (no stacking).</p>` +
+        FOODS.map(x => `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(x.id)}<span><b>${x.name}</b> <small>(fridge: ${A.fridge[x.id] || 0})</small><br><small>+${x.energy} Energy · +${x.bond} Bond · ${buffText(x.buff, FOOD_BUFF_MS)}</small></span></div><button class="btn-solid" onclick="buy('Food','${x.id}')">${x.price} ATLO</button></div>`).join('');
+    } else if (marketCat === 'Drinks') {
+      body = `<p class="sub">Stored in the Fridge · no Energy · stronger 3h buff (no stacking).</p>` +
+        DRINKS.map(x => `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(x.id)}<span><b>${x.name}</b> <small>(fridge: ${A.fridge[x.id] || 0})</small><br><small>${x.desc}<br>+${x.bond} Bond · ${buffText(x.buff, DRINK_BUFF_MS)}</small></span></div><button class="btn-solid" onclick="buy('Drinks','${x.id}')">${x.price} ATLO</button></div>`).join('');
     } else if (marketCat === 'Filaments') {
       body = FILAMENTS.map(x => `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(x.id)}<span><b>${x.name}</b> <small>(owned: ${A.spools[x.id] || 0})</small><br><small>${x.desc} · ×${x.mult} value</small></span></div><button class="btn-solid" onclick="buy('Filaments','${x.id}')">${x.price} ATLO</button></div>`).join('');
     } else if (marketCat === 'Upgrades') {
@@ -1270,9 +1800,12 @@
     tick();
     const sc = sceneState();
     const now = new Date();
-    const phase = AtriaArt.timePhase(now.getHours() + now.getMinutes() / 60);
+    const phase = periodLabel[dayPeriod(now.getHours())];
     const season = AtriaArt.SEASON_LABEL[AtriaArt.getSeason(now)];
     const ev = AtriaArt.getActiveEvent(A, now);
+    const realEv = todayRealEvent(now);
+    const fCount = fridgeTotal();
+    const activeBuff = buffActive() ? A.buff : null;
     const tabs = ['Studio', 'Workshop', 'Missions', 'Wardrobe', 'Market', 'Log'];
     const body = tab === 'Studio' ? renderStudioTab()
       : tab === 'Workshop' ? renderWorkshopTab()
@@ -1282,11 +1815,15 @@
       : renderLogTab();
 
     const bar = (lbl, v, col) => `<div class="bar2"><span>${lbl}</span><i><b style="width:${Math.round(v)}%;background:${col}"></b></i><small>${Math.round(v)}</small></div>`;
+    const buffBar = activeBuff ? `<div class="buff-bar">${AtriaArt.icon(activeBuff.id)}<span><b>${esc(activeBuff.name)}</b> · ${BUFF_LABEL[activeBuff.stat]} -${Math.round((1 - activeBuff.mult) * 100)}%</span><small data-end="${activeBuff.until}">${fmtTime(activeBuff.until - now.getTime())}</small></div>` : '';
 
     main.innerHTML = `
       <div class="atria-head">
-        <div><h2>Atria</h2><small class="muted">${season} · ${ev.name} · ${phase[0].toUpperCase() + phase.slice(1)} · ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>
-        <button class="market-btn" onclick="atriaTab('Market')" aria-label="Open Market">${AtriaArt.ICONS.market}<span>Market</span></button>
+        <div><h2>Atria${realEv ? ` <span class="event-pill">${esc(realEv.name)}</span>` : ''}</h2><small class="muted">${season} · ${ev.name} · ${phase} · ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>
+        <div class="head-acts">
+          <button class="fridge-btn" onclick="openFridge()" aria-label="Open Fridge">${AtriaArt.icon('fridge')}<span>Fridge</span>${fCount ? `<i class="badge-dot">${fCount}</i>` : ''}</button>
+          <button class="market-btn" onclick="atriaTab('Market')" aria-label="Open Market">${AtriaArt.ICONS.market}<span>Market</span></button>
+        </div>
       </div>
       <div class="atria-stage">
         <canvas id="room" width="${AtriaArt.W}" height="${AtriaArt.H}" onclick="onRoomTap(event)"></canvas>
@@ -1297,6 +1834,7 @@
         ${bar('Energy', A.energy, '#e09a3d')}
         ${bar('Bond', A.bond, '#c4627a')}
       </div>
+      ${buffBar}
       <div class="chips atria-tabs">${tabs.map(t => `<button class="${tab === t ? 'primary' : ''}" onclick="atriaTab('${t}')">${t}</button>`).join('')}</div>
       <div class="atria-body">${body}</div>
     `;
@@ -1317,13 +1855,14 @@
     if (document.getElementById('room')) {
       timerTick++;
       if (timerTick % 2 === 0) frame = (frame + 1) % 8;
-      // Idle wandering left & right with occasional happy pauses!
+      // Idle wandering & clock-based sweeping movement with happy pauses!
       const sc = sceneState();
-      if (sc.pose === 'idle') {
+      if (sc.pose === 'idle' || sc.pose === 'sweep') {
         if (walkPause > 0) {
           walkPause--;
         } else {
-          walkX += walkDir * 2;
+          const speed = sc.pose === 'sweep' ? 1 : 2;
+          walkX += walkDir * speed;
           if (walkX <= 68) { walkX = 68; walkDir = 1; walkPause = 5; }
           else if (walkX >= 166) { walkX = 166; walkDir = -1; walkPause = 5; }
           else if ((frame === 0 && timerTick % 14 === 0)) { walkPause = 4; }
@@ -1337,7 +1876,10 @@
         el.textContent = fmtTime(rem);
         if (rem <= 0) completed = true;
       });
-      if (completed) studioPage();
+      if (completed) {
+        studioPage();
+        if (document.getElementById('fridgeVeil')) openFridge();
+      }
     }
   }, 260);
 
@@ -1446,6 +1988,8 @@
     equip,
     dyeHair,
     openPrintCard,
+    openFridge,
+    consume,
     onRoomTap,
     startModel,
     startPrint,
