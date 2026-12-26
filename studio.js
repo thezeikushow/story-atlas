@@ -249,6 +249,7 @@
     base.market = base.market || [];
     base.fridge = base.fridge || {};
     base.deliveries = base.deliveries || [];
+    base.cart = base.cart || [];
     base.cookware = base.cookware || {};
     base.unlockedModels = { stand: 1, cable: 1, grip: 1, ...(base.unlockedModels || {}) };
     base.unlockedRecipes = { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, ...(base.unlockedRecipes || {}) };
@@ -1409,94 +1410,148 @@
     studioPage();
   }
 
-  // --- Atlopedia Purchases (ALL items ship via Delivery Timer -> Sign Receipt!) ---
-  let buying = false;
-  async function buy(cat, id) {
-    if (buying) return;
-    tick();
-    let price = 0, name = id, once = false, itemObj = null;
-
+  // --- Atlopedia Cart & Grouped Checkout (same delivery duration merged, different durations split!) ---
+  const STACKABLE_CATS = ['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Filaments'];
+  function resolveShopItem(cat, id) {
     if (cat === 'Food' || cat === 'Drinks') {
       const x = (cat === 'Food' ? FOODS : DRINKS).find(i => i.id === id);
-      if (!x) return;
-      price = x.price; name = x.name;
-      itemObj = { cat, id: x.id, name: x.name, qty: 1, price };
-    } else if (cat === 'Ingredients') {
+      return x ? { cat, id: x.id, name: x.name, price: x.price, once: false } : null;
+    }
+    if (cat === 'Ingredients') {
       const x = AtriaData.INGREDIENTS.find(i => i.id === id);
-      if (!x) return;
-      price = x.price; name = x.name;
-      itemObj = { cat, id: x.id, name: x.name, qty: 1, price };
-    } else if (cat === 'Seasonings') {
+      return x ? { cat, id: x.id, name: x.name, price: x.price, once: false } : null;
+    }
+    if (cat === 'Seasonings') {
       const x = AtriaData.SEASONINGS.find(i => i.id === id);
-      if (!x) return;
-      price = x.price; name = x.name;
-      itemObj = { cat, id: x.id, name: x.name, qty: 1, price };
-    } else if (cat === 'Cookware') {
+      return x ? { cat, id: x.id, name: x.name, price: x.price, once: false } : null;
+    }
+    if (cat === 'Cookware') {
       const x = AtriaData.COOKWARE.find(i => i.id === id);
-      if (!x || A.cookware[id]) return;
-      price = x.price; name = x.name; once = true;
-      itemObj = { cat, id: x.id, name: x.name, qty: 1, price };
-    } else if (cat === 'ModelRecipe') {
+      return (x && !A.cookware[id]) ? { cat, id: x.id, name: x.name, price: x.price, once: true } : null;
+    }
+    if (cat === 'ModelRecipe') {
       const x = PRODUCTS.find(i => i.id === id && i.unlock === 'shop');
-      if (!x || A.unlockedModels[id]) return;
-      price = x.recipePrice; name = x.name + ' Blueprint'; once = true;
-      itemObj = { cat, id: x.id, name, qty: 1, price };
-    } else if (cat === 'CookRecipe') {
+      return (x && !A.unlockedModels[id]) ? { cat, id: x.id, name: x.name + ' Blueprint', price: x.recipePrice, once: true } : null;
+    }
+    if (cat === 'CookRecipe') {
       const x = AtriaData.RECIPES.find(i => i.id === id && i.unlock === 'shop');
-      if (!x || A.unlockedRecipes[id]) return;
-      price = x.recipePrice; name = x.name + ' Recipe'; once = true;
-      itemObj = { cat, id: x.id, name, qty: 1, price };
-    } else if (cat === 'Filaments') {
+      return (x && !A.unlockedRecipes[id]) ? { cat, id: x.id, name: x.name + ' Recipe', price: x.recipePrice, once: true } : null;
+    }
+    if (cat === 'Filaments') {
       const x = FILAMENTS.find(i => i.id === id);
-      if (!x) return;
-      price = x.price; name = x.name + ' spool';
-      itemObj = { cat, id: x.id, name, qty: 1, price };
-    } else if (cat === 'Upgrades') {
+      return x ? { cat, id: x.id, name: x.name + ' spool', price: x.price, once: false } : null;
+    }
+    if (cat === 'Upgrades') {
       if (id === 'pc') {
         const next = PC_TIERS[A.pcLvl + 1];
-        if (!next) return;
-        price = next.price; name = 'PC: ' + next.name; once = true;
-        itemObj = { cat, id, name, qty: 1, price, lvl: next.lvl };
-      } else if (id === 'printer') {
-        const next = PRINTER_TIERS[A.printerLvl + 1];
-        if (!next) return;
-        price = next.price; name = 'Printer: ' + next.name; once = true;
-        itemObj = { cat, id, name, qty: 1, price, lvl: next.lvl };
-      } else if (id === 'chair') {
-        const next = CHAIR_TIERS[A.chairLvl + 1];
-        if (!next) return;
-        price = next.price; name = 'Chair: ' + next.name; once = true;
-        itemObj = { cat, id, name, qty: 1, price, lvl: next.lvl };
-      } else if (id === 'slot2') {
-        if (A.own.slot2) return;
-        price = 180; name = '2nd Printer Slot'; once = true;
-        itemObj = { cat, id, name, qty: 1, price };
+        return next ? { cat, id, name: 'PC: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
       }
-    } else if (cat === 'Wardrobe' || cat === 'Hair' || cat === 'Tops' || cat === 'Acc' || cat === 'Rooms' || cat === 'Decor') {
+      if (id === 'printer') {
+        const next = PRINTER_TIERS[A.printerLvl + 1];
+        return next ? { cat, id, name: 'Printer: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
+      }
+      if (id === 'chair') {
+        const next = CHAIR_TIERS[(A.chairLvl || 1) + 1];
+        return next ? { cat, id, name: 'Chair: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
+      }
+      if (id === 'slot2') {
+        return !A.own.slot2 ? { cat, id, name: '2nd Printer Slot', price: 180, once: true } : null;
+      }
+      return null;
+    }
+    if (['Wardrobe', 'Hair', 'Tops', 'Acc', 'Rooms', 'Decor'].includes(cat)) {
       const pool = cat === 'Hair' ? HAIR : cat === 'Tops' ? TOPS : cat === 'Acc' ? ACCS : cat === 'Rooms' ? ROOMS : DECOR;
       const x = pool.find(i => i.id === id);
-      if (!x) return;
-      if (A.own[id]) return showToast('Already owned!');
-      price = x.price; name = x.name; once = true;
-      itemObj = { cat, id, name, qty: 1, price };
+      return (x && !A.own[id]) ? { cat, id: x.id, name: x.name, price: x.price, once: true } : null;
     }
+    return null;
+  }
 
-    if (!itemObj) return;
+  function addToCart(cat, id) {
+    tick();
+    const spec = resolveShopItem(cat, id);
+    if (!spec) return showToast('Item unavailable or already owned.');
+    // Prevent re-ordering one-time items already in transit
+    if (spec.once && A.deliveries.some(d => d.items.some(i => i.cat === cat && i.id === id))) {
+      return showToast(`${spec.name} is already being delivered!`);
+    }
+    const existing = A.cart.find(x => x.cat === cat && x.id === id);
+    if (existing) {
+      if (spec.once) return showToast(`${spec.name} is already in your cart.`);
+      existing.qty += 1;
+    } else {
+      A.cart.push({ ...spec, qty: 1, durMs: deliveryDurMs(cat) });
+    }
+    keep();
+    sfx('tap');
+    showToast(`Added ${spec.name} to cart.`);
+  }
+
+  function updateCartQty(cat, id, delta) {
+    const idx = A.cart.findIndex(x => x.cat === cat && x.id === id);
+    if (idx < 0) return;
+    const it = A.cart[idx];
+    if (it.once && delta > 0) return;
+    it.qty += delta;
+    if (it.qty <= 0) A.cart.splice(idx, 1);
+    keep();
+  }
+
+  function clearCart() {
+    A.cart = [];
+    keep();
+    showToast('Cart cleared.');
+  }
+
+  const cartCount = () => A.cart.reduce((s, x) => s + (x.qty || 1), 0);
+  const cartTotal = () => A.cart.reduce((s, x) => s + (x.price || 0) * (x.qty || 1), 0);
+
+  let buying = false;
+  async function checkoutCart() {
+    if (buying) return false;
+    tick();
+    if (!A.cart.length) { showToast('Your cart is empty!'); return false; }
+    const total = cartTotal();
+    const count = cartCount();
     buying = true;
-    const lvlSuffix = itemObj.lvl || 1;
-    const key = once ? `buy:${cat}:${id}:${lvlSuffix}` : `buy:${id}:${Date.now()}`;
+    const key = `checkout:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`;
     let r;
-    try { r = await Atlo.spend(price, key, name); } finally { buying = false; }
-    if (!r.ok && r.reason !== 'duplicate') return showToast(`Need ${price} ATLO (you have ${r.balance}).`);
-
-    const dur = deliveryDurMs(cat);
+    try { r = await Atlo.spend(total, key, `Atlopedia checkout (${count} item${count === 1 ? '' : 's'})`); } finally { buying = false; }
+    if (!r.ok) {
+      showToast(`Need ${total} ATLO (you have ${r.balance}).`);
+      return false;
+    }
+    // Group cart items by exact delivery duration!
+    const groups = new Map();
+    for (const it of A.cart) {
+      const dur = deliveryDurMs(it.cat);
+      if (!groups.has(dur)) groups.set(dur, []);
+      groups.get(dur).push({ cat: it.cat, id: it.id, name: it.name, qty: it.qty || 1, price: it.price, lvl: it.lvl });
+    }
     const now = Date.now();
-    A.deliveries.push({ id: 'dlv_' + now.toString(36) + Math.random().toString(36).slice(2, 5), items: [itemObj], start: now, end: now + dur, notified: false });
+    let idx = 0;
+    for (const [dur, items] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
+      A.deliveries.push({
+        id: 'dlv_' + now.toString(36) + '_' + (idx++) + Math.random().toString(36).slice(2, 4),
+        items,
+        durMs: dur,
+        start: now,
+        end: now + dur,
+        notified: false
+      });
+    }
+    A.cart = [];
     keep();
     updateHud();
     sfx('whoosh');
-    showToast(`The package is being delivered (${fmtTime(dur)})!`);
+    showToast(`Checked out! ${groups.size} package${groups.size === 1 ? '' : 's'} being delivered.`);
     studioPage();
+    return true;
+  }
+
+  // Keep buy() as alias adding to cart for safety
+  async function buy(cat, id) {
+    addToCart(cat, id);
   }
 
   function claimDelivery(delivId) {
@@ -2411,7 +2466,7 @@
     tick, keep, esc, fmtTime, day, hashStr, buffText, sfx, showToast,
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
     isModelUnlocked, maxQueueLen, startModel, queueOrPrint, cancelQueue,
-    buy, claimDelivery, applyHairDye,
+    buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, claimDelivery, applyHairDye,
     findMatchingRecipe, startCooking,
     clientState, chatClient, giftFoodToClient, acceptOrder, declineOrder, deliverOrder, pcNotifCount
   };
