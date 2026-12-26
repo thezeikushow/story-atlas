@@ -1,4 +1,4 @@
-const isComic=p=>/Manga|Webtoon/.test(p.type),tags=h=>h.match(/<img[^>]*>/g||[];
+const isComic=p=>/Manga|Webtoon/.test(p.type),tags=h=>h.match(/<img[^>]*>/g)||[];
 
 // Comic page reward tracking
 let comicPageSubmittedHashes=[]; // track page hashes already rewarded for Bit

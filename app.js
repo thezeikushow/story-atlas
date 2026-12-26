@@ -77,10 +77,10 @@ function renderMachineStore(){
     <div class="panel">
       <h3>Mesin Anda</h3>
       ${Object.keys(PHASE5_CONFIG.machines).map(type=>`
-        <div class="machine-item${workshopState.selectedMachine===type?' selected':'}' onclick="selectMachine('${type}')">
+        <div class="machine-item${workshopState.selectedMachine===type?' selected':''}" onclick="selectMachine('${type}')">
           <span>${PHASE5_CONFIG.machines[type].name}</span>
           <span>Harga: ${PHASE5_CONFIG.machines[type].price} Bit</span>
-          ${workshopState.selectedMachine!==type && `&&`inOwnedMachines(type)?`<button class="primary" onclick="purchaseMachine('${type}')">Beli</button>`:''}
+          ${workshopState.selectedMachine!==type && inOwnedMachines(type)?`<button class="primary" onclick="purchaseMachine('${type}')">Beli</button>`:''}
         </div>
       `).join('')}
     </div>
@@ -248,128 +248,6 @@ document.addEventListener('DOMContentLoaded', ()=>{
 function handleWorkshopPage(){
   renderWorkshop();
 }
-  // Machine types and their attributes
-  machines: {
-    'basic-printer': {
-      name: '3D Printer Basic',
-      level: 1,
-      price: 500,
-      speed: 1.0,
-      precision: 0.5,
-      qualityModifier: 1.0,
-      materialCompatibility: ['pla', 'pla+'],
-      maxCondition: 100,
-      conditionDegradationPerProduction: 5
-    },
-    'advanced-printer': {
-      name: '3D Printer Advanced',
-      level: 2,
-      price: 1500,
-      speed: 1.5,
-      precision: 0.7,
-      qualityModifier: 1.2,
-      materialCompatibility: ['pla', 'pla+', 'premium-pla'],
-      maxCondition: 100,
-      conditionDegradationPerProduction: 3
-    },
-    'professional-printer': {
-      name: '3D Printer Professional',
-      level: 3,
-      price: 3000,
-      speed: 2.0,
-      precision: 0.9,
-      qualityModifier: 1.5,
-      materialCompatibility: ['pla', 'pla+', 'premium-pla', 'abs'],
-      maxCondition: 100,
-      conditionDegradationPerProduction: 2
-    }
-  },
-
-  // Filament types and properties
-  filaments: {
-    'standard-pla': {
-      name: 'Standard PLA',
-      price: 20,
-      quality: 1.0,
-      compatibility: ['basic-printer', 'advanced-printer', 'professional-printer'],
-      consumptionRate: 1.0
-    },
-    'pla-plus': {
-      name: 'PLA+',
-      price: 35,
-      quality: 1.2,
-      compatibility: ['advanced-printer', 'professional-printer'],
-      consumptionRate: 0.9
-    },
-    'premium-pla': {
-      name: 'Premium PLA',
-      price: 50,
-      quality: 1.5,
-      compatibility: ['professional-printer'],
-      consumptionRate: 0.8
-    }
-  },
-
-  // Product types and recipes
-  products: {
-    'mini-figurine': {
-      name: 'Mini Figurine',
-      basePrice: 100,
-      qualityGrades: {'S': 150, 'A': 120, 'B': 100, 'C': 80, 'D': 50},
-      requiredMachine: 'basic-printer',
-      requiredFilament: 'standard-pla',
-      requiredQuantity: 10,
-      productionTime: 30,
-      difficulty: 'easy'
-    },
-    'phone-case': {
-      name: 'Phone Case',
-      basePrice: 200,
-      qualityGrades: {'S': 250, 'A': 200, 'B': 160, 'C': 120, 'D': 70},
-      requiredMachine: 'advanced-printer',
-      requiredFilament: 'pla-plus',
-      requiredQuantity: 25,
-      productionTime: 45,
-      difficulty: 'medium'
-    },
-    'custom-toy': {
-      name: 'Custom Toy',
-      basePrice: 350,
-      qualityGrades: {'S': 400, 'A': 300, 'B': 220, 'C': 150, 'D': 80},
-      requiredMachine: 'professional-printer',
-      requiredFilament: 'premium-pla',
-      requiredQuantity: 50,
-      productionTime: 60,
-      difficulty: 'hard'
-    }
-  },
-
-  // Quality probability matrices (Level 1 printer with each filament)
-  qualityProbabilities: {
-    'basic-printer-standard-pla': {
-      'S': 2,
-      'A': 13,
-      'B': 35,
-      'C': 35,
-      'D': 15
-    },
-    'advanced-printer-pla-plus': {
-      'S': 8,
-      'A': 27,
-      'B': 40,
-      'C': 20,
-      'D': 5
-    },
-    'professional-premium-pla': {
-      'S': 20,
-      'A': 40,
-      'B': 30,
-      'C': 9,
-      'D': 1
-    }
-  }
-};
-
 // Character State Management
 const CHARACTER_CONFIG = {
   // Default layer IDs (will be replaced by artwork)
@@ -462,7 +340,7 @@ function wardrobeHtml(){
       <div class="modalhead"><h2>Wardrobe</h2><button onclick="closeWardrobe()">Tutup</button></div>
       <div class="shelf">
         ${Object.entries(items).map(([id,cost])=>`
-          <div class="item${eq[id]?' equipped':'}'${cost>characterState.bitBalance?' afford disabled':' afford'}" onclick="${cost>characterState.bitBalance?'':'equipItem(\"'+id+'\"')}">
+          <div class="item${eq[id]?' equipped':''}${cost>characterState.bitBalance?' afford disabled':' afford'}" onclick="${cost>characterState.bitBalance?'':'equipItem(\''+id+'\')'}">
             <span style="width:64px;height:85px;display:block;border:1px solid var(--line);background:var(--sheet)"></span>
             <b>${id.replace(/-/g,' ')}</b><br>
             <small>${cost} Bit</small>
@@ -473,7 +351,7 @@ function wardrobeHtml(){
   `;
 }
 
-function equipItem(itemId){
+async function equipItem(itemId){
   const cost=CHARACTER_CONFIG.items[itemId];
   if(cost>characterState.bitBalance){
     showRewardNotification('Bit tidak cukup!');
@@ -711,9 +589,3 @@ function showRewardNotification(bitAmount){
   setTimeout(()=>{if(notify.parentNode)notify.parentNode.removeChild(notify)},3000);
 }
 
-// Simple fade-in animation keyframe injection
-const style=document.createElement('style');
-style.textContent=`
-  @keyframes fadeIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
-`;
-document.head.appendChild(style);
