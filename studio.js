@@ -26,15 +26,8 @@
 
   const STORAGE_MAX = 4;
 
-  // --- Data Catalogs ---
-  const PRODUCTS = [
-    { id: 'stand', name: 'Ergonomic Phone Stand', cat: 'Desk', energy: 15, modelMin: 6, printMin: 30, base: 22, diff: 0, desc: 'Tilted dock with charging slot.' },
-    { id: 'cable', name: 'Modular Cable Dock', cat: 'Desk', energy: 18, modelMin: 8, printMin: 45, base: 30, diff: 4, desc: 'Snap-fit desk cord organizer.' },
-    { id: 'grip', name: 'Accessibility Grip Aid', cat: 'Assistive', energy: 22, modelMin: 12, printMin: 75, base: 48, diff: 10, desc: 'Ergonomic jar & utensil helper.' },
-    { id: 'sensor', name: 'IoT Sensor Enclosure', cat: 'Tech', energy: 25, modelMin: 15, printMin: 90, base: 62, diff: 14, desc: 'Weather-sealed electronics shell.' },
-    { id: 'drone', name: 'Micro Drone Frame', cat: 'Hardware', energy: 30, modelMin: 20, printMin: 150, base: 95, diff: 20, desc: 'Lightweight quadcopter airframe.' },
-    { id: 'prosthetic', name: 'Assistive Joint Bracket', cat: 'Assistive', energy: 35, modelMin: 25, printMin: 210, base: 130, diff: 26, desc: 'High-strength adaptive hinge.' }
-  ];
+  // --- Data Catalogs (loaded from AtriaData) ---
+  const PRODUCTS = AtriaData.PRODUCTS;
   const PROD_MAP = Object.fromEntries(PRODUCTS.map(p => [p.id, p]));
 
   const FILAMENTS = [
@@ -94,12 +87,7 @@
     { id: 'energydrink', name: 'Energy Drink', price: 26, bond: 2, buff: { stat: 'all', mult: 0.7 }, color: '#4aa6d8', desc: 'Modeling & printing faster.' }
   ];
 
-  const HAIR = [
-    { id: 'pony', name: 'Ponytail', price: 0 },
-    { id: 'long', name: 'Long Hair', price: 80 },
-    { id: 'bob', name: 'Short Bob', price: 80 },
-    { id: 'twin', name: 'Twin-Tails', price: 110 }
-  ];
+  const HAIR = AtriaData.HAIR;
 
   const HAIR_DYES = [
     { id: 'brown', name: 'Chestnut Brown', hex: '#6b4735' },
@@ -141,11 +129,7 @@
     { id: 'led', name: 'Warm Fairy Lights', price: 65 }
   ];
 
-  const CLIENTS = [
-    'Dr. Hana (Clinic)', 'Raka (Maker Lab)', 'Sera (Drone Club)',
-    'Kurose Tech', 'Pak Budi (Repair)', 'Maya (Ergonomics)',
-    'Studio Naru', 'Tama (Robotics)'
-  ];
+  const CLIENTS = AtriaData.CLIENTS.map(c => c.name + ' (' + c.job + ')');
 
   // --- Load & Migrate State ---
   function loadState() {
@@ -232,6 +216,17 @@
       market: [],
       fridge: {},
       buff: null,
+      deliveries: [],
+      salon: null,
+      cookware: {},
+      cooking: null,
+      unlockedModels: { stand: 1, cable: 1, grip: 1 },
+      unlockedRecipes: { telur_dadar: 1, telur_balado: 1, sup_sayur: 1 },
+      printQueue: [],
+      clients: {},
+      orders: [],
+      awakeUntil: 0,
+      nextOrderAt: 0,
       d: { date: day(), words: 0, panels: 0, pages: 0 },
       w: { week: week(), words: 0, pages: 0, days: [] },
       total: { words: 0, pages: 0, sold: 0, gradeS: 0 },
@@ -249,9 +244,16 @@
     base.modelJobs = base.modelJobs || [];
     base.blueprints = base.blueprints || [];
     base.printJobs = base.printJobs || [];
+    base.printQueue = base.printQueue || [];
     base.inventory = base.inventory || [];
     base.market = base.market || [];
     base.fridge = base.fridge || {};
+    base.deliveries = base.deliveries || [];
+    base.cookware = base.cookware || {};
+    base.unlockedModels = { stand: 1, cable: 1, grip: 1, ...(base.unlockedModels || {}) };
+    base.unlockedRecipes = { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, ...(base.unlockedRecipes || {}) };
+    base.clients = base.clients || {};
+    base.orders = base.orders || [];
     base.done = base.done || {};
     base.seen = base.seen || [];
     base.claimable = base.claimable || [];
@@ -708,6 +710,8 @@
     if (f) return { ...f, kind: 'food', durMs: FOOD_BUFF_MS };
     const d = DRINKS.find(x => x.id === id);
     if (d) return { ...d, kind: 'drink', durMs: DRINK_BUFF_MS };
+    const r = AtriaData.RECIPES.find(x => x.id === id);
+    if (r) return { ...r, kind: 'food', durMs: r.buff ? FOOD_BUFF_MS : 0 };
     return null;
   };
 
@@ -810,6 +814,9 @@
     A.modelJobs.forEach(j => { if (j.end - now > j.dur) j.end = now + j.dur; });
     A.printJobs.forEach(j => { if (j.end - now > j.dur) j.end = now + j.dur; });
     A.market.forEach(m => { if (m.eta - now > 72e5) m.eta = now + 72e5; });
+    A.deliveries.forEach(d => { if (d.end - now > 24e4) d.end = now + 18e4; });
+    if (A.salon && A.salon.end - now > 60000) A.salon.end = now + 60000;
+    if (A.cooking && A.cooking.end - now > 35000) A.cooking.end = now + 30000;
     const rawDt = now - A.last;
     if (rawDt < 0) {
       A.last = now;
@@ -819,9 +826,49 @@
     const hrs = Math.min(rawDt / 36e5, 48);
     A.last = now;
 
+    // Night awake timer: if woken at night and idle for 1 minute, return to bed!
+    if (A.awakeUntil && A.awakeUntil <= now) {
+      A.awakeUntil = 0;
+    }
+
+    // Complete Salon visit -> new hairstyle + Bond gain!
+    if (A.salon && A.salon.end <= now) {
+      const sal = A.salon;
+      A.salon = null;
+      A.hair = sal.hairId;
+      A.bond = clamp(A.bond + (sal.bond || 2), 20, 100);
+      quoteOverride = `Back from the salon! How do you like my ${sal.hairName}?`;
+      emoteUntil = now + 4500;
+      tapEmote = '✦';
+      sfx('donePrint');
+      showToast(`Back from salon! New hairstyle: ${sal.hairName} (+${sal.bond || 2} Bond)`);
+    }
+
+    // Notify arrived deliveries at the front door (signed receipt required to unpack!)
+    const newlyArrived = A.deliveries.filter(d => d.end <= now && !d.notified);
+    if (newlyArrived.length) {
+      newlyArrived.forEach(d => { d.notified = true; });
+      sfx('doneModel');
+      showToast(`📦 Package arrived at the door! Tap the box to sign & receive.`);
+    }
+
+    // Complete cooking dish -> store inside Fridge (or burnt!)
+    if (A.cooking && A.cooking.end <= now) {
+      const ck = A.cooking;
+      A.cooking = null;
+      A.fridge[ck.recipeId] = (A.fridge[ck.recipeId] || 0) + 1;
+      if (!ck.isBurnt && !A.unlockedRecipes[ck.recipeId]) {
+        A.unlockedRecipes[ck.recipeId] = 1;
+      }
+      sfx(ck.isBurnt ? 'annoyed' : 'donePrint');
+      showToast(ck.isBurnt
+        ? `Oops… Makanan Gosong! Ingredients lost (seasonings saved!).`
+        : `Finished cooking ${ck.name}! Stored in the Fridge.`);
+    }
+
     // Energy drain while awake, gentle sleep recharge (2x faster when forced sleepLock < 20!)
     const hr = new Date(now).getHours();
-    const asleep = hr >= 23 || hr < 7 || A.sleepLock;
+    const asleep = ((hr >= 23 || hr < 7) && now >= (A.awakeUntil || 0)) || A.sleepLock;
     if (A.sleepLock) {
       A.energy = clamp(A.energy + hrs * 12, 0, 100);
       if (A.energy >= 20) {
@@ -878,9 +925,36 @@
       }
       if (ready.length < donePrints.length && !A.storageFullWarned) {
         A.storageFullWarned = true;
-        showToast(`Storage full (${STORAGE_MAX}/${STORAGE_MAX})! Sell to Market or trash an item.`);
+        showToast(`Storage full (${STORAGE_MAX}/${STORAGE_MAX})! Sell to Atlopedia or trash an item.`);
       }
     }
+
+    // Auto-start queued prints when an active slot frees up!
+    const maxSlots = A.own.slot2 ? 2 : 1;
+    while (A.printQueue.length > 0 && A.printJobs.length < maxSlots && (A.inventory.length + A.printJobs.length) < STORAGE_MAX) {
+      const next = A.printQueue.shift();
+      const prod = PROD_MAP[next.pid];
+      if (!prod) continue;
+      const dur = printDurMs(prod);
+      A.printJobs.push({ id: next.id, pid: next.pid, fil: next.fil, start: now, dur, end: now + dur });
+      showToast(`Auto-printing queued ${prod.name}!`);
+    }
+
+    // Client order deadline expiration (only ACCEPTED expired orders reduce client Bond!)
+    const expired = A.orders.filter(o => o.deadline <= now);
+    if (expired.length) {
+      A.orders = A.orders.filter(o => o.deadline > now);
+      expired.forEach(o => {
+        const cli = AtriaData.CLIENTS.find(x => x.id === o.clientId);
+        if (o.status === 'accepted' && cli) {
+          const cs = clientState(cli.id);
+          cs.bond = clamp(cs.bond - 8, 1, 100);
+          addClientMsg(cli.id, 'them', `Hey, looks like the deadline passed for ${PROD_MAP[o.pid]?.name}. Maybe next time.`);
+          showToast(`${cli.name}'s order expired (-8 Bond).`);
+        }
+      });
+    }
+    maybeSpawnClientOrder(now);
 
     // Marketplace: random buyer arrives (at most 2 hours after listing) and pays automatically
     const sold = A.market.filter(m => m.eta <= now);
@@ -1041,18 +1115,202 @@
     studioPage();
   }
 
+  // --- Helpers for Unlocks, Print Queue, Kitchen, Deliveries, Salon & Atlobook Clients ---
+  const isModelUnlocked = pid => !!A.unlockedModels[pid];
+  const maxQueueLen = () => A.pcLvl >= 3 ? 4 : A.pcLvl === 2 ? 2 : 1;
+  const deliveryDurMs = cat => {
+    if (['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Filaments', 'ModelRecipe', 'CookRecipe'].includes(cat)) return 10000;
+    if (['Hair', 'Tops', 'Acc', 'Cookware'].includes(cat)) return 60000;
+    return 180000;
+  };
+  const deliveryReadyCount = () => A.deliveries.filter(d => d.end <= Date.now()).length;
+
+  function clientState(cid) {
+    if (!A.clients[cid]) {
+      A.clients[cid] = { bond: 15, lastChatDay: '', claimedGift: false, msgs: [], unread: 0 };
+    }
+    return A.clients[cid];
+  }
+  const clientBondTier = b => b <= 30 ? 'low' : b <= 60 ? 'mid' : 'high';
+  function addClientMsg(cid, from, text) {
+    const cs = clientState(cid);
+    cs.msgs.push({ from, text, at: Date.now() });
+    if (cs.msgs.length > 30) cs.msgs = cs.msgs.slice(-30);
+    if (from === 'them') cs.unread = (cs.unread || 0) + 1;
+  }
+  function checkClientGift(cid) {
+    const cli = AtriaData.CLIENTS.find(x => x.id === cid);
+    if (!cli || !cli.gift) return;
+    const cs = clientState(cid);
+    if (cs.claimedGift || cs.bond < cli.gift.bondReq) return;
+    cs.claimedGift = true;
+    if (cli.gift.type === 'model') A.unlockedModels[cli.gift.id] = 1;
+    else A.unlockedRecipes[cli.gift.id] = 1;
+    addClientMsg(cid, 'them', `Because we're close now, here's a special gift: ${cli.gift.label}!`);
+    sfx('donePrint');
+    showToast(`🎁 ${cli.name} gifted ${cli.gift.label}!`);
+  }
+  function pcNotifCount() {
+    const pending = A.orders.filter(o => o.status === 'pending').length;
+    const unread = Object.values(A.clients).reduce((s, c) => s + (c.unread || 0), 0);
+    return pending + unread;
+  }
+  function maybeSpawnClientOrder(now = Date.now()) {
+    // Hard limit: max 3 active/pending client orders at once!
+    if (A.orders.length >= 3) return;
+    if (A.nextOrderAt && now < A.nextOrderAt) return;
+    const busy = new Set(A.orders.map(o => o.clientId));
+    const pool = AtriaData.CLIENTS.filter(c => !busy.has(c.id));
+    if (!pool.length) return;
+    const cli = pool[Math.floor(Math.random() * pool.length)];
+    const validPids = cli.prefers.filter(pid => PROD_MAP[pid] && isModelUnlocked(pid));
+    const pid = validPids.length ? validPids[Math.floor(Math.random() * validPids.length)] : 'stand';
+    const prod = PROD_MAP[pid] || PRODUCTS[0];
+    const fil = FILAMENTS[Math.floor(Math.random() * (A.printerLvl >= 3 ? 4 : A.printerLvl >= 2 ? 3 : 2))];
+    const reason = (cli.reasons && cli.reasons[pid]) || `Need a custom ${prod.name} for my work.`;
+    const basePay = Math.round(prod.base * fil.mult * 1.15);
+    const deadlineMs = (6 + Math.floor(Math.random() * 12)) * 36e5;
+    const oid = 'ord_' + now.toString(36) + Math.random().toString(36).slice(2, 5);
+    A.orders.push({ id: oid, clientId: cli.id, pid, fil: fil.id, reason, status: 'pending', basePay, deadline: now + deadlineMs, createdAt: now });
+    addClientMsg(cli.id, 'them', `Hi! Could you print a ${prod.name} in ${fil.name}? Reason: ${reason}`);
+    A.nextOrderAt = now + (A.orders.length === 0 ? 45e3 : (10 + Math.floor(Math.random() * 15)) * 60e3);
+    showToast(`💬 ${cli.name} sent a project request on Atlobook!`);
+  }
+  function acceptOrder(oid) {
+    const o = A.orders.find(x => x.id === oid);
+    if (!o || o.status !== 'pending') return;
+    o.status = 'accepted';
+    addClientMsg(o.clientId, 'me', `Accepted! I'll make your ${PROD_MAP[o.pid]?.name} in ${FIL_MAP[o.fil]?.name}.`);
+    keep();
+    sfx('tap');
+    showToast('Project accepted! Check the PC → 3D Studio to craft it.');
+  }
+  function declineOrder(oid) {
+    const o = A.orders.find(x => x.id === oid);
+    if (!o || o.status !== 'pending') return;
+    A.orders = A.orders.filter(x => x.id !== oid);
+    addClientMsg(o.clientId, 'me', `Sorry, I can't take this project right now.`);
+    keep();
+    showToast('Declined politely (0 Bond lost).');
+  }
+  function deliverOrder(oid) {
+    tick();
+    const o = A.orders.find(x => x.id === oid && x.status === 'accepted');
+    if (!o) return;
+    const item = A.inventory.find(it => it.pid === o.pid && it.fil === o.fil);
+    if (!item) return showToast(`Need a finished ${PROD_MAP[o.pid]?.name} printed with ${FIL_MAP[o.fil]?.name}!`);
+    const tipMult = { D: 0, C: 0.05, B: 0.1, A: 0.18, S: 0.25 }[item.grade] || 0;
+    const tip = Math.round(o.basePay * tipMult);
+    const total = o.basePay + tip;
+    const cli = AtriaData.CLIENTS.find(x => x.id === o.clientId);
+    const cs = clientState(o.clientId);
+    A.inventory = A.inventory.filter(x => x.id !== item.id);
+    A.orders = A.orders.filter(x => x.id !== oid);
+    A.total.sold += 1;
+    cs.bond = clamp(cs.bond + 10 + (GRADE_RANK[item.grade] || 0), 1, 100);
+    const tier = clientBondTier(cs.bond);
+    addClientMsg(o.clientId, 'them', cli.thanks[tier]);
+    checkClientGift(o.clientId);
+    pay(total, 'client:' + o.id, `${cli.name}: ${PROD_MAP[o.pid]?.name} (${FIL_MAP[o.fil]?.name}, Grade ${item.grade}${tip ? ` +${tip} tip` : ''})`);
+    sfx('coin');
+    showToast(`Delivered to ${cli.name}! +${total} ATLO${tip ? ` (incl. +${tip} tip)` : ''}`);
+    checkMissions();
+    keep();
+    studioPage();
+  }
+  function chatClient(cid) {
+    const cli = AtriaData.CLIENTS.find(x => x.id === cid);
+    if (!cli) return;
+    const cs = clientState(cid);
+    if (cs.lastChatDay === day()) return showToast(`Already chatted with ${cli.name} today.`);
+    cs.lastChatDay = day();
+    cs.bond = clamp(cs.bond + 1, 1, 100);
+    const tier = clientBondTier(cs.bond);
+    addClientMsg(cid, 'me', `Hey ${cli.name}, how's your day going?`);
+    addClientMsg(cid, 'them', pickLine(cli.chats[tier]));
+    checkClientGift(cid);
+    keep();
+    sfx('tap');
+    showToast(`Chatted with ${cli.name}! (+1 Bond)`);
+  }
+  function giftFoodToClient(cid, dishId) {
+    const cli = AtriaData.CLIENTS.find(x => x.id === cid);
+    if (!cli) return;
+    if ((A.fridge[dishId] || 0) < 1) return showToast('Dish not found in fridge.');
+    A.fridge[dishId] -= 1;
+    if (A.fridge[dishId] <= 0) delete A.fridge[dishId];
+    const cs = clientState(cid);
+    const isFav = dishId === cli.favFood;
+    const gain = isFav ? 12 : 5;
+    cs.bond = clamp(cs.bond + gain, 1, 100);
+    const dishName = AtriaData.RECIPES.find(r => r.id === dishId)?.name || dishId;
+    addClientMsg(cid, 'me', `Sent you a warm plate of ${dishName}!`);
+    addClientMsg(cid, 'them', isFav ? cli.foodThanks.fav : cli.foodThanks.other);
+    checkClientGift(cid);
+    keep();
+    sfx('eat');
+    showToast(`Sent ${dishName} to ${cli.name}! (+${gain} Bond${isFav ? ' · Favorite!' : ''})`);
+  }
+
+  // --- Kitchen / Cooking Helpers ---
+  const sameSet = (a, b) => {
+    const s1 = [...a].sort().join('|'), s2 = [...b].sort().join('|');
+    return s1 === s2;
+  };
+  function findMatchingRecipe(tools, seas, ing) {
+    return AtriaData.RECIPES.find(r =>
+      r.id !== 'burnt' &&
+      sameSet(r.tools, tools) &&
+      sameSet(r.ing, ing) &&
+      sameSet(r.seas, seas)
+    ) || null;
+  }
+  function startCooking(tools, seas, ing) {
+    tick();
+    if (A.cooking) { showToast('Already cooking something!'); return false; }
+    if (!tools.length || !ing.length) { showToast('Pick cookware and ingredients first.'); return false; }
+    // Verify stock
+    const countMap = arr => arr.reduce((m, x) => (m[x] = (m[x] || 0) + 1, m), {});
+    const ingNeed = countMap(ing);
+    for (const [id, n] of Object.entries(ingNeed)) {
+      if ((A.fridge[id] || 0) < n) { showToast(`Not enough ${id} in fridge.`); return false; }
+    }
+    const seaNeed = countMap(seas);
+    for (const [id, n] of Object.entries(seaNeed)) {
+      if ((A.fridge[id] || 0) < n) { showToast(`Not enough ${id} in fridge.`); return false; }
+    }
+    // Consume ingredients now; seasonings ONLY consumed on successful recipe!
+    for (const [id, n] of Object.entries(ingNeed)) {
+      A.fridge[id] -= n;
+      if (A.fridge[id] <= 0) delete A.fridge[id];
+    }
+    const rec = findMatchingRecipe(tools, seas, ing);
+    const isBurnt = !rec;
+    if (!isBurnt) {
+      for (const [id, n] of Object.entries(seaNeed)) {
+        A.fridge[id] -= n;
+        if (A.fridge[id] <= 0) delete A.fridge[id];
+      }
+    }
+    const dur = (rec ? rec.cookSec : 8) * 1000;
+    const now = Date.now();
+    A.cooking = { recipeId: isBurnt ? 'burnt' : rec.id, name: isBurnt ? 'Makanan Gosong' : rec.name, start: now, dur, end: now + dur, isBurnt };
+    keep();
+    sfx('startPrint');
+    showToast(`Cooking started… (~${rec ? rec.cookSec : 8}s)`);
+    return true;
+  }
+
   // --- 3D Modeling & Printing Actions ---
   function startModel(prodId) {
     tick();
     if (A.sleepLock && A.energy < 20) return showToast('Atria is resting! She needs at least 20 Energy first.');
     const p = PROD_MAP[prodId];
-    if (!p) return;
+    if (!p || !isModelUnlocked(prodId)) return showToast('Unlock this model recipe first!');
     if (A.modelJobs.length >= 1) return showToast('PC is busy modeling another design.');
     const eCost = modelCost(p);
     if (A.energy < eCost) {
-      showToast(`Need ${eCost} Energy! Buy food in Market.`);
-      tab = 'Market'; marketCat = 'Food';
-      return studioPage();
+      return showToast(`Need ${eCost} Energy! Eat from the Fridge or buy Food in Atlopedia.`);
     }
     const dur = modelDurMs(p);
     const now = Date.now();
@@ -1067,30 +1325,47 @@
     studioPage();
   }
 
-  function startPrint(bpId, filId) {
+  function queueOrPrint(bpId, filId) {
     tick();
     const bp = A.blueprints.find(b => b.id === bpId);
     if (!bp) return showToast('Model blueprint not found.');
     const f = FIL_MAP[filId];
     if (!f) return;
-    const maxSlots = A.own.slot2 ? 2 : 1;
-    if (A.printJobs.length >= maxSlots) return showToast(`Printer busy (${A.printJobs.length}/${maxSlots} slots).`);
-    if (A.inventory.length + A.printJobs.length >= STORAGE_MAX) return showToast(`Storage full (${STORAGE_MAX}/${STORAGE_MAX})! Ship, list to Market, or trash an item first.`);
     if ((A.spools[f.id] || 0) < 1) {
-      showToast(`No ${f.name} spool left. Buy one in Market!`);
-      tab = 'Market'; marketCat = 'Filaments';
-      return studioPage();
+      return showToast(`No ${f.name} spool left. Buy one in Atlopedia!`);
     }
+    const maxSlots = A.own.slot2 ? 2 : 1;
     const p = PROD_MAP[bp.pid];
-    const dur = printDurMs(p);
     const now = Date.now();
-    A.spools[f.id] -= 1;
-    A.blueprints = A.blueprints.filter(b => b.id !== bpId);
-    A.printJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, fil: f.id, start: now, dur, end: now + dur });
+    const id = now.toString(36) + Math.random().toString(36).slice(2, 5);
+    if (A.printJobs.length < maxSlots && (A.inventory.length + A.printJobs.length) < STORAGE_MAX) {
+      const dur = printDurMs(p);
+      A.spools[f.id] -= 1;
+      A.blueprints = A.blueprints.filter(b => b.id !== bpId);
+      A.printJobs.push({ id, pid: p.id, fil: f.id, start: now, dur, end: now + dur });
+      sfx('startPrint');
+      showToast(`Printing ${p.name} with ${f.name}!`);
+    } else if (A.printQueue.length < maxQueueLen()) {
+      A.spools[f.id] -= 1;
+      A.blueprints = A.blueprints.filter(b => b.id !== bpId);
+      A.printQueue.push({ id, pid: p.id, fil: f.id });
+      sfx('tap');
+      showToast(`Queued ${p.name} (#${A.printQueue.length}/${maxQueueLen()})!`);
+    } else {
+      return showToast(`Print queue full (${A.printQueue.length}/${maxQueueLen()})! Upgrade PC for more queue.`);
+    }
     keep();
-    sfx('startPrint');
-    showToast(`Printing ${p.name} with ${f.name}!`);
     studioPage();
+  }
+  const startPrint = queueOrPrint;
+  function cancelQueue(qid) {
+    const q = A.printQueue.find(x => x.id === qid);
+    if (!q) return;
+    A.printQueue = A.printQueue.filter(x => x.id !== qid);
+    A.spools[q.fil] = (A.spools[q.fil] || 0) + 1;
+    A.blueprints.push({ id: 'bp_' + q.id, pid: q.pid, at: Date.now() });
+    keep();
+    showToast(`Removed ${PROD_MAP[q.pid]?.name} from queue (spool & blueprint refunded).`);
   }
 
   function sellItem(itemId, orderId, viaMarket) {
@@ -1146,93 +1421,155 @@
     studioPage();
   }
 
-  // --- Market Purchases & Equip ---
+  // --- Atlopedia Purchases (ALL items ship via Delivery Timer -> Sign Receipt!) ---
   let buying = false;
   async function buy(cat, id) {
     if (buying) return;
     tick();
-    let price = 0, name = id, once = false, fn = null;
+    let price = 0, name = id, once = false, itemObj = null;
 
     if (cat === 'Food' || cat === 'Drinks') {
       const x = (cat === 'Food' ? FOODS : DRINKS).find(i => i.id === id);
       if (!x) return;
       price = x.price; name = x.name;
-      fn = () => {
-        A.fridge[x.id] = (A.fridge[x.id] || 0) + 1;
-        showToast(`Stored 1x ${x.name} in the fridge`);
-      };
+      itemObj = { cat, id: x.id, name: x.name, qty: 1, price };
+    } else if (cat === 'Ingredients') {
+      const x = AtriaData.INGREDIENTS.find(i => i.id === id);
+      if (!x) return;
+      price = x.price; name = x.name;
+      itemObj = { cat, id: x.id, name: x.name, qty: 1, price };
+    } else if (cat === 'Seasonings') {
+      const x = AtriaData.SEASONINGS.find(i => i.id === id);
+      if (!x) return;
+      price = x.price; name = x.name;
+      itemObj = { cat, id: x.id, name: x.name, qty: 1, price };
+    } else if (cat === 'Cookware') {
+      const x = AtriaData.COOKWARE.find(i => i.id === id);
+      if (!x || A.cookware[id]) return;
+      price = x.price; name = x.name; once = true;
+      itemObj = { cat, id: x.id, name: x.name, qty: 1, price };
+    } else if (cat === 'ModelRecipe') {
+      const x = PRODUCTS.find(i => i.id === id && i.unlock === 'shop');
+      if (!x || A.unlockedModels[id]) return;
+      price = x.recipePrice; name = x.name + ' Blueprint'; once = true;
+      itemObj = { cat, id: x.id, name, qty: 1, price };
+    } else if (cat === 'CookRecipe') {
+      const x = AtriaData.RECIPES.find(i => i.id === id && i.unlock === 'shop');
+      if (!x || A.unlockedRecipes[id]) return;
+      price = x.recipePrice; name = x.name + ' Recipe'; once = true;
+      itemObj = { cat, id: x.id, name, qty: 1, price };
     } else if (cat === 'Filaments') {
       const x = FILAMENTS.find(i => i.id === id);
       if (!x) return;
       price = x.price; name = x.name + ' spool';
-      fn = () => {
-        A.spools[x.id] = (A.spools[x.id] || 0) + 1;
-        showToast(`Bought 1x ${x.name} spool`);
-      };
+      itemObj = { cat, id: x.id, name, qty: 1, price };
     } else if (cat === 'Upgrades') {
       if (id === 'pc') {
         const next = PC_TIERS[A.pcLvl + 1];
         if (!next) return;
         price = next.price; name = 'PC: ' + next.name; once = true;
-        fn = () => { A.pcLvl = next.lvl; showToast(`Upgraded PC to ${next.name}!`); };
+        itemObj = { cat, id, name, qty: 1, price, lvl: next.lvl };
       } else if (id === 'printer') {
         const next = PRINTER_TIERS[A.printerLvl + 1];
         if (!next) return;
         price = next.price; name = 'Printer: ' + next.name; once = true;
-        fn = () => { A.printerLvl = next.lvl; showToast(`Upgraded Printer to ${next.name}!`); };
+        itemObj = { cat, id, name, qty: 1, price, lvl: next.lvl };
       } else if (id === 'chair') {
         const next = CHAIR_TIERS[A.chairLvl + 1];
         if (!next) return;
         price = next.price; name = 'Chair: ' + next.name; once = true;
-        fn = () => { A.chairLvl = next.lvl; showToast(`Upgraded Chair to ${next.name}!`); };
+        itemObj = { cat, id, name, qty: 1, price, lvl: next.lvl };
       } else if (id === 'slot2') {
         if (A.own.slot2) return;
         price = 180; name = '2nd Printer Slot'; once = true;
-        fn = () => { A.own.slot2 = 1; showToast('Unlocked 2nd Printer Slot!'); };
+        itemObj = { cat, id, name, qty: 1, price };
       }
     } else if (cat === 'Wardrobe' || cat === 'Hair' || cat === 'Tops' || cat === 'Acc' || cat === 'Rooms' || cat === 'Decor') {
       const pool = cat === 'Hair' ? HAIR : cat === 'Tops' ? TOPS : cat === 'Acc' ? ACCS : cat === 'Rooms' ? ROOMS : DECOR;
       const x = pool.find(i => i.id === id);
       if (!x) return;
-      const field = cat === 'Hair' ? 'hair' : cat === 'Tops' ? 'top' : cat === 'Acc' ? 'acc' : cat === 'Rooms' ? 'room' : null;
-      if (A.own[id]) {
-        if (field) { A[field] = id; keep(); studioPage(); }
-        return;
-      }
+      if (A.own[id]) return showToast('Already owned!');
       price = x.price; name = x.name; once = true;
-      fn = () => {
-        A.own[id] = 1;
-        if (field) A[field] = id;
-        showToast(`Unlocked ${x.name}!`);
-      };
+      itemObj = { cat, id, name, qty: 1, price };
     }
 
-    if (!fn) return;
+    if (!itemObj) return;
     buying = true;
-    const lvlSuffix = id === 'pc' ? A.pcLvl + 1 : id === 'printer' ? A.printerLvl + 1 : id === 'chair' ? A.chairLvl + 1 : 1;
+    const lvlSuffix = itemObj.lvl || 1;
     const key = once ? `buy:${cat}:${id}:${lvlSuffix}` : `buy:${id}:${Date.now()}`;
     let r;
     try { r = await Atlo.spend(price, key, name); } finally { buying = false; }
     if (!r.ok && r.reason !== 'duplicate') return showToast(`Need ${price} ATLO (you have ${r.balance}).`);
-    fn();
+
+    const dur = deliveryDurMs(cat);
+    const now = Date.now();
+    A.deliveries.push({ id: 'dlv_' + now.toString(36) + Math.random().toString(36).slice(2, 5), items: [itemObj], start: now, end: now + dur, notified: false });
     keep();
     updateHud();
+    sfx('whoosh');
+    showToast(`The package is being delivered (${fmtTime(dur)})!`);
+    studioPage();
+  }
+
+  function claimDelivery(delivId) {
+    const idx = A.deliveries.findIndex(d => d.id === delivId);
+    if (idx < 0) return;
+    const d = A.deliveries.splice(idx, 1)[0];
+    d.items.forEach(it => {
+      if (['Food', 'Drinks', 'Ingredients', 'Seasonings'].includes(it.cat)) {
+        A.fridge[it.id] = (A.fridge[it.id] || 0) + (it.qty || 1);
+      } else if (it.cat === 'Filaments') {
+        A.spools[it.id] = (A.spools[it.id] || 0) + (it.qty || 1);
+      } else if (it.cat === 'Cookware') {
+        A.cookware[it.id] = 1;
+      } else if (it.cat === 'ModelRecipe') {
+        A.unlockedModels[it.id] = 1;
+      } else if (it.cat === 'CookRecipe') {
+        A.unlockedRecipes[it.id] = 1;
+      } else if (it.cat === 'Upgrades') {
+        if (it.id === 'pc') A.pcLvl = Math.max(A.pcLvl, it.lvl || A.pcLvl + 1);
+        else if (it.id === 'printer') A.printerLvl = Math.max(A.printerLvl, it.lvl || A.printerLvl + 1);
+        else if (it.id === 'chair') A.chairLvl = Math.max(A.chairLvl || 1, it.lvl || (A.chairLvl || 1) + 1);
+        else if (it.id === 'slot2') A.own.slot2 = 1;
+      } else {
+        A.own[it.id] = 1;
+      }
+    });
+    keep();
+    sfx('coin');
+    showToast(`Received: ${d.items.map(i => i.name).join(', ')}!`);
+    studioPage();
+  }
+
+  function startSalon(hairId) {
+    const h = HAIR.find(x => x.id === hairId);
+    if (!h || !A.own[hairId]) return;
+    if (A.hair === hairId) return showToast(`Already wearing ${h.name}.`);
+    if (A.salon) return showToast('Already at the salon!');
+    const now = Date.now();
+    A.salon = { hairId: h.id, hairName: h.name, start: now, end: now + h.salonSec * 1000, bond: h.bond || 2 };
+    keep();
+    sfx('whoosh');
+    showToast(`Going to the salon for ${h.name} (${h.salonSec}s)…`);
     studioPage();
   }
 
   function equip(field, id) {
     if (!A.own[id]) return;
+    if (field === 'hair') return startSalon(id);
     A[field] = id;
     keep();
     studioPage();
   }
 
-  // Affordable hair dye (2 ATLO each time!)
-  async function dyeHair(colorId) {
+  // Hair dye now asks for confirmation first!
+  function dyeHair(colorId) {
+    AtriaUI.confirmHairDye(colorId);
+  }
+  async function applyHairDye(colorId) {
     if (buying) return;
     const c = HAIR_DYES.find(x => x.id === colorId);
     if (!c) return;
-    if ((A.hairColor || 'brown') === colorId) return showToast(`Already using ${c.name}.`);
     buying = true;
     let r;
     try { r = await Atlo.spend(2, 'dye:' + colorId + ':' + Date.now(), 'Hair color: ' + c.name); } finally { buying = false; }
@@ -1347,7 +1684,7 @@
     if ((A.fridge[itemId] || 0) < 1) {
       return showToast(`No ${item.name} left in the fridge.`);
     }
-    if (buffActive()) {
+    if (item.buff && buffActive()) {
       const rem = fmtTime(A.buff.until - Date.now());
       quoteOverride = `Still enjoying my ${A.buff.name} (${rem} left) — can't stack another buff yet!`;
       showToast(`Buff active: ${A.buff.name} (${rem} left). No stacking!`);
@@ -1364,22 +1701,28 @@
       A.energy = clamp(A.energy + item.energy);
     }
     A.bond = clamp(A.bond + (item.bond || 0), 20, 100);
-    A.buff = { id: item.id, name: item.name, kind: item.kind, stat: item.buff.stat, mult: item.buff.mult, until: now + item.durMs };
+    if (item.buff) {
+      A.buff = { id: item.id, name: item.name, kind: item.kind, stat: item.buff.stat, mult: item.buff.mult, until: now + item.durMs };
+    }
     eatUntil = now + 4500;
     const tier = bondTier();
-    quoteOverride = pickLine(FEED_LINES[item.kind][tier]).replace('{name}', item.name);
+    quoteOverride = item.id === 'burnt' ? 'Ugh… it’s burnt, but I’ll eat it anyway.' : pickLine(FEED_LINES[item.kind][tier]).replace('{name}', item.name);
     emoteUntil = now + 4500;
-    tapEmote = item.kind === 'drink' ? '✦' : '♥';
+    tapEmote = item.id === 'burnt' ? '?!' : item.kind === 'drink' ? '✦' : '♥';
     keep();
     updateHud();
-    sfx('eat');
-    showToast(`${item.kind === 'food' ? `Ate ${item.name} (+${item.energy} Energy) · ` : `Drank ${item.name} · `}${buffText(item.buff, item.durMs)}`);
+    sfx(item.id === 'burnt' ? 'annoyed' : 'eat');
+    showToast(item.buff
+      ? `${item.kind === 'food' ? `Ate ${item.name} (+${item.energy} Energy) · ` : `Drank ${item.name} · `}${buffText(item.buff, item.durMs)}`
+      : `Ate ${item.name} (+${item.energy} Energy, ${item.bond} Bond)`);
     if (document.getElementById('fridgeVeil')) openFridge();
     if (page === 'studio') studioPage();
   }
 
-  // --- Clickable Fridge Modal (separate from 3D print Storage!) ---
-  function openFridge() {
+  // --- Clickable Fridge Modal (Food, Drinks, Cooked Dishes, Spices, Veg, Meat, Seasonings!) ---
+  let fridgeFilter = 'all';
+  function openFridge(filter) {
+    if (filter) fridgeFilter = filter;
     tick();
     const old = document.getElementById('fridgeVeil');
     if (old) old.remove();
@@ -1393,13 +1736,20 @@
           <div>
             <b>Active: ${esc(A.buff.name)}</b>
             <small>${BUFF_LABEL[A.buff.stat]} -${Math.round((1 - A.buff.mult) * 100)}% · <span data-end="${A.buff.until}">${fmtTime(A.buff.until - now)}</span> left</small>
-            <small class="fridge-warn">Cannot stack another item while a buff is active.</small>
+            <small class="fridge-warn">Cannot stack another buff while active.</small>
           </div>
         </div>`
-      : `<div class="fridge-buff">No active buff — pick a food or drink below!</div>`;
+      : `<div class="fridge-buff">No active buff — pick a food, dish, or drink below!</div>`;
 
     const ownedDrinks = DRINKS.filter(d => (A.fridge[d.id] || 0) > 0);
     const ownedFoods = FOODS.filter(f => (A.fridge[f.id] || 0) > 0);
+    const ownedDishes = AtriaData.RECIPES.filter(r => (A.fridge[r.id] || 0) > 0);
+    const ownedIng = AtriaData.INGREDIENTS.filter(i => (A.fridge[i.id] || 0) > 0);
+    const ownedSeas = AtriaData.SEASONINGS.filter(s => (A.fridge[s.id] || 0) > 0);
+
+    const showReady = fridgeFilter === 'all' || fridgeFilter === 'ready';
+    const showDishes = fridgeFilter === 'all' || fridgeFilter === 'dishes';
+    const showPantry = fridgeFilter === 'all' || fridgeFilter === 'pantry';
 
     const drinkRows = ownedDrinks.map(d => `
       <div class="fridge-row">
@@ -1413,6 +1763,18 @@
         <button class="btn-solid" onclick="consume('${f.id}')" ${active ? 'disabled' : ''}>${active ? 'Buffed' : 'Feed'}</button>
       </div>`).join('');
 
+    const dishRows = ownedDishes.map(r => `
+      <div class="fridge-row">
+        <div class="item-l">${AtriaArt.icon(r.id)}<div><b>${r.name}</b> <span class="qty-b">×${A.fridge[r.id]}</span><small>+${r.energy} Energy · ${r.bond >= 0 ? '+' : ''}${r.bond} Bond${r.buff ? ` · ${buffText(r.buff, FOOD_BUFF_MS)}` : ''}</small></div></div>
+        <button class="btn-solid" onclick="consume('${r.id}')" ${r.buff && active ? 'disabled' : ''}>${r.buff && active ? 'Buffed' : 'Eat'}</button>
+      </div>`).join('');
+
+    const pantryRows = [...ownedIng, ...ownedSeas].map(x => `
+      <div class="fridge-row">
+        <div class="item-l">${AtriaArt.icon(x.id)}<div><b>${x.name}</b> <span class="qty-b">×${A.fridge[x.id]}</span><small>${esc(x.desc)}</small></div></div>
+        <small class="muted">Kitchen</small>
+      </div>`).join('');
+
     const veil = document.createElement('div');
     veil.id = 'fridgeVeil';
     veil.className = 'claim-veil';
@@ -1423,23 +1785,32 @@
           <button class="ship-x" id="fridgeClose">✕</button>
         </div>
         ${buffBanner}
+        <div class="chips" style="margin:0">
+          ${[['all', 'All'], ['ready', 'Ready'], ['dishes', 'Dishes'], ['pantry', 'Pantry']].map(([k, lbl]) => `<button class="${fridgeFilter === k ? 'primary' : ''}" onclick="openFridge('${k}')">${lbl}</button>`).join('')}
+        </div>
         <div class="fridge-list">
-          ${ownedDrinks.length ? `<div class="fridge-sec">Drinks (Stronger Buff · 3h · No Energy)</div>${drinkRows}` : ''}
-          ${ownedFoods.length ? `<div class="fridge-sec">Food (Restores Energy · Light Buff · 1h)</div>${foodRows}` : ''}
-          ${!total ? `<div class="empty-fridge"><p class="muted">The fridge is empty!</p><div class="actions" style="justify-content:center;gap:8px"><button class="btn-solid" id="fridgeGoDrinks">Buy Drinks</button><button class="chip-btn" id="fridgeGoFood">Buy Food</button></div></div>` : ''}
+          ${showReady && ownedDrinks.length ? `<div class="fridge-sec">Drinks (Stronger Buff · 3h · No Energy)</div>${drinkRows}` : ''}
+          ${showReady && ownedFoods.length ? `<div class="fridge-sec">Food (Restores Energy · Light Buff · 1h)</div>${foodRows}` : ''}
+          ${showDishes && ownedDishes.length ? `<div class="fridge-sec">Cooked Dishes (Not sellable)</div>${dishRows}` : ''}
+          ${showPantry && pantryRows ? `<div class="fridge-sec">Ingredients & Seasonings (Rempah/Sayur/Daging/Bumbu)</div>${pantryRows}` : ''}
+          ${!total ? `<div class="empty-fridge"><p class="muted">The fridge is empty!</p><div class="actions" style="justify-content:center;gap:8px"><button class="btn-solid" id="fridgeGoShop">Open Atlopedia</button><button class="chip-btn" id="fridgeGoKitchen">Open Dapur</button></div></div>` : ''}
+        </div>
+        <div class="confirm-acts">
+          <button class="chip-btn" id="fridgeBtnKitchen">Open Dapur</button>
+          <button class="btn-solid" id="fridgeBtnShop">Shop Atlopedia</button>
         </div>
       </div>`;
     document.body.appendChild(veil);
     const close = () => veil.remove();
     veil.onclick = e => { if (e.target === veil) close(); };
     document.getElementById('fridgeClose').onclick = close;
-    const goD = document.getElementById('fridgeGoDrinks');
-    if (goD) goD.onclick = () => { close(); tab = 'Market'; marketCat = 'Drinks'; studioPage(); };
-    const goF = document.getElementById('fridgeGoFood');
-    if (goF) goF.onclick = () => { close(); tab = 'Market'; marketCat = 'Food'; studioPage(); };
+    const gs = document.getElementById('fridgeGoShop'); if (gs) gs.onclick = () => { close(); AtriaUI.openAtlopedia('Food'); };
+    const gk = document.getElementById('fridgeGoKitchen'); if (gk) gk.onclick = () => { close(); AtriaUI.openKitchen(); };
+    document.getElementById('fridgeBtnKitchen').onclick = () => { close(); AtriaUI.openKitchen(); };
+    document.getElementById('fridgeBtnShop').onclick = () => { close(); AtriaUI.openAtlopedia('Ingredients'); };
   }
 
-  // --- Interactive Canvas Taps (Atria / Bed / Printer / Desk / Fridge) ---
+  // --- Interactive Canvas Taps (Door Box / Fridge / Printer / PC / Bed / Atria) ---
   function onRoomTap(ev) {
     const cv = document.getElementById('room');
     if (!cv) return;
@@ -1448,25 +1819,41 @@
     const y = ((ev.clientY - rect.top) / rect.height) * AtriaArt.H;
     const sc = sceneState();
 
+    // -1. Delivery Box at bottom-center door -> open receipt & signature pad!
+    if (deliveryReadyCount() > 0 && x >= 94 && x <= 132 && y >= 108 && y <= 140) {
+      sfx('tap');
+      return AtriaUI.openDelivery();
+    }
+
     // 0. Studio Fridge tapped -> open fridge storage modal!
     if (x >= 194 && x <= 224 && y >= 34 && y <= 92) {
       sfx('tap');
       return openFridge();
     }
 
-    // 1. Printer tapped with finished prints -> open quality showcase card!
-    if (x >= 146 && x <= 194 && y >= 14 && y <= 88 && A.inventory.length > 0) {
-      return openPrintCard(A.inventory[0].id);
+    // 1. Printer tapped -> open 3D Printer stock & queue modal!
+    if (x >= 146 && x <= 194 && y >= 14 && y <= 88) {
+      sfx('tap');
+      return AtriaUI.openPrinter();
     }
 
-    // 2. Desk/PC tapped with blueprint ready -> jump to Workshop (no card!)
-    if (x >= 78 && x <= 146 && y >= 22 && y <= 78 && A.blueprints.length > 0) {
-      tab = 'Workshop';
-      return studioPage();
+    // 2. Desk/PC tapped -> open PC Monitor OS (Atlopedia, Atlo Bank, 3D Studio, Atlobook)!
+    if (x >= 78 && x <= 146 && y >= 18 && y <= 78) {
+      sfx('tap');
+      return AtriaUI.openPC();
     }
 
-    // 3. Bed tapped while idle (vertical bed hitbox: x 10..48, y 48..108)
+    // 3. Bed tapped (wake sleeping Atria or nap/lounge!)
     if (x >= 10 && x <= 48 && y >= 48 && y <= 108 && !A.modelJobs.length) {
+      if (sc.pose === 'sleep' && !A.sleepLock) {
+        A.awakeUntil = Date.now() + 60000;
+        quoteOverride = bondTier() === 'high' ? 'Mm… awake for you, love. Going back to sleep in a minute…' : 'Yawn… did you wake me up?';
+        emoteUntil = Date.now() + 3500;
+        tapEmote = '?';
+        keep();
+        sfx('tap');
+        return studioPage();
+      }
       if (A.sleepLock) {
         quoteOverride = `Still recharging… (${Math.round(A.energy)}/20 Energy)`;
         showToast('Sleeping deeply — won’t wake up until 20 Energy.');
@@ -1491,12 +1878,17 @@
       return;
     }
 
-    // 4. Atria tapped (any idle pose or lounging) -> stop, look at user, show Event / Time / Bond line!
+    // 4. Atria tapped (if sleeping, wake her up for 1 minute! If idle, show Event/Time/Bond line!)
+    if (A.salon) {
+      return showToast(`Going to the salon… (${fmtTime(A.salon.end - Date.now())} left)`);
+    }
     const isIdleLike = ['idle', 'sweep', 'stretch', 'read', 'winddown'].includes(sc.pose);
     const hitIdle = isIdleLike && Math.abs(x - walkX) <= 18 && y >= 76 && y <= 118;
     const hitLounge = sc.pose === 'lounge' && x >= 14 && x <= 46 && y >= 52 && y <= 96;
     if (hitIdle || hitLounge) {
       const now = Date.now();
+      const hr = new Date(now).getHours();
+      if (hr >= 23 || hr < 7) A.awakeUntil = now + 60000; // reset 1-min night idle return to bed!
       tapCount = (now - lastTapAt < 2500) ? tapCount + 1 : 1;
       lastTapAt = now;
       walkPause = 10; // stop and look at us!
@@ -1511,7 +1903,7 @@
       } else {
         sfx('tap');
         const realEv = todayRealEvent(new Date(now));
-        const period = dayPeriod(new Date(now).getHours());
+        const period = dayPeriod(hr);
         const useEvent = !!realEv && (eventShownCount === 0 || Math.random() < 0.5);
         if (useEvent) {
           eventShownCount++;
@@ -1550,24 +1942,27 @@
   }
 
   function sceneState() {
-    const h = new Date().getHours();
+    const now = Date.now();
+    const h = new Date(now).getHours();
     const modeling = A.modelJobs.length > 0;
     const printing = A.printJobs.length > 0;
-    const eating = Date.now() < eatUntil;
-    const sleeping = !eating && !modeling && (A.sleepLock || h >= 23 || h < 7);
+    const eating = now < eatUntil;
+    const nightAwake = now < (A.awakeUntil || 0);
+    const sleeping = !eating && !modeling && (A.sleepLock || ((h >= 23 || h < 7) && !nightAwake));
     const lounging = !eating && !modeling && !sleeping && !!A.lounging;
-    const pose = eating ? 'eat' : sleeping ? 'sleep' : lounging ? 'lounge' : modeling ? 'desk' : idlePoseByHour(h);
+    const pose = eating ? 'eat' : sleeping ? 'sleep' : lounging ? 'lounge' : modeling ? 'desk' : nightAwake ? 'idle' : idlePoseByHour(h);
     const expr = eating || A.bond >= 75 || dailyDone() ? 'happy' : A.energy < 25 ? 'tired' : pose === 'sleep' ? 'sleepy' : 'neutral';
     return { pose, expr, modeling, printing, readyCount: A.inventory.length, modelDone: A.blueprints.length > 0 };
   }
 
   function dialogueLine(sc) {
+    if (A.salon) return `Going to the salon for ${A.salon.hairName}… (${fmtTime(A.salon.end - Date.now())})`;
     if (Date.now() < emoteUntil && quoteOverride) return quoteOverride;
     if (Date.now() < eatUntil) return quoteOverride || 'Mmm, that hits the spot! Thanks!';
     if (A.sleepLock) return `Zzz… deep nap (2× recharge, ${Math.round(A.energy)}/20 Energy).`;
-    if (sc.pose === 'lounge') return 'Relaxing on bed scrolling my phone… tap me or start a model!';
+    if (sc.pose === 'lounge') return 'Relaxing on bed scrolling my phone… tap me or click the PC!';
     if (A.energy < 10) return 'Exhausted… tap the bed so I can sleep (2× recharge).';
-    if (A.energy < 20) return 'Running low on energy… grab a snack from the fridge or Market.';
+    if (A.energy < 20) return 'Running low on energy… grab a snack from the fridge or Atlopedia.';
     if (sc.modeling) return `Modeling ${PROD_MAP[A.modelJobs[0].pid]?.name} right now…`;
     if (sc.printing) return `Printer is humming! ${sc.readyCount ? sc.readyCount + ' finished on shelf.' : 'Watching the first layer.'}`;
     if (sc.pose === 'sleep') return bondTier() === 'high' ? 'Zzz… sweet dreams, love.' : 'Zzz… recharging for tomorrow.';
@@ -1594,7 +1989,10 @@
       walkDir: moving ? walkDir : 0,
       emote,
       activeBuffId: buffActive() ? A.buff.id : null,
-      fridgeCount: fridgeTotal()
+      fridgeCount: fridgeTotal(),
+      deliveryReady: deliveryReadyCount(),
+      pcNotif: pcNotifCount(),
+      inSalon: !!A.salon
     });
   }
 
@@ -1607,93 +2005,94 @@
   function renderStudioTab() {
     const now = Date.now();
     const maxSlots = A.own.slot2 ? 2 : 1;
-    const orders = dailyOrders();
-    const openOrders = orders.filter(o => !A.done[o.id]);
+    const delivHtml = A.deliveries.length
+      ? A.deliveries.map(d => {
+          const done = d.end <= now;
+          return `<div class="job-card" onclick="${done ? `AtriaUI.openDelivery('${d.id}')` : `AtriaUI.openAtlopedia(null,'Deliveries')`}" style="cursor:pointer">
+            <div class="item-l">${AtriaArt.icon('parcel')}<div><b>${done ? 'Package arrived!' : 'The package is being delivered'}</b><small>${esc(d.items.map(i => i.name).join(', '))} · ${done ? 'Tap door box to sign' : `<span data-end="${d.end}">${fmtTime(d.end - now)}</span>`}</small></div></div>
+            ${done ? `<button class="btn-solid" onclick="event.stopPropagation();AtriaUI.openDelivery('${d.id}')">Sign</button>` : '<span class="qty-b">OTW</span>'}
+          </div>`;
+        }).join('')
+      : '';
+
+    const salonHtml = A.salon ? `<div class="job-card"><div class="item-l">${AtriaArt.icon(A.salon.hairId)}<div><b>Going to the salon…</b><small>${A.salon.hairName} · +${A.salon.bond} Bond · <span data-end="${A.salon.end}">${fmtTime(A.salon.end - now)}</span></small></div></div></div>` : '';
+    const cookHtml = A.cooking ? `<div class="job-card" onclick="AtriaUI.openKitchen()" style="cursor:pointer"><div class="item-l">${AtriaArt.icon('kitchen')}<div><b>Cooking ${esc(A.cooking.name)}</b><small><span data-end="${A.cooking.end}">${fmtTime(A.cooking.end - now)}</span></small></div></div></div>` : '';
 
     const modelHtml = A.modelJobs.length
-      ? A.modelJobs.map(j => `<div class="job-card"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Modeling: ${PROD_MAP[j.pid]?.name}</b><small>PC Lv.${A.pcLvl} · Chair Lv.${A.chairLvl || 1} · <span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div></div>`).join('')
-      : `<div class="job-card muted-card"><span>PC idle — start a 3D model in Workshop</span><button class="chip-btn" onclick="atriaTab('Workshop')">Model</button></div>`;
+      ? A.modelJobs.map(j => `<div class="job-card"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Modeling: ${PROD_MAP[j.pid]?.name}</b><small>PC Lv.${A.pcLvl} · <span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div></div>`).join('')
+      : `<div class="job-card muted-card"><span>PC idle — tap the PC monitor to model or check DMs</span><button class="chip-btn" onclick="AtriaUI.openPC()">Open PC</button></div>`;
 
     const printHtml = A.printJobs.length
-      ? A.printJobs.map(j => `<div class="job-card"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Printing: ${PROD_MAP[j.pid]?.name}</b><small>${FIL_MAP[j.fil]?.name} · <span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div></div>`).join('')
-      : `<div class="job-card muted-card"><span>Printer idle (0/${maxSlots} slots)</span><button class="chip-btn" onclick="atriaTab('Workshop')">Print</button></div>`;
+      ? A.printJobs.map(j => `<div class="job-card" onclick="AtriaUI.openPrinter()" style="cursor:pointer"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Printing: ${PROD_MAP[j.pid]?.name}</b><small>${FIL_MAP[j.fil]?.name} · Queue ${A.printQueue.length}/${maxQueueLen()} · <span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div></div>`).join('')
+      : `<div class="job-card muted-card"><span>Printer idle (0/${maxSlots} slots · Q ${A.printQueue.length}/${maxQueueLen()})</span><button class="chip-btn" onclick="AtriaUI.openPrinter()">Printer</button></div>`;
 
     const invHtml = A.inventory.length
       ? A.inventory.map(it => {
           const p = PROD_MAP[it.pid];
           const price = salePrice(it.pid, it.fil, it.grade);
-          const matchOrd = orders.find(o => !A.done[o.id] && o.pid === it.pid && (GRADE_RANK[it.grade] ?? 0) >= (GRADE_RANK[o.minGrade] ?? 0));
           return `<div class="job-card" onclick="openPrintCard('${it.id}')" style="cursor:pointer">
-            <div class="item-l">${AtriaArt.icon(it.pid)}<div>${gradePill(it.grade)} <b>${p?.name}</b><small>${FIL_MAP[it.fil]?.name} · ${price} ATLO${matchOrd ? ' · Match!' : ''}</small></div></div>
+            <div class="item-l">${AtriaArt.icon(it.pid)}<div>${gradePill(it.grade)} <b>${p?.name}</b><small>${FIL_MAP[it.fil]?.name} · ${price} ATLO</small></div></div>
             <div class="job-acts">
               <button class="btn-solid" onclick="event.stopPropagation();openPrintCard('${it.id}')">Ship</button>
-              <button class="chip-btn" onclick="event.stopPropagation();listMarket('${it.id}')">Market</button>
+              <button class="chip-btn" onclick="event.stopPropagation();listMarket('${it.id}')">Atlopedia</button>
               <button class="chip-btn" onclick="event.stopPropagation();trashItem('${it.id}')" aria-label="Throw in bin">🗑</button>
             </div>
           </div>`;
         }).join('')
       : '';
 
+    const ordSummary = A.orders.length
+      ? A.orders.map(o => {
+          const cli = AtriaData.CLIENTS.find(c => c.id === o.clientId);
+          return `<div class="row2 market-card" onclick="AtriaUI.openAtlobook('${o.clientId}')" style="cursor:pointer"><div class="item-l">${AtriaData.clientAvatar(o.clientId)}<span><b>${esc(cli.name)}</b> <span class="fb-tag ${o.status}">${o.status.toUpperCase()}</span><br><small>${PROD_MAP[o.pid]?.name} (${FIL_MAP[o.fil]?.name}) · <span data-end="${o.deadline}">${fmtTime(o.deadline - now)}</span></small></span></div><button class="chip-btn">DM</button></div>`;
+        }).join('')
+      : `<p class="muted">No active Atlobook requests yet (max 3 at once).</p>`;
+
     return `
       <div class="atria-gate ${dailyDone() ? 'ok' : ''}">
         <span>${dailyDone() ? 'Sales unlocked for today!' : 'Daily gate: write 150 words or add 1 comic page'}</span>
         <b>${A.d.words}/150w · ${A.d.pages || 0}/1p</b>
       </div>
+      <div class="quick-bar">
+        <button class="chip-btn" onclick="AtriaUI.openPC()">${AtriaArt.icon('studio3d')}PC Desktop${pcNotifCount() ? ` (${pcNotifCount()})` : ''}</button>
+        <button class="chip-btn" onclick="AtriaUI.openPrinter()">${AtriaArt.icon('printer')}Printer</button>
+        <button class="chip-btn" onclick="AtriaUI.openKitchen()">${AtriaArt.icon('kitchen')}Dapur</button>
+      </div>
+      ${salonHtml}${cookHtml}${delivHtml}
       <h3>Active Bench</h3>
       ${modelHtml}
       ${printHtml}
-      ${A.blueprints.length ? `<div class="job-card"><div class="item-l">${AtriaArt.icon(A.blueprints[0].pid)}<div><b>${A.blueprints.length} ready blueprint${A.blueprints.length > 1 ? 's' : ''}</b><small>Queue them on the 3D printer</small></div></div><button class="btn-solid" onclick="atriaTab('Workshop')">Print</button></div>` : ''}
-      ${invHtml ? `<h3>Storage (${A.inventory.length}/${STORAGE_MAX})</h3>${invHtml}` : `<p class="muted">Storage (0/${STORAGE_MAX}) — empty.</p>`}
-      ${A.market.length ? `<h3>Marketplace Listings (${A.market.length})</h3>${A.market.map(m => `<div class="job-card"><div class="item-l">${AtriaArt.icon(m.pid)}<div>${gradePill(m.grade)} <b>${PROD_MAP[m.pid]?.name}</b><small>${m.price} ATLO · waiting for buyer · <span data-end="${m.eta}">${fmtTime(m.eta - now)}</span></small></div></div></div>`).join('')}` : ''}
-      <h3>Today's Client Orders</h3>
-      ${openOrders.length ? openOrders.map(o => `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(o.pid)}<span><b>${esc(o.label)}</b><br><small>${o.req}</small></span></div><button class="chip-btn" onclick="atriaTab('Workshop')">Craft</button></div>`).join('') : '<p class="muted">All client orders delivered today!</p>'}
+      ${invHtml ? `<h3>3D Print Storage (${A.inventory.length}/${STORAGE_MAX})</h3>${invHtml}` : `<p class="muted">3D Print Storage (0/${STORAGE_MAX}) — empty.</p>`}
+      <h3>Atlobook Client Requests (${A.orders.length}/3)</h3>
+      ${ordSummary}
     `;
   }
 
-  function renderWorkshopTab() {
-    const selP = PROD_MAP[A.selectedProd] || PRODUCTS[0];
-    const selF = FIL_MAP[A.selectedFil] || FILAMENTS[0];
+  // Room tab (replaces Workshop — shows equipment levels, quality scores, owned cookware & decor!)
+  function renderRoomTab() {
     const pc = PC_TIERS[A.pcLvl] || PC_TIERS[1];
-    const ch = CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1];
+    const ch = CHAIR_TIERS[A.chairLvl || 1] || CHAIR_TIERS[1];
     const pr = PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1];
-    const dist = gradeDistribution(selP.id, selF.id);
-    const eCost = modelCost(selP);
-    const estModel = Math.round(modelDurMs(selP) / 60000);
-    const estPrint = Math.round(printDurMs(selP) / 60000);
+    const roomObj = ROOMS.find(r => r.id === A.room) || ROOMS[0];
+    const ownedDecor = DECOR.filter(d => A.own[d.id]);
+    const ownedTools = AtriaData.COOKWARE.filter(t => A.cookware[t.id]);
+    const qualityScore = pc.score + pr.score + (A.chairLvl || 1) * 5 + ownedDecor.length * 6;
     const maxSlots = A.own.slot2 ? 2 : 1;
-    const eBuff = buffMult('energy') < 1 ? ' ⚡' : '';
-    const mBuff = buffMult('model') < 1 ? ' ⚡' : '';
-    const pBuff = buffMult('print') < 1 ? ' ⚡' : '';
 
     return `
       <div class="ws-summary ws-3">
-        <div><b>PC Lv.${A.pcLvl}</b><small>${pc.name}</small></div>
-        <div><b>Chair Lv.${A.chairLvl || 1}</b><small>${ch.name}</small></div>
-        <div><b>Printer Lv.${A.printerLvl}</b><small>${A.printJobs.length}/${maxSlots} slots</small></div>
+        <div><b>Rating</b><small>${qualityScore} pts</small></div>
+        <div><b>Room</b><small>${roomObj.name}</small></div>
+        <div><b>Queue Cap</b><small>${maxQueueLen()} prints</small></div>
       </div>
-
-      <h3>Step 1 — Model a 3D Design</h3>
-      <div class="chips">${PRODUCTS.map(p => `<button class="${p.id === selP.id ? 'primary' : ''}" onclick="atriaSelProd('${p.id}')">${p.name.split(' ').slice(-2).join(' ')}</button>`).join('')}</div>
-      <div class="job-card market-card">
-        <div class="item-l">${AtriaArt.icon(selP.id)}<div>
-          <b>${selP.name}</b> <span class="tag-cat">${selP.cat}</span>
-          <small>${selP.desc}<br>Cost: ${eCost} Energy${eBuff} · Time: ~${estModel}m${mBuff} · Base: ${selP.base} ATLO</small>
-        </div></div>
-        <button class="btn-solid" onclick="startModel('${selP.id}')">Model</button>
-      </div>
-
-      <h3>Step 2 — Print Blueprint</h3>
-      <div class="chips">${FILAMENTS.map(f => `<button class="${f.id === selF.id ? 'primary' : ''}" onclick="atriaSelFil('${f.id}')">${f.name} (${A.spools[f.id] || 0})</button>`).join('')}</div>
-      <div class="grade-bar">
-        ${dist.map(d => `<div class="grade-seg" style="width:${d.pct.toFixed(1)}%;background:${d.color}" title="Grade ${d.g}: ${d.pct.toFixed(0)}%">${d.pct >= 11 ? d.g + ' ' + Math.round(d.pct) + '%' : ''}</div>`).join('')}
-      </div>
-      <small class="muted">Estimated print time: ~${estPrint}m${pBuff} · Grade S chance: <b>${dist[4].pct.toFixed(1)}%</b> · S payout: <b>${salePrice(selP.id, selF.id, 'S')} ATLO</b></small>
-
-      ${A.blueprints.length ? A.blueprints.map(bp => `
-        <div class="job-card market-card">
-          <div class="item-l">${AtriaArt.icon(bp.pid)}<div><b>${PROD_MAP[bp.pid]?.name}</b><small>Blueprint ready · uses 1x ${selF.name}</small></div></div>
-          <button class="btn-solid" onclick="startPrint('${bp.id}','${selF.id}')">Print</button>
-        </div>`).join('') : '<p class="muted">No blueprints ready yet. Complete Step 1 first!</p>'}
+      <h3>Studio Equipment</h3>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>${pc.name}</b> (Lv.${A.pcLvl}/3)<br><small>Model speed ${Math.round(pc.mult * 100)}% · +${pc.score} quality · Queue cap ${maxQueueLen()}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>${pr.name}</b> (Lv.${A.printerLvl}/4)<br><small>Print speed ${Math.round(pr.mult * 100)}% · +${pr.score} quality · ${maxSlots} active slot${maxSlots > 1 ? 's' : ''}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>${ch.name}</b> (Lv.${A.chairLvl || 1}/4)<br><small>Energy ${Math.round(ch.energyMult * 100)}% · Speed ${Math.round(ch.speedMult * 100)}%</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <h3>Kitchen Equipment (${ownedTools.length}/${AtriaData.COOKWARE.length})</h3>
+      <div class="chips">${AtriaData.COOKWARE.map(t => `<button onclick="${A.cookware[t.id] ? 'AtriaUI.openKitchen()' : `AtriaUI.openAtlopedia('Cookware')`}">${t.name}${A.cookware[t.id] ? ' ✓' : ' (🔒)'}</button>`).join('')}</div>
+      <h3>Owned Decor (${ownedDecor.length}/${DECOR.length})</h3>
+      <div class="chips">${DECOR.map(d => `<button onclick="AtriaUI.openAtlopedia('Room')">${d.name}${A.own[d.id] ? ' ✓' : ' (🔒)'}</button>`).join('')}</div>
     `;
   }
 
@@ -1721,15 +2120,15 @@
   }
 
   function renderWardrobeTab() {
-    const group = (label, field, items) => `
+    const group = (label, field, items, shopCat) => `
       <h3>${label}</h3>
       <div class="chips">${items.map(it => {
         const owned = !!A.own[it.id];
         const on = A[field] === it.id;
-        return `<button class="${on ? 'primary' : ''}" onclick="${owned ? `equip('${field}','${it.id}')` : `atriaTab('Market')`}">${it.name}${on ? ' ✓' : owned ? '' : ' (🔒)'}</button>`;
+        return `<button class="${on ? 'primary' : ''}" onclick="${owned ? `equip('${field}','${it.id}')` : `AtriaUI.openAtlopedia('${shopCat}')`}">${it.name}${on ? ' ✓' : owned ? '' : ' (🔒)'}${field === 'hair' && owned && !on ? ` · ${it.salonSec}s` : ''}</button>`;
       }).join('')}</div>`;
     const colorRow = `
-      <h3>Hair Color <small class="muted">(2 ATLO per change)</small></h3>
+      <h3>Hair Color <small class="muted">(2 ATLO · asks confirmation)</small></h3>
       <div class="chips">${HAIR_DYES.map(c => {
         const on = (A.hairColor || 'brown') === c.id;
         return `<button class="${on ? 'primary' : ''}" onclick="dyeHair('${c.id}')"><i class="dye-dot" style="background:${c.hex}"></i>${c.name}${on ? ' ✓' : ''}</button>`;
@@ -1742,11 +2141,11 @@
         ${AtriaArt.EVENTS.map(e => `<button class="${evNow === e.id ? 'primary' : ''}" onclick="atriaEvent('${e.id}')">${e.name}</button>`).join('')}
       </div>`;
     return (
-      group('Hairstyle', 'hair', HAIR) +
+      group('Hairstyle (Salon < 1 min · +Bond)', 'hair', HAIR, 'Style') +
       colorRow +
-      group('Outfit', 'top', TOPS) +
-      group('Accessory', 'acc', ACCS) +
-      group('Room Background', 'room', ROOMS) +
+      group('Outfit', 'top', TOPS, 'Style') +
+      group('Accessory', 'acc', ACCS, 'Style') +
+      group('Room Background', 'room', ROOMS, 'Room') +
       evPicker
     );
   }
@@ -1806,13 +2205,12 @@
     const realEv = todayRealEvent(now);
     const fCount = fridgeTotal();
     const activeBuff = buffActive() ? A.buff : null;
-    const tabs = ['Studio', 'Workshop', 'Missions', 'Wardrobe', 'Market', 'Log'];
+    const tabs = ['Studio', 'Room', 'Missions', 'Wardrobe'];
+    if (!tabs.includes(tab)) tab = 'Studio';
     const body = tab === 'Studio' ? renderStudioTab()
-      : tab === 'Workshop' ? renderWorkshopTab()
+      : tab === 'Room' ? renderRoomTab()
       : tab === 'Missions' ? renderMissionsTab()
-      : tab === 'Wardrobe' ? renderWardrobeTab()
-      : tab === 'Market' ? renderMarketTab()
-      : renderLogTab();
+      : renderWardrobeTab();
 
     const bar = (lbl, v, col) => `<div class="bar2"><span>${lbl}</span><i><b style="width:${Math.round(v)}%;background:${col}"></b></i><small>${Math.round(v)}</small></div>`;
     const buffBar = activeBuff ? `<div class="buff-bar">${AtriaArt.icon(activeBuff.id)}<span><b>${esc(activeBuff.name)}</b> · ${BUFF_LABEL[activeBuff.stat]} -${Math.round((1 - activeBuff.mult) * 100)}%</span><small data-end="${activeBuff.until}">${fmtTime(activeBuff.until - now.getTime())}</small></div>` : '';
@@ -1822,7 +2220,7 @@
         <div><h2>Atria${realEv ? ` <span class="event-pill">${esc(realEv.name)}</span>` : ''}</h2><small class="muted">${season} · ${ev.name} · ${phase} · ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>
         <div class="head-acts">
           <button class="fridge-btn" onclick="openFridge()" aria-label="Open Fridge">${AtriaArt.icon('fridge')}<span>Fridge</span>${fCount ? `<i class="badge-dot">${fCount}</i>` : ''}</button>
-          <button class="market-btn" onclick="atriaTab('Market')" aria-label="Open Market">${AtriaArt.ICONS.market}<span>Market</span></button>
+          <button class="market-btn" onclick="AtriaUI.openAtlopedia('Food')" aria-label="Open Atlopedia">${AtriaArt.icon('atlopedia')}<span>Atlopedia</span></button>
         </div>
       </div>
       <div class="atria-stage">
@@ -1879,6 +2277,11 @@
       if (completed) {
         studioPage();
         if (document.getElementById('fridgeVeil')) openFridge();
+        if (document.getElementById('printerVeil')) AtriaUI.openPrinter();
+        if (document.getElementById('studio3dVeil')) AtriaUI.openStudio3D();
+        if (document.getElementById('kitchenVeil')) AtriaUI.openKitchen();
+        if (document.getElementById('shopVeil')) AtriaUI.openAtlopedia();
+        if (document.getElementById('bookVeil')) AtriaUI.openAtlobook();
       }
     }
   }, 260);
@@ -1976,6 +2379,36 @@
   }
   initSettingsMenu();
 
+  // --- Android Back Button: Close modal first, or "Press again to exit" ---
+  let lastBackAt = 0;
+  try { history.pushState({ atriaGuard: 1 }, ''); } catch (e) {}
+  window.addEventListener('popstate', () => {
+    if (document.getElementById('reader')) return; // reader.js owns its own back stack
+    if (typeof AtriaUI !== 'undefined' && AtriaUI.closeTop()) {
+      try { history.pushState({ atriaGuard: 1 }, ''); } catch (e) {}
+      return;
+    }
+    const now = Date.now();
+    if (now - lastBackAt > 2000) {
+      lastBackAt = now;
+      showToast('Press again to exit');
+      try { history.pushState({ atriaGuard: 1 }, ''); } catch (e) {}
+    }
+  });
+
+  // Shared context bridge for AtriaUI popups
+  window.__atriaCtx = {
+    A, PRODUCTS, PROD_MAP, FILAMENTS, FIL_MAP, PC_TIERS, PRINTER_TIERS, CHAIR_TIERS,
+    FOODS, DRINKS, HAIR, HAIR_DYES, TOPS, ACCS, ROOMS, DECOR,
+    FOOD_BUFF_MS, DRINK_BUFF_MS, STORAGE_MAX,
+    tick, keep, esc, fmtTime, day, hashStr, buffText, sfx, showToast,
+    modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
+    isModelUnlocked, maxQueueLen, startModel, queueOrPrint, cancelQueue,
+    buy, claimDelivery, applyHairDye,
+    findMatchingRecipe, startCooking,
+    clientState, chatClient, giftFoodToClient, acceptOrder, declineOrder, deliverOrder, pcNotifCount
+  };
+
   Object.assign(window, {
     atria: A,
     atriaWords,
@@ -1987,19 +2420,22 @@
     buy,
     equip,
     dyeHair,
+    applyHairDye,
     openPrintCard,
     openFridge,
     consume,
     onRoomTap,
     startModel,
     startPrint,
+    queueOrPrint,
+    cancelQueue,
     sellItem,
     listMarket,
     trashItem,
     logComic,
     studioPage,
-    atriaTab: t => { tab = t; studioPage(); },
-    atriaMarket: c => { marketCat = c; studioPage(); },
+    atriaTab: t => { if (t === 'Market') return AtriaUI.openAtlopedia('Food'); tab = t; studioPage(); },
+    atriaMarket: c => { AtriaUI.openAtlopedia(c); },
     atriaSelProd: p => { A.selectedProd = p; keep(); studioPage(); },
     atriaSelFil: f => { A.selectedFil = f; keep(); studioPage(); },
     atriaEvent: e => { A.eventPreview = e; keep(); studioPage(); }

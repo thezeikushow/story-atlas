@@ -429,6 +429,11 @@ const AtriaArt = (() => {
       dot(g, x + 1, y + 4, '#d94c4c');
       px(g, x + 5, y + 2, 3, 2, '#e0893d');
       px(g, x + 5, y + 5, 3, 2, '#6da863');
+    } else if (id && id !== 'burnt') {
+      // Cozy cooked dish plate on desk when a cooked dish buff is active
+      box(g, x - 1, y + 3, 10, 5, '#fffaf2', OUT);
+      px(g, x, y + 2, 8, 3, id.includes('teh') || id.includes('smoothie') ? '#c98b4a' : id.includes('salad') || id.includes('sup') ? '#6da863' : '#d98a4a');
+      steam(x + 3, y);
     }
   }
 
@@ -669,12 +674,22 @@ const AtriaArt = (() => {
       if (st.hair === 'pony') {
         box(g, cx - 3, cy - 9, 6, 9, hair[1], OUT);
         px(g, cx - 2, cy - 11, 4, 2, top[2]);
-      } else if (st.hair === 'long') {
+      } else if (st.hair === 'long' || st.hair === 'wavy') {
         box(g, cx - 8, cy - 8, 16, 14, hair[1], OUT);
         px(g, cx - 6, cy - 6, 12, 4, hair[0]);
       } else if (st.hair === 'twin') {
         box(g, cx - 12, cy - 15, 5, 13, hair[1], OUT);
         box(g, cx + 7, cy - 15, 5, 13, hair[1], OUT);
+      } else if (st.hair === 'hime') {
+        box(g, cx - 9, cy - 10, 18, 12, hair[1], OUT);
+      } else if (st.hair === 'braid') {
+        box(g, cx + 4, cy - 10, 4, 14, hair[1], OUT);
+        px(g, cx + 5, cy - 4, 2, 2, '#e87a8c');
+      } else if (st.hair === 'bun') {
+        box(g, cx - 4, cy - 23, 8, 6, hair[1], OUT);
+      } else if (st.hair === 'wolf') {
+        box(g, cx - 10, cy - 12, 20, 10, hair[1], OUT);
+        px(g, cx - 11, cy - 6, 3, 5, hair[0]); px(g, cx + 8, cy - 6, 3, 5, hair[0]);
       }
       if (st.acc === 'headphones') {
         px(g, cx - 8, cy - 20, 16, 2, '#2c313d');
@@ -695,12 +710,27 @@ const AtriaArt = (() => {
     shd(g, cx - 8, by - 2, 16, 4);
 
     // Back hair
-    const hLen = st.hair === 'bob' ? 13 : st.hair === 'long' ? 22 : 17;
+    const hLen = st.hair === 'bob' || st.hair === 'bun' ? 13 : (st.hair === 'long' || st.hair === 'wavy') ? 22 : st.hair === 'hime' ? 19 : 17;
     box(g, cx - 9, by - 31 + bob - lift, 18, hLen, hair[0], OUT);
     px(g, cx - 7, by - 29 + bob - lift, 14, hLen - 3, hair[1]);
     if (st.hair === 'twin') {
       box(g, cx - 13, by - 26 + bob - lift, 5, 12, hair[1], OUT);
       box(g, cx + 8, by - 26 + bob - lift, 5, 12, hair[1], OUT);
+    } else if (st.hair === 'hime') {
+      box(g, cx - 10, by - 26 + bob - lift, 3, 12, hair[1], OUT);
+      box(g, cx + 7, by - 26 + bob - lift, 3, 12, hair[1], OUT);
+    } else if (st.hair === 'braid') {
+      box(g, cx + 6, by - 20 + bob - lift, 4, 13, hair[1], OUT);
+      px(g, cx + 7, by - 12 + bob - lift, 2, 2, '#f29cb0');
+    } else if (st.hair === 'bun') {
+      box(g, cx - 4, by - 36 + bob - lift, 8, 6, hair[1], OUT);
+      px(g, cx - 2, by - 35 + bob - lift, 4, 2, hair[2]);
+    } else if (st.hair === 'wolf') {
+      box(g, cx - 11, by - 22 + bob - lift, 4, 9, hair[0], OUT);
+      box(g, cx + 7, by - 22 + bob - lift, 4, 9, hair[0], OUT);
+    } else if (st.hair === 'wavy') {
+      box(g, cx - 11, by - 18 + bob - lift, 3, 8, hair[1], OUT);
+      box(g, cx + 8, by - 18 + bob - lift, 3, 8, hair[1], OUT);
     }
 
     // Animated walking legs!
@@ -833,11 +863,29 @@ const AtriaArt = (() => {
     drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null);
     drawPrinter(g, st, !!opts.printing, opts.readyCount || 0, frame);
     drawFridge(g, st, opts.fridgeCount || 0, frame);
+    // Subtle front doormat at bottom-center door position
+    box(g, 96, 131, 32, 6, '#9c6e4b', OUT);
+    px(g, 99, 133, 26, 2, '#c79972');
     if (pose !== 'desk') drawChair(g, st);
-    drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, opts.emote);
+    if (!opts.inSalon) {
+      drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, opts.emote);
+    }
 
-    // Floating status bubbles with centered downward pointer!
-    if (opts.modelDone && !opts.modeling) {
+    // Delivery package box pops up at bottom-center door when arrived!
+    if ((opts.deliveryReady || 0) > 0) {
+      const bx = 101, by = 117 + (frame % 2);
+      shd(g, bx - 1, 133, 24, 4);
+      box(g, bx, by, 22, 16, '#d9aa66', OUT);
+      px(g, bx + 1, by + 5, 20, 2, '#b07d3f');
+      px(g, bx + 9, by + 1, 4, 14, '#e8d9bd');
+      px(g, bx + 2, by + 9, 6, 4, '#fffaf2');
+      drawBubble(g, 112, by - 2, '!', '#03ac0e', '#f0fff2', bob);
+    }
+
+    // Unread Atlobook DM / pending client order badge above PC monitor!
+    if ((opts.pcNotif || 0) > 0) {
+      drawBubble(g, 112, 34, '!', '#1877f2', '#f0f6ff', bob);
+    } else if (opts.modelDone && !opts.modeling) {
       drawBubble(g, 112, 42, '...', '#4a6b8c', '#fffdf7', bob);
     }
     if ((opts.readyCount || 0) > 0) {
@@ -887,6 +935,81 @@ const AtriaArt = (() => {
       long: R(3,2,10,12,'#59374f')+R(5,3,6,4,'#825573')+R(5,8,6,5,'#f7d9c4'),
       bob: R(3,3,10,9,'#3d4c73')+R(5,4,6,3,'#6175a8')+R(5,7,6,4,'#f7d9c4'),
       twin: R(4,3,8,7,'#783b5f')+R(1,5,3,9,'#783b5f')+R(12,5,3,9,'#783b5f')+R(3,4,2,2,'#f29cb0')+R(11,4,2,2,'#f29cb0'),
+      hime: R(3,2,10,12,'#3b2a3f')+R(2,5,2,9,'#3b2a3f')+R(12,5,2,9,'#3b2a3f')+R(5,6,6,5,'#f7d9c4')+R(4,3,8,3,'#614669'),
+      braid: R(4,3,8,7,'#6b4735')+R(10,6,3,8,'#6b4735')+R(10,11,3,1,'#f29cb0')+R(5,6,5,4,'#f7d9c4'),
+      bun: R(5,1,6,4,'#59374f')+R(4,4,8,6,'#59374f')+R(5,7,6,4,'#f7d9c4'),
+      wavy: R(3,2,10,12,'#7d4a3a')+R(2,6,2,6,'#7d4a3a')+R(12,6,2,6,'#7d4a3a')+R(5,7,6,4,'#f7d9c4'),
+      wolf: R(3,3,10,9,'#2c3342')+R(2,7,2,6,'#2c3342')+R(12,7,2,6,'#2c3342')+R(5,6,6,4,'#f7d9c4'),
+      // Extra 3D Products
+      planter: R(4,8,8,6,'#bf734e')+R(5,4,3,4,'#589c5c')+R(8,3,3,5,'#70b874')+R(4,12,8,1,'#69b5db'),
+      keycap: R(2,8,4,4,'#69b5db')+R(6,6,4,6,'#e07a5f')+R(10,8,4,4,'#f2c14e')+R(2,12,12,1,'#2d3340'),
+      lantern: R(5,12,6,2,'#3b4252')+R(4,4,8,8,'#fae29f')+R(5,5,6,6,'#fff5c4')+R(6,2,4,2,'#3b4252'),
+      medcase: R(2,5,12,8,'#fffaf2')+R(6,2,4,3,'#c93848')+R(7,6,2,6,'#d94c4c')+R(5,8,6,2,'#d94c4c'),
+      gimbal: R(4,3,8,2,'#2d3340')+R(7,5,2,4,'#475569')+R(4,8,8,5,'#38bdf8')+R(6,9,4,3,'#1e293b'),
+      gearbox: R(3,3,10,10,'#64748b')+R(5,5,6,6,'#f2c14e')+R(7,7,2,2,'#1e293b')+R(2,6,2,4,'#475569')+R(12,6,2,4,'#475569'),
+      // Cookware
+      panci: R(3,6,10,7,'#64748b')+R(1,7,2,2,'#475569')+R(13,7,2,2,'#475569')+R(4,4,8,2,'#94a3b8')+R(7,2,2,2,'#334155'),
+      wajan: R(2,7,9,5,'#334155')+R(11,6,4,2,'#6b4431')+R(3,8,7,2,'#475569'),
+      panggangan: R(2,6,12,7,'#3b3532')+R(3,7,10,2,'#e86f3c')+R(4,6,1,6,'#cbd5e1')+R(7,6,1,6,'#cbd5e1')+R(10,6,1,6,'#cbd5e1'),
+      oven: R(2,3,12,10,'#94a3b8')+R(4,6,8,5,'#1e293b')+R(5,7,6,3,'#f59e0b')+R(4,4,2,1,'#334155')+R(7,4,2,1,'#334155'),
+      pisau: R(2,9,5,3,'#6b4431')+R(7,6,7,3,'#cbd5e1')+R(12,4,2,2,'#e2e8f0'),
+      blender: R(4,9,8,5,'#475569')+R(5,3,6,6,'#bae6fd')+R(4,2,8,2,'#334155')+R(7,11,2,2,'#ef4444'),
+      // Spices / Veg / Meat / Seasonings
+      cabai: R(5,5,5,8,'#d93848')+R(7,3,2,2,'#5c946e')+R(4,9,2,3,'#ff6b6b'),
+      bawang_merah: R(4,6,8,7,'#a84b7a')+R(6,3,4,3,'#c46d99')+R(6,12,4,1,'#6e2c4e'),
+      bawang_putih: R(4,6,8,7,'#f5efe6')+R(6,3,4,3,'#e0d6c8')+R(7,6,1,7,'#d6cbb8'),
+      jahe: R(3,6,10,6,'#c49a6c')+R(5,4,4,3,'#d9b384')+R(10,8,3,3,'#b08556'),
+      kunyit: R(3,7,10,4,'#d98a2b')+R(5,5,5,2,'#f2a83b')+R(11,6,2,3,'#b86d1c'),
+      serai: R(3,10,10,3,'#d9d2a6')+R(8,5,5,5,'#70a85c')+R(10,3,3,3,'#528240'),
+      tomat: R(4,6,8,7,'#d93848')+R(6,4,4,2,'#5c946e')+R(5,7,2,2,'#ff8a8a'),
+      wortel: R(4,7,8,6,'#e87a2e')+R(5,9,6,4,'#d9621e')+R(6,3,4,4,'#5c946e'),
+      kentang: R(3,6,10,7,'#c49562')+R(4,7,8,5,'#d9af7d')+R(6,9,1,1,'#7d5836')+R(10,8,1,1,'#7d5836'),
+      bayam: R(4,4,8,8,'#4f8f4e')+R(5,5,6,6,'#70b86e')+R(7,10,2,4,'#3c6e3b'),
+      jamur: R(3,5,10,4,'#a87f58')+R(6,9,4,4,'#f0e6d6')+R(5,6,2,1,'#fff'),
+      kubis: R(3,4,10,9,'#7cc47a')+R(5,6,6,5,'#a8e0a6')+R(6,7,4,3,'#e0f5de'),
+      telur: R(5,3,6,10,'#f5eee4')+R(4,6,8,6,'#fffaf2')+R(6,7,4,4,'#f2c14e'),
+      ayam: R(3,6,8,6,'#e3b488')+R(10,9,4,2,'#fffaf2')+R(4,7,5,3,'#d4925e'),
+      sapi: R(3,5,10,7,'#b83a42')+R(5,7,6,2,'#f2c4c4')+R(4,11,8,1,'#7a2228'),
+      ikan: R(2,6,10,5,'#69b5db')+R(12,5,2,7,'#4a88b0')+R(4,8,1,1,'#1e293b'),
+      udang: R(3,5,10,7,'#e87a5f')+R(5,4,6,3,'#f29e88')+R(9,10,3,2,'#c95c44'),
+      tahu: R(3,5,10,7,'#f5efe6')+R(4,6,8,5,'#fffaf2')+R(3,10,10,2,'#d9ceb8'),
+      nasi: R(3,8,10,5,'#c45247')+R(4,5,8,4,'#fffaf2')+R(5,4,6,2,'#fff'),
+      buah: R(4,6,4,5,'#d93848')+R(8,6,4,5,'#7a4ba8')+R(6,4,4,4,'#f28a3c')+R(7,2,2,2,'#5c946e'),
+      roti: R(3,5,10,8,'#e3b46b')+R(4,6,8,6,'#f7e2b8')+R(3,4,10,2,'#b87f3d'),
+      mie: R(3,7,10,6,'#f2c46d')+R(4,8,8,1,'#d9952b')+R(4,10,8,1,'#d9952b')+R(4,5,8,2,'#ffe08a'),
+      garam: R(5,4,6,9,'#fffaf2')+R(5,4,6,2,'#69b5db')+R(6,8,4,2,'#cbd5e1'),
+      gula: R(5,4,6,9,'#fffaf2')+R(5,4,6,2,'#f29cb0')+R(6,8,4,2,'#f5d0dc'),
+      kecap: R(5,3,6,10,'#3b251c')+R(6,1,4,2,'#d94c4c')+R(6,6,4,3,'#f5cf78'),
+      merica: R(5,4,6,9,'#d9d2c5')+R(5,4,6,2,'#475569')+R(6,8,4,2,'#8f8273'),
+      msg: R(5,4,6,9,'#e8f4fa')+R(5,4,6,2,'#d93848')+R(6,8,4,2,'#38bdf8'),
+      saus_tiram: R(5,3,6,10,'#4f2d21')+R(6,1,4,2,'#63c790')+R(6,6,4,3,'#e0f5de'),
+      // Cooked Dishes
+      telur_dadar: R(2,8,12,5,'#f5eee4')+R(3,6,10,5,'#f2c14e')+R(5,7,6,2,'#fae08a'),
+      telur_balado: R(2,9,12,4,'#f5eee4')+R(4,5,8,6,'#fffaf2')+R(5,4,6,3,'#d93848')+R(6,7,4,2,'#e85b51'),
+      sup_sayur: R(2,8,12,5,'#e0d6c8')+R(3,6,10,3,'#d9e8b8')+R(4,6,2,2,'#e87a2e')+R(8,6,2,2,'#5c946e'),
+      tumis_jamur: R(2,9,12,4,'#f5eee4')+R(4,6,8,4,'#7a5236')+R(6,5,4,2,'#a87f58')+R(5,8,2,1,'#5c946e'),
+      ayam_panggang: R(2,9,12,4,'#f5eee4')+R(3,5,10,5,'#9e4b2a')+R(5,6,6,2,'#c96d3c'),
+      salad_segar: R(2,8,12,5,'#fffaf2')+R(3,5,10,4,'#589c5c')+R(5,6,2,2,'#d93848')+R(9,6,2,2,'#e87a2e'),
+      smoothie_buah: R(5,5,6,9,'#d96ba8')+R(4,4,8,2,'#fffaf2')+R(8,1,1,4,'#5c946e'),
+      mie_goreng: R(2,8,12,5,'#f5eee4')+R(3,6,10,4,'#b86e35')+R(5,5,3,2,'#f2c14e')+R(9,6,2,2,'#d93848'),
+      nasi_goreng: R(2,9,12,4,'#f5eee4')+R(3,5,10,5,'#c98a4b')+R(5,6,3,2,'#fffaf2')+R(9,7,2,2,'#d93848'),
+      roti_bakar: R(3,5,10,7,'#d99532')+R(4,6,8,5,'#f5cf78')+R(5,7,6,1,'#fffaf2'),
+      kentang_panggang: R(2,9,12,4,'#f5eee4')+R(4,6,3,4,'#d99532')+R(8,5,3,5,'#e3aa4b'),
+      teh_jahe: R(3,6,8,6,'#f5eee4')+R(4,7,6,2,'#d49b38')+R(11,7,2,4,'#d9cfc1')+R(6,3,1,2,'#b8c7d4'),
+      udang_asam: R(2,9,12,4,'#f5eee4')+R(3,6,10,4,'#e85b42')+R(5,7,2,2,'#ffa88a')+R(9,6,2,2,'#f2c14e'),
+      ikan_bakar: R(2,9,12,4,'#f5eee4')+R(2,6,10,4,'#7a442a')+R(11,6,3,4,'#9e6038')+R(5,7,4,1,'#e0a83d'),
+      soto_ayam: R(2,8,12,5,'#c45247')+R(3,6,10,3,'#f2c44e')+R(5,5,3,2,'#fffaf2')+R(9,5,2,2,'#5c946e'),
+      rendang_sapi: R(2,9,12,4,'#f5eee4')+R(3,5,10,5,'#4f281c')+R(5,6,6,2,'#7d3c2b')+R(10,6,2,1,'#d93848'),
+      burnt: R(2,9,12,4,'#cbd5e1')+R(4,6,8,4,'#262626')+R(5,5,6,2,'#171717')+R(6,2,1,2,'#737373')+R(9,1,1,3,'#737373'),
+      // UI / Recipe / PC Apps
+      recipe_book: R(3,2,10,12,'#d98a4a')+R(4,3,8,10,'#f5cf78')+R(3,2,2,12,'#9e5520')+R(6,5,4,1,'#5e3b1f')+R(6,8,4,1,'#5e3b1f'),
+      blueprint: R(2,3,12,10,'#2563eb')+R(3,4,10,8,'#3b82f6')+R(5,6,6,4,'#dbeafe')+R(6,7,4,2,'#2563eb'),
+      parcel: R(2,4,12,9,'#d9aa66')+R(2,7,12,1,'#8c5e3c')+R(7,4,2,9,'#f5ebd6')+R(4,9,3,2,'#fffaf2'),
+      kitchen: R(2,7,12,6,'#64748b')+R(4,5,8,2,'#475569')+R(5,2,2,2,'#e87a2e')+R(9,2,2,2,'#e87a2e')+R(3,12,10,2,'#334155'),
+      atlopedia: R(3,4,10,10,'#03ac0e')+R(5,2,6,3,'#2bb673')+R(6,3,4,2,bg)+R(6,7,4,4,'#fff'),
+      atlobank: R(2,5,12,2,'#d9952b')+R(3,7,2,5,'#f5cf78')+R(7,7,2,5,'#f5cf78')+R(11,7,2,5,'#f5cf78')+R(2,12,12,2,'#a66d28')+R(4,3,8,2,'#f5cf78'),
+      atlobook: R(2,2,12,12,'#1877f2')+R(7,5,4,2,'#fff')+R(7,5,2,9,'#fff')+R(6,8,4,2,'#fff'),
+      studio3d: R(3,3,10,10,'#3b4252')+R(4,4,8,8,'#63c5e8')+R(6,6,4,4,'#fff'),
       // Outfits
       sage: R(3,4,10,9,'#6d9477')+R(1,5,3,6,'#6d9477')+R(12,5,3,6,'#6d9477')+R(5,3,6,2,'#9bc2a5'),
       plum: R(3,4,10,9,'#6b4978')+R(1,5,3,6,'#6b4978')+R(12,5,3,6,'#6b4978')+R(5,3,6,2,'#9970a8'),

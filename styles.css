@@ -106,3 +106,76 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .fridge-row small{display:block;font-size:11.5px}.fridge-row .btn-solid:disabled{opacity:.45;cursor:not-allowed}
 .qty-b{display:inline-block;padding:0 6px;border-radius:99px;background:var(--line);color:var(--ink);font-size:11px;font-weight:700;margin-left:4px}
 .empty-fridge{text-align:center;padding:18px 8px}
+.quick-bar{display:flex;gap:6px;overflow-x:auto;margin:6px 0 10px}.quick-bar .chip-btn{display:inline-flex;align-items:center;gap:5px;padding:6px 10px}.quick-bar .px-ico{width:18px;height:18px;border:0;background:transparent;box-shadow:none}
+.market-btn .px-ico{width:18px;height:18px;border:0;background:transparent;box-shadow:none}
+.mini-card{width:min(310px,90vw);padding:18px;border-radius:14px;background:var(--sheet);color:var(--ink);border:2px solid var(--line);text-align:center;box-shadow:0 16px 38px #000a;animation:pop .22s}
+.dye-prev{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0 6px}
+.confirm-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}.confirm-acts .btn-solid,.confirm-acts .chip-btn{flex:1}
+.spool-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.spool-chip{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:var(--bg);font-size:12px}.spool-chip .px-ico{width:28px;height:28px}.spool-chip small{display:block;font-size:11px}
+/* Delivery Receipt (Struk Paket + Signature) */
+.rcpt-card{width:min(330px,92vw);padding:16px;border-radius:6px;background:#faf6ec;color:#3a2f25;border:2px dashed #b8aa95;box-shadow:0 18px 42px #000b;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;animation:pop .25s}
+.rcpt-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #3a2f25;padding-bottom:8px;margin-bottom:8px}.rcpt-head b{display:block;font-size:14px;letter-spacing:.6px}.rcpt-head small{font-size:11px;color:#786855}
+.rcpt-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0}.rcpt-dash{border:0;border-top:1px dashed #a69882;margin:6px 0}
+.sig-wrap{margin-top:10px}.sig-wrap small{display:block;font-size:11px;color:#786855;margin-bottom:5px}
+.sig-pad{width:100%;height:68px;border-radius:6px;border:2px solid #786855;background:#fffdf7;display:grid;place-items:center;color:#9e9280;font:italic 14px Georgia,serif;cursor:pointer}
+.sig-pad svg{width:85%;height:46px}.sig-draw path{stroke-dasharray:260;stroke-dashoffset:260;animation:sigAnim .45s ease forwards}@keyframes sigAnim{to{stroke-dashoffset:0}}
+/* PC Monitor OS Frame (upgrades Lv.1..3!) */
+.pc-monitor{width:min(360px,94vw);display:flex;flex-direction:column;align-items:center;animation:pop .24s}
+.pc-bezel{width:100%;padding:12px 12px 10px;border-radius:14px;background:#5e646e;border:3px solid #2b2f36;box-shadow:0 18px 46px #000c}
+.pc-lv2 .pc-bezel{background:#2d3440;border-color:#5b7391;box-shadow:0 0 0 2px #1a1f28,0 18px 48px #000c}
+.pc-lv3 .pc-bezel{background:#181a22;border-color:#63c5e8;box-shadow:0 0 18px rgba(99,197,232,.45),0 18px 48px #000c}
+.pc-cam{width:7px;height:7px;border-radius:50%;background:#1f232b;margin:0 auto 6px}
+.pc-screen{border-radius:8px;overflow:hidden;border:2px solid #151922;background:linear-gradient(145deg,#2a4a6e,#1d2e4a);color:#f5f0e6}
+.pc-lv3 .pc-screen{background:linear-gradient(145deg,#1d2e4f,#2d1f47)}
+.pc-topbar{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#0f172a99;font-size:12px}.pc-x{color:#fff;padding:2px 6px}
+.pc-desk{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:24px 18px}
+.pc-app{position:relative;display:grid;justify-items:center;gap:6px;padding:12px 8px;border-radius:10px;background:#ffffff14;border:1px solid #ffffff26;color:#fff;font-size:12.5px;font-weight:600}
+.pc-app:active{transform:scale(.95)}.pc-app .px-ico{width:46px;height:46px;border-radius:10px}
+.pc-badge{position:absolute;top:6px;right:12px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#e03e4d;color:#fff;font:700 10.5px/19px system-ui,sans-serif;font-style:normal;text-align:center}
+.pc-badge.inline{position:static;display:inline-block;margin-left:4px;vertical-align:1px}
+.pc-taskbar{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#0f172acc;font-size:11px;color:#cbd5e1}.pc-taskbar .atria-ico{vertical-align:-2px}
+.pc-brand{text-align:center;font-size:9.5px;font-weight:800;letter-spacing:1.4px;color:#cbd5e199;margin-top:6px}
+.pc-stand{width:76px;height:16px;background:#3a414f;border-radius:0 0 8px 8px;border:2px solid #1e232b;border-top:0}
+/* Atlopedia (Tokopedia-inspired Pixel Online Shop!) */
+.atlo-card{width:min(380px,95vw);max-height:86vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#f4f8f4;color:#1e2b20;border:3px solid #03ac0e;box-shadow:0 18px 46px #000b;animation:pop .24s}
+.atlo-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#03ac0e;color:#fff}
+.atlo-logo{display:flex;align-items:center;gap:8px}.atlo-logo .px-ico{width:32px;height:32px;border:0;background:#fff;border-radius:7px}.atlo-logo b{display:block;font-size:16px;letter-spacing:.3px;line-height:1.1}.atlo-logo small{color:#e6ffea;font-size:11px}.atlo-logo .atria-ico{vertical-align:-2px}
+.atlo-tabs{display:flex;background:#fff;border-bottom:2px solid #d9ebd9}.atlo-tabs button{flex:1;padding:8px 4px;font-size:12.5px;font-weight:700;color:#556b58}.atlo-tabs button.on{color:#03ac0e;box-shadow:inset 0 -3px #03ac0e}
+.atlo-search{width:calc(100% - 20px);margin:8px 10px 4px;padding:7px 10px;border-radius:8px;border:2px solid #c2dec4;background:#fff;color:#1e2b20;font-size:13px}
+.atlo-cats{gap:5px;padding:4px 10px 6px;margin:0}.atlo-cats button{padding:4px 9px;border-radius:99px;background:#e4f2e5;color:#27522c;font-size:11.5px;font-weight:600}.atlo-cats button.on{background:#03ac0e;color:#fff}
+.atlo-body{flex:1;overflow:auto;padding:8px 10px 12px;display:grid;gap:7px;align-content:start}
+.atlo-note{display:block;font-size:11px;color:#4a6b4f;background:#e6f7e8;border:1px dashed #9bd9a2;padding:5px 8px;border-radius:7px}
+.atlo-item{display:flex;align-items:center;gap:9px;padding:8px;border-radius:9px;background:#fff;border:1.5px solid #d2e6d4}.atlo-item .px-ico{width:38px;height:38px;flex:none}
+.atlo-info{flex:1;min-width:0}.atlo-info b{display:block;font-size:13px;color:#1e2b20}.atlo-info small{display:block;font-size:11px;color:#5b6e5e;line-height:1.35}
+.atlo-buy{padding:6px 10px;border-radius:7px;background:#03ac0e;color:#fff;font-size:12px;font-weight:700;white-space:nowrap}.atlo-buy:disabled{background:#d4e0d5;color:#627564;cursor:default}
+.atlo-card .fridge-sec{color:#276b2f;margin:4px 0 0}
+/* Kitchen / Dapur (warm cream & amber inspired by Screenshot 2!) */
+.k-card{width:min(380px,95vw);max-height:86vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#f4f0dc;color:#362d20;border:3px solid #2d5a3b;box-shadow:0 18px 46px #000b;animation:pop .24s}
+.k-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#2d5a3b;color:#fff}.k-head h3{margin:0;font-size:17px}
+.k-tabs{display:flex;background:#fffaf0;border-bottom:2px solid #d9d0b8}.k-tabs button{flex:1;padding:9px;font-weight:700;color:#6e624f}.k-tabs button.on{background:#f2c14e;color:#2e2412}
+.k-body{flex:1;overflow:auto;padding:10px 12px 14px;display:grid;gap:8px;align-content:start}
+.k-desc{margin:0;font-size:12px;color:#5c503e;line-height:1.45}
+.k-sec{font-size:12px;font-weight:800;color:#2d5a3b;margin-top:4px}.k-sec small{font-weight:400;color:#786a56}
+.k-tools{display:flex;flex-wrap:wrap;gap:6px}.k-tool{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;background:#fffaf0;border:1.5px solid #c9bea3;color:#362d20;font-size:12px;font-weight:600}
+.k-tool .px-ico{width:22px;height:22px;border:0;background:transparent;box-shadow:none}.k-tool.on{border-color:#2d5a3b;background:#d9eddf}.k-tool:disabled{opacity:.48;cursor:not-allowed}
+.k-slots{display:flex;gap:6px;flex-wrap:wrap}.k-slot{width:42px;height:42px;border-radius:8px;border:2px dashed #bdb197;background:#fffaf0;display:grid;place-items:center;padding:0}.k-slot.filled{border-style:solid;border-color:#2d5a3b}.k-slot .px-ico{width:34px;height:34px;border:0;background:transparent;box-shadow:none}
+.k-status{padding:8px 10px;border-radius:8px;background:#fffaf0;border:1.5px solid #d4cab2;font-size:12.5px;color:#4a3f2f}.k-status.busy{border-color:#c49538;background:#fff6d6}
+.k-pantry{display:flex;flex-wrap:wrap;gap:6px}.k-item{display:grid;justify-items:center;gap:2px;padding:4px 6px;border-radius:8px;background:#fffaf0;border:1.5px solid #c9bea3;color:#362d20;font-size:10px}.k-item .px-ico{width:28px;height:28px;border:0;background:transparent;box-shadow:none}
+.k-rec{display:flex;align-items:center;gap:9px;padding:8px;border-radius:9px;background:#fffaf0;border:1.5px solid #d4cab2}.k-rec .px-ico{width:36px;height:36px}.k-rec b{display:block;font-size:13px}.k-rec small{display:block;font-size:11px;color:#665846}
+/* Atlobook (Facebook-inspired Client DM & Orders!) */
+.fb-card{width:min(380px,95vw);max-height:86vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#f0f2f5;color:#1c1e21;border:3px solid #1877f2;box-shadow:0 18px 46px #000b;animation:pop .24s}
+.fb-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#1877f2;color:#fff}
+.fb-body{flex:1;overflow:auto;padding:8px 10px 12px;display:grid;gap:6px;align-content:start}
+.fb-sec{font-size:11px;font-weight:800;text-transform:uppercase;color:#65676b;margin:4px 2px 0;letter-spacing:.4px}
+.fb-cli,.fb-order{display:flex;align-items:center;gap:9px;width:100%;padding:8px;border-radius:10px;background:#fff;border:1.5px solid #dce1e8;text-align:left;color:#1c1e21}
+.fb-cli .cli-ava,.fb-order .cli-ava,.fb-profile .cli-ava{width:40px;height:40px;border-radius:50%;border:2px solid #1877f2;background:#e8eff7}
+.fb-info{flex:1;min-width:0}.fb-info b{font-size:13px;color:#1c1e21}.fb-info small,.fb-order small{display:block;font-size:11px;color:#65676b}.fb-arrow{color:#8a94a6;font-size:18px}
+.fb-tag{display:inline-block;padding:1px 6px;border-radius:99px;font-size:9.5px;font-weight:800;margin-left:4px;vertical-align:1px}.fb-tag.pending{background:#fff3cd;color:#856404}.fb-tag.accepted{background:#d4edda;color:#155724}
+.fb-profile{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;background:#fff;border:1.5px solid #dce1e8}.fb-profile>div{flex:1;min-width:0}.fb-profile b{font-size:14px}.fb-profile small{color:#65676b}
+.fb-ordbox{padding:9px;border-radius:10px;background:#e7f3ff;border:1.5px solid #1877f2;font-size:12px}.fb-ordbox small{color:#2d4a6e;line-height:1.35}
+.fb-chat{max-height:190px;overflow:auto;display:grid;gap:6px;padding:8px;border-radius:10px;background:#fff;border:1px solid #dce1e8}
+.fb-msg{max-width:82%;padding:6px 10px;border-radius:12px;font-size:12px;line-height:1.35}.fb-msg.them{justify-self:start;background:#e4e6eb;color:#1c1e21}.fb-msg.me{justify-self:end;background:#1877f2;color:#fff}
+.fb-gift{padding:6px 8px;border-radius:9px;background:#fff;border:1px dashed #b8c4d4;font-size:11px;color:#4a5568}
+.bank-card .bank-bal{padding:12px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);text-align:center}.bank-bal small{display:block;font-size:11px}.bank-bal b{font-size:20px;color:var(--accent)}.bank-bal .atria-ico{width:18px;height:18px;vertical-align:-2px}
+.s3d-card{width:min(380px,95vw);max-height:86vh}
+.fb-card .btn-solid:disabled,.s3d-card .btn-solid:disabled,.k-card .btn-solid:disabled{opacity:.45;cursor:not-allowed}
