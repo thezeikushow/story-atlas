@@ -1104,7 +1104,7 @@ const AtriaArt = (() => {
       kitchen: R(2,7,12,6,'#64748b')+R(4,5,8,2,'#475569')+R(5,2,2,2,'#e87a2e')+R(9,2,2,2,'#e87a2e')+R(3,12,10,2,'#334155'),
       atlopedia: R(3,4,10,10,'#03ac0e')+R(5,2,6,3,'#2bb673')+R(6,3,4,2,bg)+R(6,7,4,4,'#fff'),
       atlobank: R(2,5,12,2,'#d9952b')+R(3,7,2,5,'#f5cf78')+R(7,7,2,5,'#f5cf78')+R(11,7,2,5,'#f5cf78')+R(2,12,12,2,'#a66d28')+R(4,3,8,2,'#f5cf78'),
-      atlobook: R(2,2,12,12,'#1877f2')+R(7,5,4,2,'#fff')+R(7,5,2,9,'#fff')+R(6,8,4,2,'#fff'),
+      atlobook: R(1,1,14,14,'#1877f2')+R(5,4,6,2,'#fff')+R(9,6,2,6,'#fff')+R(5,7,5,2,'#fff')+R(4,8,2,3,'#fff')+R(5,10,5,2,'#fff'),
       studio3d: R(3,3,10,10,'#3b4252')+R(4,4,8,8,'#63c5e8')+R(6,6,4,4,'#fff'),
       // Outfits
       sage: R(3,4,10,9,'#6d9477')+R(1,5,3,6,'#6d9477')+R(12,5,3,6,'#6d9477')+R(5,3,6,2,'#9bc2a5'),
@@ -1140,5 +1140,43 @@ const AtriaArt = (() => {
     market: `<svg class="atria-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9v2a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-4-2z"/><path d="M5 12v8h14v-8M9 20v-5h6v5"/></svg>`
   };
 
-  return { W, H, paintRoom, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, ICONS };
+  // Swatch preview icons for Room Wallpapers, Floors, Decors & Hair Dyes
+  function wallIcon(w) {
+    const c = w.color || '#ecd9b7';
+    const hi = mix(c, '#fffaf0', 0.28), sh = mix(c, '#3b2b20', 0.22);
+    let pat = '';
+    if (w.pat === 'stripe') pat = R(3,0,2,16,hi) + R(8,0,2,16,hi) + R(13,0,2,16,hi);
+    else if (w.pat === 'dots') pat = R(3,3,2,2,hi) + R(9,4,2,2,hi) + R(5,10,2,2,hi) + R(11,11,2,2,hi);
+    else if (w.pat === 'wainscot') pat = R(0,9,16,7,sh) + R(0,8,16,1,hi) + R(4,10,1,5,c) + R(11,10,1,5,c);
+    else if (w.pat === 'brick') pat = R(0,4,16,1,hi) + R(0,9,16,1,hi) + R(0,13,16,1,hi) + R(7,0,1,4,hi) + R(3,5,1,4,hi) + R(11,5,1,4,hi) + R(7,10,1,3,hi);
+    else if (w.pat === 'grid') pat = R(0,5,16,1,hi) + R(0,10,16,1,hi) + R(5,0,1,16,hi) + R(10,0,1,16,hi);
+    else pat = R(3,3,2,5,sh) + R(10,6,2,4,sh);
+    return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" fill="${c}"/>${pat}</svg>`;
+  }
+  function floorIcon(f) {
+    const c = f.color || '#ba8d61';
+    const hi = mix(c, '#fff5e0', 0.24), sh = mix(c, '#291c15', 0.28);
+    let pat = '';
+    if (f.pat === 'checker') pat = R(0,0,8,8,hi) + R(8,8,8,8,hi);
+    else if (f.pat === 'tile') pat = R(0,7,16,1,sh) + R(7,0,1,16,sh) + R(0,15,16,1,sh) + R(15,0,1,16,sh);
+    else if (f.pat === 'tatami') pat = R(0,5,16,1,sh) + R(0,11,16,1,sh) + R(8,0,1,5,sh) + R(4,6,1,5,sh) + R(11,12,1,4,sh);
+    else if (f.pat === 'dots') pat = R(2,2,2,2,hi) + R(9,4,2,2,sh) + R(5,10,2,2,hi) + R(12,12,2,2,sh);
+    else pat = R(0,4,16,1,sh) + R(0,9,16,1,sh) + R(0,14,16,1,sh) + R(6,0,1,4,sh) + R(11,5,1,4,sh) + R(3,10,1,4,sh);
+    return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" fill="${c}"/>${pat}</svg>`;
+  }
+  function decorIcon(d) {
+    const bg = '#f5ebd6', col = d.col || '#5c82a6';
+    let art = R(3,3,10,10,col);
+    if (d.kind === 'led') art = R(1,6,14,1,OUT) + R(3,7,2,2,col) + R(7,7,2,2,'#fff3c4') + R(11,7,2,2,col);
+    else if (d.kind === 'shelf') art = R(3,2,10,12,col) + R(4,4,8,3,'#241d1a') + R(4,9,8,3,'#241d1a') + R(5,4,2,3,'#d1685e') + R(8,4,2,3,'#7ca872') + R(6,9,2,3,'#e0b150');
+    else if (d.kind === 'plant') art = R(5,9,6,5,'#bf734e') + R(4,4,4,5,col) + R(8,3,4,5,mix(col,'#e6ffe8',0.25));
+    else if (d.kind === 'quilt') art = R(2,5,12,7,col) + R(3,6,4,4,'#e3b45b') + R(8,6,4,4,'#f2ded4') + R(2,4,4,2,'#fffaf2');
+    else if (d.kind === 'poster') art = R(2,2,12,12,'#faf3e6') + R(3,3,10,10,col) + R(5,6,6,2,'#ffffffaa') + R(5,9,4,1,'#ffffff88');
+    return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="${bg}"/>${art}</svg>`;
+  }
+  function dyeIcon(hex) {
+    return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="#f5ebd6"/>${R(4,3,8,10,hex)}${R(5,2,6,2,hex)}${R(5,4,4,2,'rgba(255,255,255,0.28)')}${R(3,5,1,6,OUT)}${R(12,5,1,6,OUT)}${R(4,13,8,1,OUT)}</svg>`;
+  }
+
+  return { W, H, paintRoom, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
 })();

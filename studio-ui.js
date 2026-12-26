@@ -70,6 +70,7 @@ const AtriaUI = (() => {
     const c = ctx();
     const p = c.PROD_MAP[prodId];
     if (!p || !c.isModelUnlocked(prodId)) return c.showToast('Unlock this blueprint first!');
+    if (c.A.salon) return c.showToast(`Atria is at the salon (${c.fmtTime(c.A.salon.end - Date.now())} left) — cannot model right now!`);
     if (c.A.modelJobs.length) return c.showToast('PC is already busy modeling another design.');
     const eCost = c.modelCost(p);
     const estModel = Math.round(c.modelDurMs(p) / 60000);
@@ -329,10 +330,16 @@ const AtriaUI = (() => {
     const maxSlots = c.A.own.slot2 ? 2 : 1;
     const maxQ = c.maxQueueLen();
     const modelBusy = c.A.modelJobs.length > 0;
+    const inSalon = !!c.A.salon;
     const bpBadge = c.A.blueprints.length ? ` (${c.A.blueprints.length})` : '';
 
     let body = '';
     if (s3dTab === 'blueprint') {
+      const salonNote = inSalon ? `
+        <div class="fridge-row s3d-busy">
+          <div class="item-l">${AtriaArt.icon(c.A.salon.hairId)}<div><b>Going to the salon…</b><small>Atria is out (<span data-end="${c.A.salon.end}">${c.fmtTime(c.A.salon.end - now)}</span> left) — cannot model right now.</small></div></div>
+          <span class="qty-b">AWAY</span>
+        </div>` : '';
       const busyHtml = modelBusy ? c.A.modelJobs.map(j => `
         <div class="fridge-row s3d-busy">
           <div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Modeling: ${c.esc(c.PROD_MAP[j.pid]?.name)}</b><small>In progress · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div>
@@ -350,11 +357,12 @@ const AtriaUI = (() => {
               <b>${c.esc(p.name)}</b>${ord ? ' <span class="qty-b">ORDER</span>' : ''}${readyCnt ? ` <span class="qty-b">×${readyCnt} ready</span>` : ''}
               <small>${c.esc(p.desc)}<br>Cost: ${eCost}E · ~${estModel}m · Uses <b>${p.matPct || 25}%</b> mat · Base ${p.base} ATLO</small>
             </div></div>
-            <button class="btn-solid" onclick="AtriaUI.confirmModel('${p.id}')" ${modelBusy ? 'disabled' : ''}>Model</button>
+            <button class="btn-solid" onclick="AtriaUI.confirmModel('${p.id}')" ${(modelBusy || inSalon) ? 'disabled' : ''}>${inSalon ? 'Away' : 'Model'}</button>
           </div>`;
       }).join('');
 
       body = `
+        ${salonNote}
         ${busyHtml}
         <div class="fridge-sec">Owned Blueprints (${unlocked.length}/${c.PRODUCTS.length})</div>
         ${bpCards}
@@ -439,13 +447,13 @@ const AtriaUI = (() => {
 
     const durLbl = ms => ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.round(ms / 60000)}m`;
     if (shopTab === 'Shop') {
-      const card = (ico, name, sub, price, btnLabel, onclick, disabled, catKey, itemId) => {
+      const card = (ico, name, sub, price, btnLabel, onclick, disabled, catKey, itemId, customSvg) => {
         const inCart = catKey && itemId ? c.A.cart.find(x => x.cat === catKey && x.id === itemId) : null;
         const onceInCart = inCart && inCart.once;
         const label = disabled ? btnLabel : onceInCart ? 'In Cart ✓' : inCart ? `+${price} (${inCart.qty})` : `+ ${price} ATLO`;
         return `
         <div class="atlo-item">
-          ${AtriaArt.icon(ico)}
+          ${customSvg || AtriaArt.icon(ico)}
           <div class="atlo-info"><b>${c.esc(name)}</b><small>${sub}</small></div>
           <button class="atlo-buy ${inCart ? 'incart' : ''}" onclick="${onclick}" ${(disabled || onceInCart) ? 'disabled' : ''}>${label}</button>
         </div>`;
@@ -532,11 +540,11 @@ const AtriaUI = (() => {
           `<div class="fridge-sec">Room Upgrades</div>` +
           c.ROOMS.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, `Room Lv.${AtriaData.ROOM_LVL[x.id] || 1} (separate decor!)`, x.price, 'Owned ✓', `AtriaUI.shopAdd('Rooms','${x.id}')`, !!c.A.own[x.id], 'Rooms', x.id)).join('') +
           `<div class="fridge-sec">${th.name} — Wallpapers (5)</div>` +
-          th.walls.filter(w => w.price > 0 && match(w.name)).map(w => card('wallpaper', w.name, `${th.name} wall pattern`, w.price, 'Owned ✓', `AtriaUI.shopAdd('RoomWall','${w.id}')`, !!rOwn.walls[w.id], 'RoomWall', w.id)).join('') +
+          th.walls.filter(w => w.price > 0 && match(w.name)).map(w => card(null, w.name, `${th.name} wall pattern`, w.price, 'Owned ✓', `AtriaUI.shopAdd('RoomWall','${w.id}')`, !!rOwn.walls[w.id], 'RoomWall', w.id, AtriaArt.wallIcon(w))).join('') +
           `<div class="fridge-sec">${th.name} — Floors (5)</div>` +
-          th.floors.filter(f => f.price > 0 && match(f.name)).map(f => card('floor_ico', f.name, `${th.name} flooring`, f.price, 'Owned ✓', `AtriaUI.shopAdd('RoomFloor','${f.id}')`, !!rOwn.floors[f.id], 'RoomFloor', f.id)).join('') +
+          th.floors.filter(f => f.price > 0 && match(f.name)).map(f => card(null, f.name, `${th.name} flooring`, f.price, 'Owned ✓', `AtriaUI.shopAdd('RoomFloor','${f.id}')`, !!rOwn.floors[f.id], 'RoomFloor', f.id, AtriaArt.floorIcon(f))).join('') +
           `<div class="fridge-sec">${th.name} — Decor (5)</div>` +
-          th.decors.filter(d => match(d.name)).map(d => card('decor_ico', d.name, `Stays in ${th.name}`, d.price, 'Owned ✓', `AtriaUI.shopAdd('RoomDecor','${d.id}')`, !!rOwn.decors[d.id], 'RoomDecor', d.id)).join('');
+          th.decors.filter(d => match(d.name)).map(d => card(null, d.name, `Stays in ${th.name}`, d.price, 'Owned ✓', `AtriaUI.shopAdd('RoomDecor','${d.id}')`, !!rOwn.decors[d.id], 'RoomDecor', d.id, AtriaArt.decorIcon(d))).join('');
       }
     } else if (shopTab === 'Cart') {
       if (!c.A.cart.length) {

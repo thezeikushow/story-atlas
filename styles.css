@@ -197,6 +197,10 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .s3d-mode button{flex:1;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);font-size:12px;font-weight:700;color:var(--muted)}
 .s3d-mode button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--sheet));color:var(--accent)}
 .s3d-mode button:disabled{opacity:.45;cursor:not-allowed}
+.wd-on{color:var(--accent);font-weight:700;white-space:nowrap;font-size:12px}
+.wd-ev-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.wd-ev-grid button{padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--sheet);font-size:12.5px;text-align:center}
+.wd-ev-grid button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--sheet));color:var(--accent);font-weight:700}
 .fb-card .btn-solid:disabled,.s3d-card .btn-solid:disabled,.k-card .btn-solid:disabled{opacity:.45;cursor:not-allowed}
 /* Play popup open/close animation ONCE only (not on tab/category switches!) */
 .claim-veil.no-anim,.claim-veil.no-anim>*{animation:none!important}

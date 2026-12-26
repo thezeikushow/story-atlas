@@ -1386,6 +1386,7 @@
   // --- 3D Modeling & Printing Actions ---
   function startModel(prodId) {
     tick();
+    if (A.salon) return showToast(`Atria is at the salon (${fmtTime(A.salon.end - Date.now())} left) — cannot model right now!`);
     if (A.sleepLock && A.energy < 20) return showToast('Atria is resting! She needs at least 20 Energy first.');
     const p = PROD_MAP[prodId];
     if (!p || !isModelUnlocked(prodId)) return showToast('Unlock this model recipe first!');
@@ -2346,7 +2347,7 @@
     `;
   }
 
-  // Room tab — per-room Wallpaper, Floor & Decor (room-locked!) + Resin/Ultrasound status
+  // Room tab — tidy vertical cards with left pixel icons (matching Studio Equipment!)
   function renderRoomTab() {
     const pc = PC_TIERS[A.pcLvl] || PC_TIERS[1];
     const ch = CHAIR_TIERS[A.chairLvl || 1] || CHAIR_TIERS[1];
@@ -2373,19 +2374,28 @@
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>${ch.name}</b> (Lv.${A.chairLvl || 1}/4)<br><small>Energy ${Math.round(ch.energyMult * 100)}% · Speed ${Math.round(ch.speedMult * 100)}%</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
 
       <h3>${th.name} — Wallpaper (5 styles)</h3>
-      <div class="chips">${th.walls.map(w => {
+      ${th.walls.map(w => {
         const owned = !!rOwn.walls[w.id], on = cfg.wall === w.id;
-        return `<button class="${on ? 'primary' : ''}" onclick="${owned ? `setRoomStyle('wall','${w.id}')` : `AtriaUI.openAtlopedia('Room')`}">${w.name}${on ? ' ✓' : owned ? '' : ' 🔒'}</button>`;
-      }).join('')}</div>
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.wallIcon(w)}<span><b>${w.name}</b><br><small>Pattern: ${w.pat} · ${on ? 'Applied' : owned ? 'Owned' : `${w.price} ATLO in Atlopedia`}</small></span></div>${on ? '<small class="wd-on">Active ✓</small>' : owned ? `<button class="btn-solid" onclick="setRoomStyle('wall','${w.id}')">Use</button>` : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
+      }).join('')}
+
       <h3>${th.name} — Floor (5 styles)</h3>
-      <div class="chips">${th.floors.map(f => {
+      ${th.floors.map(f => {
         const owned = !!rOwn.floors[f.id], on = cfg.floor === f.id;
-        return `<button class="${on ? 'primary' : ''}" onclick="${owned ? `setRoomStyle('floor','${f.id}')` : `AtriaUI.openAtlopedia('Room')`}">${f.name}${on ? ' ✓' : owned ? '' : ' 🔒'}</button>`;
-      }).join('')}</div>
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.floorIcon(f)}<span><b>${f.name}</b><br><small>Style: ${f.pat} · ${on ? 'Applied' : owned ? 'Owned' : `${f.price} ATLO in Atlopedia`}</small></span></div>${on ? '<small class="wd-on">Active ✓</small>' : owned ? `<button class="btn-solid" onclick="setRoomStyle('floor','${f.id}')">Use</button>` : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
+      }).join('')}
+
       <h3>${th.name} — Decor (${ownedDecor.length}/5 · room-only)</h3>
-      <div class="chips">${th.decors.map(d => `<button onclick="AtriaUI.openAtlopedia('Room')">${d.name}${rOwn.decors[d.id] ? ' ✓' : ' 🔒'}</button>`).join('')}</div>
+      ${th.decors.map(d => {
+        const owned = !!rOwn.decors[d.id];
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.decorIcon(d)}<span><b>${d.name}</b><br><small>Stays in ${th.name} · ${owned ? 'Placed (+6 pts)' : `${d.price} ATLO in Atlopedia`}</small></span></div>${owned ? '<small class="wd-on">Owned ✓</small>' : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
+      }).join('')}
+
       <h3>Kitchen Equipment (${ownedTools.length}/${AtriaData.COOKWARE.length})</h3>
-      <div class="chips">${AtriaData.COOKWARE.map(t => `<button onclick="${A.cookware[t.id] ? 'AtriaUI.openKitchen()' : `AtriaUI.openAtlopedia('Cookware')`}">${t.name}${A.cookware[t.id] ? ' ✓' : ' 🔒'}</button>`).join('')}</div>
+      ${AtriaData.COOKWARE.map(t => {
+        const owned = !!A.cookware[t.id];
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(t.id)}<span><b>${t.name}</b><br><small>${esc(t.desc)}</small></span></div>${owned ? `<button class="chip-btn" onclick="AtriaUI.openKitchen()">Open</button>` : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Cookware')">Shop</button>`}</div>`;
+      }).join('')}
     `;
   }
   function setRoomStyle(kind, id) {
@@ -2420,33 +2430,45 @@
     `;
   }
 
+  // Wardrobe tab — tidy vertical cards with left pixel icons (matching Room / Studio Equipment!)
   function renderWardrobeTab() {
-    const group = (label, field, items, shopCat) => `
+    const group = (label, field, items, shopCat, subFn) => `
       <h3>${label}</h3>
-      <div class="chips">${items.map(it => {
+      ${items.map(it => {
         const owned = !!A.own[it.id];
         const on = A[field] === it.id;
-        return `<button class="${on ? 'primary' : ''}" onclick="${owned ? `equip('${field}','${it.id}')` : `AtriaUI.openAtlopedia('${shopCat}')`}">${it.name}${on ? ' ✓' : owned ? '' : ' (🔒)'}${field === 'hair' && owned && !on ? ` · ${it.salonSec}s` : ''}</button>`;
-      }).join('')}</div>`;
-    const colorRow = `
+        const sub = subFn ? subFn(it, owned, on) : (on ? 'Equipped' : owned ? 'Owned' : `${it.price} ATLO in Atlopedia`);
+        const act = on
+          ? '<small class="wd-on">Active ✓</small>'
+          : owned
+          ? `<button class="btn-solid" onclick="equip('${field}','${it.id}')">${field === 'hair' ? 'Salon' : 'Equip'}</button>`
+          : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('${shopCat}')">Shop</button>`;
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(it.id)}<span><b>${it.name}</b><br><small>${sub}</small></span></div>${act}</div>`;
+      }).join('')}`;
+
+    const colorRows = `
       <h3>Hair Color <small class="muted">(2 ATLO · asks confirmation)</small></h3>
-      <div class="chips">${HAIR_DYES.map(c => {
+      ${HAIR_DYES.map(c => {
         const on = (A.hairColor || 'brown') === c.id;
-        return `<button class="${on ? 'primary' : ''}" onclick="dyeHair('${c.id}')"><i class="dye-dot" style="background:${c.hex}"></i>${c.name}${on ? ' ✓' : ''}</button>`;
-      }).join('')}</div>`;
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.dyeIcon(c.hex)}<span><b>${c.name}</b><br><small>${on ? 'Current hair color' : 'Hair dye · 2 ATLO'}</small></span></div>${on ? '<small class="wd-on">Active ✓</small>' : `<button class="chip-btn" onclick="dyeHair('${c.id}')">Dye</button>`}</div>`;
+      }).join('')}`;
+
     const evNow = A.eventPreview || 'auto';
     const evPicker = `
       <h3>Seasonal Event Decor</h3>
-      <div class="chips">
-        <button class="${evNow === 'auto' ? 'primary' : ''}" onclick="atriaEvent('auto')">Auto (Calendar)</button>
-        ${AtriaArt.EVENTS.map(e => `<button class="${evNow === e.id ? 'primary' : ''}" onclick="atriaEvent('${e.id}')">${e.name}</button>`).join('')}
+      <div class="wd-ev-grid">
+        <button class="${evNow === 'auto' ? 'on' : ''}" onclick="atriaEvent('auto')">Auto (Calendar)</button>
+        ${AtriaArt.EVENTS.map(e => `<button class="${evNow === e.id ? 'on' : ''}" onclick="atriaEvent('${e.id}')">${e.name}</button>`).join('')}
       </div>`;
+
     return (
-      group('Hairstyle (Salon < 1 min · +Bond)', 'hair', HAIR, 'Style') +
-      colorRow +
+      group('Hairstyle (Salon < 1 min · +Bond)', 'hair', HAIR, 'Style', (it, owned, on) =>
+        on ? 'Currently wearing' : `Salon: ${it.salonSec}s · +${it.bond} Bond${owned ? '' : ` · ${it.price} ATLO`}`) +
+      colorRows +
       group('Outfit', 'top', TOPS, 'Style') +
       group('Accessory', 'acc', ACCS, 'Style') +
-      group('Room Background', 'room', ROOMS, 'Room') +
+      group('Room Background', 'room', ROOMS, 'Room', (it, owned, on) =>
+        `Room Lv.${AtriaData.ROOM_LVL[it.id] || 1} · ${on ? 'Active room' : owned ? 'Owned' : `${it.price} ATLO in Atlopedia`}`) +
       evPicker
     );
   }
