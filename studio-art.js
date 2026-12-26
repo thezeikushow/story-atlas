@@ -1,0 +1,756 @@
+// Cozy outlined pixel-art renderer (224x140 logical canvas) + crisp 16x16 pixel item icons.
+// Inspired by warm outlined life-sim pixel art: smooth hourly sun/moon arc, 4 seasons,
+// 12 monthly event decors, room-matched decor themes (incl. Skyscraper Penthouse),
+// idle left/right wandering, and seated back-view (facing UP toward desk & monitor).
+const AtriaArt = (() => {
+  const W = 224, H = 140;
+  const OUT = '#3d2c30';
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const h2 = (x, y) => Math.abs(Math.sin(x * 127.1 + y * 311.7) * 43758.5453) % 1;
+
+  const toRgb = c => {
+    if (c.startsWith('rgb')) return c.match(/\d+/g).slice(0, 3).map(Number);
+    const n = parseInt(c.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  function mix(c1, c2, t) {
+    const a = toRgb(c1), b = toRgb(c2), k = clamp(t, 0, 1);
+    return `rgb(${Math.round(lerp(a[0], b[0], k))},${Math.round(lerp(a[1], b[1], k))},${Math.round(lerp(a[2], b[2], k))})`;
+  }
+  const px = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x | 0, y | 0, Math.max(0, w | 0), Math.max(0, h | 0)); };
+  const dot = (g, x, y, c) => { g.fillStyle = c; g.fillRect(x | 0, y | 0, 1, 1); };
+  function box(g, x, y, w, h, fill, out = OUT) {
+    px(g, x, y, w, h, out);
+    px(g, x + 1, y + 1, w - 2, h - 2, fill);
+  }
+  function disc(g, cx, cy, r, c) {
+    g.fillStyle = c;
+    const rr = r * r;
+    for (let y = -r; y <= r; y++)
+      for (let x = -r; x <= r; x++)
+        if (x * x + y * y <= rr) g.fillRect((cx + x) | 0, (cy + y) | 0, 1, 1);
+  }
+  function line(g, x0, y0, x1, y1, c) {
+    g.fillStyle = c; x0 |= 0; y0 |= 0; x1 |= 0; y1 |= 0;
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy;
+    for (let i = 0; i < 300; i++) {
+      g.fillRect(x0, y0, 1, 1);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; }
+      if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+  }
+  const shd = (g, x, y, w, h, a = 0.18) => { g.fillStyle = `rgba(42,26,30,${a})`; g.fillRect(x | 0, y | 0, w | 0, h | 0); };
+
+  // --- Calendar: 4 Seasons + 12 Monthly Events ---
+  function getSeason(date = new Date()) {
+    const m = date.getMonth();
+    return m >= 2 && m <= 4 ? 'spring' : m >= 5 && m <= 7 ? 'summer' : m >= 8 && m <= 10 ? 'autumn' : 'winter';
+  }
+  const SEASON_LABEL = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
+  const EVENTS = [
+    { id: 'newyear', month: 0, name: 'New Year' },
+    { id: 'imlek', month: 1, name: 'Lunar New Year' },
+    { id: 'sakura', month: 2, name: 'Sakura Festival' },
+    { id: 'easter', month: 3, name: 'Spring Blossom' },
+    { id: 'golden', month: 4, name: 'Koinobori Week' },
+    { id: 'rainy', month: 5, name: 'Rainy Hydrangea' },
+    { id: 'tanabata', month: 6, name: 'Tanabata Stars' },
+    { id: 'matsuri', month: 7, name: 'Summer Matsuri' },
+    { id: 'mooncake', month: 8, name: 'Mid-Autumn' },
+    { id: 'halloween', month: 9, name: 'Halloween' },
+    { id: 'harvest', month: 10, name: 'Autumn Harvest' },
+    { id: 'christmas', month: 11, name: 'Christmas' }
+  ];
+  const getActiveEvent = (st, date = new Date()) => (st && st.eventPreview && st.eventPreview !== 'auto')
+    ? (EVENTS.find(e => e.id === st.eventPreview) || EVENTS[date.getMonth()])
+    : EVENTS[date.getMonth()];
+
+  function timePhase(hf) {
+    if (hf >= 5 && hf < 7) return 'sunrise';
+    if (hf >= 7 && hf < 10.5) return 'morning';
+    if (hf >= 10.5 && hf < 14.5) return 'day';
+    if (hf >= 14.5 && hf < 17) return 'afternoon';
+    if (hf >= 17 && hf < 18.75) return 'sunset';
+    return 'night';
+  }
+  const SKY_MODES = {
+    sunrise:   ['#3a3e73', '#c97e82', '#f7c58f'],
+    morning:   ['#5ba0db', '#9fd0f2', '#eef6fc'],
+    day:       ['#4a9be3', '#8ecaf7', '#e3f4ff'],
+    afternoon: ['#5c94cf', '#c4c7d6', '#fae0b0'],
+    sunset:    ['#4f3d73', '#cf6d6b', '#f7b966'],
+    night:     ['#0f162e', '#1c284f', '#2d3f70']
+  };
+  function skyGradient(hf) {
+    return SKY_MODES[timePhase(hf)];
+  }
+
+  function drawSky(g, x, y, w, h, hf, season, ev, frame, mode) {
+    const sky = skyGradient(hf);
+    const band = Math.max(1, Math.ceil(h / 7));
+    for (let i = 0; i < 7; i++) {
+      const k = i / 6;
+      px(g, x, y + i * band, w, band + 1, k < 0.5 ? mix(sky[0], sky[1], k * 2) : mix(sky[1], sky[2], (k - 0.5) * 2));
+    }
+    const isDay = hf >= 5.75 && hf <= 18.5;
+    const sunT = clamp((hf - 6) / 12, 0, 1);
+    const nightT = clamp(hf >= 18 ? (hf - 18) / 12 : (hf + 6) / 12, 0, 1);
+
+    if (!isDay) {
+      for (let i = 0; i < (w > 90 ? 22 : 10); i++) {
+        const sx = x + 2 + Math.floor(h2(i, 1.3) * (w - 4));
+        const sy = y + 2 + Math.floor(h2(i, 4.7) * (h * 0.6));
+        dot(g, sx, sy, (frame + i) % 4 === 0 ? '#a8b8e0' : '#fff8d4');
+      }
+    }
+    if (isDay) {
+      const cx = x + 5 + sunT * (w - 10), cy = y + h - 7 - Math.sin(sunT * Math.PI) * (h - 14);
+      disc(g, cx, cy, 5, 'rgba(255,235,165,0.3)');
+      disc(g, cx, cy, 3, '#fff09e');
+      dot(g, cx - 1, cy - 1, '#fffde6');
+    } else {
+      const cx = x + 6 + nightT * (w - 12), cy = y + h - 9 - Math.sin(nightT * Math.PI) * (h - 16);
+      disc(g, cx, cy, 3, '#f5efc6');
+      disc(g, cx + 1, cy - 1, 2, sky[0]);
+    }
+    // Horizon
+    if (mode === 'penthouse') {
+      for (let bx = 0; bx < w; bx += 11) {
+        const bh = 14 + Math.floor(h2(bx, 3) * 24), bw = Math.min(9 + Math.floor(h2(bx, 7) * 4), w - bx);
+        px(g, x + bx, y + h - bh, bw, bh, !isDay ? '#181e30' : '#586985');
+        for (let wy = y + h - bh + 3; wy < y + h - 2; wy += 4)
+          for (let wx = x + bx + 2; wx < x + bx + bw - 2; wx += 3)
+            if (h2(wx, wy) > (!isDay ? 0.35 : 0.72)) dot(g, wx, wy, !isDay ? '#ffe08a' : '#dbe8f5');
+      }
+    } else if (mode === 'city') {
+      for (let bx = 0; bx < w; bx += 9) {
+        const bh = 10 + Math.floor(h2(bx, 2) * 16), bw = Math.min(8, w - bx);
+        px(g, x + bx, y + h - bh, bw, bh, !isDay ? '#1c2236' : '#53627d');
+        if (!isDay) px(g, x + bx + 2, y + h - bh + 4, 2, 2, '#ffd97a');
+      }
+    } else {
+      const hill = {
+        spring: !isDay ? '#283d38' : '#7ead76', summer: !isDay ? '#213b2d' : '#619c59',
+        autumn: !isDay ? '#422e27' : '#c9884c', winter: !isDay ? '#475970' : '#dce8f2'
+      }[season];
+      px(g, x, y + h - 9, w, 9, hill);
+      disc(g, x + Math.floor(w * 0.28), y + h - 3, 9, hill);
+      const leaf = { spring: '#f2adc3', summer: '#4c8f52', autumn: '#de7835', winter: '#edf4fa' }[season];
+      disc(g, x + 8, y + h - 9, 5, leaf);
+      if (w > 48) disc(g, x + w - 9, y + h - 10, 5, leaf);
+    }
+    // Weather particles outside glass
+    if (season === 'spring' || ev.id === 'sakura') {
+      for (let i = 0; i < 6; i++) dot(g, x + ((Math.floor(h2(i, 11) * w) + frame) % w), y + ((Math.floor(h2(i, 13) * h) + frame * 2) % h), '#ffd4e3');
+    } else if (season === 'autumn' && ev.id !== 'rainy') {
+      for (let i = 0; i < 5; i++) dot(g, x + ((Math.floor(h2(i, 17) * w) + frame) % w), y + ((Math.floor(h2(i, 19) * h) + frame * 2) % h), '#e68c3c');
+    } else if (season === 'winter') {
+      for (let i = 0; i < 8; i++) dot(g, x + ((Math.floor(h2(i, 23) * w) + frame) % w), y + ((Math.floor(h2(i, 29) * h) + frame) % h), '#fff');
+    }
+    if (ev.id === 'rainy') {
+      for (let i = 0; i < 9; i++) {
+        const rx = x + ((Math.floor(h2(i, 31) * w) + frame) % w), ry = y + ((Math.floor(h2(i, 37) * h) + frame * 3) % (h - 3));
+        px(g, rx, ry, 1, 3, 'rgba(195,225,255,0.75)');
+      }
+    }
+  }
+
+  function drawRoom(g, st, hf, season, ev, frame) {
+    const room = st.room || 'bedroom';
+    const isNight = hf < 6.2 || hf > 18.8;
+    const wallPlum = !!st.own.wall_plum;
+
+    if (room === 'penthouse') {
+      // Late-game Skyscraper Penthouse
+      px(g, 0, 0, W, 62, wallPlum ? '#2c2436' : '#242833');
+      for (let sx = 0; sx < 14; sx += 4) px(g, sx, 0, 2, 62, '#423026');
+      box(g, 18, 6, 188, 52, '#1f232b', '#12151a');
+      drawSky(g, 20, 8, 184, 48, hf, season, ev, frame, 'penthouse');
+      for (let mx = 66; mx < 200; mx += 46) px(g, mx, 8, 2, 48, '#20242d');
+      px(g, 0, 62, W, 3, '#171920');
+      // Smoked-oak floor
+      px(g, 0, 65, W, H - 65, '#3b2e28');
+      for (let y = 65; y < H; y += 8) {
+        px(g, 0, y, W, 1, '#29201c');
+        for (let x = ((y / 8 | 0) % 2) * 14; x < W; x += 28) px(g, x, y, 1, 8, '#2d231e');
+      }
+      // Designer rug
+      box(g, 52, 92, 120, 38, '#414654', '#262933');
+      px(g, 56, 96, 112, 30, '#505666');
+      line(g, 56, 96, 168, 126, '#6e7587');
+      return;
+    }
+
+    // Cozy warm cream/wood walls like Image 1!
+    const wall = {
+      bedroom: wallPlum ? '#7a6187' : isNight ? '#594c52' : '#ecd9b7',
+      workshop: wallPlum ? '#5c4f6b' : isNight ? '#3e4452' : '#cfd4d9',
+      living: wallPlum ? '#73577a' : isNight ? '#52464b' : '#ebd5ba',
+      garden: isNight ? '#303e38' : '#dde6cf'
+    }[room] || '#ecd9b7';
+    const wallGrain = mix(wall, '#523b2c', 0.14);
+    px(g, 0, 0, W, 62, wall);
+    // Subtle vertical speck texture just like Image 1!
+    for (let x = 6; x < W; x += 18) {
+      const sy = 6 + Math.floor(h2(x, 4) * 32);
+      px(g, x, sy, 2, 7, wallGrain);
+      dot(g, x + 1, sy - 3, wallGrain);
+    }
+    // Baseboard trim
+    px(g, 0, 59, W, 3, mix('#7a5d54', wall, 0.25));
+    px(g, 0, 62, W, 2, OUT);
+
+    // Warm wooden plank floor matching Image 1!
+    const floor = room === 'workshop' ? (isNight ? '#4f4a45' : '#8f8479')
+      : room === 'garden' ? (isNight ? '#434a45' : '#b5ae99')
+      : (isNight ? '#75563f' : '#ba8d61');
+    const seam = mix(floor, '#3b261b', 0.22);
+    px(g, 0, 64, W, H - 64, floor);
+    for (let y = 64; y < H; y += 10) {
+      px(g, 0, y, W, 1, seam);
+      const off = ((y / 10 | 0) % 2) * 14;
+      for (let x = off; x < W; x += 28) {
+        px(g, x, y, 1, 10, seam);
+        if (h2(x, y) > 0.45) px(g, x + 4, y + 4, 8, 1, 'rgba(255,235,200,0.12)');
+      }
+    }
+
+    // Outlined Window on left wall
+    const wx = 12, wy = 10, ww = room === 'garden' ? 68 : 44, wh = 34;
+    box(g, wx, wy, ww, wh, '#6e4e3a', OUT);
+    drawSky(g, wx + 2, wy + 2, ww - 4, wh - 4, hf, season, ev, frame, st.own.window_city ? 'city' : 'nature');
+    px(g, wx + Math.floor(ww / 2), wy + 2, 2, wh - 4, '#6e4e3a');
+    px(g, wx + 2, wy + Math.floor(wh / 2), ww - 4, 2, '#6e4e3a');
+    box(g, wx - 2, wy + wh - 1, ww + 4, 5, '#8f674b', OUT);
+
+    // Light shaft on floor during day
+    if (hf >= 6 && hf <= 18.5) {
+      const sunT = clamp((hf - 6) / 12, 0, 1);
+      const shift = Math.round((0.5 - sunT) * 20);
+      g.fillStyle = hf > 16.5 || hf < 7.5 ? 'rgba(255,195,120,0.12)' : 'rgba(255,248,210,0.11)';
+      g.fillRect(wx + 6 + shift, 66, ww - 8, 22);
+    }
+
+    // Cozy wall calendar (like Image 1!)
+    if (room !== 'garden') {
+      box(g, 64, 10, 18, 22, '#faf3e6', OUT);
+      px(g, 65, 11, 16, 4, '#b85c52');
+      for (let ry = 18; ry < 29; ry += 3)
+        for (let rx = 67; rx < 79; rx += 3) dot(g, rx, ry, '#8f7b6a');
+    }
+
+    // Cozy rug on floor
+    const rCol = room === 'living' ? '#c26f61' : room === 'workshop' ? '#56647a' : room === 'garden' ? '#709475' : '#80a196';
+    box(g, 56, 98, 112, 30, rCol, OUT);
+    px(g, 60, 102, 104, 22, mix(rCol, '#faf0de', 0.32));
+  }
+
+  function drawDecor(g, st, isNight, frame) {
+    const lux = st.room === 'penthouse';
+
+    if (st.own.led) {
+      if (lux) {
+        px(g, 18, 6, 188, 1, '#fff2cf');
+      } else {
+        const cols = ['#ffd875', '#ffbfa3', '#fff3c4', '#a8e6cf'];
+        for (let i = 0; i < 14; i++) {
+          const lx = 8 + i * 16;
+          px(g, lx, 6 + (i % 2), 16, 1, OUT);
+          px(g, lx + 7, 7 + (i % 2), 2, 2, cols[(i + (frame >> 2)) % cols.length]);
+        }
+      }
+    }
+    if (st.own.shelf) {
+      const bx = lux ? 196 : 150, by = 18, bw = lux ? 22 : 28, bh = 42;
+      box(g, bx, by, bw, bh, lux ? '#2d2420' : '#694a36', OUT);
+      const bk = ['#d1685e', '#5d8ab0', '#7ca872', '#e0b150', '#9671a6'];
+      for (let s = 0; s < 3; s++) {
+        const sy = by + 3 + s * 13;
+        px(g, bx + 2, sy, bw - 4, 10, lux ? '#1f1816' : '#402c1f');
+        if (lux) px(g, bx + 2, sy + 10, bw - 4, 1, '#b59250');
+        for (let b = 0; b < (lux ? 3 : 4); b++) {
+          px(g, bx + 4 + b * 5, sy + 2 + (b % 2), 3, 8 - (b % 2), bk[(b + s) % bk.length]);
+        }
+      }
+    }
+    if (st.own.plant) {
+      const px0 = lux ? 4 : 4, py0 = 112;
+      shd(g, px0 - 1, py0 + 18, 16, 4);
+      box(g, px0 + 1, py0 + 8, 12, 11, lux ? '#e8e5df' : '#bf734e', OUT);
+      disc(g, px0 + 4, py0 + 3, 4, OUT); disc(g, px0 + 10, py0 + 1, 5, OUT);
+      disc(g, px0 + 4, py0 + 3, 3, lux ? '#3f7349' : '#589c5c');
+      disc(g, px0 + 10, py0 + 1, 4, lux ? '#4d8a58' : '#70b874');
+    }
+  }
+
+  function drawEventDecor(g, st, ev, isNight, frame) {
+    const id = ev.id;
+    if (id === 'christmas') {
+      const tx = 204, ty = 118;
+      box(g, tx - 3, ty, 6, 8, '#63412b', OUT);
+      for (let i = 0; i < 3; i++) {
+        const w = 18 - i * 4;
+        box(g, tx - w / 2, ty - 8 - i * 7, w, 9, '#337d4e', OUT);
+      }
+      px(g, tx - 1, ty - 26, 3, 3, '#ffe066');
+      dot(g, tx - 4, ty - 10, frame % 2 ? '#ff6b6b' : '#ffe066');
+      dot(g, tx + 3, ty - 14, frame % 2 ? '#74e8ff' : '#ff6b6b');
+    } else if (id === 'halloween') {
+      disc(g, 204, 116, 7, OUT); disc(g, 204, 116, 6, '#e37a2b');
+      px(g, 203, 108, 2, 3, '#4f6938');
+      px(g, 201, 114, 2, 2, '#ffe066'); px(g, 206, 114, 2, 2, '#ffe066');
+      px(g, 201, 118, 6, 2, '#ffe066');
+      for (const [bx, by] of [[92, 14], [116, 18]]) {
+        px(g, bx, by + (frame % 2), 6, 2, '#2d2438');
+        dot(g, bx - 1, by + (frame % 2), '#2d2438'); dot(g, bx + 6, by + (frame % 2), '#2d2438');
+      }
+    } else if (id === 'imlek') {
+      for (const lx of [92, 126]) {
+        px(g, lx + 3, 4, 1, 8, '#c99c3c');
+        box(g, lx, 12, 8, 9, '#cf3434', OUT);
+        px(g, lx + 2, 11, 4, 1, '#f0c44d'); px(g, lx + 2, 21, 4, 1, '#f0c44d');
+        px(g, lx + 3, 22, 1, 4, '#f0c44d');
+      }
+    } else if (id === 'newyear') {
+      ['#f2c44e', '#d94c4c', '#faf3e6', '#f2c44e', '#d94c4c'].forEach((c, i) => box(g, 88 + i * 11, 10, 9, 6, c, OUT));
+    } else if (id === 'sakura') {
+      for (let i = 0; i < 6; i++) { disc(g, 88 + i * 10, 12, 3, '#f7bfd1'); dot(g, 88 + i * 10, 12, '#ffe0ea'); }
+    } else if (id === 'easter') {
+      ['#f7b7c8', '#b8e8cf', '#fae29f', '#bfd9fa'].forEach((c, i) => box(g, 88 + i * 12, 11, 9, 6, c, OUT));
+    } else if (id === 'golden') {
+      box(g, 22, 16, 12, 5, '#e05a47', OUT); box(g, 22, 23, 10, 5, '#4c88c4', OUT);
+    } else if (id === 'rainy') {
+      px(g, 34, 12, 1, 6, '#e8e4dc');
+      disc(g, 34, 20, 3, '#faf8f2'); px(g, 31, 22, 7, 5, '#faf8f2');
+      dot(g, 33, 20, OUT); dot(g, 35, 20, OUT);
+    } else if (id === 'tanabata') {
+      px(g, 204, 88, 2, 34, '#4d824d');
+      px(g, 198, 96, 14, 2, '#5e995e');
+      box(g, 197, 98, 4, 7, '#ff9cb0', OUT); box(g, 209, 98, 4, 7, '#9cd9ff', OUT);
+    } else if (id === 'matsuri') {
+      for (const lx of [92, 112, 132]) box(g, lx, 10, 8, 10, lx === 112 ? '#fff0bd' : '#e85b51', OUT);
+    } else if (id === 'mooncake') {
+      disc(g, 204, 114, 6, OUT); disc(g, 204, 114, 5, '#ffd275');
+    } else if (id === 'harvest') {
+      disc(g, 184, 26, 7, '#b86335'); disc(g, 184, 26, 3, wallBgColor(st));
+      dot(g, 180, 22, '#e3a642'); dot(g, 188, 26, '#cf4d34');
+    }
+  }
+  const wallBgColor = st => st.room === 'penthouse' ? '#242833' : '#ecd9b7';
+
+  // --- Cozy Chunky Outlined Furniture (Top-down 3/4 view matching Image 1!) ---
+  function drawBed(g, st, isNight, sleeping) {
+    const lux = st.room === 'penthouse';
+    shd(g, 10, 84, 42, 6);
+    box(g, 10, 56, 42, 30, lux ? '#3b2e28' : '#755039', OUT);
+    box(g, 12, 58, 38, 24, '#f5eee4', OUT);
+    box(g, 14, 60, 14, 10, '#fffbf5', OUT); // pillow
+    const blk = lux ? (st.own.bed_quilt ? '#4e5d73' : '#636873') : st.own.bed_quilt ? '#bf645a' : '#7294a6';
+    box(g, 12, 68, 38, 16, blk, OUT);
+    if (!lux && st.own.bed_quilt) {
+      for (let i = 0; i < 3; i++) px(g, 15 + i * 11, 71, 8, 5, i % 2 ? '#e3b45b' : '#f2ded4');
+    }
+    if (sleeping) px(g, 14, 65, 34, 15, blk);
+    // Bedside lamp
+    if (st.own.bed_quilt) {
+      box(g, 52, 58, 10, 10, isNight ? '#ffe082' : '#f0e1c6', OUT);
+      if (isNight) disc(g, 57, 63, 12, 'rgba(255,216,120,0.2)');
+    }
+  }
+
+  function drawDesk(g, st, modeling, frame) {
+    const lux = st.room === 'penthouse';
+    const x = 82, y = 52;
+    shd(g, x, y + 24, 62, 5);
+    // Desk body (solid cozy counter/desk facing DOWN so seated Atria sits BELOW it facing UP!)
+    box(g, x, y, 62, 22, lux ? '#2f3542' : '#8c6445', OUT);
+    px(g, x + 2, y + 2, 58, 10, lux ? '#404859' : '#ad7f58'); // top surface
+    // Drawers on front
+    box(g, x + 44, y + 12, 16, 9, lux ? '#242933' : '#755237', OUT);
+    px(g, x + 50, y + 16, 4, 1, '#e8c468');
+
+    // Monitors sitting on desk (screen glows UP/toward Atria!)
+    const pcLvl = st.pcLvl || 1;
+    const glow = modeling ? (frame % 2 ? '#78e6ff' : '#58c7e8') : '#4e83a3';
+    if (pcLvl === 1) {
+      box(g, x + 16, y - 4, 22, 13, '#343a47', OUT);
+      px(g, x + 18, y - 2, 18, 9, modeling ? glow : '#587894');
+    } else if (pcLvl === 2) {
+      box(g, x + 6, y - 6, 20, 14, '#2b303a', OUT);
+      px(g, x + 8, y - 4, 16, 10, modeling ? glow : '#547b99');
+      box(g, x + 28, y - 6, 18, 14, '#2b303a', OUT);
+      px(g, x + 30, y - 4, 14, 10, modeling ? '#9df5c2' : '#4a6e7c');
+    } else {
+      box(g, x + 6, y - 8, 36, 16, '#1e212a', OUT);
+      px(g, x + 8, y - 6, 32, 12, modeling ? glow : '#3d5c7a');
+      if (modeling) px(g, x + 18 + (frame % 4), y - 2, 7, 5, '#ffffffcc');
+      // RGB tower beside desk
+      box(g, x - 11, y + 2, 11, 20, '#1b1d24', OUT);
+      const rgb = ['#ff6b9d', '#74e8ff', '#a288ff', '#7dffb2'];
+      px(g, x - 8, y + 5, 2, 13, rgb[frame % 4]);
+    }
+    // Coffee mug + notebook on desk
+    box(g, x + 48, y + 2, 8, 7, '#f5eee4', OUT);
+    if (frame % 4 < 2) dot(g, x + 51, y - 1, 'rgba(255,255,255,0.7)');
+    box(g, x + 4, y + 4, 9, 6, '#e6dcc8', OUT);
+  }
+
+  // Upgradable Chair (visually improves Lv 1..4!)
+  function drawChair(g, st) {
+    const lvl = st.chairLvl || 1;
+    const cx = 104, cy = 78;
+    const col = lvl === 1 ? '#8c6445' : lvl === 2 ? '#5d85a6' : lvl === 3 ? '#3b4252' : '#b84f5c';
+    const hi = lvl === 1 ? '#b0825b' : lvl === 2 ? '#7ea8cc' : lvl === 3 ? '#5e6b82' : '#de6f7c';
+    shd(g, cx - 1, cy + 12, 18, 4);
+    box(g, cx, cy, 16, 12, col, OUT);
+    px(g, cx + 2, cy + 2, 12, 3, hi);
+    if (lvl >= 3) {
+      // Armrests & headrest for ergonomic / pro chair!
+      box(g, cx - 2, cy + 2, 3, 8, '#262933', OUT);
+      box(g, cx + 15, cy + 2, 3, 8, '#262933', OUT);
+    }
+    if (lvl === 4) {
+      // Gold accent trim on Pro Studio Chair
+      px(g, cx + 2, cy + 1, 12, 1, '#f2c85b');
+    }
+  }
+
+  function drawPrinter(g, st, printing, readyCount, frame) {
+    const lvl = st.printerLvl || 1;
+    const x = 166, y = 44;
+    shd(g, x, y + 36, 42, 5);
+    box(g, x, y + 22, 42, 16, st.room === 'penthouse' ? '#2c303a' : '#73543d', OUT);
+    // Filament spools on table shelf
+    for (const [sx, sc] of [[4, '#69b5db'], [16, '#de8759'], [28, '#7ac998']]) {
+      box(g, x + sx, y + 27, 9, 8, sc, OUT);
+    }
+    const body = lvl === 1 ? '#575e6b' : lvl === 2 ? '#3a4e66' : lvl === 3 ? '#29313d' : '#1f232b';
+    const accent = lvl === 1 ? '#de8c52' : lvl === 2 ? '#59c7de' : lvl === 3 ? '#6ee6a4' : '#f2c14e';
+    box(g, x + 2, y - 4, 38, 28, body, OUT);
+    box(g, x + 5, y, 32, 19, '#151a24', OUT);
+    px(g, x + 3, y - 3, 36, 2, accent);
+    px(g, x + 8, y + 15, 26, 3, printing ? '#f0864f' : '#3a414f');
+    if (printing) {
+      const gx = x + 10 + Math.abs(((frame * 4) % 24) - 12);
+      px(g, x + 6, y + 7, 30, 1, '#9aa3b2');
+      box(g, gx, y + 5, 5, 6, accent, OUT);
+      px(g, x + 15, y + 15 - (3 + (frame % 4)), 12, 3 + (frame % 4), '#e6edf5');
+    } else if (readyCount > 0) {
+      box(g, x + 14, y + 9, 14, 7, '#f5d273', OUT);
+      if (frame % 2) dot(g, x + 30, y + 6, '#fff7c2');
+    } else {
+      px(g, x + 6, y + 6, 30, 1, '#697282');
+      box(g, x + 18, y + 4, 6, 6, '#8b95a6', OUT);
+    }
+  }
+
+  // --- Cozy Outlined Atria Sprite (walks L/R when idle, sits facing UP when modeling, lounges on bed!) ---
+  const HAIR_COLORS = {
+    brown:     ['#3d281f', '#6b4735', '#996a52'],
+    darkbrown: ['#241915', '#3d2a22', '#5e4236'],
+    black:     ['#17181f', '#272a36', '#454a5c'],
+    auburn:    ['#472219', '#7d3c2b', '#b05b42'],
+    honey:     ['#6e4d26', '#ab7c3c', '#dbad63'],
+    ash:       ['#3b3d47', '#636775', '#8f94a6']
+  };
+  const TOP_PAL = {
+    sage: ['#445e4b', '#6d9477', '#9bc2a5'],
+    plum: ['#412b4a', '#6b4978', '#9970a8'],
+    mustard: ['#694c1f', '#ab7e35', '#deba64'],
+    ink: ['#1b1e26', '#323747', '#545d73'],
+    apron: ['#634a38', '#a37b5e', '#f2e8dc']
+  };
+
+  // Crisp pixel speech bubble with centered downward pointer (clean, no diagonal tail!)
+  function drawBubble(g, cx, by, text, col = OUT, bg = '#fffdf7', bob = 0) {
+    const w = Math.max(15, text.length * 4 + 8);
+    const h = 11;
+    const x = Math.round(cx - w / 2), y = Math.round(by - h - 4 + bob);
+    // Rounded pixel outline
+    px(g, x + 1, y, w - 2, h, OUT);
+    px(g, x, y + 1, w, h - 2, OUT);
+    // Fill interior
+    px(g, x + 1, y + 1, w - 2, h - 2, bg);
+    // Centered downward pointer arrow
+    const ax = Math.round(cx);
+    px(g, ax - 2, y + h - 1, 5, 1, bg);
+    dot(g, ax - 2, y + h, OUT); px(g, ax - 1, y + h, 3, 1, bg); dot(g, ax + 2, y + h, OUT);
+    dot(g, ax - 1, y + h + 1, OUT); dot(g, ax, y + h + 1, bg); dot(g, ax + 1, y + h + 1, OUT);
+    dot(g, ax, y + h + 2, OUT);
+
+    // Tiny crisp pixel glyphs inside bubble
+    g.fillStyle = col;
+    if (text === '...') {
+      px(g, ax - 4, y + 5, 2, 2, col);
+      px(g, ax - 1, y + 5, 2, 2, col);
+      px(g, ax + 2, y + 5, 2, 2, col);
+    } else if (text === '!') {
+      px(g, ax, y + 2, 2, 4, col); px(g, ax, y + 7, 2, 2, col);
+    } else if (text === '?!') {
+      px(g, ax - 3, y + 2, 3, 1, col); dot(g, ax - 1, y + 3, col); dot(g, ax - 2, y + 4, col); dot(g, ax - 2, y + 6, col);
+      px(g, ax + 2, y + 2, 1, 4, col); dot(g, ax + 2, y + 7, col);
+    } else if (text === '?') {
+      px(g, ax - 1, y + 2, 3, 1, col); dot(g, ax + 1, y + 3, col); px(g, ax, y + 4, 2, 1, col); dot(g, ax, y + 7, col);
+    } else if (text === '♥') {
+      px(g, ax - 3, y + 3, 2, 2, '#d94c6e'); px(g, ax + 1, y + 3, 2, 2, '#d94c6e');
+      px(g, ax - 3, y + 4, 6, 2, '#d94c6e'); px(g, ax - 2, y + 6, 4, 1, '#d94c6e'); dot(g, ax, y + 7, '#d94c6e');
+    } else if (text === '♪') {
+      px(g, ax - 1, y + 2, 4, 1, col); px(g, ax - 1, y + 2, 1, 5, col); px(g, ax + 2, y + 2, 1, 5, col);
+      px(g, ax - 3, y + 6, 2, 2, col); px(g, ax, y + 6, 2, 2, col);
+    } else if (text === '✦') {
+      px(g, ax, y + 2, 1, 7, '#d9952b'); px(g, ax - 3, y + 5, 7, 1, '#d9952b'); px(g, ax - 1, y + 4, 3, 3, '#f7c84d');
+    } else if (text === '💢') {
+      px(g, ax - 3, y + 3, 2, 2, '#d93848'); px(g, ax + 1, y + 3, 2, 2, '#d93848');
+      px(g, ax - 3, y + 6, 2, 2, '#d93848'); px(g, ax + 1, y + 6, 2, 2, '#d93848');
+      dot(g, ax - 1, y + 5, '#d93848'); dot(g, ax + 1, y + 5, '#d93848');
+    } else if (text === 'BOX') {
+      // Tiny shipping package / ready badge!
+      box(g, ax - 4, y + 2, 8, 7, '#e3b46b', OUT);
+      px(g, ax - 3, y + 5, 6, 1, '#a67638');
+      dot(g, ax, y + 3, '#fff5d6');
+    }
+  }
+
+  function drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, emote) {
+    const hair = HAIR_COLORS[st.hairColor] || HAIR_COLORS.brown;
+    const top = TOP_PAL[st.top] || TOP_PAL.sage;
+    const skin = '#f7d9c4';
+    const bob = (frame % 2 === 0) ? 0 : 1;
+
+    if (pose === 'sleep') {
+      box(g, 19, 59, 14, 10, hair[1], OUT);
+      px(g, 21, 61, 10, 6, skin);
+      px(g, 23, 64, 2, 1, OUT); px(g, 27, 64, 2, 1, OUT);
+      px(g, 21, 60, 10, 2, hair[2]);
+      const zy = 48 - (frame % 6);
+      px(g, 36, zy, 4, 1, '#fff'); dot(g, 38, zy + 1, '#fff'); dot(g, 37, zy + 2, '#fff'); px(g, 36, zy + 3, 4, 1, '#fff');
+      return;
+    }
+
+    if (pose === 'lounge') {
+      // Cozy lounging on bed scrolling her phone!
+      box(g, 18, 60, 14, 11, hair[1], OUT);
+      px(g, 20, 62, 10, 7, skin);
+      px(g, 20, 60, 10, 3, hair[2]);
+      // Eyes glancing down at phone
+      px(g, 22, 66, 2, 2, '#2b1e29'); px(g, 26, 66, 2, 2, '#2b1e29');
+      // Body tucked under light blanket
+      box(g, 31, 64, 12, 9, top[1], OUT);
+      // Tiny glowing phone held up!
+      box(g, 36, 56, 5, 7, frame % 2 ? '#8ae6ff' : '#a8f0ff', OUT);
+      if (emote) drawBubble(g, 25, 56, emote, OUT, '#fffdf7', bob);
+      return;
+    }
+
+    if (pose === 'desk') {
+      // SEATED BACK VIEW FACING UP (TOWARD DESK & MONITOR!)
+      const cx = 112, cy = 76;
+      const ty = frame % 2;
+      box(g, cx - 9, cy - 8 + ty, 4, 7, top[1], OUT);
+      box(g, cx + 5, cy - 7 - ty, 4, 7, top[1], OUT);
+      box(g, cx - 7, cy - 4, 14, 12, top[1], OUT);
+      px(g, cx - 5, cy - 2, 10, 3, top[2]);
+      box(g, cx - 8, cy - 19, 16, 16, hair[1], OUT);
+      px(g, cx - 6, cy - 17, 12, 4, hair[2]);
+      if (st.hair === 'pony') {
+        box(g, cx - 3, cy - 9, 6, 9, hair[1], OUT);
+        px(g, cx - 2, cy - 11, 4, 2, top[2]);
+      } else if (st.hair === 'long') {
+        box(g, cx - 8, cy - 8, 16, 14, hair[1], OUT);
+        px(g, cx - 6, cy - 6, 12, 4, hair[0]);
+      } else if (st.hair === 'twin') {
+        box(g, cx - 12, cy - 15, 5, 13, hair[1], OUT);
+        box(g, cx + 7, cy - 15, 5, 13, hair[1], OUT);
+      }
+      if (st.acc === 'headphones') {
+        px(g, cx - 8, cy - 20, 16, 2, '#2c313d');
+        box(g, cx - 10, cy - 15, 3, 6, '#d97566', OUT);
+        box(g, cx + 7, cy - 15, 3, 6, '#d97566', OUT);
+      }
+      drawChair(g, st);
+      if (emote) drawBubble(g, cx, cy - 22, emote, OUT, '#fffdf7', bob);
+      return;
+    }
+
+    // Idle wandering left/right (or front eating/paused/tapped!)
+    const cx = pose === 'eat' ? 112 : walkX;
+    const by = 114;
+    const step = (walkDir !== 0 && frame % 2 === 0) ? 1 : 0;
+    shd(g, cx - 8, by - 2, 16, 4);
+
+    // Back hair
+    const hLen = st.hair === 'bob' ? 13 : st.hair === 'long' ? 22 : 17;
+    box(g, cx - 9, by - 31 + bob, 18, hLen, hair[0], OUT);
+    px(g, cx - 7, by - 29 + bob, 14, hLen - 3, hair[1]);
+    if (st.hair === 'twin') {
+      box(g, cx - 13, by - 26 + bob, 5, 12, hair[1], OUT);
+      box(g, cx + 8, by - 26 + bob, 5, 12, hair[1], OUT);
+    }
+
+    // Animated walking legs!
+    box(g, cx - 6, by - 9 - step, 5, 8, '#3b4257', OUT);
+    box(g, cx + 1, by - 9 + (walkDir !== 0 ? step : 0), 5, 8, '#3b4257', OUT);
+    px(g, cx - 5, by - 3 - step, 4, 2, '#f2ede6');
+    px(g, cx + 2, by - 3 + (walkDir !== 0 ? step : 0), 4, 2, '#f2ede6');
+
+    // Outfit body
+    box(g, cx - 7, by - 18 + bob, 14, 11, top[1], OUT);
+    px(g, cx - 5, by - 16 + bob, 10, 4, top[2]);
+    if (st.top === 'apron') px(g, cx - 4, by - 14 + bob, 8, 7, '#f2e8dc');
+
+    // Head
+    box(g, cx - 8, by - 32 + bob, 16, 15, skin, OUT);
+    px(g, cx - 7, by - 31 + bob, 14, 5, hair[1]);
+    px(g, cx - 5, by - 30 + bob, 8, 2, hair[2]);
+    px(g, cx - 1, by - 35 + bob, 2, 3, hair[2]);
+    px(g, cx, by - 36 + bob, 4, 2, hair[1]);
+
+    // Eyes shifted toward walk direction (0 = looking straight at us when tapped!)
+    const look = walkDir < 0 ? -1 : walkDir > 0 ? 1 : 0;
+    const annoyed = emote === '💢' || emote === '?!';
+    const blink = frame === 7 && !annoyed;
+    if (annoyed) {
+      px(g, cx - 5, by - 24 + bob, 3, 2, '#2b1e29');
+      px(g, cx + 2, by - 24 + bob, 3, 2, '#2b1e29');
+      px(g, cx - 6, by - 25 + bob, 2, 1, OUT);
+      px(g, cx + 4, by - 25 + bob, 2, 1, OUT);
+    } else if (blink) {
+      px(g, cx - 5 + look, by - 23 + bob, 3, 1, OUT);
+      px(g, cx + 2 + look, by - 23 + bob, 3, 1, OUT);
+    } else {
+      px(g, cx - 5 + look, by - 24 + bob, 3, 4, '#2b1e29');
+      px(g, cx + 2 + look, by - 24 + bob, 3, 4, '#2b1e29');
+      dot(g, cx - 4 + look, by - 24 + bob, '#fff');
+      dot(g, cx + 3 + look, by - 24 + bob, '#fff');
+      px(g, cx - 6 + look, by - 20 + bob, 2, 1, '#f29cb0');
+      px(g, cx + 4 + look, by - 20 + bob, 2, 1, '#f29cb0');
+    }
+
+    if (st.acc === 'glasses') {
+      box(g, cx - 6 + look, by - 25 + bob, 5, 5, 'rgba(185,235,255,0.35)', '#242730');
+      box(g, cx + 1 + look, by - 25 + bob, 5, 5, 'rgba(185,235,255,0.35)', '#242730');
+    } else if (st.acc === 'headphones') {
+      px(g, cx - 8, by - 33 + bob, 16, 2, '#323845');
+      box(g, cx - 10, by - 26 + bob, 3, 6, '#d97566', OUT);
+      box(g, cx + 7, by - 26 + bob, 3, 6, '#d97566', OUT);
+    }
+
+    if (pose === 'eat') {
+      box(g, cx + 5, by - 19 + bob, 6, 5, '#fffaf2', OUT);
+      px(g, cx + 7, by - 16 + bob, 2, 2, '#2d3330');
+      drawBubble(g, cx, by - 36, '♥', '#d94c6e', '#fffdf7', bob);
+    } else if (emote) {
+      drawBubble(g, cx, by - 36, emote, annoyed ? '#c93848' : OUT, '#fffdf7', bob);
+    }
+  }
+
+  function paintRoom(canvas, st, opts) {
+    if (!canvas) return;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const now = opts.now ? new Date(opts.now) : new Date();
+    const hf = typeof opts.hour === 'number' ? opts.hour : (now.getHours() + now.getMinutes() / 60);
+    const isNight = hf < 6.2 || hf > 18.8;
+    const season = opts.season || getSeason(now);
+    const ev = getActiveEvent(st, now);
+    const frame = opts.frame || 0;
+    const pose = opts.pose || 'idle';
+    const expr = opts.expr || 'neutral';
+    const walkX = typeof opts.walkX === 'number' ? opts.walkX : 112;
+    const walkDir = typeof opts.walkDir === 'number' ? opts.walkDir : 0;
+    const bob = frame % 2 === 0 ? 0 : 1;
+
+    g.clearRect(0, 0, W, H);
+    drawRoom(g, st, hf, season, ev, frame);
+    drawDecor(g, st, isNight, frame);
+    drawEventDecor(g, st, ev, isNight, frame);
+    drawBed(g, st, isNight, pose === 'sleep');
+    drawDesk(g, st, !!opts.modeling, frame);
+    drawPrinter(g, st, !!opts.printing, opts.readyCount || 0, frame);
+    if (pose !== 'desk') drawChair(g, st);
+    drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, opts.emote);
+
+    // Floating status bubbles with centered downward pointer!
+    if (opts.modelDone && !opts.modeling) {
+      drawBubble(g, 112, 42, '...', '#4a6b8c', '#fffdf7', bob);
+    }
+    if ((opts.readyCount || 0) > 0) {
+      drawBubble(g, 187, 36, 'BOX', '#a66d28', '#fff8e0', bob);
+    }
+
+    if (isNight) { g.fillStyle = 'rgba(12,16,36,0.22)'; g.fillRect(0, 0, W, H); }
+    else if (hf > 16.5 || hf < 7.2) { g.fillStyle = 'rgba(255,152,92,0.08)'; g.fillRect(0, 0, W, H); }
+  }
+
+  // --- Crisp 16x16 Pixel-Art Item Icons (used in Market, Workshop, Wardrobe, Inventory!) ---
+  const R = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+  function icon(id) {
+    const bg = '#f5ebd6';
+    const art = {
+      // Food
+      onigiri: R(4,5,8,8,'#fffaf2')+R(5,3,6,2,'#fffaf2')+R(6,9,4,4,'#2d3632')+R(3,6,1,6,OUT)+R(12,6,1,6,OUT)+R(4,13,8,1,OUT),
+      tea: R(5,5,6,9,'#d4a373')+R(4,4,8,2,'#6b4431')+R(8,1,1,4,'#e05a6d')+R(6,11,1,1,'#2b1e29')+R(9,11,1,1,'#2b1e29'),
+      cake: R(3,6,10,7,'#7aa872')+R(3,5,10,2,'#fffaf2')+R(6,3,4,2,'#d94f63')+R(3,12,10,2,'#e8c499'),
+      ramen: R(2,8,12,5,'#c45247')+R(3,6,10,3,'#f2c46d')+R(5,5,3,2,'#fffaf2')+R(9,4,2,3,'#6b9e63')+R(10,3,5,1,'#7a5236'),
+      bento: R(2,4,12,9,'#423330')+R(3,5,5,7,'#fffaf2')+R(5,8,2,2,'#d94c4c')+R(9,5,4,3,'#e0893d')+R(9,9,4,3,'#6da863'),
+      // Filaments
+      pla: R(3,3,10,10,'#3b4252')+R(4,4,8,8,'#69b5db')+R(6,6,4,4,'#242933')+R(7,7,2,2,bg),
+      plaplus: R(3,3,10,10,'#3b4252')+R(4,4,8,8,'#e09155')+R(6,6,4,4,'#242933')+R(7,7,2,2,bg),
+      petg: R(3,3,10,10,'#3b4252')+R(4,4,8,8,'#63c790')+R(6,6,4,4,'#242933')+R(7,7,2,2,bg),
+      carbon: R(3,3,10,10,'#1f232b')+R(4,4,8,8,'#4e5666')+R(6,6,4,4,'#161920')+R(7,7,2,2,bg),
+      // 3D Products
+      stand: R(4,12,8,2,'#4a5568')+R(6,6,3,6,'#64748b')+R(4,3,8,4,'#38bdf8')+R(5,4,6,2,'#bae6fd'),
+      cable: R(2,8,12,5,'#475569')+R(4,5,2,4,'#e07a5f')+R(7,4,2,5,'#81b29a')+R(10,5,2,4,'#f2cc8f'),
+      grip: R(3,7,10,5,'#5c946e')+R(4,4,3,4,'#7ec495')+R(9,4,3,4,'#7ec495')+R(6,11,4,2,'#3f694c'),
+      sensor: R(3,4,10,8,'#4a5d73')+R(5,6,6,4,'#94d2bd')+R(6,7,2,2,'#ff6b6b')+R(7,2,2,2,'#94a3b8'),
+      drone: R(2,3,4,2,'#3b4252')+R(10,3,4,2,'#3b4252')+R(2,11,4,2,'#3b4252')+R(10,11,4,2,'#3b4252')+R(5,6,6,4,'#e07a5f')+R(4,5,8,1,'#475569')+R(4,10,8,1,'#475569'),
+      prosthetic: R(4,2,4,6,'#64748b')+R(8,8,4,6,'#64748b')+R(5,6,6,4,'#f2c14e')+R(7,7,2,2,'#1e293b'),
+      // Upgrades
+      pc: R(2,3,12,8,'#262b36')+R(3,4,10,6,'#63c5e8')+R(6,11,4,2,'#475569')+R(4,13,8,1,'#262b36'),
+      printer: R(2,2,12,12,'#3a4e66')+R(4,4,8,7,'#141922')+R(5,9,6,1,'#f0864f')+R(6,5,4,3,'#77e3a8')+R(2,12,12,2,'#f2c14e'),
+      chair: R(4,2,8,7,'#b84f5c')+R(3,8,10,3,'#9e3f4b')+R(7,11,2,3,'#262933')+R(4,13,8,1,'#262933'),
+      slot2: R(1,3,6,10,'#3a4e66')+R(9,3,6,10,'#3a4e66')+R(2,5,4,5,'#77e3a8')+R(10,5,4,5,'#77e3a8'),
+      // Hair
+      pony: R(4,3,8,8,'#643d70')+R(10,5,4,7,'#643d70')+R(9,4,2,2,'#f29cb0')+R(5,4,6,3,'#8f5fa0'),
+      long: R(3,2,10,12,'#59374f')+R(5,3,6,4,'#825573')+R(5,8,6,5,'#f7d9c4'),
+      bob: R(3,3,10,9,'#3d4c73')+R(5,4,6,3,'#6175a8')+R(5,7,6,4,'#f7d9c4'),
+      twin: R(4,3,8,7,'#783b5f')+R(1,5,3,9,'#783b5f')+R(12,5,3,9,'#783b5f')+R(3,4,2,2,'#f29cb0')+R(11,4,2,2,'#f29cb0'),
+      // Outfits
+      sage: R(3,4,10,9,'#6d9477')+R(1,5,3,6,'#6d9477')+R(12,5,3,6,'#6d9477')+R(5,3,6,2,'#9bc2a5'),
+      plum: R(3,4,10,9,'#6b4978')+R(1,5,3,6,'#6b4978')+R(12,5,3,6,'#6b4978')+R(5,3,6,2,'#9970a8'),
+      mustard: R(3,4,10,9,'#ab7e35')+R(7,4,2,9,'#f5ebd6')+R(1,5,3,6,'#ab7e35')+R(12,5,3,6,'#ab7e35'),
+      ink: R(3,4,10,9,'#323747')+R(1,5,3,6,'#323747')+R(12,5,3,6,'#323747')+R(5,6,6,2,'#59c7de'),
+      apron: R(3,3,10,10,'#a37b5e')+R(4,5,8,8,'#f2e8dc')+R(5,9,6,3,'#d6c3ac'),
+      // Accessories
+      none: R(4,7,8,2,'#b8aba0'),
+      glasses: R(2,6,5,4,'#9cd9ff')+R(9,6,5,4,'#9cd9ff')+R(2,6,5,1,'#242730')+R(9,6,5,1,'#242730')+R(7,7,2,1,'#242730'),
+      headphones: R(3,3,10,2,'#323845')+R(2,5,3,6,'#d97566')+R(11,5,3,6,'#d97566'),
+      // Rooms
+      bedroom: R(2,3,12,10,'#ecd9b7')+R(2,9,12,4,'#ba8d61')+R(4,5,4,4,'#7aaee0')+R(8,8,5,4,'#bf645a'),
+      workshop: R(2,3,12,10,'#cfd4d9')+R(2,9,12,4,'#7d756d')+R(3,5,6,3,'#585f6e')+R(10,6,3,4,'#59c7de'),
+      living: R(2,3,12,10,'#ebd5ba')+R(2,9,12,4,'#a87d59')+R(4,8,8,3,'#c26f61')+R(6,4,4,3,'#7ca872'),
+      garden: R(2,3,12,10,'#9ed1f0')+R(2,9,12,4,'#79b56c')+R(4,6,4,4,'#58995e')+R(10,5,3,3,'#ffe082'),
+      penthouse: R(2,2,12,11,'#1c243b')+R(3,4,3,7,'#405070')+R(7,3,4,8,'#2e3c5c')+R(8,5,1,1,'#ffe08a')+R(2,11,12,2,'#3b2e28'),
+      // Decor
+      wall_plum: R(2,2,12,12,'#7a6187')+R(4,4,8,2,'#9b7fad'),
+      window_city: R(2,2,12,12,'#1e2742')+R(4,5,3,7,'#3c4b6e')+R(8,4,4,8,'#2d3854')+R(5,7,1,1,'#ffd97a')+R(9,6,1,1,'#ffd97a'),
+      bed_quilt: R(2,5,12,7,'#bf645a')+R(3,6,4,4,'#e3b45b')+R(8,6,4,4,'#f2ded4')+R(2,4,4,2,'#fffaf2'),
+      shelf: R(3,2,10,12,'#694a36')+R(4,4,2,3,'#d1685e')+R(7,4,2,3,'#5d8ab0')+R(10,4,2,3,'#7ca872')+R(4,9,3,3,'#e0b150'),
+      plant: R(5,9,6,5,'#bf734e')+R(4,4,4,5,'#589c5c')+R(8,3,4,5,'#70b874'),
+      led: R(1,6,14,1,OUT)+R(2,7,2,2,'#ffd875')+R(6,8,2,2,'#ffbfa3')+R(10,7,2,2,'#a8e6cf')
+    };
+    return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="${bg}"/>${art[id] || R(4,4,8,8,'#b5a694')}</svg>`;
+  }
+
+  const ICONS = {
+    coin: `<svg class="atria-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="1" width="8" height="14" fill="#d99f2b"/><rect x="2" y="3" width="12" height="10" fill="#d99f2b"/><rect x="4" y="2" width="8" height="12" fill="#f7c84d"/><rect x="3" y="4" width="10" height="8" fill="#f7c84d"/><rect x="5" y="4" width="2" height="8" fill="#fff0a6"/><rect x="7" y="5" width="3" height="6" fill="#c9881a"/><rect x="8" y="6" width="1" height="4" fill="#f7c84d"/></svg>`,
+    energy: `<svg class="atria-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1L3 9h4l-1 6 7-8H9z" fill="#e8a735" stroke="#8a5612" stroke-width=".9" stroke-linejoin="round"/></svg>`,
+    market: `<svg class="atria-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9v2a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-4-2z"/><path d="M5 12v8h14v-8M9 20v-5h6v5"/></svg>`
+  };
+
+  return { W, H, paintRoom, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, ICONS };
+})();
