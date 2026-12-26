@@ -1,6 +1,541 @@
 
 const starter=[];
-let data;try{data=JSON.parse(localStorage.getItem('sa_story_atlas'))||starter}catch(e){data=starter}const labels={characters:'Karakter',places:'Lokasi',groups:'Organisasi',events:'Peristiwa',lore:'Dunia & Sistem'},main=document.getElementById('main');let page='home';function save(){try{localStorage.setItem('sa_story_atlas',JSON.stringify(data));return true}catch(e){return false}}function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function pill(s){return `<span class="pill ${s}">${s==='confirmed'?'Terkonfirmasi':'Provisional'}</span>`}function head(t,s){return `<div class="pagehead"><div><h2>${t}</h2><p class="sub">${s}</p></div></div>`}function render(){draw();if(page==='all'||labels[page])main.insertAdjacentHTML('afterbegin','<div class="chips">'+[['all','Semua'],...Object.entries(labels)].map(([k,v])=>`<button class="${page===k?'primary':''}" onclick="page='${k}';render()">${v}</button>`).join('')+'</div>')}function draw(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===(labels[page]?'all':page)));if(page==='home')home();else if(page==='graph')graph();else if(page==='map')mapPage();else if(page==='events')timeline();else listing(page==='all'?null:page)}
+let data;try{data=JSON.parse(localStorage.getItem('sa_story_atlas'))||starter}catch(e){data=starter}
+const labels={characters:'Karakter',places:'Lokasi',groups:'Organisasi',events:'Peristiwa',lore:'Dunia & Sistem'},main=document.getElementById('main');let page='home';
+
+// Writing stats tracking for Bit rewards
+let writingStats={sessionStart:Date.now(),wordsAdded:0,wordsRemoved:0,totalWordsThisSession:0,lastSessionStart:Date.now()};
+
+function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function pill(s){return `<span class="pill ${s}">${s==='confirmed'?'Terkonfirmasi':'Provisional'}</span>`}
+
+function save(){try{
+  localStorage.setItem('sa_story_atlas',JSON.stringify(data));
+  // Record writing reward if words were added this session
+  if(writingStats.wordsAdded>0&&writingStats.totalWordsThisSession>writingStats.lastSessionStart){
+    // Use IndexedDB from manuskrip.js Phase 1 to record reward properly
+    // Only reward words beyond what was previously submitted
+    const newWords=writingStats.totalWordsThisSession-writingStats.lastSessionStart;
+    if(newWords>0){
+      recordWritingReward('default', newWords).then(awarded=>{
+        if(awarded>0){
+          // Show reward notification
+          showRewardNotification(awarded);
+        }
+      });
+    }
+  }
+  // Reset stats for next session
+  writingStats={sessionStart:Date.now(),wordsAdded:0,wordsRemoved:0,totalWordsThisSession:0,lastSessionStart:Date.now()};
+  return true}catch(e){return false}}
+// Comic Library State
+let comicLibrary={}; // { [comicId]: { title, pages: [], currentPage, ... } }
+let currentComicId=null;
+
+// Comic Library Display Function
+function comicLibraryHtml(){
+  const allComics=Object.keys(comicLibrary).map(id=>({id,...comicLibrary[id]}));
+  return`
+    <div class="shelf">${allComics.length?allComics.map(c=>`
+      <div class="cv">${c.cover?`<img loading="lazy" src="${c.cover}" alt="${c.title}">`:`<span>${esc(c.title)}</span>`}</div>
+      <div><b>${esc(c.title)}</b><br>${c.pages.length} halaman</div>
+    `).join(''):`<p class="empty">Belum ada komik. Upload komik pertama!</button>`}</div>
+  `;
+}
+
+// Phase 5: Business & Workshop State
+let workshopState={
+  // Currently selected machine
+  selectedMachine:null,
+  // Production timer
+  productionTimer:null,
+  // Current production in progress
+  currentProduction:null
+};
+
+// Workshop rendering function
+function renderWorkshop(){
+  return`
+    <div class="workshop-screen">
+      <div class="workshop-header">
+        <h2>Workshop 3D Printing</h2>
+        <div class="bit-display">Bit: <span id="workshop-bit">${document.getElementById('bitAmount')?document.getElementById('bitAmount').textContent:0}</span></div>
+        <button onclick="render()" class="back-button">← Kembali</button>
+      </div>
+
+      <div class="workshop-content">
+        ${renderMachineStore()}
+        ${renderFilamentStore()}
+        ${renderProductionInterface()}
+      </div>
+    </div>
+  `;
+}
+
+// Render machine store (owned machines)
+function renderMachineStore(){
+  return`
+    <div class="panel">
+      <h3>Mesin Anda</h3>
+      ${Object.keys(PHASE5_CONFIG.machines).map(type=>`
+        <div class="machine-item${workshopState.selectedMachine===type?' selected':'}' onclick="selectMachine('${type}')">
+          <span>${PHASE5_CONFIG.machines[type].name}</span>
+          <span>Harga: ${PHASE5_CONFIG.machines[type].price} Bit</span>
+          ${workshopState.selectedMachine!==type && `&&`inOwnedMachines(type)?`<button class="primary" onclick="purchaseMachine('${type}')">Beli</button>`:''}
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// Check if user owns a machine (has produced at least once)
+function inOwnedMachines(machineType){
+  // This would need actual user data - placeholder
+  return false;
+}
+
+// Render filament store
+function renderFilamentStore(){
+  return`
+    <div class="panel">
+      <h3>Filament</h3>
+      ${Object.keys(PHASE5_CONFIG.filaments).map(type=>`
+        <div class="filament-item">
+          <span>${PHASE5_CONFIG.filaments[type].name}</span>
+          <span>Harga: ${PHASE5_CONFIG.filaments[type].price} Bit/g</span>
+          <input type="number" min="1" value="1" onclick="event.stopPropagation()" onchange="buyFilament('${type}', this.value)">
+          <button class="primary" onclick="buyFilament('${type}', 1)">Beli</button>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// Render production interface
+function renderProductionInterface(){
+  return`
+    <div class="panel">
+      <h3>Produksi</h3>
+      ${workshopState.currentProduction?`
+        <div class="production-in-progress">
+          <b>Producing:</b> ${workshopState.currentProduction.productType}
+          <span>${workshopState.currentProduction.progress}%</span>
+          <button onclick="cancelProduction()">Batal</button>
+        </div>
+      `:`
+        <select id="productSelect">
+          ${Object.keys(PHASE5_CONFIG.products).map(type=>`
+            <option value="${type}">${PHASE5_CONFIG.products[type].name}</option>
+          `).join('')}
+        </select>
+        <button class="primary" onclick="startProductionWorkshop()">Mulai Produksi</button>
+      `}
+    </div>
+  `;
+}
+
+// Start production in workshop
+async function startProductionWorkshop(){
+  const productType=document.getElementById('productSelect').value;
+  const result=await startProduction('default', productType);
+  if(result.success){
+    workshopState.currentProduction= {
+      productType: result.productType,
+      qualityGrade: result.qualityGrade,
+      startTime: Date.now(),
+      productId: result.productId
+    };
+    // Start timer
+    workshopState.productionTimer=setInterval(updateProductionTimer, 1000);
+    renderWorkshop();
+  }else{
+    showRewardNotification(result.error||'Gagal memulai produksi');
+  }
+}
+
+// Cancel current production
+function cancelProduction(){
+  if(workshopState.productionTimer){
+    clearInterval(workshopState.productionTimer);
+    workshopState.productionTimer=null;
+  }
+  workshopState.currentProduction=null;
+  renderWorkshop();
+}
+
+// Update production timer display
+function updateProductionTimer(){
+  if(!workshopState.currentProduction)return;
+
+  const productConfig=PHASE5_CONFIG.products[workshopState.currentProduction.productType];
+  if(!productConfig)return;
+
+  const elapsed=Date.now()-workshopState.currentProduction.startTime;
+  const progress=Math.min(100, (elapsed/productConfig.productionTime/1000)*100);
+
+  document.getElementById('workshop-bit').textContent=`${progress.toFixed(1)}%`;
+
+  if(progress>=100){
+    completeProduction();
+  }
+}
+
+// Complete production and add to inventory
+async function completeProduction(){
+  if(!workshopState.currentProduction)return;
+
+  const result=await finishProduction('default', workshopState.currentProduction.productType, workshopState.currentProduction.qualityGrade);
+  if(result.success){
+    showRewardNotification(result.message);
+    workshopState.currentProduction=null;
+    if(workshopState.productionTimer){
+      clearInterval(workshopState.productionTimer);
+      workshopState.productionTimer=null;
+    }
+  }
+  renderWorkshop();
+}
+
+// Finish production and add to inventory
+async function finishProduction(userId, productType, qualityGrade){
+  // Get the product and add to inventory
+  const inventoryStore=await initInventoryStore(userId);
+
+  const productConfig=PHASE5_CONFIG.products[productType];
+  if(!productConfig)return {success:false, error:'Product not found'};
+
+  const productId=`prod-${Date.now()}-${Math.random().toString(36).slice(2,5)}`;
+
+  // Add to inventory
+  if(!inventoryStore.items)inventoryStore.items={};
+  inventoryStore.items[productId]={productId, productType, qualityGrade, created:Date.now(), timesSold:0};
+
+  // Update machine condition
+  const machineStore=await initMachineStore(userId);
+  if(workshopState.currentProduction&&machineStore.machines[workshopState.currentProduction.productType]){
+    machineStore.machines[workshopState.currentProduction.productType].condition=Math.max(0, machineStore.machines[workshopState.currentProduction.productType].condition-CONDITION_DEGRADATION);
+    await putStore('machineStore', machineStore);
+  }
+
+  await putStore('inventoryStore', inventoryStore);
+
+  return {
+    success:true,
+    productId,
+    message:`Produk ${productConfig.name} berkualitas ${qualityGrade} telah ditambahkan ke inventori!`
+  };
+}
+
+// Show workshop notification
+function showWorkshopNotification(message){
+  const notify=document.createElement('div');
+  notify.style='position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--accent);color:var(--sheet);padding:8px 16px;border-radius:6px;font-size:14px;box-shadow:0 4px 12px #0009;z-index:1000;animation:fadeIn 0.3s ease-out';
+  notify.textContent=message;
+  document.body.appendChild(notify);
+  setTimeout(()=>{if(notify.parentNode)notify.parentNode.removeChild(notify)},3000);
+}
+
+// Initialize fade in animation
+const style=document.createElement('style');
+style.textContent=`@keyframes fadeIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}`;
+document.head.appendChild(style);
+
+// Initialize workshop state on load
+document.addEventListener('DOMContentLoaded', ()=>{
+  workshopState= workshopState||{};
+});
+
+// Workshop page handler
+function handleWorkshopPage(){
+  renderWorkshop();
+}
+  // Machine types and their attributes
+  machines: {
+    'basic-printer': {
+      name: '3D Printer Basic',
+      level: 1,
+      price: 500,
+      speed: 1.0,
+      precision: 0.5,
+      qualityModifier: 1.0,
+      materialCompatibility: ['pla', 'pla+'],
+      maxCondition: 100,
+      conditionDegradationPerProduction: 5
+    },
+    'advanced-printer': {
+      name: '3D Printer Advanced',
+      level: 2,
+      price: 1500,
+      speed: 1.5,
+      precision: 0.7,
+      qualityModifier: 1.2,
+      materialCompatibility: ['pla', 'pla+', 'premium-pla'],
+      maxCondition: 100,
+      conditionDegradationPerProduction: 3
+    },
+    'professional-printer': {
+      name: '3D Printer Professional',
+      level: 3,
+      price: 3000,
+      speed: 2.0,
+      precision: 0.9,
+      qualityModifier: 1.5,
+      materialCompatibility: ['pla', 'pla+', 'premium-pla', 'abs'],
+      maxCondition: 100,
+      conditionDegradationPerProduction: 2
+    }
+  },
+
+  // Filament types and properties
+  filaments: {
+    'standard-pla': {
+      name: 'Standard PLA',
+      price: 20,
+      quality: 1.0,
+      compatibility: ['basic-printer', 'advanced-printer', 'professional-printer'],
+      consumptionRate: 1.0
+    },
+    'pla-plus': {
+      name: 'PLA+',
+      price: 35,
+      quality: 1.2,
+      compatibility: ['advanced-printer', 'professional-printer'],
+      consumptionRate: 0.9
+    },
+    'premium-pla': {
+      name: 'Premium PLA',
+      price: 50,
+      quality: 1.5,
+      compatibility: ['professional-printer'],
+      consumptionRate: 0.8
+    }
+  },
+
+  // Product types and recipes
+  products: {
+    'mini-figurine': {
+      name: 'Mini Figurine',
+      basePrice: 100,
+      qualityGrades: {'S': 150, 'A': 120, 'B': 100, 'C': 80, 'D': 50},
+      requiredMachine: 'basic-printer',
+      requiredFilament: 'standard-pla',
+      requiredQuantity: 10,
+      productionTime: 30,
+      difficulty: 'easy'
+    },
+    'phone-case': {
+      name: 'Phone Case',
+      basePrice: 200,
+      qualityGrades: {'S': 250, 'A': 200, 'B': 160, 'C': 120, 'D': 70},
+      requiredMachine: 'advanced-printer',
+      requiredFilament: 'pla-plus',
+      requiredQuantity: 25,
+      productionTime: 45,
+      difficulty: 'medium'
+    },
+    'custom-toy': {
+      name: 'Custom Toy',
+      basePrice: 350,
+      qualityGrades: {'S': 400, 'A': 300, 'B': 220, 'C': 150, 'D': 80},
+      requiredMachine: 'professional-printer',
+      requiredFilament: 'premium-pla',
+      requiredQuantity: 50,
+      productionTime: 60,
+      difficulty: 'hard'
+    }
+  },
+
+  // Quality probability matrices (Level 1 printer with each filament)
+  qualityProbabilities: {
+    'basic-printer-standard-pla': {
+      'S': 2,
+      'A': 13,
+      'B': 35,
+      'C': 35,
+      'D': 15
+    },
+    'advanced-printer-pla-plus': {
+      'S': 8,
+      'A': 27,
+      'B': 40,
+      'C': 20,
+      'D': 5
+    },
+    'professional-premium-pla': {
+      'S': 20,
+      'A': 40,
+      'B': 30,
+      'C': 9,
+      'D': 1
+    }
+  }
+};
+
+// Character State Management
+const CHARACTER_CONFIG = {
+  // Default layer IDs (will be replaced by artwork)
+  layers: {
+    base: 'base',
+    hair: 'hair-default',
+    clothing: 'clothing-default',
+    accessory: 'accessory-none',
+    expression: 'expression-neutral'
+  },
+  // Item categories and their Bit costs
+  items: {
+    // Hair styles
+    'hair-pink-ponytail': 100,
+    'hair-blue-bob': 100,
+    'hair-purple-long': 120,
+    'hair-green-short': 80,
+    // Clothing
+    'shirt-kawaii': 150,
+    'dress-lolita': 200,
+    'sweater-cardigan': 120,
+    'school-uniform': 180,
+    // Accessories
+    'ribbon': 50,
+    'badge': 70,
+    'glasses': 80
+  }
+};
+
+let currentCharacterId='default';
+let characterLoaded=false;
+
+// Character rendering function
+function renderCharacter(){
+  if(!characterLoaded)return '';
+
+  const layers=characterState.layers;
+  const inv=characterState.inventory;
+  const eq=characterState.equipped;
+
+  // Build sprite from layers
+  let spriteHtml='';
+
+  // Base body
+  spriteHtml+=`<div class="base-layer" data-layer="base">Base Body</div>`;
+
+  // Hair
+  spriteHtml+=`<div class="hair-layer" data-layer="hair">${layers.hair}</div>`;
+
+  // Clothing
+  spriteHtml+=`<div class="clothing-layer" data-layer="clothing">${layers.clothing}</div>`;
+
+  // Accessory
+  if(layers.accessory!=='none'){
+    spriteHtml+=`<div class="accessory-layer" data-layer="accessory">${layers.accessory}</div>`;
+  }
+
+  // Expression
+  spriteHtml+=`<div class="expression-layer" data-layer="expression">${layers.expression}</div>`;
+
+  return spriteHtml;
+}
+
+// Inventory display function
+function inventoryHtml(){
+  const inv=characterState.inventory;
+  if(!inv||!inv.length)return '<p class="empty">Inventori kosong. Beli item menggunakan Bit!</p>';
+
+  return`
+    <div class="shelf">
+      ${inv.map(item=>`
+        <div class="cv">
+          <span style="width:64px;height:85px;display:block;border:1px solid var(--line);background:var(--sheet)"></span>
+          <b>${esc(item.name)}</b><br>
+          <small>${item.cost} Bit</small>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// Wardrobe/equip function
+function wardrobeHtml(){
+  const items=CHARACTER_CONFIG.items;
+  const eq=characterState.equipped;
+  const inv=characterState.inventory||[];
+
+  return`
+    <div class="modal" id="wardrobeModal">
+      <div class="modalhead"><h2>Wardrobe</h2><button onclick="closeWardrobe()">Tutup</button></div>
+      <div class="shelf">
+        ${Object.entries(items).map(([id,cost])=>`
+          <div class="item${eq[id]?' equipped':'}'${cost>characterState.bitBalance?' afford disabled':' afford'}" onclick="${cost>characterState.bitBalance?'':'equipItem(\"'+id+'\"')}">
+            <span style="width:64px;height:85px;display:block;border:1px solid var(--line);background:var(--sheet)"></span>
+            <b>${id.replace(/-/g,' ')}</b><br>
+            <small>${cost} Bit</small>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function equipItem(itemId){
+  const cost=CHARACTER_CONFIG.items[itemId];
+  if(cost>characterState.bitBalance){
+    showRewardNotification('Bit tidak cukup!');
+    return;
+  }
+
+  // Deduct Bit
+  characterState.bitBalance-=cost;
+  await updateBitBalance('default', -cost, 'wardrobe_purchase', 'character_customization', itemId);
+
+  // Equip item
+  characterState.equipped[itemId]=true;
+
+  // Add to inventory if not already there
+  const alreadyHas=characterState.inventory.some(i=>i.id===itemId);
+  if(!alreadyHas){
+    characterState.inventory.push({id:itemId, name:itemId.replace(/-/g,' '), cost});
+  }
+
+  // Save state
+  putStore('characterState', characterState);
+
+  // Refresh UI
+  renderCharacter();
+  document.getElementById('bitAmount').textContent=characterState.bitBalance;
+  showRewardNotification(`Equipped ${itemId.replace(/-/g,' ')}!`);
+  closeWardrobe();
+}
+
+function closeWardrobe(){
+  const modal=document.getElementById('wardrobeModal');
+  if(modal)modal.remove();
+  render();
+}
+
+// Comic Library Management
+function comicLibraryHtml(){
+  const allComics=Object.keys(comicLibrary).map(id=>({id,...comicLibrary[id]}));
+  return`
+    <div class="shelf">${allComics.length?allComics.map(c=>`
+      <div class="cv">${c.cover?`<img loading="lazy" src="${c.cover}" alt="${c.title}">`:`<span>${esc(c.title)}</span>`}</div>
+      <div><b>${esc(c.title)}</b><br>${c.pages.length} halaman</div>
+    `).join(''):`<p class="empty">Belum ada komik. Upload komik pertama!</button>`}</div>
+  `;
+}
+
+// Page navigation handler
+function handlePageNavigation(page){
+  if(page==='comic'){
+    renderComicLibrary();
+  }else{
+    render(); // original render
+  }
+}
+
+// Initialize and display Bit balance
+async function initBitDisplay(){try{
+  const bal=await (await indexedDB.open('atlas-manuskrip')).result;
+  if(bal.objectStoreNames.contains('bitBalance')){
+    const tx=bal.transaction('bitBalance','readonly');const store=tx.objectStore('bitBalance');const req=store.get('default');req.onsuccess=()=>{const amount=req.result?req.result.balance:0;document.getElementById('bitAmount').textContent=amount};bal.onerror=()=>document.getElementById('bitAmount').textContent='0';
+  }else{document.getElementById('bitAmount').textContent='0';
+  }}catch(e){document.getElementById('bitAmount').textContent='0';}}function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function pill(s){return `<span class="pill ${s}">${s==='confirmed'?'Terkonfirmasi':'Provisional'}</span>`}function head(t,s){return `<div class="pagehead"><div><h2>${t}</h2><p class="sub">${s}</p></div></div>`}function render(){draw();if(page==='all'||labels[page])main.insertAdjacentHTML('afterbegin','<div class="chips">'+[['all','Semua'],...Object.entries(labels)].map(([k,v])=>`<button class="${page===k?'primary':''}" onclick="page='${k}';render()">${v}</button>`).join('')+'</div>')}function draw(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===(labels[page]?'all':page)));if(page==='home')home();else if(page==='graph')graph();else if(page==='map')mapPage();else if(page==='events')timeline();else listing(page==='all'?null:page)}
 function listing(type){let arr=data.filter(x=>!type||x.type===type);main.innerHTML=head(type?labels[type]:'Semua data',`${arr.length} entri · Klik kartu untuk membuka detail.`)+`<div class="toolbar"><input class="search" id="q" placeholder="Cari nama, deskripsi, tag..."><select id="sf"><option value="">Semua status</option><option value="confirmed">Terkonfirmasi</option><option value="provisional">Provisional</option></select></div><div class="list" id="results"></div>`;let q=document.getElementById('q'),f=document.getElementById('sf');function update(){let s=q.value.toLowerCase(),out=arr.filter(x=>(!f.value||x.status===f.value)&&[x.name,x.summary,x.details,(x.tags||[]).join(' ')].join(' ').toLowerCase().includes(s));document.getElementById('results').innerHTML=out.length?out.map(x=>`<article class="entry" data-id="${x.id}"><h3>${esc(x.name)}</h3>${pill(x.status)}<p>${esc(x.summary)}</p><small class="muted">${labels[x.type]}</small></article>`).join(''):'<div class="empty">Tidak ada data yang cocok.</div>';document.querySelectorAll('.entry').forEach(el=>el.onclick=()=>detail(el.dataset.id))}q.oninput=update;f.onchange=update;update()}
 
 const TC={characters:'#8e3b46',groups:'#66763b',places:'#96691a',events:'#76507a',lore:'#476d82'};
@@ -29,7 +564,7 @@ g.onpointerup=g.onpointercancel=()=>{if(on){on=false;save();mapPage()}}});if(!ol
 function timeline(){let ev=data.filter(x=>x.type==='events');main.innerHTML=head('Timeline & Plot','Peristiwa cerita yang sudah dicatat. Urutan/tanggal masih perlu dilengkapi.')+`<section class="panel"><div class="timeline">${ev.length?ev.map(x=>`<div class="event"><strong>${esc(x.name)}</strong> ${pill(x.status)}<p class="muted">${esc(x.summary)}</p><button onclick="detail('${x.id}')">Detail</button></div>`).join(''):'Belum ada peristiwa.'}</div></section>`}
 function modal(s){document.getElementById('modal').innerHTML=s;document.getElementById('modalback').style.display='flex'}function closeModal(){document.getElementById('modalback').style.display='none'}function form(x={}){let id=x.id||'item-'+Date.now();modal(`<div class="modalhead"><h2>${x.id?'Edit entri':'Tambah entri'}</h2><button onclick="closeModal()">Tutup</button></div><div class="field"><label>Nama</label><input id="fn" value="${esc(x.name||'')}"></div><div class="field"><label>Kategori</label><select id="ft">${Object.entries(labels).map(([k,v])=>`<option value="${k}" ${x.type===k?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label>Status</label><select id="fs"><option value="provisional" ${x.status!=='confirmed'?'selected':''}>Provisional / rancangan</option><option value="confirmed" ${x.status==='confirmed'?'selected':''}>Terkonfirmasi</option></select></div><div class="field"><label>Ringkasan</label><textarea id="fsummary">${esc(x.summary||'')}</textarea></div><div class="field"><label>Detail / catatan</label><textarea id="fd">${esc(x.details||'')}</textarea></div><div class="field"><label>Tag (pisahkan dengan koma)</label><input id="ftags" value="${esc((x.tags||[]).join(', '))}"></div>${picker(x)}<button class="primary" onclick="saveEntry('${id}',${!!x.id})">Simpan</button>`)}function saveEntry(id,editing){if(!editing)id=slug(document.getElementById('fn').value);let x={id,type:document.getElementById('ft').value,name:document.getElementById('fn').value.trim(),status:document.getElementById('fs').value,summary:document.getElementById('fsummary').value,details:document.getElementById('fd').value,tags:document.getElementById('ftags').value.split(',').map(s=>s.trim()).filter(Boolean),links:[...document.querySelectorAll('#pick input:checked')].map(c=>c.value),gender:document.getElementById('fg').value};if(!x.name){alert('Nama belum diisi.');return}if(editing)data=data.map(y=>y.id===id?{...y,...x}:y);else data.push(x);save();closeModal();render()}function editEntry(id){form(data.find(x=>x.id===id))}function deleteEntry(id){if(confirm('Hapus entri ini?')){data=data.filter(x=>x.id!==id);data.forEach(x=>x.links=(x.links||[]).filter(y=>y!==id));save();closeModal();render()}}
 const DEF={};function fill(){prep();data.forEach(x=>{const d=DEF[x.id];if(d){x.map=x.map||{...d.map};if(d.bio)x.bio=x.bio||d.bio}})}fill();
-document.getElementById('nav').onclick=e=>{let b=e.target.closest('button[data-page]');if(b){page=b.dataset.page;render()}};document.getElementById('addBtn').onclick=()=>form();document.getElementById('exportBtn').onclick=()=>{let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.href=u;a.download='saintess-story-atlas-backup.json';a.click();URL.revokeObjectURL(u)};document.getElementById('importBtn').onclick=()=>document.getElementById('fileInput').click();document.getElementById('fileInput').onchange=e=>{const input=e.target,f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{let v;try{v=JSON.parse(r.result.replace(/^\uFEFF/,''))}catch(err){alert('Isi file bukan JSON yang valid: '+err.message);return}if(v&&!Array.isArray(v))v=v.data;if(!Array.isArray(v)||!v.every(x=>x&&x.id&&x.name&&labels[x.type])){alert('Format tidak cocok. Tiap entri butuh id, name, dan type (characters/places/groups/events/lore).');return}data=v;camKey='';live={};fill();page='home';render();alert(v.length+' entri diimpor.'+(save()?'':' Tapi browser ini tidak bisa menyimpannya.'))};r.readAsText(f);input.value=''};const root=document.documentElement;let th;try{th=localStorage.getItem('sa_theme')}catch(e){}root.dataset.theme=th||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.getElementById('themeBtn').onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('sa_theme',root.dataset.theme)}catch(e){}if(page==='map')mapPage()};
+document.getElementById('nav').onclick=e=>{let b=e.target.closest('button[data-page]');if(b){page=b.dataset.page;if(page==='comic')renderComicLibrary();else if(page==='character')renderCharacter();else if(page==='workshop')handleWorkshopPage();else render()}};document.getElementById('addBtn').onclick=()=>form();document.getElementById('exportBtn').onclick=()=>{let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.href=u;a.download='saintess-story-atlas-backup.json';a.click();URL.revokeObjectURL(u)};document.getElementById('importBtn').onclick=()=>document.getElementById('fileInput').click();document.getElementById('fileInput').onchange=e=>{const input=e.target,f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{let v;try{v=JSON.parse(r.result.replace(/^\uFEFF/,''))}catch(err){alert('Isi file bukan JSON yang valid: '+err.message);return}if(v&&!Array.isArray(v))v=v.data;if(!Array.isArray(v)||!v.every(x=>x&&x.id&&x.name&&labels[x.type])){alert('Format tidak cocok. Tiap entri butuh id, name, dan type (characters/places/groups/events/lore).');return}data=v;camKey='';live={};fill();page='home';render();alert(v.length+' entri diimpor.'+(save()?'':' Tapi browser ini tidak bisa menyimpannya.'))};r.readAsText(f);input.value=''};const root=document.documentElement;let th;try{th=localStorage.getItem('sa_theme')}catch(e){}root.dataset.theme=th||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.getElementById('themeBtn').onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('sa_theme',root.dataset.theme)}catch(e){}if(page==='map')mapPage()};
 
 function slug(n,self){const b=(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'entri';let s=b,i=2;while(data.some(x=>x!==self&&x.id===s))s=b+'-'+i++;return s}
 function picker(x){const has=y=>(x.links||[]).includes(y.id);return `<div class="field"><label>Gender (untuk tokoh)</label><select id="fg">${[['','Belum diatur'],['female','Perempuan'],['male','Laki-laki'],['other','Tak terdefinisi']].map(([v,n])=>`<option value="${v}" ${(x.gender||'')===v?'selected':''}>${n}</option>`).join('')}</select></div><div class="field"><label>Hubungkan ke (centang)</label><input placeholder="Cari nama…" oninput="const q=this.value.toLowerCase();this.nextElementSibling.querySelectorAll('label').forEach(l=>l.hidden=!l.textContent.toLowerCase().includes(q))"><div id="pick">${data.filter(y=>y.id!==x.id).sort((a,b)=>has(b)-has(a)).map(y=>`<label><input type="checkbox" value="${y.id}" ${has(y)?'checked':''}>${esc(y.name)} <small>${labels[y.type]}</small></label>`).join('')}</div></div>`}
@@ -164,3 +699,21 @@ document.getElementById('themeBtn').onclick=()=>{const flip=()=>{root.dataset.th
 addEventListener('click',e=>{const f=document.getElementById('fab');if(!f.contains(e.target)||e.target.closest('button'))f.open=false});
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage?.persist?.();
+
+// Writing reward notification
+function showRewardNotification(bitAmount){
+  // Create and show a temporary notification
+  const notify=document.createElement('div');
+  notify.style='position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--accent);color:var(--sheet);padding:8px 16px;border-radius:6px;font-size:14px;box-shadow:0 4px 12px #0009;z-index:1000;animation:fadeIn 0.3s ease-out';
+  notify.textContent=`${bitAmount} Bit reward earned!`;
+  document.body.appendChild(notify);
+  // Auto remove after 3 seconds
+  setTimeout(()=>{if(notify.parentNode)notify.parentNode.removeChild(notify)},3000);
+}
+
+// Simple fade-in animation keyframe injection
+const style=document.createElement('style');
+style.textContent=`
+  @keyframes fadeIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+`;
+document.head.appendChild(style);

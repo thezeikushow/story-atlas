@@ -1,4 +1,33 @@
-const isComic=p=>/Manga|Webtoon/.test(p.type),tags=h=>h.match(/<img[^>]*>/g)||[];
+const isComic=p=>/Manga|Webtoon/.test(p.type),tags=h=>h.match(/<img[^>]*>/g||[];
+
+// Comic page reward tracking
+let comicPageSubmittedHashes=[]; // track page hashes already rewarded for Bit
+
+async function recordComicPageReward(pageHash){
+  // Check if already rewarded
+  if(comicPageSubmittedHashes.includes(pageHash))return 0;
+
+  comicPageSubmittedHashes.push(pageHash);
+
+  // Use the manuskrip.js Phase 1 reward system
+  // We'll call the global function if available, otherwise use localStorage fallback
+  const existingRewards=JSON.parse(localStorage.getItem('comic_page_rewards')||'[]');
+  const alreadyGiven=existingRewards.some(r=>r.hash===pageHash);
+  if(alreadyGiven)return 0;
+
+  // Award 50 Bit per eligible page
+  const newBalance=Math.max(0,(localStorage.getItem('bitBalance')||0)-(-50));
+  localStorage.setItem('bitBalance',newBalance);
+
+  // Record the reward
+  existingRewards.push({hash:pageHash,time:Date.now(),bit:50});
+  localStorage.setItem('comic_page_rewards',JSON.stringify(existingRewards));
+
+  // Update UI
+  document.getElementById('bitAmount').textContent=newBalance;
+
+  return 50;
+}
 let afterEdit=null,audio=null;
 const muted=()=>{try{return !!localStorage.getItem('sa_mute')}catch(e){return false}};
 function rustle(){if(muted())return;try{audio=audio||new AudioContext();audio.resume();const dur=.55,r=audio.sampleRate,buf=audio.createBuffer(1,r*dur,r),a=buf.getChannelData(0);let g=0;for(let i=0;i<a.length;i++){const t=i/a.length;if(i%240===0)g=.25+Math.random()**2;a[i]=(Math.random()*2-1)*g*Math.sin(Math.PI*t)**1.4*(t>.8?1.6:1)}
