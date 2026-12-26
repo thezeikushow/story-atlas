@@ -211,6 +211,7 @@
       sleepLock: false,
       lounging: false,
       idleSince: Date.now(),
+      claimable: [],
       own: { pony: 1, sage: 1, none: 1, bedroom: 1 },
       spools: { pla: 2, plaplus: 0, petg: 0, carbon: 0 },
       modelJobs: [],
@@ -237,6 +238,7 @@
     base.inventory = base.inventory || [];
     base.done = base.done || {};
     base.seen = base.seen || [];
+    base.claimable = base.claimable || [];
     base.d = { date: day(), words: 0, panels: 0, pages: 0, ...(base.d || {}) };
     base.w = { week: week(), words: 0, pages: 0, days: [], ...(base.w || {}) };
     base.total = { words: 0, pages: 0, sold: 0, gradeS: 0, ...(base.total || {}) };
@@ -247,6 +249,77 @@
   let tab = 'Studio', marketCat = 'Food', frame = 0, eatUntil = 0, toast = '', toastTimer = null;
   let walkX = 112, walkDir = 1, walkPause = 0;
   let tapEmote = '', emoteUntil = 0, tapCount = 0, lastTapAt = 0, quoteOverride = '';
+
+  // --- Cozy Web Audio Engine (BGM + SFX, 100% offline procedural audio!) ---
+  const AudioPrefs = (() => {
+    let p = { bgm: true, sfx: true };
+    try { p = { ...p, ...JSON.parse(localStorage.getItem('atria_audio') || '{}') }; } catch (e) {}
+    return {
+      get: () => p,
+      set(k, v) { p[k] = !!v; try { localStorage.setItem('atria_audio', JSON.stringify(p)); } catch (e) {} if (k === 'bgm') (v ? startBgm() : stopBgm()); }
+    };
+  })();
+  let actx = null, bgmTimer = null, bgmStep = 0;
+  function getCtx() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      return actx;
+    } catch (e) { return null; }
+  }
+  function tone(freq, dur, type = 'sine', vol = 0.08, delay = 0, slideTo = null) {
+    const c = getCtx(); if (!c) return;
+    const t0 = c.currentTime + delay;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(c.destination);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  function sfx(name) {
+    if (!AudioPrefs.get().sfx) return;
+    if (name === 'startModel') { tone(440, 0.09, 'triangle', 0.09, 0, 587); tone(587, 0.12, 'triangle', 0.08, 0.08); }
+    else if (name === 'doneModel') { tone(523, 0.12, 'sine', 0.1, 0); tone(659, 0.12, 'sine', 0.1, 0.1); tone(784, 0.22, 'sine', 0.1, 0.2); }
+    else if (name === 'startPrint') { tone(190, 0.14, 'square', 0.04, 0, 260); tone(330, 0.12, 'triangle', 0.08, 0.12); }
+    else if (name === 'donePrint') { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.09, i * 0.08)); }
+    else if (name === 'coin' || name === 'claim') { tone(987, 0.09, 'sine', 0.1, 0); tone(1318, 0.24, 'sine', 0.1, 0.07); }
+    else if (name === 'stamp') { tone(150, 0.1, 'triangle', 0.16, 0, 65); tone(420, 0.06, 'square', 0.05, 0.02); }
+    else if (name === 'whoosh') {
+      const c = getCtx(); if (!c) return;
+      const buf = c.createBuffer(1, c.sampleRate * 0.35, c.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / d.length);
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = buf; f.type = 'bandpass'; f.frequency.setValueAtTime(500, c.currentTime); f.frequency.exponentialRampToValueAtTime(2400, c.currentTime + 0.32);
+      g.gain.value = 0.09; src.connect(f).connect(g).connect(c.destination); src.start();
+    } else if (name === 'eat') { tone(360, 0.07, 'sine', 0.08, 0, 460); tone(420, 0.07, 'sine', 0.08, 0.1, 520); }
+    else if (name === 'tap') { tone(620, 0.06, 'sine', 0.07, 0, 740); }
+    else if (name === 'annoyed') { tone(220, 0.1, 'sawtooth', 0.05, 0, 165); }
+  }
+  const BGM_CHORDS = [
+    [261.6, 329.6, 392.0, 493.9],
+    [220.0, 261.6, 329.6, 392.0],
+    [174.6, 220.0, 261.6, 329.6],
+    [196.0, 246.9, 293.7, 349.2]
+  ];
+  function startBgm() {
+    if (bgmTimer || !AudioPrefs.get().bgm) return;
+    const playStep = () => {
+      if (!AudioPrefs.get().bgm) return stopBgm();
+      const ch = BGM_CHORDS[Math.floor(bgmStep / 4) % BGM_CHORDS.length];
+      const note = ch[bgmStep % 4];
+      tone(note, 0.95, 'sine', 0.022, 0);
+      if (bgmStep % 4 === 0) tone(ch[0] / 2, 1.8, 'triangle', 0.018, 0);
+      bgmStep++;
+    };
+    playStep();
+    bgmTimer = setInterval(playStep, 720);
+  }
+  function stopBgm() { clearInterval(bgmTimer); bgmTimer = null; }
+  const unlockAudio = () => { if (AudioPrefs.get().bgm) startBgm(); document.removeEventListener('pointerdown', unlockAudio); };
+  document.addEventListener('pointerdown', unlockAudio, { once: true });
 
   const modelCost = prod => Math.max(5, Math.round(prod.energy * (CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1]).energyMult));
   const modelDurMs = prod => {
@@ -385,6 +458,7 @@
       doneModels.forEach(j => {
         A.blueprints.push({ id: 'bp_' + j.id, pid: j.pid, at: now });
       });
+      sfx('doneModel');
       showToast(`3D model ready: ${doneModels.map(j => PROD_MAP[j.pid]?.name).join(', ')}`);
     }
 
@@ -397,6 +471,7 @@
         if (grade === 'S') A.total.gradeS = (A.total.gradeS || 0) + 1;
         A.inventory.push({ id: 'it_' + j.id, pid: j.pid, fil: j.fil, grade, at: now });
       });
+      sfx('donePrint');
       showToast(`Print finished! ${donePrints.length} item${donePrints.length > 1 ? 's' : ''} ready.`);
     }
 
@@ -434,15 +509,55 @@
     { key: 'gs', type: 'Milestone', name: 'Craft your first Grade S print', val: A.total.gradeS || 0, goal: 1, reward: 60 }
   ];
 
+  // --- Mission Complete Queue + Popup Claim Card (shows above Manuskrip editor & manga pages too!) ---
   function checkMissions() {
+    let added = false;
     for (const m of MISSIONS()) {
       if (!A.done[m.key] && m.val >= m.goal) {
         A.done[m.key] = 1;
-        pay(m.reward, 'mission:' + m.key, 'Mission: ' + m.name);
-        showToast(`Mission complete! +${m.reward} ATLO`);
+        A.claimable.push({ key: m.key, name: m.name, type: m.type, reward: m.reward });
+        added = true;
       }
     }
     keep();
+    if (added) {
+      sfx('donePrint');
+      showClaimPopup();
+    }
+  }
+
+  function showClaimPopup() {
+    if (!A.claimable.length) return;
+    const old = document.getElementById('claimPop');
+    if (old) old.remove();
+    const m = A.claimable[0];
+    const el = document.createElement('div');
+    el.id = 'claimPop';
+    el.className = 'claim-veil';
+    el.innerHTML = `
+      <div class="claim-card">
+        <div class="claim-tag">★ MISSION COMPLETE</div>
+        <h3>${esc(m.name)}</h3>
+        <div class="claim-rew">${AtriaArt.ICONS.coin}<b>+${m.reward} ATLO</b></div>
+        <button class="ship-btn" id="claimNowBtn">Claim Reward</button>
+      </div>`;
+    document.body.appendChild(el);
+    const btn = document.getElementById('claimNowBtn');
+    if (btn) btn.onclick = () => claimMission(m.key);
+  }
+
+  function claimMission(key) {
+    const idx = A.claimable.findIndex(x => x.key === key);
+    if (idx < 0) return;
+    const m = A.claimable.splice(idx, 1)[0];
+    keep();
+    pay(m.reward, 'mission:' + m.key, 'Mission: ' + m.name);
+    sfx('claim');
+    const old = document.getElementById('claimPop');
+    if (old) old.remove();
+    showToast(`Claimed +${m.reward} ATLO!`);
+    if (A.claimable.length) setTimeout(showClaimPopup, 180);
+    if (page === 'studio') studioPage();
   }
 
   // --- Creative Hooks ---
@@ -528,6 +643,7 @@
     markWorked();
     keep();
     updateHud();
+    sfx('startModel');
     showToast(`Atria started modeling ${p.name}! (-${eCost} Energy)`);
     studioPage();
   }
@@ -553,6 +669,7 @@
     A.blueprints = A.blueprints.filter(b => b.id !== bpId);
     A.printJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, fil: f.id, start: now, dur, end: now + dur });
     keep();
+    sfx('startPrint');
     showToast(`Printing ${p.name} with ${f.name}!`);
     studioPage();
   }
@@ -603,6 +720,7 @@
         A.energy = clamp(A.energy + x.energy);
         A.bond = clamp(A.bond + x.bond, 20, 100);
         eatUntil = Date.now() + 4000;
+        sfx('eat');
         showToast(`Yum! +${x.energy} Energy`);
       };
     } else if (cat === 'Filaments') {
@@ -688,10 +806,12 @@
     studioPage();
   }
 
-  // --- Quality Showcase Card + Box / Stamp / Whoosh Shipping Animation ---
+  // --- Quality Showcase Card (centered overlay!) + Box / Stamp / Whoosh Shipping Animation ---
   function openPrintCard(itemId) {
     const it = itemId ? A.inventory.find(x => x.id === itemId) : A.inventory[0];
     if (!it) return;
+    const old = document.getElementById('shipVeil');
+    if (old) old.remove();
     const p = PROD_MAP[it.pid];
     const f = FIL_MAP[it.fil];
     const gMeta = GRADES[GRADE_RANK[it.grade] ?? 1];
@@ -701,11 +821,14 @@
     const totalPay = basePay + (matchOrd ? matchOrd.bonus : 0);
     const canShip = dailyDone();
 
-    modal(`
+    const veil = document.createElement('div');
+    veil.id = 'shipVeil';
+    veil.className = 'claim-veil';
+    veil.innerHTML = `
       <div class="ship-card" style="--gc:${gMeta.color}">
         <div class="ship-top">
           <span class="ship-cat">${p.cat.toUpperCase()}</span>
-          <button class="ship-x" onclick="closeModal()">✕</button>
+          <button class="ship-x" id="shipClose">✕</button>
         </div>
         <div class="ship-grade" style="background:${gMeta.color}">★ GRADE ${it.grade}</div>
         <div class="ship-stage" id="shipStage">
@@ -728,7 +851,12 @@
         </div>
         <button class="ship-btn" id="shipBtn" ${canShip ? '' : 'disabled'}>Send the Package</button>
       </div>
-    `);
+    `;
+    document.body.appendChild(veil);
+    const closeCard = () => veil.remove();
+    veil.onclick = e => { if (e.target === veil) closeCard(); };
+    const xBtn = document.getElementById('shipClose');
+    if (xBtn) xBtn.onclick = closeCard;
 
     const btn = document.getElementById('shipBtn');
     const prod = document.getElementById('shipProd');
@@ -750,13 +878,16 @@
       boxEl.onclick = () => {
         if (stamped) return;
         stamped = true;
+        sfx('stamp');
         stamp.hidden = false;
         stamp.classList.add('slam');
         info.innerHTML = '<b>Stamped! Whoosh…</b>';
         setTimeout(() => {
+          sfx('whoosh');
           boxEl.classList.add('whoosh');
           setTimeout(() => {
-            closeModal();
+            sfx('coin');
+            closeCard();
             sellItem(it.id, matchOrd ? matchOrd.id : undefined);
           }, 420);
         }, 420);
@@ -784,8 +915,8 @@
       return studioPage();
     }
 
-    // 3. Bed tapped while idle -> sleep (<10 energy, 2x recharge, locked till 20) OR lounge (>30 energy)!
-    if (x >= 8 && x <= 60 && y >= 50 && y <= 90 && !A.modelJobs.length) {
+    // 3. Bed tapped while idle (vertical bed hitbox: x 10..48, y 48..108)
+    if (x >= 10 && x <= 48 && y >= 48 && y <= 108 && !A.modelJobs.length) {
       if (A.sleepLock) {
         quoteOverride = `Still recharging… (${Math.round(A.energy)}/20 Energy)`;
         showToast('Sleeping deeply — won’t wake up until 20 Energy.');
@@ -812,7 +943,7 @@
 
     // 4. Atria tapped (idle or lounging) -> stop, look at user, show Bond emote (or annoyed spam!)
     const hitIdle = sc.pose === 'idle' && Math.abs(x - walkX) <= 18 && y >= 76 && y <= 118;
-    const hitLounge = sc.pose === 'lounge' && x >= 14 && x <= 52 && y >= 48 && y <= 82;
+    const hitLounge = sc.pose === 'lounge' && x >= 14 && x <= 46 && y >= 52 && y <= 96;
     if (hitIdle || hitLounge) {
       const now = Date.now();
       tapCount = (now - lastTapAt < 2500) ? tapCount + 1 : 1;
@@ -820,11 +951,13 @@
       walkPause = 10; // stop and look at us!
       emoteUntil = now + 2600;
       if (tapCount >= 3) {
+        sfx('annoyed');
         tapEmote = Math.random() < 0.5 ? '💢' : '?!';
         quoteOverride = 'Hey! Stop poking me so much!';
         A.bond = clamp(A.bond - 0.5, 20, 100);
         keep();
       } else {
+        sfx('tap');
         if (A.bond < 40) {
           tapEmote = Math.random() < 0.5 ? '!' : '...';
           quoteOverride = 'Oh—did you need something?';
@@ -981,7 +1114,11 @@
   function renderMissionsTab() {
     const orders = dailyOrders();
     const list = MISSIONS();
-    return `
+    const unclaimed = A.claimable.length ? `
+      <h3>Ready to Claim</h3>
+      ${A.claimable.map(m => `<div class="row2 market-card"><div class="item-l">${AtriaArt.ICONS.coin}<span><b>${esc(m.name)}</b><br><small>+${m.reward} ATLO</small></span></div><button class="btn-solid" onclick="claimMission('${m.key}')">Claim</button></div>`).join('')}
+    ` : '';
+    return unclaimed + `
       <h3>Daily Client Orders</h3>
       <p class="sub">Refreshes every day at midnight on your phone clock.</p>
       ${orders.map(o => {
@@ -1173,12 +1310,78 @@
   });
   Atlo.onChange(updateHud);
 
+  // --- Pixel-Art Gear Settings Dropdown (BGM / SFX / Dark↔Light Slider) ---
+  function initSettingsMenu() {
+    const btn = document.getElementById('themeBtn');
+    if (!btn || !btn.parentNode) return;
+    btn.className = 'gear-btn';
+    btn.setAttribute('aria-label', 'Settings');
+    btn.innerHTML = AtriaArt.ICONS.gear;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'set-wrap';
+    btn.parentNode.insertBefore(wrap, btn);
+    wrap.appendChild(btn);
+
+    const panel = document.createElement('div');
+    panel.id = 'setPanel';
+    panel.className = 'set-panel';
+    panel.hidden = true;
+    const isLight = () => document.documentElement.dataset.theme === 'light';
+    const renderPanel = () => {
+      const a = AudioPrefs.get();
+      panel.innerHTML = `
+        <div class="set-row"><label><input type="checkbox" id="setBgm" ${a.bgm ? 'checked' : ''}><span>BGM</span></label></div>
+        <div class="set-row"><label><input type="checkbox" id="setSfx" ${a.sfx ? 'checked' : ''}><span>SFX</span></label></div>
+        <div class="set-theme">
+          <span>Dark</span>
+          <input type="range" id="setTheme" min="0" max="1" step="1" value="${isLight() ? 1 : 0}" aria-label="Dark or Light theme">
+          <span>Light</span>
+        </div>`;
+      panel.querySelector('#setBgm').onchange = e => AudioPrefs.set('bgm', e.target.checked);
+      panel.querySelector('#setSfx').onchange = e => { AudioPrefs.set('sfx', e.target.checked); if (e.target.checked) sfx('tap'); };
+      panel.querySelector('#setTheme').oninput = e => {
+        const mode = +e.target.value === 1 ? 'light' : 'dark';
+        if (document.documentElement.dataset.theme === mode) return;
+        const applyTheme = () => {
+          document.documentElement.dataset.theme = mode;
+          try { localStorage.setItem('sa_theme', mode); } catch (err) {}
+          if (typeof page !== 'undefined' && page === 'map' && typeof mapPage === 'function') mapPage();
+        };
+        if (document.startViewTransition) {
+          document.startViewTransition(applyTheme);
+        } else {
+          document.documentElement.classList.add('theme-fade');
+          applyTheme();
+          setTimeout(() => document.documentElement.classList.remove('theme-fade'), 500);
+        }
+      };
+    };
+    wrap.appendChild(panel);
+    btn.onclick = e => {
+      e.stopPropagation();
+      renderPanel();
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) panel.classList.add('open');
+      else panel.classList.remove('open');
+    };
+    document.addEventListener('click', e => {
+      if (!panel.hidden && !wrap.contains(e.target)) {
+        panel.hidden = true;
+        panel.classList.remove('open');
+      }
+    });
+  }
+  initSettingsMenu();
+
   Object.assign(window, {
     atria: A,
     atriaWords,
     atlaWords: atriaWords, // backwards-compat with manuskrip.js
     atriaComicPage,
     atloBackup,
+    claimMission,
+    showClaimPopup,
     buy,
     equip,
     dyeHair,

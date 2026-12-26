@@ -342,23 +342,37 @@ const AtriaArt = (() => {
   }
   const wallBgColor = st => st.room === 'penthouse' ? '#242833' : '#ecd9b7';
 
-  // --- Cozy Chunky Outlined Furniture (Top-down 3/4 view matching Image 1!) ---
+  // --- Cozy Vertical Bed (proper length downwards, headboard at top, lamp on side!) ---
   function drawBed(g, st, isNight, sleeping) {
     const lux = st.room === 'penthouse';
-    shd(g, 10, 84, 42, 6);
-    box(g, 10, 56, 42, 30, lux ? '#3b2e28' : '#755039', OUT);
-    box(g, 12, 58, 38, 24, '#f5eee4', OUT);
-    box(g, 14, 60, 14, 10, '#fffbf5', OUT); // pillow
+    const x = 14, y = 52;
+    shd(g, x, y + 48, 30, 6);
+    // Headboard at top against wall
+    box(g, x - 1, y - 2, 32, 8, lux ? '#241e1c' : '#593b28', OUT);
+    // Bed frame extending DOWN vertically
+    box(g, x, y + 4, 30, 48, lux ? '#3b2e28' : '#755039', OUT);
+    // Crisp sheet & mattress
+    box(g, x + 2, y + 6, 26, 42, '#f5eee4', OUT);
+    // Fluffy horizontal pillow at top!
+    box(g, x + 4, y + 8, 22, 10, '#fffbf5', OUT);
+    px(g, x + 6, y + 15, 18, 2, '#e3d9cc');
+    // Long cozy blanket / quilt covering lower 2/3
     const blk = lux ? (st.own.bed_quilt ? '#4e5d73' : '#636873') : st.own.bed_quilt ? '#bf645a' : '#7294a6';
-    box(g, 12, 68, 38, 16, blk, OUT);
+    const blkY = sleeping ? y + 16 : y + 20;
+    const blkH = sleeping ? 32 : 28;
+    box(g, x + 2, blkY, 26, blkH, blk, OUT);
+    // Folded top cuff of blanket
+    px(g, x + 3, blkY + 1, 24, 3, lux ? '#cfd6e0' : '#f2e8dc');
     if (!lux && st.own.bed_quilt) {
-      for (let i = 0; i < 3; i++) px(g, 15 + i * 11, 71, 8, 5, i % 2 ? '#e3b45b' : '#f2ded4');
+      for (let r = 0; r < 2; r++)
+        for (let c = 0; c < 3; c++)
+          px(g, x + 5 + c * 7, blkY + 7 + r * 9, 5, 6, (r + c) % 2 ? '#e3b45b' : '#f2ded4');
     }
-    if (sleeping) px(g, 14, 65, 34, 15, blk);
-    // Bedside lamp
+    // Nightstand & cozy lamp neatly beside headboard
+    box(g, x + 31, y + 2, 12, 14, lux ? '#2c2523' : '#694934', OUT);
     if (st.own.bed_quilt) {
-      box(g, 52, 58, 10, 10, isNight ? '#ffe082' : '#f0e1c6', OUT);
-      if (isNight) disc(g, 57, 63, 12, 'rgba(255,216,120,0.2)');
+      box(g, x + 32, y - 3, 10, 9, isNight ? '#ffe082' : '#f0e1c6', OUT);
+      if (isNight) disc(g, x + 37, y + 2, 12, 'rgba(255,216,120,0.2)');
     }
   }
 
@@ -522,27 +536,31 @@ const AtriaArt = (() => {
     const bob = (frame % 2 === 0) ? 0 : 1;
 
     if (pose === 'sleep') {
-      box(g, 19, 59, 14, 10, hair[1], OUT);
-      px(g, 21, 61, 10, 6, skin);
-      px(g, 23, 64, 2, 1, OUT); px(g, 27, 64, 2, 1, OUT);
-      px(g, 21, 60, 10, 2, hair[2]);
+      // Properly aligned vertically inside the bed: head on top pillow, tucked beneath blanket!
+      const cx = 29, hy = 62;
+      box(g, cx - 7, hy - 3, 14, 12, hair[1], OUT);
+      px(g, cx - 5, hy - 1, 10, 9, skin);
+      px(g, cx - 5, hy - 2, 10, 4, hair[2]);
+      px(g, cx - 4, hy + 4, 3, 1, OUT); px(g, cx + 1, hy + 4, 3, 1, OUT);
       const zy = 48 - (frame % 6);
-      px(g, 36, zy, 4, 1, '#fff'); dot(g, 38, zy + 1, '#fff'); dot(g, 37, zy + 2, '#fff'); px(g, 36, zy + 3, 4, 1, '#fff');
+      px(g, cx + 10, zy, 4, 1, '#fff'); dot(g, cx + 12, zy + 1, '#fff'); dot(g, cx + 11, zy + 2, '#fff'); px(g, cx + 10, zy + 3, 4, 1, '#fff');
       return;
     }
 
     if (pose === 'lounge') {
-      // Cozy lounging on bed scrolling her phone!
-      box(g, 18, 60, 14, 11, hair[1], OUT);
-      px(g, 20, 62, 10, 7, skin);
-      px(g, 20, 60, 10, 3, hair[2]);
-      // Eyes glancing down at phone
-      px(g, 22, 66, 2, 2, '#2b1e29'); px(g, 26, 66, 2, 2, '#2b1e29');
-      // Body tucked under light blanket
-      box(g, 31, 64, 12, 9, top[1], OUT);
-      // Tiny glowing phone held up!
-      box(g, 36, 56, 5, 7, frame % 2 ? '#8ae6ff' : '#a8f0ff', OUT);
-      if (emote) drawBubble(g, 25, 56, emote, OUT, '#fffdf7', bob);
+      // Cozy vertical lounging on bed, propped on pillow scrolling her phone!
+      const cx = 29, hy = 61;
+      box(g, cx - 8, hy - 2, 16, 14, hair[1], OUT);
+      px(g, cx - 6, hy + 1, 12, 9, skin);
+      px(g, cx - 6, hy - 1, 12, 4, hair[2]);
+      px(g, cx - 4, hy + 5, 2, 3, '#2b1e29'); px(g, cx + 2, hy + 5, 2, 3, '#2b1e29');
+      dot(g, cx - 4, hy + 5, '#fff'); dot(g, cx + 2, hy + 5, '#fff');
+      // Shoulders poking above blanket
+      box(g, cx - 7, hy + 10, 14, 7, top[1], OUT);
+      // Tiny glowing phone held up cleanly over blanket!
+      box(g, cx + 2, hy + 12, 6, 8, frame % 2 ? '#8ae6ff' : '#aef2ff', OUT);
+      px(g, cx + 3, hy + 13, 4, 5, '#dcf8ff');
+      if (emote) drawBubble(g, cx, hy - 4, emote, OUT, '#fffdf7', bob);
       return;
     }
 
@@ -749,6 +767,7 @@ const AtriaArt = (() => {
   const ICONS = {
     coin: `<svg class="atria-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="1" width="8" height="14" fill="#d99f2b"/><rect x="2" y="3" width="12" height="10" fill="#d99f2b"/><rect x="4" y="2" width="8" height="12" fill="#f7c84d"/><rect x="3" y="4" width="10" height="8" fill="#f7c84d"/><rect x="5" y="4" width="2" height="8" fill="#fff0a6"/><rect x="7" y="5" width="3" height="6" fill="#c9881a"/><rect x="8" y="6" width="1" height="4" fill="#f7c84d"/></svg>`,
     energy: `<svg class="atria-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1L3 9h4l-1 6 7-8H9z" fill="#e8a735" stroke="#8a5612" stroke-width=".9" stroke-linejoin="round"/></svg>`,
+    gear: `<svg class="atria-ico gear-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="6" y="1" width="4" height="2" fill="#8e9aa8"/><rect x="6" y="13" width="4" height="2" fill="#8e9aa8"/><rect x="1" y="6" width="2" height="4" fill="#8e9aa8"/><rect x="13" y="6" width="2" height="4" fill="#8e9aa8"/><rect x="3" y="3" width="2" height="2" fill="#6f7b8a"/><rect x="11" y="3" width="2" height="2" fill="#6f7b8a"/><rect x="3" y="11" width="2" height="2" fill="#6f7b8a"/><rect x="11" y="11" width="2" height="2" fill="#6f7b8a"/><rect x="4" y="3" width="8" height="10" fill="#b3bec9"/><rect x="3" y="4" width="10" height="8" fill="#b3bec9"/><rect x="5" y="4" width="6" height="2" fill="#dfe6ed"/><rect x="6" y="6" width="4" height="4" fill="#464f5c"/><rect x="7" y="7" width="2" height="2" fill="#232830"/></svg>`,
     market: `<svg class="atria-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9v2a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-4-2z"/><path d="M5 12v8h14v-8M9 20v-5h6v5"/></svg>`
   };
 
