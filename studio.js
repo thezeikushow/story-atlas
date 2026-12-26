@@ -1378,18 +1378,6 @@
     let payout = salePrice(item.pid, item.fil, item.grade);
     let note = `Sold ${PROD_MAP[item.pid]?.name} (Grade ${item.grade})`;
 
-    if (orderId) {
-      const ord = dailyOrders().find(o => o.id === orderId);
-      if (!ord || A.done[ord.id]) return;
-      if (item.pid !== ord.pid) return showToast('Wrong product for this client order.');
-      if ((GRADE_RANK[item.grade] ?? 0) < (GRADE_RANK[ord.minGrade] ?? 0)) {
-        return showToast(`Client needs Grade ${ord.minGrade}+.`);
-      }
-      payout += ord.bonus;
-      A.done[ord.id] = 1;
-      note = `Client order: ${ord.label} (Grade ${item.grade})`;
-    }
-
     A.inventory = A.inventory.filter(x => x.id !== itemId);
     A.total.sold += 1;
     pay(payout, 'sale:' + item.id, note);
@@ -1590,11 +1578,14 @@
     const p = PROD_MAP[it.pid];
     const f = FIL_MAP[it.fil];
     const gMeta = GRADES[GRADE_RANK[it.grade] ?? 1];
-    const orders = dailyOrders();
-    const matchOrd = orders.find(o => !A.done[o.id] && o.pid === it.pid && (GRADE_RANK[it.grade] ?? 0) >= (GRADE_RANK[o.minGrade] ?? 0));
+    // Match accepted Atlobook project by product + REQUIRED MATERIAL (quality only adds bonus tips!)
+    const matchOrd = A.orders.find(o => o.status === 'accepted' && o.pid === it.pid && o.fil === it.fil);
+    const matchCli = matchOrd ? AtriaData.CLIENTS.find(c => c.id === matchOrd.clientId) : null;
     const basePay = salePrice(it.pid, it.fil, it.grade);
-    const totalPay = basePay + (matchOrd ? matchOrd.bonus : 0);
-    const canShip = dailyDone();
+    const tipMult = { D: 0, C: 0.05, B: 0.1, A: 0.18, S: 0.25 }[it.grade] || 0;
+    const tip = matchOrd ? Math.round(matchOrd.basePay * tipMult) : 0;
+    const totalPay = matchOrd ? (matchOrd.basePay + tip) : basePay;
+    const canShip = !!matchOrd || dailyDone();
 
     const veil = document.createElement('div');
     veil.id = 'shipVeil';
@@ -1621,16 +1612,20 @@
           <b>+${totalPay} ATLO</b>
         </div>
         <div class="ship-info" id="shipInfo">
-          ${matchOrd ? `Client match: <b>${esc(matchOrd.client)}</b> (+${matchOrd.bonus} bonus!)` : 'Standard market sale'}
+          ${matchOrd && matchCli ? `Atlobook project: <b>${esc(matchCli.name)}</b> (required: ${esc(f.name)})${tip ? `<br>Grade ${it.grade} tip bonus: <b>+${tip} ATLO</b>!` : ''}` : 'Standard market sale'}
           ${canShip ? '' : '<br><span style="color:#ffbe99">Complete today’s goal first (150w or 1p) to ship!</span>'}
         </div>
-        <button class="ship-btn" id="shipBtn" ${canShip ? '' : 'disabled'}>Send the Package</button>
-        <button class="chip-btn ship-alt" id="marketBtn">List on Marketplace · ${basePay} ATLO (no bonus)</button>
+        <button class="ship-btn" id="shipBtn" ${canShip ? '' : 'disabled'}>${matchOrd ? `Deliver to ${esc(matchCli.name)}` : 'Send the Package'}</button>
+        <button class="chip-btn ship-alt" id="marketBtn">List on Atlopedia · ${basePay} ATLO</button>
         <button class="chip-btn ship-alt" id="trashBtn">Throw in the Bin</button>
       </div>
     `;
     document.body.appendChild(veil);
-    const closeCard = () => veil.remove();
+    const closeCard = () => {
+      if (veil.classList.contains('closing')) return;
+      veil.classList.add('closing');
+      setTimeout(() => { if (veil.parentNode) veil.remove(); }, 160);
+    };
     veil.onclick = e => { if (e.target === veil) closeCard(); };
     const xBtn = document.getElementById('shipClose');
     if (xBtn) xBtn.onclick = closeCard;
@@ -1646,7 +1641,7 @@
     const tBtn = document.getElementById('trashBtn');
     if (tBtn) tBtn.onclick = () => { closeCard(); trashItem(it.id); };
     btn.onclick = () => {
-      if (!dailyDone()) return;
+      if (!canShip) return;
       btn.hidden = true;
       info.innerHTML = '<b>Tap the box to stamp it!</b>';
       prod.classList.add('drop-in');
@@ -1669,7 +1664,8 @@
           setTimeout(() => {
             sfx('coin');
             closeCard();
-            sellItem(it.id, matchOrd ? matchOrd.id : undefined);
+            if (matchOrd) deliverOrder(matchOrd.id);
+            else sellItem(it.id);
           }, 420);
         }, 420);
       };
@@ -1724,8 +1720,6 @@
   function openFridge(filter) {
     if (filter) fridgeFilter = filter;
     tick();
-    const old = document.getElementById('fridgeVeil');
-    if (old) old.remove();
     const now = Date.now();
     const active = buffActive();
     const total = fridgeTotal();
@@ -1775,17 +1769,14 @@
         <small class="muted">Kitchen</small>
       </div>`).join('');
 
-    const veil = document.createElement('div');
-    veil.id = 'fridgeVeil';
-    veil.className = 'claim-veil';
-    veil.innerHTML = `
+    const html = `
       <div class="fridge-card">
         <div class="ship-top">
           <div class="fridge-title">${AtriaArt.icon('fridge')}<div><h3>Studio Fridge</h3><small>${total} item${total === 1 ? '' : 's'} stocked</small></div></div>
           <button class="ship-x" id="fridgeClose">✕</button>
         </div>
         ${buffBanner}
-        <div class="chips" style="margin:0">
+        <div class="chips fridge-tabs" style="margin:0">
           ${[['all', 'All'], ['ready', 'Ready'], ['dishes', 'Dishes'], ['pantry', 'Pantry']].map(([k, lbl]) => `<button class="${fridgeFilter === k ? 'primary' : ''}" onclick="openFridge('${k}')">${lbl}</button>`).join('')}
         </div>
         <div class="fridge-list">
@@ -1800,8 +1791,24 @@
           <button class="btn-solid" id="fridgeBtnShop">Shop Atlopedia</button>
         </div>
       </div>`;
-    document.body.appendChild(veil);
-    const close = () => veil.remove();
+    let veil = document.getElementById('fridgeVeil');
+    if (veil && !veil.classList.contains('closing')) {
+      veil.classList.add('no-anim');
+      veil.innerHTML = html;
+    } else {
+      if (veil) veil.remove();
+      veil = document.createElement('div');
+      veil.id = 'fridgeVeil';
+      veil.className = 'claim-veil';
+      veil.innerHTML = html;
+      document.body.appendChild(veil);
+    }
+    const close = () => {
+      if (veil.classList.contains('closing')) return;
+      veil.classList.remove('no-anim');
+      veil.classList.add('closing');
+      setTimeout(() => { if (veil.parentNode) veil.remove(); }, 160);
+    };
     veil.onclick = e => { if (e.target === veil) close(); };
     document.getElementById('fridgeClose').onclick = close;
     const gs = document.getElementById('fridgeGoShop'); if (gs) gs.onclick = () => { close(); AtriaUI.openAtlopedia('Food'); };
@@ -2097,19 +2104,19 @@
   }
 
   function renderMissionsTab() {
-    const orders = dailyOrders();
     const list = MISSIONS();
     const unclaimed = A.claimable.length ? `
       <h3>Ready to Claim</h3>
       ${A.claimable.map(m => `<div class="row2 market-card"><div class="item-l">${AtriaArt.ICONS.coin}<span><b>${esc(m.name)}</b><br><small>+${m.reward} ATLO</small></span></div><button class="btn-solid" onclick="claimMission('${m.key}')">Claim</button></div>`).join('')}
     ` : '';
+    const clientNote = `
+      <div class="row2 market-card" onclick="AtriaUI.openAtlobook(null)" style="cursor:pointer">
+        <div class="item-l">${AtriaArt.icon('atlobook')}<span><b>Client Projects on PC → Atlobook</b><br><small>Clients specify required filament material · Quality only adds bonus tips! (${A.orders.length}/3 active)</small></span></div>
+        <button class="chip-btn">Open</button>
+      </div>`;
     return unclaimed + `
-      <h3>Daily Client Orders</h3>
-      <p class="sub">Refreshes every day at midnight on your phone clock.</p>
-      ${orders.map(o => {
-        const done = !!A.done[o.id];
-        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(o.pid)}<span><b>${esc(o.label)}</b><br><small>${o.req}</small></span></div><small>${done ? 'Delivered ✓' : 'Open'}</small></div>`;
-      }).join('')}
+      <h3>Client Projects</h3>
+      ${clientNote}
       <h3>Creative & Studio Missions</h3>
       <p class="sub">25 ATLO per 500 new words · 30 ATLO per unique comic page</p>
       ${list.map(m => {

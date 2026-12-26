@@ -3,7 +3,13 @@
 // Atlobook (10 clients DM & orders), Kitchen (Dapur), 3D Printer modal, Delivery Receipt, Salon Confirm.
 const AtriaUI = (() => {
   const ctx = () => window.__atriaCtx;
-  const closeId = id => { const el = document.getElementById(id); if (el) el.remove(); };
+  const closeId = id => {
+    const el = document.getElementById(id);
+    if (!el || el.classList.contains('closing')) return;
+    el.classList.remove('no-anim');
+    el.classList.add('closing');
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 160);
+  };
   const closeAll = () => {
     ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'confirmVeil'].forEach(closeId);
   };
@@ -11,18 +17,31 @@ const AtriaUI = (() => {
     .some(id => !!document.getElementById(id));
   const closeTop = () => {
     for (const id of ['confirmVeil', 'delivVeil', 'shipVeil', 'printerVeil', 'kitchenVeil', 'fridgeVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'pcVeil']) {
-      if (document.getElementById(id)) { closeId(id); return true; }
+      const el = document.getElementById(id);
+      if (el && !el.classList.contains('closing')) { closeId(id); return true; }
     }
     return false;
   };
+  // Reuse existing veil on tab/category switches so pop animation ONLY plays on open/close!
   const makeVeil = (id, html, onClose) => {
-    closeId(id);
+    const existing = document.getElementById(id);
+    if (existing && !existing.classList.contains('closing')) {
+      const prevCats = existing.querySelector('.atlo-cats');
+      const catsLeft = prevCats ? prevCats.scrollLeft : 0;
+      existing.classList.add('no-anim');
+      existing.innerHTML = html;
+      const newCats = existing.querySelector('.atlo-cats');
+      if (newCats && catsLeft) newCats.scrollLeft = catsLeft;
+      existing.onclick = e => { if (e.target === existing) { closeId(id); if (onClose) onClose(); } };
+      return existing;
+    }
+    if (existing) existing.remove();
     const v = document.createElement('div');
     v.id = id;
     v.className = 'claim-veil';
     v.innerHTML = html;
     document.body.appendChild(v);
-    v.onclick = e => { if (e.target === v) { v.remove(); if (onClose) onClose(); } };
+    v.onclick = e => { if (e.target === v) { closeId(id); if (onClose) onClose(); } };
     return v;
   };
 
@@ -224,6 +243,8 @@ const AtriaUI = (() => {
         <div class="fridge-list" id="bankHist"><p class="muted">Loading ledger…</p></div>
       </div>`);
     document.getElementById('bkClose').onclick = () => closeId('bankVeil');
+    const backBtn = document.getElementById('bkBack');
+    if (backBtn) backBtn.onclick = () => closeId('bankVeil');
     Atlo.history().then(h => {
       const el = document.getElementById('bankHist');
       if (!el) return;

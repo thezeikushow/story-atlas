@@ -94,13 +94,15 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .event-pill{display:inline-block;padding:2px 7px;margin-left:4px;border-radius:99px;background:color-mix(in srgb,var(--accent) 16%,var(--sheet));border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));color:var(--accent);font:600 10.5px/1.2 system-ui,sans-serif;vertical-align:3px}
 .buff-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;margin:0 0 8px;border-radius:10px;background:color-mix(in srgb,#e09a3d 14%,var(--sheet));border:1px solid color-mix(in srgb,#e09a3d 42%,var(--line));font-size:12px}
 .buff-bar .px-ico{width:24px;height:24px;border-radius:5px}.buff-bar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.buff-bar small{font-weight:700;color:var(--accent);white-space:nowrap}
-.fridge-card{width:min(360px,92vw);max-height:82vh;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:16px;background:var(--sheet);color:var(--ink);border:2px solid var(--line);box-shadow:0 18px 44px #000a;animation:pop .24s cubic-bezier(.3,1.4,.5,1)}
+.fridge-card{width:min(380px,94vw);height:min(600px,84vh);display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:16px;background:var(--sheet);color:var(--ink);border:2px solid var(--line);box-shadow:0 18px 44px #000a;animation:pop .24s cubic-bezier(.3,1.4,.5,1)}
+.fridge-card .ship-top,.fridge-card .fridge-buff,.fridge-card .fridge-tabs,.fridge-card .confirm-acts,.fridge-card .bank-bal,.fridge-card .actions{flex:none}
+.fridge-tabs{scrollbar-width:none}.fridge-tabs::-webkit-scrollbar{display:none}
 .fridge-title{display:flex;align-items:center;gap:10px}.fridge-title .px-ico{width:34px;height:34px}.fridge-title h3{margin:0;font-size:17px}.fridge-title small{display:block;font-size:12px}
 .fridge-card .ship-x{color:var(--ink)}
 .fridge-buff{padding:9px 11px;border-radius:10px;border:1px dashed var(--line);background:var(--bg);font-size:12.5px;color:var(--muted)}
 .fridge-buff.on{display:flex;align-items:center;gap:10px;border-style:solid;border-color:#e09a3d;background:color-mix(in srgb,#e09a3d 12%,var(--bg));color:var(--ink)}
 .fridge-buff.on .px-ico{width:34px;height:34px}.fridge-buff.on small{display:block;font-size:11.5px;color:var(--muted)}.fridge-warn{color:var(--accent)!important;margin-top:2px}
-.fridge-list{overflow:auto;display:grid;gap:6px;padding-right:2px}
+.fridge-list{flex:1;min-height:0;overflow:auto;display:grid;gap:6px;padding-right:2px;align-content:start}
 .fridge-sec{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-top:6px}
 .fridge-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
 .fridge-row small{display:block;font-size:11.5px}.fridge-row .btn-solid:disabled{opacity:.45;cursor:not-allowed}
@@ -137,23 +139,23 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .pc-brand{text-align:center;font-size:9.5px;font-weight:800;letter-spacing:1.4px;color:#cbd5e199;margin-top:6px}
 .pc-stand{width:76px;height:16px;background:#3a414f;border-radius:0 0 8px 8px;border:2px solid #1e232b;border-top:0}
 /* Atlopedia (Tokopedia-inspired Pixel Online Shop!) */
-.atlo-card{width:min(380px,95vw);max-height:86vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#f4f8f4;color:#1e2b20;border:3px solid #03ac0e;box-shadow:0 18px 46px #000b;animation:pop .24s}
-.atlo-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#03ac0e;color:#fff}
+.atlo-card{width:min(380px,94vw);height:min(620px,84vh);display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#f4f8f4;color:#1e2b20;border:3px solid #03ac0e;box-shadow:0 18px 46px #000b;animation:pop .24s}
+.atlo-head{flex:none;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#03ac0e;color:#fff}
 .atlo-logo{display:flex;align-items:center;gap:8px}.atlo-logo .px-ico{width:32px;height:32px;border:0;background:#fff;border-radius:7px}.atlo-logo b{display:block;font-size:16px;letter-spacing:.3px;line-height:1.1}.atlo-logo small{color:#e6ffea;font-size:11px}.atlo-logo .atria-ico{vertical-align:-2px}
-.atlo-tabs{display:flex;background:#fff;border-bottom:2px solid #d9ebd9}.atlo-tabs button{flex:1;padding:8px 4px;font-size:12.5px;font-weight:700;color:#556b58}.atlo-tabs button.on{color:#03ac0e;box-shadow:inset 0 -3px #03ac0e}
-.atlo-search{width:calc(100% - 20px);margin:8px 10px 4px;padding:7px 10px;border-radius:8px;border:2px solid #c2dec4;background:#fff;color:#1e2b20;font-size:13px}
-.atlo-cats{gap:5px;padding:4px 10px 6px;margin:0}.atlo-cats button{padding:4px 9px;border-radius:99px;background:#e4f2e5;color:#27522c;font-size:11.5px;font-weight:600}.atlo-cats button.on{background:#03ac0e;color:#fff}
-.atlo-body{flex:1;overflow:auto;padding:8px 10px 12px;display:grid;gap:7px;align-content:start}
+.atlo-tabs{flex:none;display:flex;background:#fff;border-bottom:2px solid #d9ebd9}.atlo-tabs button{flex:1;padding:8px 4px;font-size:12.5px;font-weight:700;color:#556b58}.atlo-tabs button.on{color:#03ac0e;box-shadow:inset 0 -3px #03ac0e}
+.atlo-search{flex:none;width:calc(100% - 20px);margin:8px 10px 4px;padding:7px 10px;border-radius:8px;border:2px solid #c2dec4;background:#fff;color:#1e2b20;font-size:13px}
+.atlo-cats{flex:none;align-items:center;gap:6px;padding:6px 10px 8px;margin:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.atlo-cats::-webkit-scrollbar{display:none}.atlo-cats button{flex:none;padding:6px 12px;line-height:1.2;border-radius:99px;background:#e4f2e5;color:#27522c;font-size:12px;font-weight:600;white-space:nowrap}.atlo-cats button.on{background:#03ac0e;color:#fff}
+.atlo-body{flex:1;min-height:0;overflow:auto;padding:8px 10px 12px;display:grid;gap:7px;align-content:start}
 .atlo-note{display:block;font-size:11px;color:#4a6b4f;background:#e6f7e8;border:1px dashed #9bd9a2;padding:5px 8px;border-radius:7px}
 .atlo-item{display:flex;align-items:center;gap:9px;padding:8px;border-radius:9px;background:#fff;border:1.5px solid #d2e6d4}.atlo-item .px-ico{width:38px;height:38px;flex:none}
 .atlo-info{flex:1;min-width:0}.atlo-info b{display:block;font-size:13px;color:#1e2b20}.atlo-info small{display:block;font-size:11px;color:#5b6e5e;line-height:1.35}
 .atlo-buy{padding:6px 10px;border-radius:7px;background:#03ac0e;color:#fff;font-size:12px;font-weight:700;white-space:nowrap}.atlo-buy:disabled{background:#d4e0d5;color:#627564;cursor:default}
 .atlo-card .fridge-sec{color:#276b2f;margin:4px 0 0}
 /* Kitchen / Dapur (warm cream & amber inspired by Screenshot 2!) */
-.k-card{width:min(380px,95vw);max-height:86vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#f4f0dc;color:#362d20;border:3px solid #2d5a3b;box-shadow:0 18px 46px #000b;animation:pop .24s}
-.k-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#2d5a3b;color:#fff}.k-head h3{margin:0;font-size:17px}
-.k-tabs{display:flex;background:#fffaf0;border-bottom:2px solid #d9d0b8}.k-tabs button{flex:1;padding:9px;font-weight:700;color:#6e624f}.k-tabs button.on{background:#f2c14e;color:#2e2412}
-.k-body{flex:1;overflow:auto;padding:10px 12px 14px;display:grid;gap:8px;align-content:start}
+.k-card{width:min(380px,94vw);height:min(620px,84vh);display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#f4f0dc;color:#362d20;border:3px solid #2d5a3b;box-shadow:0 18px 46px #000b;animation:pop .24s}
+.k-head{flex:none;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#2d5a3b;color:#fff}.k-head h3{margin:0;font-size:17px}
+.k-tabs{flex:none;display:flex;background:#fffaf0;border-bottom:2px solid #d9d0b8}.k-tabs button{flex:1;padding:9px;font-weight:700;color:#6e624f}.k-tabs button.on{background:#f2c14e;color:#2e2412}
+.k-body{flex:1;min-height:0;overflow:auto;padding:10px 12px 14px;display:grid;gap:8px;align-content:start}
 .k-desc{margin:0;font-size:12px;color:#5c503e;line-height:1.45}
 .k-sec{font-size:12px;font-weight:800;color:#2d5a3b;margin-top:4px}.k-sec small{font-weight:400;color:#786a56}
 .k-tools{display:flex;flex-wrap:wrap;gap:6px}.k-tool{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;background:#fffaf0;border:1.5px solid #c9bea3;color:#362d20;font-size:12px;font-weight:600}
@@ -163,9 +165,9 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .k-pantry{display:flex;flex-wrap:wrap;gap:6px}.k-item{display:grid;justify-items:center;gap:2px;padding:4px 6px;border-radius:8px;background:#fffaf0;border:1.5px solid #c9bea3;color:#362d20;font-size:10px}.k-item .px-ico{width:28px;height:28px;border:0;background:transparent;box-shadow:none}
 .k-rec{display:flex;align-items:center;gap:9px;padding:8px;border-radius:9px;background:#fffaf0;border:1.5px solid #d4cab2}.k-rec .px-ico{width:36px;height:36px}.k-rec b{display:block;font-size:13px}.k-rec small{display:block;font-size:11px;color:#665846}
 /* Atlobook (Facebook-inspired Client DM & Orders!) */
-.fb-card{width:min(380px,95vw);max-height:86vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#f0f2f5;color:#1c1e21;border:3px solid #1877f2;box-shadow:0 18px 46px #000b;animation:pop .24s}
-.fb-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#1877f2;color:#fff}
-.fb-body{flex:1;overflow:auto;padding:8px 10px 12px;display:grid;gap:6px;align-content:start}
+.fb-card{width:min(380px,94vw);height:min(620px,84vh);display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#f0f2f5;color:#1c1e21;border:3px solid #1877f2;box-shadow:0 18px 46px #000b;animation:pop .24s}
+.fb-head{flex:none;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#1877f2;color:#fff}
+.fb-body{flex:1;min-height:0;overflow:auto;padding:8px 10px 12px;display:grid;gap:6px;align-content:start}
 .fb-sec{font-size:11px;font-weight:800;text-transform:uppercase;color:#65676b;margin:4px 2px 0;letter-spacing:.4px}
 .fb-cli,.fb-order{display:flex;align-items:center;gap:9px;width:100%;padding:8px;border-radius:10px;background:#fff;border:1.5px solid #dce1e8;text-align:left;color:#1c1e21}
 .fb-cli .cli-ava,.fb-order .cli-ava,.fb-profile .cli-ava{width:40px;height:40px;border-radius:50%;border:2px solid #1877f2;background:#e8eff7}
@@ -177,5 +179,12 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .fb-msg{max-width:82%;padding:6px 10px;border-radius:12px;font-size:12px;line-height:1.35}.fb-msg.them{justify-self:start;background:#e4e6eb;color:#1c1e21}.fb-msg.me{justify-self:end;background:#1877f2;color:#fff}
 .fb-gift{padding:6px 8px;border-radius:9px;background:#fff;border:1px dashed #b8c4d4;font-size:11px;color:#4a5568}
 .bank-card .bank-bal{padding:12px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);text-align:center}.bank-bal small{display:block;font-size:11px}.bank-bal b{font-size:20px;color:var(--accent)}.bank-bal .atria-ico{width:18px;height:18px;vertical-align:-2px}
-.s3d-card{width:min(380px,95vw);max-height:86vh}
+.s3d-card{width:min(380px,94vw);height:min(620px,84vh)}
+.s3d-card .chips{flex:none;scrollbar-width:none}.s3d-card .chips::-webkit-scrollbar{display:none}
 .fb-card .btn-solid:disabled,.s3d-card .btn-solid:disabled,.k-card .btn-solid:disabled{opacity:.45;cursor:not-allowed}
+/* Play popup open/close animation ONCE only (not on tab/category switches!) */
+.claim-veil.no-anim,.claim-veil.no-anim>*{animation:none!important}
+.claim-veil.closing{animation:fadeOut .16s ease forwards!important;pointer-events:none}
+.claim-veil.closing>*{animation:popOut .16s ease forwards!important}
+@keyframes fadeOut{to{opacity:0}}
+@keyframes popOut{to{transform:scale(.94);opacity:0}}
