@@ -24,6 +24,8 @@
     return (h >>> 0);
   };
 
+  const STORAGE_MAX = 4;
+
   // --- Data Catalogs ---
   const PRODUCTS = [
     { id: 'stand', name: 'Ergonomic Phone Stand', cat: 'Desk', energy: 15, modelMin: 6, printMin: 30, base: 22, diff: 0, desc: 'Tilted dock with charging slot.' },
@@ -218,6 +220,7 @@
       blueprints: [],
       printJobs: [],
       inventory: [],
+      market: [],
       d: { date: day(), words: 0, panels: 0, pages: 0 },
       w: { week: week(), words: 0, pages: 0, days: [] },
       total: { words: 0, pages: 0, sold: 0, gradeS: 0 },
@@ -236,6 +239,7 @@
     base.blueprints = base.blueprints || [];
     base.printJobs = base.printJobs || [];
     base.inventory = base.inventory || [];
+    base.market = base.market || [];
     base.done = base.done || {};
     base.seen = base.seen || [];
     base.claimable = base.claimable || [];
@@ -418,6 +422,7 @@
     // Always clamp job timers so phone clock changes never push remaining time past duration
     A.modelJobs.forEach(j => { if (j.end - now > j.dur) j.end = now + j.dur; });
     A.printJobs.forEach(j => { if (j.end - now > j.dur) j.end = now + j.dur; });
+    A.market.forEach(m => { if (m.eta - now > 72e5) m.eta = now + 72e5; });
     const rawDt = now - A.last;
     if (rawDt < 0) {
       A.last = now;
@@ -462,17 +467,39 @@
       showToast(`3D model ready: ${doneModels.map(j => PROD_MAP[j.pid]?.name).join(', ')}`);
     }
 
-    // Complete finished 3D printing jobs → finished inventory with locked grade
+    // Complete finished 3D printing jobs → finished inventory with locked grade (max 4 in storage)
     const donePrints = A.printJobs.filter(j => j.end <= now);
     if (donePrints.length) {
-      A.printJobs = A.printJobs.filter(j => j.end > now);
-      donePrints.forEach(j => {
-        const grade = j.grade || rollGrade(j.id + ':' + j.end + ':' + j.pid + ':' + j.fil, j.pid, j.fil);
-        if (grade === 'S') A.total.gradeS = (A.total.gradeS || 0) + 1;
-        A.inventory.push({ id: 'it_' + j.id, pid: j.pid, fil: j.fil, grade, at: now });
+      const space = Math.max(0, STORAGE_MAX - A.inventory.length);
+      const ready = donePrints.slice(0, space);
+      if (ready.length) {
+        A.storageFullWarned = false;
+        const ids = new Set(ready.map(j => j.id));
+        A.printJobs = A.printJobs.filter(j => !ids.has(j.id));
+        ready.forEach(j => {
+          const grade = j.grade || rollGrade(j.id + ':' + j.end + ':' + j.pid + ':' + j.fil, j.pid, j.fil);
+          if (grade === 'S') A.total.gradeS = (A.total.gradeS || 0) + 1;
+          A.inventory.push({ id: 'it_' + j.id, pid: j.pid, fil: j.fil, grade, at: now });
+        });
+        sfx('donePrint');
+        showToast(`Print finished! ${ready.length} item${ready.length > 1 ? 's' : ''} ready.`);
+      }
+      if (ready.length < donePrints.length && !A.storageFullWarned) {
+        A.storageFullWarned = true;
+        showToast(`Storage full (${STORAGE_MAX}/${STORAGE_MAX})! Sell to Market or trash an item.`);
+      }
+    }
+
+    // Marketplace: random buyer arrives (at most 2 hours after listing) and pays automatically
+    const sold = A.market.filter(m => m.eta <= now);
+    if (sold.length) {
+      A.market = A.market.filter(m => m.eta > now);
+      sold.forEach(m => {
+        A.total.sold += 1;
+        pay(m.price, 'market:' + m.id, `Marketplace sale: ${PROD_MAP[m.pid]?.name} (Grade ${m.grade})`);
       });
-      sfx('donePrint');
-      showToast(`Print finished! ${donePrints.length} item${donePrints.length > 1 ? 's' : ''} ready.`);
+      sfx('coin');
+      showToast(`Marketplace buyer bought ${sold.map(m => PROD_MAP[m.pid]?.name).join(', ')}! +${sold.reduce((n, m) => n + m.price, 0)} ATLO`);
     }
 
     keep();
@@ -656,6 +683,7 @@
     if (!f) return;
     const maxSlots = A.own.slot2 ? 2 : 1;
     if (A.printJobs.length >= maxSlots) return showToast(`Printer busy (${A.printJobs.length}/${maxSlots} slots).`);
+    if (A.inventory.length + A.printJobs.length >= STORAGE_MAX) return showToast(`Storage full (${STORAGE_MAX}/${STORAGE_MAX})! Ship, list to Market, or trash an item first.`);
     if ((A.spools[f.id] || 0) < 1) {
       showToast(`No ${f.name} spool left. Buy one in Market!`);
       tab = 'Market'; marketCat = 'Filaments';
@@ -674,9 +702,9 @@
     studioPage();
   }
 
-  function sellItem(itemId, orderId) {
+  function sellItem(itemId, orderId, viaMarket) {
     tick();
-    if (!dailyDone()) {
+    if (!viaMarket && !dailyDone()) {
       return showToast("Finish today's creative goal first (150 words or 1 comic page / 2 panels).");
     }
     const item = A.inventory.find(x => x.id === itemId);
@@ -701,6 +729,29 @@
     pay(payout, 'sale:' + item.id, note);
     showToast(`+${payout} ATLO · ${note}`);
     checkMissions();
+    studioPage();
+  }
+
+  // List an item on the marketplace: no bonus, buyer arrives at a random time up to 2 hours.
+  function listMarket(itemId) {
+    tick();
+    const item = A.inventory.find(x => x.id === itemId);
+    if (!item) return;
+    const eta = Date.now() + Math.round((0.05 + Math.random() * 0.95) * 72e5);
+    A.inventory = A.inventory.filter(x => x.id !== itemId);
+    A.market.push({ id: item.id, pid: item.pid, fil: item.fil, grade: item.grade, price: salePrice(item.pid, item.fil, item.grade), eta });
+    keep();
+    sfx('whoosh');
+    showToast(`Listed ${PROD_MAP[item.pid]?.name} on Marketplace! Buyer arrives within 2h.`);
+    studioPage();
+  }
+
+  function trashItem(itemId) {
+    tick();
+    if (!A.inventory.some(x => x.id === itemId)) return;
+    A.inventory = A.inventory.filter(x => x.id !== itemId);
+    keep();
+    showToast('Item thrown in the bin.');
     studioPage();
   }
 
@@ -850,6 +901,8 @@
           ${canShip ? '' : '<br><span style="color:#ffbe99">Complete today’s goal first (150w or 1p) to ship!</span>'}
         </div>
         <button class="ship-btn" id="shipBtn" ${canShip ? '' : 'disabled'}>Send the Package</button>
+        <button class="chip-btn ship-alt" id="marketBtn">List on Marketplace · ${basePay} ATLO (no bonus)</button>
+        <button class="chip-btn ship-alt" id="trashBtn">Throw in the Bin</button>
       </div>
     `;
     document.body.appendChild(veil);
@@ -864,6 +917,10 @@
     const stamp = document.getElementById('boxStamp');
     const info = document.getElementById('shipInfo');
     if (!btn) return;
+    const mBtn = document.getElementById('marketBtn');
+    if (mBtn) mBtn.onclick = () => { closeCard(); listMarket(it.id); };
+    const tBtn = document.getElementById('trashBtn');
+    if (tBtn) tBtn.onclick = () => { closeCard(); trashItem(it.id); };
     btn.onclick = () => {
       if (!dailyDone()) return;
       btn.hidden = true;
@@ -1047,6 +1104,8 @@
             <div class="item-l">${AtriaArt.icon(it.pid)}<div>${gradePill(it.grade)} <b>${p?.name}</b><small>${FIL_MAP[it.fil]?.name} · ${price} ATLO${matchOrd ? ' · Match!' : ''}</small></div></div>
             <div class="job-acts">
               <button class="btn-solid" onclick="event.stopPropagation();openPrintCard('${it.id}')">Ship</button>
+              <button class="chip-btn" onclick="event.stopPropagation();listMarket('${it.id}')">Market</button>
+              <button class="chip-btn" onclick="event.stopPropagation();trashItem('${it.id}')" aria-label="Throw in bin">🗑</button>
             </div>
           </div>`;
         }).join('')
@@ -1061,7 +1120,8 @@
       ${modelHtml}
       ${printHtml}
       ${A.blueprints.length ? `<div class="job-card"><div class="item-l">${AtriaArt.icon(A.blueprints[0].pid)}<div><b>${A.blueprints.length} ready blueprint${A.blueprints.length > 1 ? 's' : ''}</b><small>Queue them on the 3D printer</small></div></div><button class="btn-solid" onclick="atriaTab('Workshop')">Print</button></div>` : ''}
-      ${invHtml ? `<h3>Finished Prints (${A.inventory.length})</h3>${invHtml}` : ''}
+      ${invHtml ? `<h3>Storage (${A.inventory.length}/${STORAGE_MAX})</h3>${invHtml}` : `<p class="muted">Storage (0/${STORAGE_MAX}) — empty.</p>`}
+      ${A.market.length ? `<h3>Marketplace Listings (${A.market.length})</h3>${A.market.map(m => `<div class="job-card"><div class="item-l">${AtriaArt.icon(m.pid)}<div>${gradePill(m.grade)} <b>${PROD_MAP[m.pid]?.name}</b><small>${m.price} ATLO · waiting for buyer · <span data-end="${m.eta}">${fmtTime(m.eta - now)}</span></small></div></div></div>`).join('')}` : ''}
       <h3>Today's Client Orders</h3>
       ${openOrders.length ? openOrders.map(o => `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(o.pid)}<span><b>${esc(o.label)}</b><br><small>${o.req}</small></span></div><button class="chip-btn" onclick="atriaTab('Workshop')">Craft</button></div>`).join('') : '<p class="muted">All client orders delivered today!</p>'}
     `;
@@ -1390,6 +1450,8 @@
     startModel,
     startPrint,
     sellItem,
+    listMarket,
+    trashItem,
     logComic,
     studioPage,
     atriaTab: t => { tab = t; studioPage(); },
