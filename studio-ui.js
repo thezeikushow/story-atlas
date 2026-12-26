@@ -65,6 +65,32 @@ const AtriaUI = (() => {
     document.getElementById('confYes').onclick = () => { closeId('confirmVeil'); c.applyHairDye(colorId); };
   }
 
+  // --- 3D Modeling Confirmation Modal ---
+  function confirmModel(prodId) {
+    const c = ctx();
+    const p = c.PROD_MAP[prodId];
+    if (!p || !c.isModelUnlocked(prodId)) return c.showToast('Unlock this blueprint first!');
+    if (c.A.modelJobs.length) return c.showToast('PC is already busy modeling another design.');
+    const eCost = c.modelCost(p);
+    const estModel = Math.round(c.modelDurMs(p) / 60000);
+    makeVeil('confirmVeil', `
+      <div class="mini-card">
+        <h3>Model item?</h3>
+        <div class="dye-prev">${AtriaArt.icon(p.id)}<div style="text-align:left"><b>${c.esc(p.name)}</b><small style="display:block">${c.esc(p.cat)} · ~${estModel}m</small></div></div>
+        <p class="sub">Model <b>${c.esc(p.name)}</b> for <b>${eCost} Energy</b>?</p>
+        <div class="confirm-acts confirm-stack">
+          <button class="btn-solid" id="confModelYes">Yes</button>
+          <button class="chip-btn" id="confModelNo">Cancel</button>
+        </div>
+      </div>`);
+    document.getElementById('confModelYes').onclick = () => {
+      closeId('confirmVeil');
+      c.startModel(prodId);
+      if (document.getElementById('studio3dVeil')) openStudio3D('blueprint');
+    };
+    document.getElementById('confModelNo').onclick = () => closeId('confirmVeil');
+  }
+
   // --- 3D Printer Modal (Filament stock + active print + auto-queue) ---
   function openPrinter() {
     const c = ctx();
@@ -256,9 +282,10 @@ const AtriaUI = (() => {
     });
   }
 
-  // --- 3D Studio App inside PC (Modeling + Printing + Auto Queue!) ---
-  let s3dFil = null;
-  function openStudio3D() {
+  // --- 3D Studio App inside PC (2 clean tabs: Blueprint & Print + Auto Queue!) ---
+  let s3dTab = 'blueprint', s3dFil = null;
+  function openStudio3D(tabName) {
+    if (tabName) s3dTab = tabName;
     const c = ctx();
     c.tick();
     const now = Date.now();
@@ -269,11 +296,72 @@ const AtriaUI = (() => {
     const pr = c.PRINTER_TIERS[c.A.printerLvl] || c.PRINTER_TIERS[1];
     const maxSlots = c.A.own.slot2 ? 2 : 1;
     const maxQ = c.maxQueueLen();
-    const dist = c.gradeDistribution(selP.id, selF.id);
-    const eCost = c.modelCost(selP);
-    const estModel = Math.round(c.modelDurMs(selP) / 60000);
-    const estPrint = Math.round(c.printDurMs(selP) / 60000);
-    const matchingOrder = c.A.orders.find(o => o.status === 'accepted' && o.pid === selP.id);
+    const modelBusy = c.A.modelJobs.length > 0;
+    const bpBadge = c.A.blueprints.length ? ` (${c.A.blueprints.length})` : '';
+
+    let body = '';
+    if (s3dTab === 'blueprint') {
+      const busyHtml = modelBusy ? c.A.modelJobs.map(j => `
+        <div class="fridge-row s3d-busy">
+          <div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Modeling: ${c.esc(c.PROD_MAP[j.pid]?.name)}</b><small>In progress · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div>
+          <span class="qty-b">BUSY</span>
+        </div>`).join('') : '';
+
+      const bpCards = unlocked.map(p => {
+        const ord = c.A.orders.find(o => o.status === 'accepted' && o.pid === p.id);
+        const eCost = c.modelCost(p);
+        const estModel = Math.round(c.modelDurMs(p) / 60000);
+        const readyCnt = c.A.blueprints.filter(b => b.pid === p.id).length;
+        return `
+          <div class="fridge-row">
+            <div class="item-l">${AtriaArt.icon(p.id)}<div>
+              <b>${c.esc(p.name)}</b>${ord ? ' <span class="qty-b">ORDER</span>' : ''}${readyCnt ? ` <span class="qty-b">×${readyCnt} ready</span>` : ''}
+              <small>${c.esc(p.desc)}<br>Cost: ${eCost} Energy · ~${estModel}m · Base ${p.base} ATLO</small>
+            </div></div>
+            <button class="btn-solid" onclick="AtriaUI.confirmModel('${p.id}')" ${modelBusy ? 'disabled' : ''}>Model</button>
+          </div>`;
+      }).join('');
+
+      body = `
+        ${busyHtml}
+        <div class="fridge-sec">Owned Blueprints (${unlocked.length}/${c.PRODUCTS.length})</div>
+        ${bpCards}
+        <button class="chip-btn" style="width:100%" onclick="closeId_s3d();AtriaUI.openAtlopedia('Recipes')">Buy More Blueprints in Atlopedia</button>`;
+    } else {
+      const refPid = c.A.blueprints[0]?.pid || selP.id;
+      const refP = c.PROD_MAP[refPid] || selP;
+      const dist = c.gradeDistribution(refP.id, selF.id);
+      const estPrint = Math.round(c.printDurMs(refP) / 60000);
+      const filBtns = c.FILAMENTS.map(f => {
+        const on = f.id === selF.id;
+        return `<button class="s3d-fil ${on ? 'on' : ''}" onclick="AtriaUI.s3dFil('${f.id}')">${AtriaArt.icon(f.id)}<span><b>${f.name.replace('Standard ', '').replace('Tough ', '').replace('Pro ', '')}</b><small>×${c.A.spools[f.id] || 0}</small></span></button>`;
+      }).join('');
+
+      const readyHtml = c.A.blueprints.length
+        ? c.A.blueprints.map(bp => {
+            const p = c.PROD_MAP[bp.pid];
+            const ord = c.A.orders.find(o => o.status === 'accepted' && o.pid === bp.pid);
+            const canStart = c.A.printJobs.length < maxSlots;
+            return `
+              <div class="fridge-row">
+                <div class="item-l">${AtriaArt.icon(bp.pid)}<div><b>${c.esc(p?.name)}</b>${ord ? ` <span class="qty-b">NEED ${c.FIL_MAP[ord.fil]?.name.toUpperCase()}</span>` : ''}<small>Uses 1x ${selF.name} · ${canStart ? 'Starts now' : `Queue (${c.A.printQueue.length}/${maxQ})`}</small></div></div>
+                <button class="btn-solid" onclick="AtriaUI.s3dPrint('${bp.id}','${selF.id}')">${canStart ? 'Print' : 'Queue'}</button>
+              </div>`;
+          }).join('')
+        : `<p class="muted" style="font-size:12px;margin:4px 0">No blueprints ready — create one in the <b>Blueprint</b> tab!</p>`;
+
+      body = `
+        <div class="fridge-sec">Select Filament Material</div>
+        <div class="s3d-fils">${filBtns}</div>
+        <div class="grade-bar" style="margin:4px 0 2px">
+          ${dist.map(d => `<div class="grade-seg" style="width:${d.pct.toFixed(1)}%;background:${d.color}">${d.pct >= 12 ? d.g + ' ' + Math.round(d.pct) + '%' : ''}</div>`).join('')}
+        </div>
+        <small class="muted">Est. time (${c.esc(refP.name)}): ~${estPrint}m · Grade S tip bonus: +${Math.round(c.salePrice(refP.id, selF.id, 'S') * 0.25)} ATLO</small>
+        <div class="fridge-sec">Ready Blueprints (${c.A.blueprints.length})</div>
+        ${readyHtml}
+        ${c.A.printJobs.length ? `<div class="fridge-sec">Printing Now (${c.A.printJobs.length}/${maxSlots})</div>` + c.A.printJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.PROD_MAP[j.pid]?.name)}</b><small>${c.FIL_MAP[j.fil]?.name} · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">ACTIVE</span></div>`).join('') : ''}
+        ${c.A.printQueue.length ? `<div class="fridge-sec">Queued (${c.A.printQueue.length}/${maxQ})</div>` + c.A.printQueue.map((q, i) => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(q.pid)}<div><b>#${i + 1} ${c.esc(c.PROD_MAP[q.pid]?.name)}</b><small>${c.FIL_MAP[q.fil]?.name}</small></div></div><button class="chip-btn" onclick="AtriaUI.s3dCancelQ('${q.id}')">Cancel</button></div>`).join('') : ''}`;
+    }
 
     makeVeil('studio3dVeil', `
       <div class="fridge-card s3d-card">
@@ -281,31 +369,12 @@ const AtriaUI = (() => {
           <div class="fridge-title">${AtriaArt.icon('studio3d')}<div><h3>3D Studio</h3><small>${pc.name} · ${pr.name} · Queue ${c.A.printQueue.length}/${maxQ}</small></div></div>
           <button class="ship-x" id="s3dClose">✕</button>
         </div>
-        <div class="fridge-list">
-          <div class="fridge-sec">1. 3D Modeling (${c.A.modelJobs.length ? 'Busy' : 'Ready'})</div>
-          ${c.A.modelJobs.length ? c.A.modelJobs.map(j => `
-            <div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Modeling: ${c.esc(c.PROD_MAP[j.pid]?.name)}</b><small><span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">BUSY</span></div>`).join('') : ''}
-          <div class="chips" style="margin:4px 0">${unlocked.map(p => `<button class="${p.id === selP.id ? 'primary' : ''}" onclick="AtriaUI.s3dProd('${p.id}')">${p.name.split(' ').slice(-2).join(' ')}</button>`).join('')}</div>
-          <div class="fridge-row">
-            <div class="item-l">${AtriaArt.icon(selP.id)}<div><b>${c.esc(selP.name)}</b>${matchingOrder ? ' <span class="qty-b">ORDER</span>' : ''}<small>${c.esc(selP.desc)}<br>Cost: ${eCost} Energy · ~${estModel}m</small></div></div>
-            <button class="btn-solid" onclick="AtriaUI.s3dModel('${selP.id}')" ${c.A.modelJobs.length ? 'disabled' : ''}>Model</button>
-          </div>
-
-          <div class="fridge-sec">2. Print & Auto Queue (Active ${c.A.printJobs.length}/${maxSlots} · Queue ${c.A.printQueue.length}/${maxQ})</div>
-          <div class="chips" style="margin:4px 0">${c.FILAMENTS.map(f => `<button class="${f.id === selF.id ? 'primary' : ''}" onclick="AtriaUI.s3dFil('${f.id}')">${f.name} (${c.A.spools[f.id] || 0})</button>`).join('')}</div>
-          <div class="grade-bar">
-            ${dist.map(d => `<div class="grade-seg" style="width:${d.pct.toFixed(1)}%;background:${d.color}">${d.pct >= 12 ? d.g + ' ' + Math.round(d.pct) + '%' : ''}</div>`).join('')}
-          </div>
-          <small class="muted">Print time: ~${estPrint}m · Grade bonus tips S: +${Math.round(c.salePrice(selP.id, selF.id, 'S') * 0.25)} ATLO</small>
-          ${c.A.blueprints.length ? c.A.blueprints.map(bp => `
-            <div class="fridge-row">
-              <div class="item-l">${AtriaArt.icon(bp.pid)}<div><b>${c.esc(c.PROD_MAP[bp.pid]?.name)}</b><small>Uses 1x ${selF.name} · ${c.A.printJobs.length < maxSlots ? 'Starts now' : `Queue (${c.A.printQueue.length}/${maxQ})`}</small></div></div>
-              <button class="btn-solid" onclick="AtriaUI.s3dPrint('${bp.id}','${selF.id}')">${c.A.printJobs.length < maxSlots ? 'Print' : 'Queue'}</button>
-            </div>`).join('') : '<p class="muted" style="font-size:12px;margin:4px 0">No blueprints ready — model a design above!</p>'}
-          ${c.A.printJobs.length ? `<div class="fridge-sec">Printing Now</div>` + c.A.printJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.PROD_MAP[j.pid]?.name)}</b><small>${c.FIL_MAP[j.fil]?.name} · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div></div>`).join('') : ''}
-          ${c.A.printQueue.length ? `<div class="fridge-sec">Queued (Auto-Start)</div>` + c.A.printQueue.map((q, i) => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(q.pid)}<div><b>#${i + 1} ${c.esc(c.PROD_MAP[q.pid]?.name)}</b><small>${c.FIL_MAP[q.fil]?.name}</small></div></div><button class="chip-btn" onclick="AtriaUI.s3dCancelQ('${q.id}')">Cancel</button></div>`).join('') : ''}
+        <div class="s3d-tabs">
+          <button class="${s3dTab === 'blueprint' ? 'on' : ''}" onclick="AtriaUI.openStudio3D('blueprint')">Blueprint</button>
+          <button class="${s3dTab === 'print' ? 'on' : ''}" onclick="AtriaUI.openStudio3D('print')">Print${bpBadge}</button>
         </div>
-        <button class="chip-btn" style="width:100%" onclick="closeId_s3d()">← Back</button>
+        <div class="s3d-body">${body}</div>
+        <button class="chip-btn" style="width:100%;flex:none" onclick="closeId_s3d()">← Back</button>
       </div>`);
     document.getElementById('s3dClose').onclick = () => closeId('studio3dVeil');
   }
@@ -685,14 +754,15 @@ const AtriaUI = (() => {
   return {
     anyOpen, closeTop, closeAll,
     confirmHairDye,
+    confirmModel,
     openPrinter, cancelQ,
     openDelivery,
     openPC, openAtloBank, openStudio3D,
     s3dProd: p => { ctx().A.selectedProd = p; ctx().keep(); openStudio3D(); },
-    s3dFil: f => { s3dFil = f; ctx().A.selectedFil = f; ctx().keep(); openStudio3D(); },
-    s3dModel: p => { ctx().startModel(p); openStudio3D(); },
-    s3dPrint: (bp, fil) => { ctx().queueOrPrint(bp, fil); openStudio3D(); },
-    s3dCancelQ: qid => { ctx().cancelQueue(qid); openStudio3D(); },
+    s3dFil: f => { s3dFil = f; ctx().A.selectedFil = f; ctx().keep(); openStudio3D('print'); },
+    s3dModel: p => confirmModel(p),
+    s3dPrint: (bp, fil) => { ctx().queueOrPrint(bp, fil); openStudio3D('print'); },
+    s3dCancelQ: qid => { ctx().cancelQueue(qid); openStudio3D('print'); },
     openAtlopedia,
     shopSetTab: t => { shopTab = t; openAtlopedia(); },
     shopSetCat: ct => { shopCat = ct; openAtlopedia(); },

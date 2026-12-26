@@ -113,6 +113,7 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .mini-card{width:min(310px,90vw);padding:18px;border-radius:14px;background:var(--sheet);color:var(--ink);border:2px solid var(--line);text-align:center;box-shadow:0 16px 38px #000a;animation:pop .22s}
 .dye-prev{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0 6px}
 .confirm-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}.confirm-acts .btn-solid,.confirm-acts .chip-btn{flex:1}
+.confirm-stack{flex-direction:column}.confirm-stack .btn-solid,.confirm-stack .chip-btn{width:100%;padding:10px}
 .spool-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.spool-chip{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:var(--bg);font-size:12px}.spool-chip .px-ico{width:28px;height:28px}.spool-chip small{display:block;font-size:11px}
 /* Delivery Receipt (Struk Paket + Signature) */
 .rcpt-card{width:min(330px,92vw);padding:16px;border-radius:6px;background:#faf6ec;color:#3a2f25;border:2px dashed #b8aa95;box-shadow:0 18px 42px #000b;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;animation:pop .25s}
@@ -182,7 +183,16 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .fb-gift{padding:6px 8px;border-radius:9px;background:#fff;border:1px dashed #b8c4d4;font-size:11px;color:#4a5568}
 .bank-card .bank-bal{padding:12px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);text-align:center}.bank-bal small{display:block;font-size:11px}.bank-bal b{font-size:20px;color:var(--accent)}.bank-bal .atria-ico{width:18px;height:18px;vertical-align:-2px}
 .s3d-card{width:min(380px,94vw);height:min(620px,84vh)}
-.s3d-card .chips{flex:none;scrollbar-width:none}.s3d-card .chips::-webkit-scrollbar{display:none}
+.s3d-tabs{flex:none;display:flex;gap:0;border-bottom:1.5px solid var(--line);background:var(--bg);border-radius:9px 9px 0 0;overflow:hidden}
+.s3d-tabs button{flex:1;padding:9px 8px;font-size:13px;font-weight:700;color:var(--muted)}
+.s3d-tabs button.on{color:var(--accent);box-shadow:inset 0 -2.5px var(--accent);background:var(--sheet)}
+.s3d-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:7px;padding-right:2px}
+.s3d-body>*{flex:none}
+.s3d-busy{border-color:#e09a3d;background:color-mix(in srgb,#e09a3d 12%,var(--bg))}
+.s3d-fils{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.s3d-fil{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);text-align:left;font-size:12px}
+.s3d-fil .px-ico{width:26px;height:26px;flex:none}.s3d-fil small{display:block;font-size:10.5px;color:var(--muted)}
+.s3d-fil.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--sheet))}
 .fb-card .btn-solid:disabled,.s3d-card .btn-solid:disabled,.k-card .btn-solid:disabled{opacity:.45;cursor:not-allowed}
 /* Play popup open/close animation ONCE only (not on tab/category switches!) */
 .claim-veil.no-anim,.claim-veil.no-anim>*{animation:none!important}
