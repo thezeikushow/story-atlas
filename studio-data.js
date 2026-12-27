@@ -151,21 +151,56 @@ const AtriaData = (() => {
     return diff <= 0 ? 0 : diff === 1 ? 6 : diff === 2 ? 12 : diff === 3 ? 20 : 30;
   };
 
-  // --- Attach varied 2%–5% passive buffs to EVERY wallpaper, floor & decor ---
+  // --- Fridge Upgrade Tiers (distinct item slots; ingredients still stack max 64!) ---
+  const FRIDGE_TIERS = [
+    null,
+    { lvl: 1, name: 'Basic Fridge',        price: 0,   slots: 4 },
+    { lvl: 2, name: 'Family Fridge',       price: 120, slots: 8 },
+    { lvl: 3, name: 'Smart Studio Fridge', price: 280, slots: 12 }
+  ];
+
+  // --- Kitchen Counter Upgrade Tiers (visual upgrades + max 10% faster cooking!) ---
+  const KITCHEN_TIERS = [
+    null,
+    { lvl: 1, name: 'Wooden Counter',      price: 0,   cookMult: 1.0  },
+    { lvl: 2, name: 'Tiled Prep Counter',  price: 130, cookMult: 0.95 },
+    { lvl: 3, name: 'White Granite Modern',price: 300, cookMult: 0.90 }
+  ];
+
+  // --- Attach varied 2%–5% passive buffs ONLY to paid wallpapers, floors & decors ---
+  // Default items (price === 0) have NO buff at all! Higher buff = higher price!
   const BUFF_STATS = ['energy', 'model', 'print', 'all'];
   Object.values(ROOM_THEMES).forEach((th, ri) => {
-    th.walls.forEach((w, i) => { w.buff = { stat: BUFF_STATS[(i + ri) % 4], pct: w.price === 0 ? 2 : 2 + ((i + ri) % 4) }; });
-    th.floors.forEach((f, i) => { f.buff = { stat: BUFF_STATS[(i + ri + 1) % 4], pct: f.price === 0 ? 2 : 2 + ((i + ri + 1) % 4) }; });
-    th.decors.forEach((d, i) => { d.buff = { stat: BUFF_STATS[(i + ri + 2) % 4], pct: 3 + ((i + ri) % 3) }; });
+    const baseWallP = th.lvl * 22 + 15;
+    th.walls.forEach((w, i) => {
+      if (w.price === 0) { w.buff = null; return; }
+      const pct = 2 + (i - 1); // 2%, 3%, 4%, 5%
+      w.buff = { stat: BUFF_STATS[(i + ri) % 4], pct };
+      w.price = baseWallP + (pct - 2) * (18 + th.lvl * 6);
+    });
+    const baseFloorP = th.lvl * 24 + 18;
+    th.floors.forEach((f, i) => {
+      if (f.price === 0) { f.buff = null; return; }
+      const pct = 2 + (i - 1); // 2%, 3%, 4%, 5%
+      f.buff = { stat: BUFF_STATS[(i + ri + 1) % 4], pct };
+      f.price = baseFloorP + (pct - 2) * (20 + th.lvl * 7);
+    });
+    const baseDecorP = th.lvl * 28 + 20;
+    th.decors.forEach((d, i) => {
+      const pct = Math.min(5, 2 + Math.floor((i * 4) / 4)); // 2%, 3%, 4%, 5%, 5%
+      const tierPct = i === 0 ? 2 : i === 1 ? 3 : i === 2 ? 4 : i === 3 ? 4 : 5;
+      d.buff = { stat: BUFF_STATS[(i + ri + 2) % 4], pct: tierPct };
+      d.price = baseDecorP + (tierPct - 2) * (26 + th.lvl * 9);
+    });
   });
 
-  // --- Outfit passive buffs (2%–5%) ---
+  // --- Outfit passive buffs (default 'sage' has NO buff! Higher buff = higher price) ---
   const OUTFIT_BUFFS = {
-    sage:    { stat: 'energy', pct: 2 },
-    plum:    { stat: 'model',  pct: 3 },
-    mustard: { stat: 'print',  pct: 3 },
-    ink:     { stat: 'model',  pct: 5 },
-    apron:   { stat: 'all',    pct: 4 }
+    sage:    null,
+    plum:    { stat: 'energy', pct: 2 },
+    mustard: { stat: 'model',  pct: 3 },
+    apron:   { stat: 'all',    pct: 4 },
+    ink:     { stat: 'print',  pct: 5 }
   };
 
   // --- Metal 3D Printer (Room Lv.4+ — separate powders & recipes from plastic!) ---
@@ -669,6 +704,7 @@ const AtriaData = (() => {
 
   return {
     ING_STACK_MAX, SPOOL_STACK_MAX, SEAS_USE_PCT,
+    FRIDGE_TIERS, KITCHEN_TIERS,
     ROOM_LVL, ROOM_THEMES, RESINS, METALS, METAL_PRODUCTS, OUTFIT_BUFFS, MOVE_CONGRATS, moveTravelMin,
     HAIR, PRODUCTS, COOKWARE, INGREDIENTS, SEASONINGS, RECIPES, CLIENTS, clientAvatar
   };

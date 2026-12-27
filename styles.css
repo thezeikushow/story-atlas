@@ -167,6 +167,7 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .k-status{padding:8px 10px;border-radius:8px;background:#fffaf0;border:1.5px solid #d4cab2;font-size:12.5px;color:#4a3f2f}.k-status.busy{border-color:#c49538;background:#fff6d6}
 .k-pantry{display:flex;flex-wrap:wrap;gap:6px}.k-item{display:grid;justify-items:center;gap:2px;padding:4px 6px;border-radius:8px;background:#fffaf0;border:1.5px solid #c9bea3;color:#362d20;font-size:10px}.k-item .px-ico{width:28px;height:28px;border:0;background:transparent;box-shadow:none}
 .k-rec{display:flex;align-items:center;gap:9px;padding:8px;border-radius:9px;background:#fffaf0;border:1.5px solid #d4cab2}.k-rec .px-ico{width:36px;height:36px}.k-rec b{display:block;font-size:13px}.k-rec small{display:block;font-size:11px;color:#665846}
+.k-rec-acts{display:flex;gap:4px;flex:none}.k-ico-btn{width:34px;height:34px;padding:3px;border-radius:8px;border:1.5px solid #c9bea3;background:#fff;display:grid;place-items:center}.k-ico-btn .px-ico{width:24px;height:24px;border:0;background:transparent;box-shadow:none}
 /* Atlobook (Facebook-inspired Client DM & Orders!) */
 .fb-card{width:min(380px,94vw);height:min(620px,84vh);display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#f0f2f5;color:#1c1e21;border:3px solid #1877f2;box-shadow:0 18px 46px #000b;animation:pop .24s}
 .fb-head{flex:none;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#1877f2;color:#fff}

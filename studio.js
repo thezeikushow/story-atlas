@@ -99,11 +99,11 @@
   ];
 
   const TOPS = [
-    { id: 'sage', name: 'Sage Hoodie', price: 0 },
-    { id: 'plum', name: 'Plum Hoodie', price: 60 },
-    { id: 'mustard', name: 'Mustard Cardigan', price: 70 },
-    { id: 'ink', name: 'Ink Techwear', price: 90 },
-    { id: 'apron', name: 'Maker Apron', price: 85 }
+    { id: 'sage',    name: 'Sage Hoodie',      price: 0 },
+    { id: 'plum',    name: 'Plum Hoodie',      price: 60 },
+    { id: 'mustard', name: 'Mustard Cardigan', price: 78 },
+    { id: 'apron',   name: 'Maker Apron',      price: 98 },
+    { id: 'ink',     name: 'Ink Techwear',     price: 125 }
   ];
 
   const ACCS = [
@@ -249,6 +249,18 @@
     base.market = base.market || [];
     base.fridge = base.fridge || {};
     base.seasDur = base.seasDur || {};
+    base.kitchenSpices = base.kitchenSpices || {};
+    base.fridgeLvl = base.fridgeLvl || 1;
+    base.kitchenLvl = base.kitchenLvl || 1;
+    // Migrate legacy spices from Fridge onto Kitchen Counter!
+    AtriaData.INGREDIENTS.filter(i => i.cat === 'spices').forEach(sp => {
+      if ((base.fridge[sp.id] || 0) > 0) {
+        base.kitchenSpices[sp.id] = Math.min(AtriaData.ING_STACK_MAX, (base.kitchenSpices[sp.id] || 0) + base.fridge[sp.id]);
+        delete base.fridge[sp.id];
+      }
+    });
+    // Force eventPreview to auto (manual switcher removed)
+    base.eventPreview = 'auto';
     // Migrate legacy count-based seasonings into durability (%)
     AtriaData.SEASONINGS.forEach(s => {
       if ((base.fridge[s.id] || 0) > 0) {
@@ -304,7 +316,8 @@
         printerLvl: base.printerLvl || 1,
         chairLvl: base.chairLvl || 1,
         slot2: base.own?.slot2 ? 1 : 0,
-        fridgeLvl: 1,
+        fridgeLvl: base.fridgeLvl || 1,
+        kitchenLvl: base.kitchenLvl || 1,
         resinPrinter: base.own?.resinPrinter ? 1 : 0,
         ultraclean: base.own?.ultraclean ? 1 : 0,
         metalPrinter: base.own?.metalPrinter ? 1 : 0,
@@ -744,6 +757,13 @@
       g.gain.value = 0.09; src.connect(f).connect(g).connect(c.destination); src.start();
     } else if (name === 'eat') { tone(360, 0.07, 'sine', 0.08, 0, 460); tone(420, 0.07, 'sine', 0.08, 0.1, 520); }
     else if (name === 'tap') { tone(620, 0.06, 'sine', 0.07, 0, 740); }
+    else if (name === 'doorbell') {
+      // Classic cozy two-tone "ding-dong" house doorbell for arrived packages!
+      tone(659.25, 0.36, 'sine', 0.14, 0);
+      tone(1318.5, 0.22, 'sine', 0.04, 0);
+      tone(523.25, 0.55, 'sine', 0.14, 0.26);
+      tone(1046.5, 0.30, 'sine', 0.04, 0.26);
+    }
     else if (name === 'annoyed') { tone(220, 0.1, 'sawtooth', 0.05, 0, 165); }
   }
   const BGM_CHORDS = [
@@ -769,8 +789,22 @@
   const unlockAudio = () => { if (AudioPrefs.get().bgm) startBgm(); document.removeEventListener('pointerdown', unlockAudio); };
   document.addEventListener('pointerdown', unlockAudio, { once: true });
 
-  // --- Passive Buffs from Wallpaper, Floor, Decors & Outfit (2%–5% each!) ---
-  const buffTextPct = b => b ? `${BUFF_LABEL[b.stat]} -${b.pct}%` : '';
+  // --- Passive Buffs from Paid Wallpaper, Floor, Decors & Outfit (defaults = null / 0%!) ---
+  const buffTextPct = b => b ? `${BUFF_LABEL[b.stat]} -${b.pct}%` : 'No buff (default)';
+  const isSpiceIng = id => {
+    const it = AtriaData.INGREDIENTS.find(x => x.id === id);
+    return !!it && it.cat === 'spices';
+  };
+  const ingStock = id => isSpiceIng(id) ? (A.kitchenSpices[id] || 0) : (A.fridge[id] || 0);
+  const setIngStock = (id, v) => {
+    const store = isSpiceIng(id) ? A.kitchenSpices : A.fridge;
+    if (v <= 0) delete store[id];
+    else store[id] = Math.min(AtriaData.ING_STACK_MAX, v);
+  };
+  const fridgeSlotMax = () => (AtriaData.FRIDGE_TIERS[A.fridgeLvl || 1] || AtriaData.FRIDGE_TIERS[1]).slots;
+  const fridgeSlotCount = () => Object.keys(A.fridge || {}).filter(k => (A.fridge[k] || 0) > 0).length;
+  const canFitFridge = id => (A.fridge[id] || 0) > 0 || fridgeSlotCount() < fridgeSlotMax();
+  const kitchenCookMult = () => (AtriaData.KITCHEN_TIERS[A.kitchenLvl || 1] || AtriaData.KITCHEN_TIERS[1]).cookMult;
   const passiveBuffMult = stat => {
     const rk = A.room || 'bedroom';
     const th = AtriaData.ROOM_THEMES[rk];
@@ -848,7 +882,7 @@
   const syncSpoolCount = id => { if (FIL_MAP[id]) A.spools[id] = (A.spoolInv[id] || []).length; };
   const roomLevel = () => AtriaData.ROOM_LVL[A.room] || 1;
   const freshRoomData = () => ({
-    pcLvl: 1, printerLvl: 1, chairLvl: 1, slot2: 0, fridgeLvl: 1,
+    pcLvl: 1, printerLvl: 1, chairLvl: 1, slot2: 0, fridgeLvl: 1, kitchenLvl: 1,
     resinPrinter: 0, ultraclean: 0, metalPrinter: 0,
     cookware: { panci: 1, wajan: 1 }, // 2 basic kitchen tools on new room!
     modelJobs: [], blueprints: [], printJobs: [], printQueue: [],
@@ -858,7 +892,7 @@
     const rk = A.room || 'bedroom';
     A.roomsData[rk] = {
       pcLvl: A.pcLvl, printerLvl: A.printerLvl, chairLvl: A.chairLvl || 1,
-      slot2: A.own.slot2 ? 1 : 0, fridgeLvl: A.fridgeLvl || 1,
+      slot2: A.own.slot2 ? 1 : 0, fridgeLvl: A.fridgeLvl || 1, kitchenLvl: A.kitchenLvl || 1,
       resinPrinter: A.own.resinPrinter ? 1 : 0,
       ultraclean: A.own.ultraclean ? 1 : 0,
       metalPrinter: A.own.metalPrinter ? 1 : 0,
@@ -876,6 +910,7 @@
     A.printerLvl = rd.printerLvl || 1;
     A.chairLvl = rd.chairLvl || 1;
     A.fridgeLvl = rd.fridgeLvl || 1;
+    A.kitchenLvl = rd.kitchenLvl || 1;
     A.own.slot2 = rd.slot2 ? 1 : 0;
     A.own.resinPrinter = rd.resinPrinter ? 1 : 0;
     A.own.ultraclean = rd.ultraclean ? 1 : 0;
@@ -991,12 +1026,12 @@
       showToast(`Back from salon! New hairstyle: ${sal.hairName} (+${sal.bond || 2} Bond)`);
     }
 
-    // Notify arrived deliveries at the front door (signed receipt required to unpack!)
+    // Notify arrived deliveries at the front door with custom DOORBELL chime!
     const newlyArrived = A.deliveries.filter(d => d.end <= now && !d.notified);
     if (newlyArrived.length) {
       newlyArrived.forEach(d => { d.notified = true; });
-      sfx('doneModel');
-      showToast(`📦 Package arrived at the door! Tap the box to sign & receive.`);
+      sfx('doorbell');
+      showToast(`🔔 Ding-dong! Package arrived at the door — tap the box to sign.`);
     }
 
     // Complete cooking dish -> store inside Fridge (or burnt!)
@@ -1533,19 +1568,18 @@
     const countMap = arr => arr.reduce((m, x) => (m[x] = (m[x] || 0) + 1, m), {});
     const ingNeed = countMap(ing);
     for (const [id, n] of Object.entries(ingNeed)) {
-      if ((A.fridge[id] || 0) < n) { showToast(`Not enough ${id} in fridge.`); return false; }
+      if (ingStock(id) < n) { showToast(`Not enough ${id} (check Fridge / Kitchen Counter).`); return false; }
     }
     const seaNeed = countMap(seas);
     for (const [id, n] of Object.entries(seaNeed)) {
       if (n > 1 || (A.seasDur[id] || 0) < AtriaData.SEAS_USE_PCT) {
-        showToast(`Need ${id} seasoning (check durability in Fridge).`);
+        showToast(`Need ${id} seasoning (check durability on Kitchen Counter).`);
         return false;
       }
     }
-    // Consume ingredients now; seasonings ONLY lose durability (%) on successful recipe!
+    // Consume ingredients (from Kitchen Counter for spices, Fridge for others); seasonings ONLY lose % on valid recipe!
     for (const [id, n] of Object.entries(ingNeed)) {
-      A.fridge[id] -= n;
-      if (A.fridge[id] <= 0) delete A.fridge[id];
+      setIngStock(id, ingStock(id) - n);
     }
     const rec = findMatchingRecipe(tools, seas, ing);
     const isBurnt = !rec;
@@ -1555,12 +1589,13 @@
         if (A.seasDur[id] <= 0) delete A.seasDur[id];
       }
     }
-    const dur = (rec ? rec.cookSec : 8) * 1000;
+    const baseSec = rec ? rec.cookSec : 8;
+    const dur = Math.max(3000, Math.round(baseSec * 1000 * kitchenCookMult()));
     const now = Date.now();
     A.cooking = { recipeId: isBurnt ? 'burnt' : rec.id, name: isBurnt ? 'Makanan Gosong' : rec.name, start: now, dur, end: now + dur, isBurnt };
     keep();
     sfx('startPrint');
-    showToast(`Cooking started… (~${rec ? rec.cookSec : 8}s)`);
+    showToast(`Cooking started… (~${Math.round(dur / 1000)}s)`);
     return true;
   }
 
@@ -1839,6 +1874,14 @@
         if (roomLevel() < 4) return null; // Requires Room Lv.4+!
         return !A.own.metalPrinter ? { cat, id, name: 'Metal 3D Printer', price: 380, once: true } : null;
       }
+      if (id === 'fridge') {
+        const next = AtriaData.FRIDGE_TIERS[(A.fridgeLvl || 1) + 1];
+        return next ? { cat, id, name: 'Fridge: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
+      }
+      if (id === 'kitchen') {
+        const next = AtriaData.KITCHEN_TIERS[(A.kitchenLvl || 1) + 1];
+        return next ? { cat, id, name: 'Kitchen: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
+      }
       return null;
     }
     if (cat === 'RoomWall' || cat === 'RoomFloor' || cat === 'RoomDecor') {
@@ -1874,8 +1917,11 @@
     const existing = A.cart.find(x => x.cat === cat && x.id === id);
     const inCartQty = existing ? existing.qty : 0;
     if (cat === 'Ingredients') {
-      const held = A.fridge[id] || 0;
+      const held = ingStock(id);
       if (held + inCartQty >= AtriaData.ING_STACK_MAX) return showToast(`Max stack (${AtriaData.ING_STACK_MAX}) reached for ${spec.name}!`);
+      if (!isSpiceIng(id) && !canFitFridge(id)) return showToast(`Fridge full (${fridgeSlotCount()}/${fridgeSlotMax()} slots)! Upgrade Fridge.`);
+    } else if (['Food', 'Drinks'].includes(cat)) {
+      if (!canFitFridge(id)) return showToast(`Fridge full (${fridgeSlotCount()}/${fridgeSlotMax()} slots)! Upgrade Fridge.`);
     } else if (cat === 'Filaments' || cat === 'Resins' || cat === 'Metals') {
       const held = (matPool(id) || []).length;
       if (held + inCartQty >= AtriaData.SPOOL_STACK_MAX) return showToast(`Max stack (${AtriaData.SPOOL_STACK_MAX}) reached for ${spec.name}!`);
@@ -1896,7 +1942,7 @@
     if (idx < 0) return;
     const it = A.cart[idx];
     if (it.once && delta > 0) return;
-    if (delta > 0 && cat === 'Ingredients' && (A.fridge[id] || 0) + it.qty >= AtriaData.ING_STACK_MAX) {
+    if (delta > 0 && cat === 'Ingredients' && ingStock(id) + it.qty >= AtriaData.ING_STACK_MAX) {
       return showToast(`Max stack ${AtriaData.ING_STACK_MAX}!`);
     }
     if (delta > 0 && (cat === 'Filaments' || cat === 'Resins' || cat === 'Metals') && (matPool(id) || []).length + it.qty >= AtriaData.SPOOL_STACK_MAX) {
@@ -1970,7 +2016,11 @@
     const d = A.deliveries.splice(idx, 1)[0];
     d.items.forEach(it => {
       if (it.cat === 'Ingredients') {
-        A.fridge[it.id] = Math.min(AtriaData.ING_STACK_MAX, (A.fridge[it.id] || 0) + (it.qty || 1));
+        if (isSpiceIng(it.id)) {
+          A.kitchenSpices[it.id] = Math.min(AtriaData.ING_STACK_MAX, (A.kitchenSpices[it.id] || 0) + (it.qty || 1));
+        } else {
+          A.fridge[it.id] = Math.min(AtriaData.ING_STACK_MAX, (A.fridge[it.id] || 0) + (it.qty || 1));
+        }
       } else if (it.cat === 'Seasonings') {
         A.seasDur[it.id] = 100;
       } else if (['Food', 'Drinks'].includes(it.cat)) {
@@ -1991,6 +2041,8 @@
         if (it.id === 'pc') A.pcLvl = Math.max(A.pcLvl, it.lvl || A.pcLvl + 1);
         else if (it.id === 'printer') A.printerLvl = Math.max(A.printerLvl, it.lvl || A.printerLvl + 1);
         else if (it.id === 'chair') A.chairLvl = Math.max(A.chairLvl || 1, it.lvl || (A.chairLvl || 1) + 1);
+        else if (it.id === 'fridge') A.fridgeLvl = Math.max(A.fridgeLvl || 1, it.lvl || (A.fridgeLvl || 1) + 1);
+        else if (it.id === 'kitchen') A.kitchenLvl = Math.max(A.kitchenLvl || 1, it.lvl || (A.kitchenLvl || 1) + 1);
         else if (it.id === 'slot2') A.own.slot2 = 1;
         else if (it.id === 'resinPrinter') A.own.resinPrinter = 1;
         else if (it.id === 'ultraclean') A.own.ultraclean = 1;
@@ -2224,12 +2276,11 @@
     const ownedDrinks = DRINKS.filter(d => (A.fridge[d.id] || 0) > 0);
     const ownedFoods = FOODS.filter(f => (A.fridge[f.id] || 0) > 0);
     const ownedDishes = AtriaData.RECIPES.filter(r => (A.fridge[r.id] || 0) > 0);
-    const ownedIng = AtriaData.INGREDIENTS.filter(i => (A.fridge[i.id] || 0) > 0);
-    const ownedSeas = AtriaData.SEASONINGS.filter(s => (A.seasDur[s.id] || 0) > 0);
-
+    const ownedIng = AtriaData.INGREDIENTS.filter(i => i.cat !== 'spices' && (A.fridge[i.id] || 0) > 0);
     const showReady = fridgeFilter === 'all' || fridgeFilter === 'ready';
     const showDishes = fridgeFilter === 'all' || fridgeFilter === 'dishes';
     const showPantry = fridgeFilter === 'all' || fridgeFilter === 'pantry';
+    const slotUsed = fridgeSlotCount(), slotMax = fridgeSlotMax();
 
     const drinkRows = ownedDrinks.map(d => `
       <div class="fridge-row">
@@ -2249,23 +2300,16 @@
         <button class="btn-solid" onclick="consume('${r.id}')" ${r.buff && active ? 'disabled' : ''}>${r.buff && active ? 'Buffed' : 'Eat'}</button>
       </div>`).join('');
 
-    const pantryRows = [
-      ...ownedIng.map(x => `
-        <div class="fridge-row">
-          <div class="item-l">${AtriaArt.icon(x.id)}<div><b>${x.name}</b> <span class="qty-b">${A.fridge[x.id]}/${AtriaData.ING_STACK_MAX}</span><small>${esc(x.desc)}</small></div></div>
-          <small class="muted">Kitchen</small>
-        </div>`),
-      ...ownedSeas.map(s => `
-        <div class="fridge-row">
-          <div class="item-l">${AtriaArt.icon(s.id)}<div><b>${s.name}</b> <span class="qty-b">${A.seasDur[s.id]}%</span><small>${esc(s.desc)} · Durability</small></div></div>
-          <small class="muted">Bumbu</small>
-        </div>`)
-    ].join('');
+    const pantryRows = ownedIng.map(x => `
+      <div class="fridge-row">
+        <div class="item-l">${AtriaArt.icon(x.id)}<div><b>${x.name}</b> <span class="qty-b">${A.fridge[x.id]}/${AtriaData.ING_STACK_MAX}</span><small>${esc(x.desc)}</small></div></div>
+        <small class="muted">Fridge</small>
+      </div>`).join('');
 
     const html = `
       <div class="fridge-card">
         <div class="ship-top">
-          <div class="fridge-title">${AtriaArt.icon('fridge')}<div><h3>Studio Fridge</h3><small>${total} item${total === 1 ? '' : 's'} stocked</small></div></div>
+          <div class="fridge-title">${AtriaArt.icon('fridge')}<div><h3>Studio Fridge (Lv.${A.fridgeLvl || 1}/3)</h3><small>Slots: <b>${slotUsed}/${slotMax}</b> · Spices & seasonings are on Kitchen Counter</small></div></div>
           <button class="ship-x" id="fridgeClose">✕</button>
         </div>
         ${buffBanner}
@@ -2320,6 +2364,12 @@
     const y = ((ev.clientY - rect.top) / rect.height) * AtriaArt.H;
     const sc = sceneState();
 
+    // -2. Kitchen Counter in bottom-left corner -> open Dapur (cooking & spice/seasoning rack)!
+    if (x >= 4 && x <= 66 && y >= 98 && y <= 138) {
+      sfx('tap');
+      return AtriaUI.openKitchen();
+    }
+
     // -1. Delivery Box at bottom-center door -> open receipt & signature pad!
     if (deliveryReadyCount() > 0 && x >= 94 && x <= 132 && y >= 108 && y <= 140) {
       sfx('tap');
@@ -2332,26 +2382,22 @@
       return openFridge();
     }
 
-    // 1a. Resin UV Printer tapped (left of FDM printer, when owned!)
-    if (A.own.resinPrinter && x >= 118 && x <= 154 && y >= 18 && y <= 86) {
-      sfx('tap');
-      return AtriaUI.openPrinter();
-    }
-
-    // 1b. FDM Printer tapped -> open 3D Printer stock & queue modal!
-    if (x >= 154 && x <= 194 && y >= 14 && y <= 88) {
-      sfx('tap');
-      return AtriaUI.openPrinter();
+    // 1. Metal / Resin UV / FDM Printers tapped -> open 3D Printers modal!
+    if (x >= 98 && x <= 194 && y >= 14 && y <= 88) {
+      if (x >= 154 || (x >= 124 && A.own.resinPrinter) || (x >= 98 && A.own.metalPrinter)) {
+        sfx('tap');
+        return AtriaUI.openPrinter();
+      }
     }
 
     // 2. Desk/PC tapped -> open PC Monitor OS (shifted left!)
-    if (x >= 56 && x <= 114 && y >= 18 && y <= 78) {
+    if (x >= 45 && x <= 97 && y >= 18 && y <= 78) {
       sfx('tap');
       return AtriaUI.openPC();
     }
 
     // 3. Bed tapped (wake sleeping Atria or nap/lounge!)
-    if (x >= 8 && x <= 52 && y >= 46 && y <= 108 && !A.modelJobs.length) {
+    if (x >= 4 && x <= 44 && y >= 46 && y <= 108 && !A.modelJobs.length) {
       if (sc.pose === 'sleep' && !A.sleepLock) {
         A.awakeUntil = Date.now() + 60000;
         quoteOverride = bondTier() === 'high' ? 'Mm… awake for you, love. Going back to sleep in a minute…' : 'Yawn… did you wake me up?';
@@ -2507,6 +2553,8 @@
       deliveryReady: deliveryReadyCount(),
       pcNotif: pcNotifCount(),
       resinPrinting: A.resinJobs.length > 0,
+      metalPrinting: A.metalJobs.length > 0,
+      cooking: !!A.cooking,
       resinWashCount: A.resinWash.length,
       inSalon: !!A.salon
     });
@@ -2611,6 +2659,8 @@
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('resinPrinter')}<span><b>Resin UV Printer</b><br><small>${A.own.resinPrinter ? (A.own.ultraclean ? 'Ready + Ultrasound Cleaner ✓' : 'Owned · buy Ultrasound Cleaner!') : (th.lvl >= 2 ? 'Available in Atlopedia!' : 'Requires Room Lv.2+')}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('metalPrinter')}<span><b>Metal 3D Printer</b><br><small>${A.own.metalPrinter ? 'Ready (separate metal recipes!)' : (th.lvl >= 4 ? 'Available in Atlopedia!' : 'Requires Room Lv.4+')}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>${ch.name}</b> (Lv.${A.chairLvl || 1}/4)<br><small>Energy ${Math.round(ch.energyMult * 100)}% · Speed ${Math.round(ch.speedMult * 100)}%</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('fridge')}<span><b>${(AtriaData.FRIDGE_TIERS[A.fridgeLvl || 1] || AtriaData.FRIDGE_TIERS[1]).name}</b> (Lv.${A.fridgeLvl || 1}/3)<br><small>Slots: ${fridgeSlotCount()}/${fridgeSlotMax()} distinct items (stack 64)</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('kitchen')}<span><b>${(AtriaData.KITCHEN_TIERS[A.kitchenLvl || 1] || AtriaData.KITCHEN_TIERS[1]).name}</b> (Lv.${A.kitchenLvl || 1}/3)<br><small>Cook speed: -${Math.round((1 - kitchenCookMult()) * 100)}% (max 10%)</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
 
       <h3>${th.name} — Wallpaper (5 styles · passive buff)</h3>
       ${th.walls.map(w => {
@@ -2692,14 +2742,6 @@
         return `<div class="row2 market-card"><div class="item-l">${AtriaArt.dyeIcon(c.hex)}<span><b>${c.name}</b><br><small>${on ? 'Current hair color' : 'Hair dye · 2 ATLO'}</small></span></div>${on ? '<small class="wd-on">Active ✓</small>' : `<button class="chip-btn" onclick="dyeHair('${c.id}')">Dye</button>`}</div>`;
       }).join('')}`;
 
-    const evNow = A.eventPreview || 'auto';
-    const evPicker = `
-      <h3>Seasonal Event Decor</h3>
-      <div class="wd-ev-grid">
-        <button class="${evNow === 'auto' ? 'on' : ''}" onclick="atriaEvent('auto')">Auto (Calendar)</button>
-        ${AtriaArt.EVENTS.map(e => `<button class="${evNow === e.id ? 'on' : ''}" onclick="atriaEvent('${e.id}')">${e.name}</button>`).join('')}
-      </div>`;
-
     return (
       group('Hairstyle (Salon < 1 min · +Bond)', 'hair', HAIR, 'Style', (it, owned, on) =>
         on ? 'Currently wearing' : `Salon: ${it.salonSec}s · +${it.bond} Bond${owned ? '' : ` · ${it.price} ATLO`}`) +
@@ -2708,8 +2750,7 @@
         `${buffTextPct(AtriaData.OUTFIT_BUFFS[it.id])} · ${on ? 'Wearing' : owned ? 'Owned' : `${it.price} ATLO`}`) +
       group('Accessory', 'acc', ACCS, 'Style') +
       group('Room Background (car trip to move)', 'room', ROOMS, 'Room', (it, owned, on) =>
-        `Lv.${AtriaData.ROOM_LVL[it.id] || 1} · ${on ? 'Current room' : owned ? `Travel: ~${AtriaData.moveTravelMin(A.room, it.id)}m` : `${it.price} ATLO in Atlopedia`}`) +
-      evPicker
+        `Lv.${AtriaData.ROOM_LVL[it.id] || 1} · ${on ? 'Current room' : owned ? `Travel: ~${AtriaData.moveTravelMin(A.room, it.id)}m` : `${it.price} ATLO in Atlopedia`}`)
     );
   }
 
@@ -2969,6 +3010,7 @@
     isModelUnlocked, maxQueueLen, startModel, queueOrPrint, cancelQueue,
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, claimDelivery, applyHairDye,
     RESIN_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle,
+    isSpiceIng, ingStock, fridgeSlotCount, fridgeSlotMax, kitchenCookMult,
     findMatchingRecipe, startCooking,
     clientState, chatClient, giftFoodToClient, acceptOrder, declineOrder, deliverOrder, pcNotifCount
   };
