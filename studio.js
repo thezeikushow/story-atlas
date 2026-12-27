@@ -1367,10 +1367,13 @@
     }
 
     // Complete finished 3D printing jobs → finished inventory with locked grade (max 4 in storage)
+    const freedAt = [];
     const donePrints = A.printJobs.filter(j => j.end <= now);
     if (donePrints.length) {
       const space = Math.max(0, STORAGE_MAX - A.inventory.length);
       const ready = donePrints.slice(0, space);
+        donePrints.slice(space).forEach(j => { j.held = true; });
+        ready.forEach(j => { if (!j.held) freedAt.push(j.end); });
       if (ready.length) {
         A.storageFullWarned = false;
         const ids = new Set(ready.map(j => j.id));
@@ -1396,7 +1399,8 @@
       const prod = PROD_MAP[next.pid];
       if (!prod) continue;
       const dur = printDurMs(prod);
-      A.printJobs.push({ id: next.id, pid: next.pid, fil: next.fil, start: now, dur, end: now + dur });
+      const from = freedAt.shift() || now;
+      A.printJobs.push({ id: next.id, pid: next.pid, fil: next.fil, pctUsed: next.pctUsed, start: from, dur, end: from + dur });
       showToast(`Auto-printing queued ${prod.name}!`);
     }
 
@@ -1453,9 +1457,11 @@
     for (const [rk, rd] of Object.entries(A.roomsData)) {
       if (rk === A.room) continue;
       const rName = (ROOMS.find(r => r.id === rk) || {}).name || rk;
+      const freed = [];
       const fin = (rd.printJobs || []).filter(j => j.end <= now);
       if (fin.length && A.inventory.length < STORAGE_MAX) {
         const ready = fin.slice(0, STORAGE_MAX - A.inventory.length);
+        ready.forEach(j => freed.push(j.end));
         const ids = new Set(ready.map(j => j.id));
         rd.printJobs = rd.printJobs.filter(j => !ids.has(j.id));
         ready.forEach(j => {
@@ -1471,7 +1477,8 @@
         const prod = PROD_MAP[nxt.pid];
         if (!prod) continue;
         const dur = Math.max(120000, Math.round(prod.printMin * 60000 * (PRINTER_TIERS[rd.printerLvl || 1] || PRINTER_TIERS[1]).mult));
-        rd.printJobs.push({ id: nxt.id, pid: nxt.pid, fil: nxt.fil, pctUsed: nxt.pctUsed, start: now, dur, end: now + dur });
+        const from = freed.shift() || now;
+        rd.printJobs.push({ id: nxt.id, pid: nxt.pid, fil: nxt.fil, pctUsed: nxt.pctUsed, start: from, dur, end: from + dur });
       }
       const mFin = (rd.metalJobs || []).filter(j => j.end <= now);
       if (mFin.length && A.inventory.length < STORAGE_MAX) {
@@ -1546,8 +1553,17 @@
     updateHud();
   }
 
+  // Bond dari sumber tanpa batas dibatasi per hari
+  function addBondCapped(src, amount, cap) {
+    if (!A.bondDay || A.bondDay.d !== day()) A.bondDay = { d: day() };
+    const got = Math.max(0, Math.min(amount, cap - (A.bondDay[src] || 0)));
+    A.bondDay[src] = (A.bondDay[src] || 0) + got;
+    A.bond = clamp(A.bond + got, 20, BOND_MAX);
+    return got;
+  }
+
   function pay(n, key, note) {
-    A.bond = clamp(A.bond + Math.min(4, n / 15), 20, BOND_MAX);
+    addBondCapped('atlo', Math.min(4, n / 15), 4);
     checkBondRewards();
     Atlo.earn(n, key, note).then(r => {
       updateHud();
@@ -2766,7 +2782,7 @@
     }
     const metCraving = !!A.craving && A.craving === itemId;
     const bonusBond = metCraving ? 2 : 0;
-    A.bond = clamp(A.bond + (item.bond || 0) + bonusBond, 20, BOND_MAX);
+    const bondGot = addBondCapped('food', (item.bond || 0) + bonusBond, 6);
     checkBondRewards();
     if (metCraving) A.craving = null;
     if (applyBuff) {
@@ -2787,7 +2803,7 @@
     const cravTag = metCraving ? ' · Craving fulfilled (+2 Bond)!' : '';
     showToast((applyBuff
       ? `${item.kind === 'food' ? `Ate ${item.name} (+${item.energy} Energy) · ` : `Drank ${item.name} · `}${buffText(item.buff, item.durMs)}`
-      : (item.buff ? `Ate ${item.name} (+${item.energy} Energy, kept ${A.buff.name} buff)` : `Ate ${item.name} (+${item.energy} Energy, ${item.bond} Bond)`)) + cravTag);
+      : (item.buff ? `Ate ${item.name} (+${item.energy} Energy, kept ${A.buff.name} buff)` : `Ate ${item.name} (+${item.energy} Energy, +${bondGot} Bond)`)) + cravTag);
     if (document.getElementById('fridgeVeil')) openFridge();
     if (page === 'studio') studioPage();
   }
@@ -3726,11 +3742,24 @@
     keep(); sfx('tap');
   }
 
-  function tickShop(now = Date.now()) {
+  function catchUpShop(now) {
+    const shop = A.shop;
+    if (!shop?.lastTick) return;
+    let t = Math.max(shop.lastTick, now - 24 * 3600000);
+    while (now - t > 5000) {
+      const ends = (shop.crafting || []).filter(j => j.status === 'active' && j.stageEnd > t).map(j => j.stageEnd);
+      t = Math.min(now, t + 60000, ...ends);
+      if (t < now) tickShop(t, true);
+    }
+  }
+
+  function tickShop(now = Date.now(), catchUp = false) {
     const shop = A.shop;
     if (!shop) return;
     const biz = AtriaData.SHOP_BIZ[shop.biz];
     if (!biz) return;
+    if (!catchUp) catchUpShop(now);
+    shop.lastTick = now;
 
     // 1. Advance active crafting jobs across machines (finished plants go directly to WAREHOUSE!)
     const keepJobs = [];
@@ -3873,7 +3902,7 @@
       const missing = checkShopMissingMats(shop, prod, remaining);
       const missingOne = checkShopMissingMats(shop, prod, 1);
       const needNut = task.useNutrient ? Math.max(0, remaining - (shop.stock.nutrient || 0)) : 0;
-      if ((missing.length || needNut > 0) && (!task.alertedAt || now - task.alertedAt > 300000)) {
+      if ((!catchUp && (missing.length || needNut > 0)) && (!task.alertedAt || now - task.alertedAt > 300000)) {
         task.alertedAt = now;
         // Highest-Bond staff sends out-of-stock message to Boss
         const messenger = highestBondStaff(shop) || shop.staff.find(s => s.id === task.staffId);
@@ -3909,7 +3938,7 @@
           const busy = shopMachineActiveCount(shop, firstTool);
           const missing = checkShopMissingMats(shop, prod, remaining);
           const missingOne = checkShopMissingMats(shop, prod, 1);
-          if (missing.length && (!tgt.alertedAt || now - tgt.alertedAt > 300000)) {
+          if (!catchUp && (missing.length) && (!tgt.alertedAt || now - tgt.alertedAt > 300000)) {
             tgt.alertedAt = now;
             const messenger = highestBondStaff(shop) || onShift[0];
             addShopStaffMsg(`Boss, to finish ${remaining}x ${prod.name}: ${missing.map(m => `${m.name} short by ${m.short}`).join(', ')}!`, { prodId, from: messenger?.name });
@@ -3922,6 +3951,7 @@
     }
 
     // 3c. Idle Staff proactive suggestion chat (once per 10 min if no pending suggestion)
+    if (catchUp) return; // saran staff & penjualan tidak ikut diputar ulang
     const hasPendingIdle = (shop.staffMsgs || []).some(m => m.idleSug && !m.idleResolved);
     if (onShift.length && !hasPendingIdle && (!shop.lastIdleSugAt || now - shop.lastIdleSugAt >= 600000)) {
       const busyStaffIds = new Set();
