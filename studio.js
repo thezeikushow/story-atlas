@@ -2763,6 +2763,9 @@
       prodId: opts.prodId || null,
       restockReq: opts.restockReq || null,
       restocked: false,
+      cancelled: false,
+      idleSug: opts.idleSug || null,
+      idleResolved: null,
       at: Date.now()
     });
     if (A.shop.staffMsgs.length > 30) A.shop.staffMsgs = A.shop.staffMsgs.slice(-30);
@@ -2892,6 +2895,15 @@
     if (!s) return 'none';
     if (s.perk && s.perk !== 'none') return s.perk;
     return 'none';
+  }
+  function staffBondTier(s) {
+    const b = s?.bond || 0;
+    return b >= 70 ? 'high' : b >= 35 ? 'mid' : 'low';
+  }
+  function highestBondStaff(shop) {
+    const list = shop?.staff || [];
+    if (!list.length) return null;
+    return list.reduce((best, cur) => ((cur.bond || 0) > (best.bond || 0) ? cur : best), list[0]);
   }
   function staffPerkBonus(shop, kind) {
     const onShift = shopStaffOnShift(shop);
@@ -3210,6 +3222,106 @@
     keep(); sfx('tap');
   }
 
+  function cancelStaffTaskFromMsg(msgId) {
+    if (!A.shop) return false;
+    migrateShop(A.shop);
+    const msg = (A.shop.staffMsgs || []).find(m => m.id === msgId);
+    if (!msg || !msg.restockReq || msg.restocked || msg.cancelled) return false;
+    const req = msg.restockReq;
+    msg.cancelled = true;
+    const task = (A.shop.staffTasks || []).find(t => t.id === req.taskId);
+    const assignee = task ? (A.shop.staff || []).find(s => s.id === task.staffId) : null;
+    if (task) cancelStaffTask(task.id);
+    const replier = (A.shop.staff || []).find(s => s.name === msg.from) || assignee || highestBondStaff(A.shop);
+    const tier = staffBondTier(replier);
+    const line = pickLine(AtriaData.SHOP_STAFF_LINES.cancelTask?.[tier] || AtriaData.SHOP_STAFF_LINES.cancelTask.low);
+    A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: 'Boss (You)', text: 'Cancel that order for now.', me: true, at: Date.now() });
+    if (replier) {
+      A.shop.staffMsgs.push({ id: 'sm_' + Date.now() + '_c', from: replier.name, text: line, at: Date.now() });
+    }
+    if (A.shop.staffMsgs.length > 40) A.shop.staffMsgs = A.shop.staffMsgs.slice(-40);
+    keep(); sfx('tap');
+    showToast('Task cancelled.');
+    studioPage();
+    return true;
+  }
+
+  async function resolveIdleSuggestion(msgId, mode = 'cash') {
+    if (!A.shop) return false;
+    migrateShop(A.shop);
+    const biz = AtriaData.SHOP_BIZ[A.shop.biz];
+    const msg = (A.shop.staffMsgs || []).find(m => m.id === msgId);
+    if (!msg || !msg.idleSug || msg.idleResolved) return false;
+    const sug = msg.idleSug;
+    const staff = (A.shop.staff || []).find(s => s.id === sug.staffId) || (A.shop.staff || []).find(s => s.name === msg.from);
+    const prod = biz?.products.find(p => p.id === sug.prodId);
+    const tier = staffBondTier(staff);
+    const mName = biz?.tools.find(t => t.id === sug.toolId)?.name || 'machine';
+
+    if (mode === 'decline') {
+      msg.idleResolved = 'declined';
+      A.shop.lastIdleSugAt = Date.now();
+      A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: 'Boss (You)', text: "Don't start that for now.", me: true, at: Date.now() });
+      const line = pickLine(AtriaData.SHOP_STAFF_LINES.idleDecline?.[tier] || AtriaData.SHOP_STAFF_LINES.idleDecline.low);
+      if (staff) A.shop.staffMsgs.push({ id: 'sm_' + Date.now() + '_d', from: staff.name, text: line, at: Date.now() });
+      if (A.shop.staffMsgs.length > 40) A.shop.staffMsgs = A.shop.staffMsgs.slice(-40);
+      keep(); sfx('tap');
+      showToast('Declined suggestion.');
+      return true;
+    }
+
+    if (!staff || !prod) {
+      msg.idleResolved = 'declined';
+      keep();
+      return false;
+    }
+    const missing = checkShopMissingMats(A.shop, prod, 1);
+    const totalCost = missing.reduce((s, m) => s + m.price * m.short, 0);
+    if (totalCost > 0) {
+      if (mode === 'cash') {
+        const curCash = A.shop.cash || 0;
+        if (curCash < totalCost) {
+          showToast(`Register cash is short (${fmtAtlo(curCash)}/${fmtAtlo(totalCost)} ATLO).`);
+          return false;
+        }
+        A.shop.cash = curCash - totalCost;
+        A.shop.finance.invCost = (A.shop.finance.invCost || 0) + totalCost;
+        missing.forEach(m => { A.shop.stock[m.id] = (A.shop.stock[m.id] || 0) + m.short; });
+        A.shop.finance.reports.unshift({
+          date: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · Idle Restock',
+          rev: 0, exp: totalCost, pay: 0, net: -totalCost,
+          note: `Register cash for ${prod.name}: ${missing.map(i => `${i.name} x${i.short}`).join(', ')}`
+        });
+        A.shop.finance.reports = A.shop.finance.reports.slice(0, 30);
+      } else {
+        const r = await Atlo.spend(totalCost, 'idlesug:' + msgId, `Boss bank restock for ${prod.name}`);
+        if (!r.ok) { showToast(`Need ${fmtAtlo(totalCost)} ATLO in Bank.`); return false; }
+        A.shop.finance.invCost = (A.shop.finance.invCost || 0) + totalCost;
+        missing.forEach(m => { A.shop.stock[m.id] = (A.shop.stock[m.id] || 0) + m.short; });
+        A.shop.finance.reports.unshift({
+          date: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · Bank Restock',
+          rev: 0, exp: totalCost, pay: 0, net: -totalCost,
+          note: `Boss paid from Bank for ${prod.name}: ${missing.map(i => `${i.name} x${i.short}`).join(', ')}`
+        });
+        A.shop.finance.reports = A.shop.finance.reports.slice(0, 30);
+      }
+      sfx('coin');
+    }
+
+    msg.idleResolved = mode;
+    A.shop.lastIdleSugAt = Date.now();
+    const bossTxt = totalCost > 0
+      ? (mode === 'cash' ? `Go ahead — pay ${fmtAtlo(totalCost)} ATLO from Register Cash.` : `I'll handle it from Bank (-${fmtAtlo(totalCost)} ATLO). Go ahead!`)
+      : 'Go ahead — stock is already ready!';
+    A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: 'Boss (You)', text: bossTxt, me: true, at: Date.now() });
+    const rawLine = pickLine(AtriaData.SHOP_STAFF_LINES.idleAccept?.[tier] || AtriaData.SHOP_STAFF_LINES.idleAccept.low);
+    A.shop.staffMsgs.push({ id: 'sm_' + Date.now() + '_a', from: staff.name, text: rawLine.replace(/\{plant\}/g, prod.name).replace(/\{machine\}/g, mName), at: Date.now() });
+    if (A.shop.staffMsgs.length > 40) A.shop.staffMsgs = A.shop.staffMsgs.slice(-40);
+    assignStaffTask(staff.id, prod.id, 1, false);
+    keep(); updateHud();
+    return true;
+  }
+
   // Warehouse <-> Showcase Transfer (ZERO double counting! Exact item + grade moves!)
   function movePlantToShowcase(whPlantId) {
     if (!A.shop) return false;
@@ -3338,7 +3450,7 @@
                 job.status = 'nutrient_wait';
                 job.stageStart = 0;
                 job.stageEnd = 0;
-                addShopStaffMsg(`Boss! Mist System paused for ${prod.name} — out of Nutrient in Warehouse!`, { prodId: prod.id });
+                addShopStaffMsg(`Boss! Mist System paused for ${prod.name} — out of Nutrient in Warehouse!`, { prodId: prod.id, from: highestBondStaff(shop)?.name });
                 keepJobs.push(job);
                 continue;
               }
@@ -3353,11 +3465,11 @@
           }
           keepJobs.push(job);
         } else {
-          // Final step finished -> TRANSFER TO WAREHOUSE (separate from Showcase!)
+          // Final step finished -> AUTO-PLACE ON SHOWCASE (overflow to Warehouse if full!)
           const grade = rollShopGrade(job.id + ':' + now, shop, prod, !!job.nutrientApplied);
           const gMult = GRADES[GRADE_RANK[grade] ?? 1].mult;
           const price = Math.round(prod.rev * gMult * (1 + shopDecorBonusPct(shop) / 100));
-          shop.warehousePlants.push({
+          const finished = {
             id: 'wp_' + job.id,
             prodId: prod.id,
             name: prod.name,
@@ -3365,7 +3477,15 @@
             grade,
             price,
             at: now
-          });
+          };
+          const shelfCap = shopShelfCap(shop);
+          const putOnShelf = (shop.display || []).length < shelfCap;
+          if (putOnShelf) {
+            if (!shop.display.length) shop.lastSaleCheck = now;
+            shop.display.push({ ...finished, channel: 'offline' });
+          } else {
+            shop.warehousePlants.push(finished);
+          }
           if (job.taskId) {
             const task = (shop.staffTasks || []).find(t => t.id === job.taskId);
             if (task) {
@@ -3374,19 +3494,21 @@
                 task.status = 'Completed';
                 const st = (shop.staff || []).find(s => s.id === task.staffId);
                 if (st) st.status = 'Completed';
-                addShopStaffMsg(`Boss! Task completed: ${task.qty}x ${prod.name} stored in Warehouse!`, { prodId: prod.id, from: st?.name });
+                addShopStaffMsg(`Boss! Task completed: ${task.qty}x ${prod.name} placed on Showcase (overflow in Warehouse)!`, { prodId: prod.id, from: st?.name });
               }
             }
           }
           if (shop.targets?.[prod.id]) {
             shop.targets[prod.id].done = (shop.targets[prod.id].done || 0) + 1;
             if (shop.targets[prod.id].done >= shop.targets[prod.id].qty) {
-              addShopStaffMsg(`Boss! Target done: ${shop.targets[prod.id].qty}x ${prod.name} stored in Warehouse.`, { prodId: prod.id });
+              addShopStaffMsg(`Boss! Target done: ${shop.targets[prod.id].qty}x ${prod.name} placed on Showcase!`, { prodId: prod.id });
               delete shop.targets[prod.id];
             }
           }
           sfx('doneModel');
-          showToast(`${prod.name} (Grade ${grade}) stored in Warehouse!`);
+          showToast(putOnShelf
+            ? `${prod.name} (Grade ${grade}) placed on Showcase!`
+            : `${prod.name} (Grade ${grade}) stored in Warehouse (Showcase full)!`);
         }
       } else {
         keepJobs.push(job);
@@ -3436,7 +3558,8 @@
       const needNut = task.useNutrient ? Math.max(0, remaining - (shop.stock.nutrient || 0)) : 0;
       if ((missing.length || needNut > 0) && (!task.alertedAt || now - task.alertedAt > 300000)) {
         task.alertedAt = now;
-        const staff = shop.staff.find(s => s.id === task.staffId);
+        // Highest-Bond staff sends out-of-stock message to Boss
+        const messenger = highestBondStaff(shop) || shop.staff.find(s => s.id === task.staffId);
         const items = missing.map(m => ({ id: m.id, name: m.name, qty: m.short, price: m.price }));
         if (needNut > 0) {
           const nDef = biz.materials.find(x => x.id === 'nutrient');
@@ -3446,7 +3569,7 @@
         const desc = items.map(m => `${m.name} x${m.qty}`).join(', ');
         addShopStaffMsg(
           `Boss, we are short for ${remaining}x ${prod.name}: ${desc}. Can I use ${fmtAtlo(totalCost)} ATLO from Register Cash (${fmtAtlo(shop.cash || 0)} available) to restock?`,
-          { prodId: task.prodId, from: staff?.name, restockReq: { taskId: task.id, prodId: task.prodId, items, totalCost } }
+          { prodId: task.prodId, from: messenger?.name, restockReq: { taskId: task.id, prodId: task.prodId, items, totalCost } }
         );
       }
       if (!missingOne.length && busy < cap) {
@@ -3471,10 +3594,53 @@
           const missingOne = checkShopMissingMats(shop, prod, 1);
           if (missing.length && (!tgt.alertedAt || now - tgt.alertedAt > 300000)) {
             tgt.alertedAt = now;
-            addShopStaffMsg(`Boss, to finish ${remaining}x ${prod.name}: ${missing.map(m => `${m.name} short by ${m.short}`).join(', ')}!`, { prodId, from: onShift[0].name });
+            const messenger = highestBondStaff(shop) || onShift[0];
+            addShopStaffMsg(`Boss, to finish ${remaining}x ${prod.name}: ${missing.map(m => `${m.name} short by ${m.short}`).join(', ')}!`, { prodId, from: messenger?.name });
           }
           if (!missingOne.length && busy < cap) {
             startShopCraft(prodId, { silent: true, fromTarget: true, staffId: onShift[0].id });
+          }
+        }
+      }
+    }
+
+    // 3c. Idle Staff proactive suggestion chat (once per 10 min if no pending suggestion)
+    const hasPendingIdle = (shop.staffMsgs || []).some(m => m.idleSug && !m.idleResolved);
+    if (onShift.length && !hasPendingIdle && (!shop.lastIdleSugAt || now - shop.lastIdleSugAt >= 600000)) {
+      const busyStaffIds = new Set();
+      (shop.staffTasks || []).forEach(t => { if (t.status !== 'Completed' && t.done < t.qty) busyStaffIds.add(t.staffId); });
+      (shop.crafting || []).forEach(j => { if (j.staffId) busyStaffIds.add(j.staffId); });
+      const idleStaff = onShift.find(s => !busyStaffIds.has(s.id));
+      if (idleStaff) {
+        const idleTools = ['t1', 't2', 't3'].filter(tid => shop.tools?.[tid] && shopMachineActiveCount(shop, tid) < shopMachineCap(shop, tid));
+        if (idleTools.length) {
+          const candidates = biz.products.filter(p =>
+            isShopItemUnlocked(shop, p) &&
+            (p.secret || p.lvl <= shop.lvl) &&
+            p.tools.every(tid => shop.tools?.[tid]) &&
+            idleTools.includes(p.steps[0].tool)
+          );
+          if (candidates.length) {
+            // Prefer simple 1-machine recipes or items we already have materials for
+            const scored = candidates.map(p => {
+              const miss = checkShopMissingMats(shop, p, 1);
+              const cost = miss.reduce((s, m) => s + m.price * m.short, 0);
+              return { p, cost, steps: p.steps.length };
+            }).sort((a, b) => (a.cost === 0 ? -1 : b.cost === 0 ? 1 : a.steps - b.steps || a.cost - b.cost));
+            const topPool = scored.slice(0, Math.min(3, scored.length));
+            const pick = topPool[Math.floor(Math.random() * topPool.length)];
+            const toolId = pick.p.steps[0].tool;
+            const mName = biz.tools.find(t => t.id === toolId)?.name || 'machine';
+            const tier = staffBondTier(idleStaff);
+            const pk = activeStaffPerkKey(idleStaff);
+            const lineSet = AtriaData.SHOP_STAFF_LINES.idleSuggest?.[tier]?.[pk] || AtriaData.SHOP_STAFF_LINES.idleSuggest.low.none;
+            const text = pickLine(lineSet).replace(/\{plant\}/g, pick.p.name).replace(/\{machine\}/g, mName);
+            shop.lastIdleSugAt = now;
+            addShopStaffMsg(text, {
+              prodId: pick.p.id,
+              from: idleStaff.name,
+              idleSug: { staffId: idleStaff.id, prodId: pick.p.id, toolId, cost: pick.cost }
+            });
           }
         }
       }
@@ -5160,7 +5326,7 @@
     shopGradeDist, shopDecorBonusPct, shopStaffOnShift, setStaffShift, buyShopStyle,
     shopWarehouseUsed, shopWarehouseCap, shopPendingUnits, shopCartUnits, shopShelfCap, shopMachineCap, shopMachineActiveCount,
     isShopItemUnlocked, getShopReqMats, checkShopMissingMats, setShopTarget, clearShopTarget, buyMissingForTarget, upgradeShopShelf,
-    assignStaffTask, cancelStaffTask, approveStaffRestock, bossPayRestock, greetStaffGroup, giftStaffGroup, getHireCandidates, movePlantToShowcase, removePlantFromShowcase, fmtDurHM,
+    assignStaffTask, cancelStaffTask, cancelStaffTaskFromMsg, approveStaffRestock, bossPayRestock, resolveIdleSuggestion, highestBondStaff, greetStaffGroup, giftStaffGroup, getHireCandidates, movePlantToShowcase, removePlantFromShowcase, fmtDurHM,
     toggleShopProduct, upgradeShopLevel, upgradeShopTool, hireShopStaff, upgradeShopStaff, settleShopDay
   };
 

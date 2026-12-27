@@ -328,6 +328,50 @@ const AtriaData = (() => {
       speed:   'The team is flying through the machines today — super crisp pace!',
       quality: 'Everyone is double-checking details for higher grade plants!',
       traffic: 'Customers seem extra drawn to the shop today — warm energy!'
+    },
+    cancelTask: {
+      low: [
+        'Oh... okay, Boss. I will stop that order right away.',
+        'Understood, Boss. Sorry if that was inconvenient.'
+      ],
+      mid: [
+        'No worries, Boss! Task cancelled — let me know what is next.',
+        'All good! I will clear the tray and wait for your next call.'
+      ],
+      high: [
+        'Say no more, Boss! Cleared right away — always ready whenever you need me.',
+        'Good call saving the cash for now, Boss. Ping me anytime!'
+      ]
+    },
+    idleSuggest: {
+      low: {
+        none:    ['Boss, I am free right now. Should I grow {plant} on the idle {machine}?'],
+        speed:   ['Um, the {machine} is open and I have no task. Mind if I run {plant}?'],
+        quality: ['Excuse me Boss, {machine} is idle. Could I carefully prep {plant}?'],
+        traffic: ['Boss, the {machine} is free — want me to stock {plant} for visitors?']
+      },
+      mid: {
+        none:    ['Boss, I am idle! Want me to start {plant} using the free {machine}?'],
+        speed:   ['{machine} is wide open! Let me knock out {plant} real fast?'],
+        quality: ['Free right now — mind if I craft a neat {plant} on {machine}?'],
+        traffic: ['Guests love fresh stock! Can I grow {plant} on the idle {machine}?']
+      },
+      high: {
+        none:    ['Hey Boss, got a free moment — shall I grow {plant} on {machine}?'],
+        speed:   ['Quiet shift on {machine}! Say the word and I will breeze through {plant}!'],
+        quality: ['{machine} is resting — want me to raise a Grade-A {plant} for the Showcase?'],
+        traffic: ['Showcase could shine with a fresh {plant}! {machine} is ready — green light?']
+      }
+    },
+    idleDecline: {
+      low:  ['Okay Boss, I will wait on standby.', 'Got it, I will leave it alone for now.'],
+      mid:  ['No problem, Boss! Just ping me when you need a batch.', 'Gotcha! Standing by until you decide.'],
+      high: ['Sure thing, Boss! Taking a quick breather — always got your back.', 'Copy that! Let me know the second you want me moving.']
+    },
+    idleAccept: {
+      low:  ['Thank you, Boss! Starting {plant} now.', 'Got it! I will get {plant} going on {machine}.'],
+      mid:  ['Awesome! Starting {plant} right away.', 'On it, Boss! {machine} is humming with {plant}.'],
+      high: ['Yes Boss! Putting {plant} on {machine} — will put it straight on Showcase!', 'Love the hustle! Starting {plant} right now!']
     }
   };
 
@@ -443,6 +487,9 @@ const AtriaData = (() => {
         // Distinct named ornamental plant seeds!
         { id: 'seed_aloe',      name: 'Aloe Vera Seed',          icon: 'seed_aloe',     cat: 'Seeds', price: 10, unit: 'seed', desc: 'Hardy succulent sprout seed.' },
         { id: 'seed_cactus',    name: 'Cactus Seed',             icon: 'seed_cactus',   cat: 'Seeds', price: 11, unit: 'seed', desc: 'Desert ribbed cactus seed.' },
+        { id: 'seed_air',       name: 'Air Plant Offset',        icon: 'seed_air',      cat: 'Seeds', price: 11, unit: 'seed', desc: 'Soil-free Tillandsia offset grown in Mist System.' },
+        { id: 'seed_moss',      name: 'Moss Ball Core',          icon: 'seed_moss',     cat: 'Seeds', price: 12, unit: 'seed', desc: 'Velvety kokedama moss core shaped on Soil Bench.' },
+        { id: 'seed_succ',      name: 'Sun Succulent Rosette',   icon: 'seed_succ',     cat: 'Seeds', price: 12, unit: 'seed', desc: 'Compact rosette succulent cured under Grow Light.' },
         { id: 'seed_fern',      name: 'Boston Fern Spore',       icon: 'seed_fern',     cat: 'Seeds', price: 12, unit: 'seed', desc: 'Humidity-loving lacy fern spores.' },
         { id: 'seed_pothos',    name: 'Pothos Vine Cutting',     icon: 'seed_pothos',   cat: 'Seeds', price: 12, unit: 'seed', desc: 'Trailing golden pothos node.' },
         { id: 'seed_sunflower', name: 'Sunflower Seed',          icon: 'seed_sunflower',cat: 'Seeds', price: 14, unit: 'seed', desc: 'Tall bright yellow sunflower seed.' },
@@ -465,6 +512,9 @@ const AtriaData = (() => {
         // BASIC (1 machine -> Clay Pot, 30-31 min per machine)
         [1,'Aloe Vera',      58,2,['t1'],            { sprite:'plant_aloe',      stepMins:[30],          reqMats:{ seed_aloe:1, soil:1, pot_clay:1 },      desc:'Thick pointed succulent leaves sun-cured under Grow Light.' }],
         [1,'Cactus',         62,2,['t1'],            { sprite:'plant_cactus',    stepMins:[31],          reqMats:{ seed_cactus:1, soil:1, pot_clay:1 },    desc:'Classic ribbed desert cactus raised purely under Grow Light.' }],
+        [1,'Sun Succulent',  66,2,['t1'],            { sprite:'plant_succ',      stepMins:[31],          reqMats:{ seed_succ:1, soil:1, pot_clay:1 },      desc:'Compact pastel rosette succulent cured solely under Grow Light.' }],
+        [1,'Air Plant',      64,2,['t2'],            { sprite:'plant_air',       stepMins:[30],          reqMats:{ seed_air:1, soil:1, pot_clay:1 },       desc:'Feathery Tillandsia nurtured purely inside Mist System.' }],
+        [1,'Moss Ball',      68,2,['t3'],            { sprite:'plant_moss',      stepMins:[31],          reqMats:{ seed_moss:1, soil:1, pot_clay:1 },      desc:'Sculpted green kokedama ball crafted solely on Soil Bench.' }],
         // INTERMEDIATE (2 distinct machines -> Natural Stone Pot, 30-35 min per machine)
         [1,'Boston Fern',    92,3,['t2','t1'],       { sprite:'plant_fern',      stepMins:[32,30],       reqMats:{ seed_fern:1, soil:1, pot_stone:1 },     desc:'Mist-sprouted lacy fern brightened under Grow Light.' }],
         [1,'Pothos Vine',    90,3,['t1','t2'],       { sprite:'plant_pothos',    stepMins:[30,32],       reqMats:{ seed_pothos:1, soil:1, pot_stone:1 },   desc:'Trailing golden vine awakened by light, finished in Mist System.' }],

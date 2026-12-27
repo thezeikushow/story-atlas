@@ -1994,7 +1994,27 @@ const AtriaUI = (() => {
           ${AtriaArt.icon(shop.biz)}
           <div><b>${c.esc(shop.name)} Team</b><small>Boss + ${(shop.staff || []).length} staff · Cash: <b>${c.fmtAtlo(shop.cash || 0)} ATLO</b></small></div>
         </div>
-        <div class="fb-chat">${msgs.map(m => `<div class="fb-msg ${m.me ? 'me' : 'them'}">${m.me ? '' : `<b>${c.esc(m.from)}:</b> `}${c.esc(m.text)}${m.restockReq ? (m.restocked ? `<br><small style="color:#15803d">Restocked (${c.esc(m.restockBy || 'Register Cash')}).</small>` : `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px"><button class="btn-solid" style="background:#ea580c;color:#fff;padding:4px 8px;font-size:10.5px" onclick="AtriaUI.confirmRestock('${m.id}','cash')">Buy from Cash (${c.fmtAtlo(m.restockReq.totalCost)})</button><button class="chip-btn" style="padding:4px 8px;font-size:10.5px" onclick="AtriaUI.confirmRestock('${m.id}','bank')">I'll handle it (Bank)</button></div>`) : ''}</div>`).join('') || '<p class="muted" style="font-size:12px;text-align:center">Say hi to your shop team or assign today’s target!</p>'}</div>
+        <div class="fb-chat">${msgs.map(m => {
+          let act = '';
+          if (m.restockReq) {
+            act = m.restocked
+              ? `<br><small style="color:#15803d">Restocked (${c.esc(m.restockBy || 'Register Cash')}).</small>`
+              : m.cancelled
+                ? `<br><small style="color:#9a3412">Task cancelled.</small>`
+                : `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px"><button class="btn-solid" style="background:#ea580c;color:#fff;padding:4px 8px;font-size:10.5px" onclick="AtriaUI.confirmRestock('${m.id}','cash')">Buy from Cash (${c.fmtAtlo(m.restockReq.totalCost)})</button><button class="chip-btn" style="padding:4px 8px;font-size:10.5px" onclick="AtriaUI.confirmRestock('${m.id}','bank')">I'll handle it (Bank)</button><button class="chip-btn" style="padding:4px 8px;font-size:10.5px;color:#b91c1c" onclick="AtriaUI.cancelRestock('${m.id}')">Cancel</button></div>`;
+          } else if (m.idleSug) {
+            if (m.idleResolved === 'cash') act = `<br><small style="color:#15803d">Approved (Register Cash).</small>`;
+            else if (m.idleResolved === 'bank') act = `<br><small style="color:#15803d">Approved (I'll handle it).</small>`;
+            else if (m.idleResolved === 'declined') act = `<br><small style="color:#6b7280">Declined.</small>`;
+            else {
+              const pObj = AtriaData.SHOP_BIZ[shop.biz]?.products.find(x => x.id === m.idleSug.prodId);
+              const missCost = pObj ? c.checkShopMissingMats(shop, pObj, 1).reduce((s, x) => s + x.price * x.short, 0) : (m.idleSug.cost || 0);
+              const costTag = missCost > 0 ? ` (${c.fmtAtlo(missCost)})` : '';
+              act = `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px"><button class="btn-solid" style="background:#ea580c;color:#fff;padding:4px 8px;font-size:10.5px" onclick="AtriaUI.replyIdleSug('${m.id}','cash')">Pay from Cash${costTag}</button><button class="chip-btn" style="padding:4px 8px;font-size:10.5px" onclick="AtriaUI.replyIdleSug('${m.id}','bank')">I'll handle it</button><button class="chip-btn" style="padding:4px 8px;font-size:10.5px;color:#b91c1c" onclick="AtriaUI.replyIdleSug('${m.id}','decline')">Don't</button></div>`;
+            }
+          }
+          return `<div class="fb-msg ${m.me ? 'me' : 'them'}">${m.me ? '' : `<b>${c.esc(m.from)}:</b> `}${c.esc(m.text)}${act}</div>`;
+        }).join('') || '<p class="muted" style="font-size:12px;text-align:center">Say hi to your shop team or assign today’s target!</p>'}</div>
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
           <button class="chip-btn" onclick="AtriaUI.grpGreet()" ${canGreet ? '' : 'disabled'}>${canGreet ? 'Greet (+4 Bond)' : 'Greeted Today'}</button>
           <button class="chip-btn" onclick="AtriaUI.grpGift()" ${canGift ? '' : 'disabled'}>${canGift ? `Treat (${AtriaData.SHOP_STAFF_TREAT_PRICE})` : 'Treated Today'}</button>
@@ -2128,6 +2148,14 @@ const AtriaUI = (() => {
         closeId('confirmVeil');
         if (document.getElementById('bookVeil')) openAtlobook('__staff__');
       };
+    },
+    cancelRestock: msgId => {
+      ctx().cancelStaffTaskFromMsg(msgId);
+      if (document.getElementById('bookVeil')) openAtlobook('__staff__');
+    },
+    replyIdleSug: async (msgId, mode) => {
+      await ctx().resolveIdleSuggestion(msgId, mode);
+      if (document.getElementById('bookVeil')) openAtlobook('__staff__');
     },
     whToShelf: id => { ctx().movePlantToShowcase(id); if (document.getElementById('warehouseVeil')) openWarehouse(); },
     shelfToWh: id => { ctx().removePlantFromShowcase(id); openShopMgmt('Showcase'); },
