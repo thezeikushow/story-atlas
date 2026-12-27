@@ -6,12 +6,19 @@
     return d.toLocaleDateString('en-CA');
   };
   const clamp = (n, min = 0, max = 100) => Math.max(min, Math.min(max, n));
+  const fmtAtlo = n => {
+    const num = Math.round(Number(n) || 0);
+    const abs = Math.abs(num);
+    if (abs < 1000) return String(num);
+    const v = (abs / 1000).toFixed(abs % 1000 === 0 ? 0 : 1).replace(/\.0$/, '');
+    return (num < 0 ? '-' : '') + v + 'K';
+  };
   const fmtTime = ms => {
     if (ms <= 0) return 'Ready';
     const s = Math.ceil(ms / 1000);
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    if (h > 0) return `${h}h ${m}m`;
-    if (m > 0) return `${m}m ${sec < 10 ? '0' : ''}${sec}s`;
+    if (h > 0) return `${h}h ${m} Mnt`;
+    if (m > 0) return `${m} Mnt ${sec < 10 ? '0' : ''}${sec}s`;
     return `${sec}s`;
   };
   // Deterministic hash for daily client orders & grade rolls (no refresh rerolls)
@@ -197,6 +204,8 @@
       bondRewardsClaimed: {},
       married: false,
       location: 'home',
+      shop: null,
+      shopInside: false,
       trip: null,
       lastDateDay: '',
       lastRestMealDay: '',
@@ -358,6 +367,8 @@
     base.bondRewardsClaimed = base.bondRewardsClaimed || {};
     base.sceneUsedDay = base.sceneUsedDay || {};
     base.location = base.location || 'home';
+    base.shop = base.shop || null;
+    base.shopInside = !!base.shopInside;
     base.trip = base.trip || null;
     base.married = !!base.married;
     base.lastDateDay = base.lastDateDay || '';
@@ -397,7 +408,7 @@
       A.bondRewardsClaimed[i] = 1;
       pay(rew.atlo, 'bondlvl:' + i, `Bond Lv.${i} (${AtriaData.BOND_STAGES[i]}) reward`);
       sfx('donePrint');
-      showToast(`♥ Bond Lv.${i} ${AtriaData.BOND_STAGES[i]}! +${rew.atlo} ATLO — ${rew.label}`);
+      showToast(`Bond Lv.${i} ${AtriaData.BOND_STAGES[i]}! +${rew.atlo} ATLO — ${rew.label}`);
     }
   }
 
@@ -730,13 +741,13 @@
     ],
     mid: [
       'Help, I fell into a 3D printing timelapse rabbit hole!',
-      'Just doom-scrolling memes… energy recharges 1.5× faster horizontally!',
+      'Just doom-scrolling memes… energy recharges 1.5x faster horizontally!',
       'One more cat video, I promise I’ll get up after that… maybe.'
     ],
     high: [
       'Come lie down with me and doom-scroll together, love!',
       'Saved ten cute recipes to show you later while scrolling here~',
-      '1.5× energy recharge, 100% cozy vibes. Want half the blanket?'
+      '1.5x energy recharge, 100% cozy vibes. Want half the blanket?'
     ],
     married: [
       'Best part of marriage is doom-scrolling side by side in silence, darling.',
@@ -1136,7 +1147,7 @@
   function updateHud() {
     const hud = document.getElementById('hud');
     if (!hud) return;
-    hud.innerHTML = `<button class="hud-pill" onclick="page='studio';render()" title="ATLO & Atria Energy">${AtriaArt.ICONS.coin}<b>${Atlo.balance()}</b><span class="hud-sep"></span>${AtriaArt.ICONS.energy}<b>${Math.round(A.energy)}</b></button>`;
+    hud.innerHTML = `<button class="hud-pill" onclick="page='studio';render()" title="ATLO & Atria Energy">${AtriaArt.ICONS.coin}<b>${fmtAtlo(Atlo.balance())}</b><span class="hud-sep"></span>${AtriaArt.ICONS.energy}<b>${Math.round(A.energy)}</b></button>`;
   }
 
   // --- Time Tick (local phone clock, rollback-safe) ---
@@ -1205,7 +1216,7 @@
     if (newlyArrived.length) {
       newlyArrived.forEach(d => { d.notified = true; });
       sfx('doorbell');
-      showToast(`🔔 Ding-dong! Package arrived at the door — tap the box to sign.`);
+      showToast(`Ding-dong! Package arrived at the door — tap the box to sign.`);
     }
 
     // Complete cooking dish -> store inside Fridge (or burnt!)
@@ -1218,11 +1229,11 @@
       }
       sfx(ck.isBurnt ? 'annoyed' : 'donePrint');
       showToast(ck.isBurnt
-        ? `Oops… Makanan Gosong! Ingredients lost (seasonings saved!).`
+        ? `Oops… Burnt Dish! Ingredients lost (seasonings saved!).`
         : `Finished cooking ${ck.name}! Stored in the Fridge.`);
     }
 
-    // Energy regeneration: 3 min per 1 Energy base (20/hr), 1.5× lounging, 2× sleeping, slight Bond bonus (max +25%)
+    // Energy regeneration: 3 min per 1 Energy base (20/hr), 1.5x lounging, 2x sleeping, slight Bond bonus (max +25%)
     const hr = new Date(now).getHours();
     const asleep = (A.location === 'home') && (((isNightSleepHour(hr)) && now >= (A.awakeUntil || 0)) || A.sleepLock);
     if (A.sleepLock) {
@@ -1262,8 +1273,23 @@
     }
     checkMilestones();
 
-    // Rollover daily & weekly buckets on phone date
-    if (A.d.date !== day()) A.d = { date: day(), words: 0, panels: 0, pages: 0 };
+    // Notify arrived Shopfront supply truck via Atlobook driver DM!
+    if (A.shop && Array.isArray(A.shop.supplyOrders)) {
+      const arrived = A.shop.supplyOrders.filter(o => o.end <= now && !o.notified);
+      if (arrived.length) {
+        arrived.forEach(o => { o.notified = true; });
+        const driverText = `Supply Driver: Your delivery truck has arrived in front of ${A.shop.name}! Head to your shopfront and tap the box truck to unload.`;
+        addClientMsg('budi', 'them', driverText);
+        sfx('doorbell');
+        showToast(`Supply truck arrived at ${A.shop.name}! Check Atlobook & visit shopfront.`);
+      }
+    }
+
+    // Rollover daily & weekly buckets on phone date + settle Shopfront midnight income!
+    if (A.d.date !== day()) {
+      settleShopDay(now);
+      A.d = { date: day(), words: 0, panels: 0, pages: 0 };
+    }
     if (A.w.week !== week()) A.w = { week: week(), words: 0, pages: 0, days: [] };
 
     // Complete finished 3D modeling jobs → blueprints
@@ -1635,7 +1661,7 @@
     else A.unlockedRecipes[cli.gift.id] = 1;
     addClientMsg(cid, 'them', `Because we're close now, here's a special gift: ${cli.gift.label}!`);
     sfx('donePrint');
-    showToast(`🎁 ${cli.name} gifted ${cli.gift.label}!`);
+    showToast(`${cli.name} gifted ${cli.gift.label}!`);
   }
   function pcNotifCount() {
     const pending = A.orders.filter(o => o.status === 'pending').length;
@@ -1661,7 +1687,7 @@
     A.orders.push({ id: oid, clientId: cli.id, pid, fil: fil.id, reason, status: 'pending', basePay, deadline: now + deadlineMs, createdAt: now });
     addClientMsg(cli.id, 'them', `Hi! Could you print a ${prod.name} in ${fil.name}? Reason: ${reason}`);
     A.nextOrderAt = now + (A.orders.length === 0 ? 45e3 : (10 + Math.floor(Math.random() * 15)) * 60e3);
-    showToast(`💬 ${cli.name} sent a project request on Atlobook!`);
+    showToast(`${cli.name} sent a project request on Atlobook!`);
   }
   function acceptOrder(oid) {
     const o = A.orders.find(x => x.id === oid);
@@ -1789,7 +1815,7 @@
     const baseSec = rec ? rec.cookSec : 8;
     const dur = Math.max(3000, Math.round(baseSec * 1000 * kitchenCookMult()));
     const now = Date.now();
-    A.cooking = { recipeId: isBurnt ? 'burnt' : rec.id, name: isBurnt ? 'Makanan Gosong' : rec.name, start: now, dur, end: now + dur, isBurnt };
+    A.cooking = { recipeId: isBurnt ? 'burnt' : rec.id, name: isBurnt ? 'Burnt Dish' : rec.name, start: now, dur, end: now + dur, isBurnt };
     keep();
     sfx('startPrint');
     showToast(`Cooking started… (~${Math.round(dur / 1000)}s)`);
@@ -1947,7 +1973,7 @@
     A.moving = { from: A.room, to: targetId, start: now, dur: min * 60000, end: now + min * 60000 };
     keep();
     sfx('whoosh');
-    showToast(`On the way to ${(ROOMS.find(r => r.id === targetId) || {}).name} (~${min}m)!`);
+    showToast(`On the way to ${(ROOMS.find(r => r.id === targetId) || {}).name} (~${min} Mnt)!`);
     studioPage();
   }
 
@@ -2528,13 +2554,13 @@
 
     const foodRows = ownedFoods.map(f => `
       <div class="fridge-row">
-        <div class="item-l">${AtriaArt.icon(f.id)}<div><b>${f.name}</b> <span class="qty-b">×${A.fridge[f.id]}</span><small>+${f.energy} Energy · +${f.bond} Bond · ${active ? 'Energy only (no buff)' : buffText(f.buff, FOOD_BUFF_MS)}</small></div></div>
+        <div class="item-l">${AtriaArt.icon(f.id)}<div><b>${f.name}</b> <span class="qty-b">×${A.fridge[f.id]}</span><small>+${f.energy} ${AtriaArt.ICONS.energy} · +${f.bond} Bond · ${active ? 'Energy only (no buff)' : buffText(f.buff, FOOD_BUFF_MS)}</small></div></div>
         <button class="btn-solid" onclick="consume('${f.id}')">Feed</button>
       </div>`).join('');
 
     const dishRows = ownedDishes.map(r => `
       <div class="fridge-row">
-        <div class="item-l">${AtriaArt.icon(r.id)}<div><b>${r.name}</b> <span class="qty-b">×${A.fridge[r.id]}</span><small>+${r.energy} Energy · ${r.bond >= 0 ? '+' : ''}${r.bond} Bond${r.buff ? ` · ${active ? 'Energy only (no buff)' : buffText(r.buff, FOOD_BUFF_MS)}` : ''}</small></div></div>
+        <div class="item-l">${AtriaArt.icon(r.id)}<div><b>${r.name}</b> <span class="qty-b">×${A.fridge[r.id]}</span><small>+${r.energy} ${AtriaArt.ICONS.energy} · ${r.bond >= 0 ? '+' : ''}${r.bond} Bond${r.buff ? ` · ${active ? 'Energy only (no buff)' : buffText(r.buff, FOOD_BUFF_MS)}` : ''}</small></div></div>
         <button class="btn-solid" onclick="consume('${r.id}')">Eat</button>
       </div>`).join('');
 
@@ -2558,11 +2584,11 @@
           ${showReady && ownedDrinks.length ? `<div class="fridge-sec">Drinks (Stronger Buff · 3h · No Energy)</div>${drinkRows}` : ''}
           ${showReady && ownedFoods.length ? `<div class="fridge-sec">Food (Restores Energy · Light Buff · 1h)</div>${foodRows}` : ''}
           ${showDishes && ownedDishes.length ? `<div class="fridge-sec">Cooked Dishes (Not sellable)</div>${dishRows}` : ''}
-          ${showPantry && pantryRows ? `<div class="fridge-sec">Ingredients & Seasonings (Rempah/Sayur/Daging/Bumbu)</div>${pantryRows}` : ''}
-          ${!total ? `<div class="empty-fridge"><p class="muted">The fridge is empty!</p><div class="actions" style="justify-content:center;gap:8px"><button class="btn-solid" id="fridgeGoShop">Open Atlopedia</button><button class="chip-btn" id="fridgeGoKitchen">Open Dapur</button></div></div>` : ''}
+          ${showPantry && pantryRows ? `<div class="fridge-sec">Ingredients & Seasonings (Spices/Veg/Meat/Seasonings)</div>${pantryRows}` : ''}
+          ${!total ? `<div class="empty-fridge"><p class="muted">The fridge is empty!</p><div class="actions" style="justify-content:center;gap:8px"><button class="btn-solid" id="fridgeGoShop">Open Atlopedia</button><button class="chip-btn" id="fridgeGoKitchen">Open Kitchen</button></div></div>` : ''}
         </div>
         <div class="confirm-acts">
-          <button class="chip-btn" id="fridgeBtnKitchen">Open Dapur</button>
+          <button class="chip-btn" id="fridgeBtnKitchen">Open Kitchen</button>
           <button class="btn-solid" id="fridgeBtnShop">Shop Atlopedia</button>
         </div>
       </div>`;
@@ -2594,6 +2620,198 @@
     document.getElementById('fridgeBtnShop').onclick = () => { close(); AtriaUI.openAtlopedia('Ingredients'); };
   }
 
+  // --- Shopfront / Commercial Business Actions (1 max, Lv.1-5, Midnight Passive Income!) ---
+  const STAFF_NAMES = ['Bimo', 'Sari', 'Dian', 'Kevin', 'Nadia'];
+  async function buyShopfront(bizId, storeName) {
+    if (A.shop) { showToast('You already own a Shopfront! Demolish it in Atlopedia to switch.'); return false; }
+    const biz = AtriaData.SHOP_BIZ[bizId];
+    if (!biz) return false;
+    const r = await Atlo.spend(AtriaData.SHOP_PRICE, 'buyshop:' + Date.now(), `Purchased Shopfront: ${storeName} (${biz.name})`);
+    if (!r.ok) { showToast(`Need ${fmtAtlo(AtriaData.SHOP_PRICE)} ATLO (have ${fmtAtlo(r.balance)}).`); return false; }
+    const starterProds = biz.products.filter(p => p.lvl === 1).slice(0, 2);
+    const selling = {};
+    starterProds.forEach(p => { selling[p.id] = 1; });
+    A.shop = {
+      biz: bizId,
+      name: (storeName || biz.name).trim().slice(0, 20),
+      lvl: 1,
+      tools: { t1: 1, t2: 1, t3: 1 },
+      stock: Object.fromEntries(biz.materials.map(m => [m.id, 6])),
+      selling,
+      staff: [],
+      layout: { reg: [0, 0], t1: [2, 0], t2: [4, 0], t3: [2, 2] },
+      supplyOrders: [],
+      finance: { revenue: 0, expenses: 0, payroll: 0, invCost: 0, reports: [] },
+      lastSettleDay: day()
+    };
+    keep(); updateHud(); sfx('donePrint');
+    showToast(`Opened ${A.shop.name}! Visit via Front Door.`);
+    studioPage();
+    return true;
+  }
+
+  async function demolishShopfront() {
+    if (!A.shop) return false;
+    const r = await Atlo.spend(AtriaData.SHOP_DEMOLISH_PRICE, 'demolish:' + Date.now(), `Demolished Shopfront: ${A.shop.name}`);
+    if (!r.ok) { showToast(`Need ${fmtAtlo(AtriaData.SHOP_DEMOLISH_PRICE)} ATLO.`); return false; }
+    A.shop = null;
+    A.shopInside = false;
+    if (A.location === 'shop') A.location = 'home';
+    keep(); updateHud(); sfx('whoosh');
+    showToast('Shopfront demolished. You can now open a new business via the Front Door.');
+    studioPage();
+    return true;
+  }
+
+  function goToShopfront() {
+    if (!A.shop) return showToast('Buy a Shopfront first!');
+    if (A.trip || A.moving || A.salon) return showToast('Already busy traveling or at the salon!');
+    const now = Date.now();
+    A.shopInside = false;
+    A.trip = { to: 'shop', label: `TO ${A.shop.name.toUpperCase().slice(0, 12)}...`, start: now, dur: AtriaData.SHOP_TRAVEL_SEC * 1000, end: now + AtriaData.SHOP_TRAVEL_SEC * 1000 };
+    keep(); sfx('whoosh');
+    showToast(`Heading to ${A.shop.name} (${AtriaData.SHOP_TRAVEL_SEC}s)!`);
+    studioPage();
+  }
+
+  async function orderShopSupply(matId, qty = 1) {
+    if (!A.shop) return;
+    const biz = AtriaData.SHOP_BIZ[A.shop.biz];
+    const mat = biz?.materials.find(m => m.id === matId);
+    if (!mat) return;
+    const cost = mat.price * qty;
+    const r = await Atlo.spend(cost, 'supply:' + Date.now() + ':' + matId, `Atlo Supply: ${mat.name} x${qty}`);
+    if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO (have ${fmtAtlo(r.balance)}).`);
+    const now = Date.now();
+    A.shop.supplyOrders = A.shop.supplyOrders || [];
+    A.shop.supplyOrders.push({ id: 'sup_' + now.toString(36), matId, name: mat.name, qty, cost, start: now, end: now + AtriaData.SUPPLY_DELIV_MS, notified: false });
+    A.shop.finance.invCost = (A.shop.finance.invCost || 0) + cost;
+    keep(); updateHud(); sfx('whoosh');
+    showToast(`Ordered ${mat.name} x${qty}. Delivery truck arrives in 10 Mnt!`);
+  }
+
+  function claimShopTruck() {
+    if (!A.shop) return;
+    const now = Date.now();
+    const ready = (A.shop.supplyOrders || []).filter(o => o.end <= now);
+    if (!ready.length) return showToast('No supply truck ready to unload.');
+    A.shop.supplyOrders = A.shop.supplyOrders.filter(o => o.end > now);
+    A.shop.stock = A.shop.stock || {};
+    ready.forEach(o => { A.shop.stock[o.matId] = (A.shop.stock[o.matId] || 0) + o.qty; });
+    keep(); sfx('coin');
+    showToast(`Unloaded ${ready.map(o => `${o.name} x${o.qty}`).join(', ')}!`);
+    studioPage();
+  }
+
+  function toggleShopProduct(pid) {
+    if (!A.shop) return;
+    A.shop.selling = A.shop.selling || {};
+    if (A.shop.selling[pid]) delete A.shop.selling[pid];
+    else A.shop.selling[pid] = 1;
+    keep(); sfx('tap');
+  }
+
+  async function upgradeShopLevel() {
+    if (!A.shop || A.shop.lvl >= 5) return;
+    const cost = AtriaData.SHOP_LEVEL_COSTS[A.shop.lvl + 1];
+    const r = await Atlo.spend(cost, 'shoplvl:' + (A.shop.lvl + 1) + ':' + Date.now(), `Shopfront upgrade to Lv.${A.shop.lvl + 1}`);
+    if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
+    A.shop.lvl += 1;
+    keep(); updateHud(); sfx('donePrint');
+    showToast(`${A.shop.name} upgraded to Lv.${A.shop.lvl}!`);
+    studioPage();
+  }
+
+  async function upgradeShopTool(tid) {
+    if (!A.shop) return;
+    const cur = A.shop.tools?.[tid] || 1;
+    if (cur >= 5) return;
+    const cost = AtriaData.SHOP_TOOL_UPGRADE_COSTS[cur + 1];
+    const r = await Atlo.spend(cost, 'shoptool:' + tid + ':' + (cur + 1) + ':' + Date.now(), `Shop tool ${tid} upgraded to Lv.${cur + 1}`);
+    if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
+    A.shop.tools[tid] = cur + 1;
+    keep(); updateHud(); sfx('donePrint');
+    showToast(`Tool upgraded to Lv.${cur + 1}!`);
+    studioPage();
+  }
+
+  async function hireShopStaff() {
+    if (!A.shop) return;
+    A.shop.staff = A.shop.staff || [];
+    if (A.shop.staff.length >= A.shop.lvl) return showToast('Upgrade shopfront level to hire more staff.');
+    const cost = AtriaData.SHOP_STAFF_HIRE_BASE + A.shop.staff.length * 140;
+    const r = await Atlo.spend(cost, 'hire:' + Date.now(), `Hired shop employee`);
+    if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
+    const name = STAFF_NAMES[A.shop.staff.length % STAFF_NAMES.length];
+    A.shop.staff.push({ id: 'st_' + Date.now().toString(36), name, lvl: 1 });
+    keep(); updateHud(); sfx('donePrint');
+    showToast(`Hired ${name}!`);
+    studioPage();
+  }
+
+  async function upgradeShopStaff(sid) {
+    if (!A.shop) return;
+    const s = (A.shop.staff || []).find(x => x.id === sid);
+    if (!s || s.lvl >= 5) return;
+    const cost = AtriaData.SHOP_STAFF_UPGRADE_COSTS[s.lvl + 1];
+    const r = await Atlo.spend(cost, 'upstaff:' + sid + ':' + (s.lvl + 1), `Trained ${s.name} to Lv.${s.lvl + 1}`);
+    if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
+    s.lvl += 1;
+    keep(); updateHud(); sfx('donePrint');
+    showToast(`${s.name} upgraded to Lv.${s.lvl}!`);
+    studioPage();
+  }
+
+  function settleShopDay(now = Date.now()) {
+    if (!A.shop) return;
+    const today = day();
+    if (A.shop.lastSettleDay === today) return;
+    const prevDate = new Date(now - 86400000);
+    const prevStr = prevDate.toLocaleDateString('en-CA');
+    const dow = prevDate.getDay();
+    const isWeekendOrHol = dow === 0 || dow === 6 || !!todayRealEvent(prevDate);
+    const biz = AtriaData.SHOP_BIZ[A.shop.biz];
+    if (!biz) return;
+    let dayMult = 1.0;
+    if (biz.id === 'bakery') dayMult = isWeekendOrHol ? 1.85 : 0.65;
+    else if (biz.id === 'copyshop') dayMult = isWeekendOrHol ? 0.45 : 1.55;
+    else if (biz.id === 'plants') dayMult = 0.4 + ((hashStr('pl:' + prevStr) % 181) / 100); // 0.40 - 2.20
+    else dayMult = 0.95 + ((hashStr('el:' + prevStr) % 11) / 100); // 0.95 - 1.05 steady
+    const staffBonus = 1 + (A.shop.staff || []).reduce((s, st) => s + st.lvl * 0.15, 0);
+    const activeProds = biz.products.filter(p => A.shop.selling?.[p.id] && p.lvl <= A.shop.lvl);
+    let rev = 0;
+    let totalStock = Object.values(A.shop.stock || {}).reduce((s, n) => s + (n || 0), 0);
+    const matKeys = Object.keys(A.shop.stock || {});
+    activeProds.forEach(p => {
+      if (totalStock <= 0) return;
+      const toolAvg = p.tools.reduce((s, tid) => s + (A.shop.tools?.[tid] || 1), 0) / p.tools.length;
+      const toolMult = 1 + (toolAvg - 1) * 0.22;
+      const use = Math.min(totalStock, p.matCost);
+      let rem = use;
+      for (const mk of matKeys) {
+        if (rem <= 0) break;
+        const take = Math.min(A.shop.stock[mk] || 0, rem);
+        A.shop.stock[mk] -= take;
+        rem -= take;
+        totalStock -= take;
+      }
+      const stockRatio = use / Math.max(1, p.matCost);
+      rev += Math.round(p.rev * toolMult * staffBonus * dayMult * stockRatio);
+    });
+    const exp = biz.rentBase + (A.shop.lvl - 1) * 14;
+    const payroll = (A.shop.staff || []).reduce((s, st) => s + AtriaData.SHOP_STAFF_WAGE_BASE * st.lvl, 0);
+    const net = rev - exp - payroll;
+    A.shop.finance.revenue = (A.shop.finance.revenue || 0) + rev;
+    A.shop.finance.expenses = (A.shop.finance.expenses || 0) + exp;
+    A.shop.finance.payroll = (A.shop.finance.payroll || 0) + payroll;
+    A.shop.finance.reports = A.shop.finance.reports || [];
+    A.shop.finance.reports.unshift({ date: prevStr, rev, exp, pay: payroll, net, note: totalStock <= 0 ? 'Low stock' : (isWeekendOrHol ? 'Holiday/Wknd' : 'Weekday') });
+    A.shop.finance.reports = A.shop.finance.reports.slice(0, 30);
+    A.shop.lastSettleDay = today;
+    if (net > 0) pay(net, 'shopnet:' + prevStr, `${A.shop.name} daily net profit`);
+    showToast(`${A.shop.name} settled! Net profit: ${net >= 0 ? '+' : ''}${fmtAtlo(net)} ATLO`);
+  }
+
   // --- Date Spot Time Rules, Trips, Talks, Exclusive Restaurant Menu & Proposal ---
   function checkSpotTime(spotId, date = new Date()) {
     const hf = date.getHours() + date.getMinutes() / 60;
@@ -2616,7 +2834,7 @@
     const sp = AtriaData.DATE_SPOTS.find(x => x.id === spotId);
     if (!sp) return;
     if (A.bond < sp.minBond) return showToast(`Need higher Bond level for ${sp.name}.`);
-    if (A.lastDateDay === day()) return showToast('Already went on a date today (1×/day)!');
+    if (A.lastDateDay === day()) return showToast('Already went on a date today (1x/day)!');
     if (A.trip || A.moving || A.salon) return showToast('Already busy traveling or at the salon!');
     const tc = checkSpotTime(spotId);
     if (!tc.ok) return showToast(`${sp.name}: ${tc.reason}`);
@@ -2656,7 +2874,7 @@
 
   async function orderRestMeal(mealId) {
     if (A.location !== 'restaurant') return showToast('Only available at Restoran Mewah!');
-    if (A.lastRestMealDay === day()) return showToast('Already ordered a restaurant dish today (1×/day).');
+    if (A.lastRestMealDay === day()) return showToast('Already ordered a restaurant dish today (1x/day).');
     const m = AtriaData.REST_MENU.find(x => x.id === mealId);
     if (!m) return;
     const r = await Atlo.spend(m.price, 'restmeal:' + day() + ':' + m.id, `Restoran Mewah: ${m.name}`);
@@ -2688,7 +2906,7 @@
     emoteUntil = Date.now() + 8000;
     tapEmote = '♥';
     keep(); sfx('donePrint');
-    showToast('♥ Congratulations! You and Atria are now Married!');
+    showToast('Congratulations! You and Atria are now Married!');
     studioPage();
   }
 
@@ -2715,7 +2933,7 @@
           A.sceneUsedDay.park_fountain = today;
           A.bond = clamp(A.bond + 2, 20, BOND_MAX); checkBondRewards(); keep();
           quoteOverride = 'Made a wish together at the fountain! (+2 Bond)';
-          showToast('Tossed a wish at the fountain (+2 Bond, 1×/day)!');
+          showToast('Tossed a wish at the fountain (+2 Bond, 1x/day)!');
         } else quoteOverride = 'The fountain sparkles nicely in this light.';
         tapEmote = '✦'; emoteUntil = Date.now() + 3500; sfx('coin');
         return studioPage();
@@ -2735,7 +2953,7 @@
           A.sceneUsedDay.beach_shell = today;
           A.bond = clamp(A.bond + 2, 20, BOND_MAX); checkBondRewards(); keep();
           quoteOverride = 'Found a pearly pink seashell! Keeping this as a souvenir. (+2 Bond)';
-          showToast('Collected a seashell (+2 Bond, 1×/day)!');
+          showToast('Collected a seashell (+2 Bond, 1x/day)!');
         } else quoteOverride = 'The shells here shimmer in the sunset!';
         tapEmote = '✦'; emoteUntil = Date.now() + 3500; sfx('tap');
         return studioPage();
@@ -2756,10 +2974,33 @@
       sfx('tap');
       return AtriaUI.openRestMenu();
     }
+    if (A.location === 'shop' && A.shop) {
+      if (!A.shopInside) {
+        const truckReady = (A.shop.supplyOrders || []).some(o => o.end <= Date.now());
+        if (truckReady && x >= 12 && x <= 92 && y >= 92 && y <= 132) {
+          return claimShopTruck();
+        }
+        if (x >= 132 && x <= 170 && y >= 62 && y <= 112) {
+          A.shopInside = true; keep(); sfx('tap');
+          return studioPage();
+        }
+        return;
+      } else {
+        const layout = A.shop.layout || { reg: [0, 0], t1: [2, 0], t2: [4, 0], t3: [2, 2] };
+        const [rc, rr] = layout.reg || [0, 0];
+        const rx = 14 + rc * 32, ry = 46 + rr * 28;
+        if (x >= rx && x <= rx + 32 && y >= ry && y <= ry + 28) {
+          sfx('tap');
+          return AtriaUI.openRegisterApps();
+        }
+        sfx('tap');
+        return AtriaUI.openShopMgmt('Products');
+      }
+    }
 
     const sc = sceneState();
 
-    // -2. Kitchen Counter (between 3D Printer & Fridge) -> open Dapur!
+    // -2. Kitchen Counter (between 3D Printer & Fridge) -> open Kitchen!
     if (x >= 143 && x <= 193 && y >= 38 && y <= 84) {
       sfx('tap');
       return AtriaUI.openKitchen();
@@ -2802,7 +3043,7 @@
         A.interactUsedDay.sofa = today;
         A.energy = clamp(A.energy + 4);
         quoteOverride = 'Ahh, this sofa is so comfy… daily rest boost (+4 Energy)!';
-        showToast('Relaxing on the sofa (+4 Energy, 1×/day used)!');
+        showToast('Relaxing on the sofa (+4 Energy, 1x/day used)!');
       } else {
         quoteOverride = 'Still super comfy to lounge on… (daily Energy boost already claimed today!)';
         showToast('Sofa daily boost already claimed today — come back tomorrow!');
@@ -2822,7 +3063,7 @@
           'Saving room here for snacks and sketchbooks!',
           'Cozy break corner achieved.'
         ]);
-        showToast('Cozy coffee table break (1×/day used)!');
+        showToast('Cozy coffee table break (1x/day used)!');
       } else {
         quoteOverride = 'Already had my coffee break here today — cozy vibes still active!';
         showToast('Coffee table daily break already claimed today!');
@@ -2841,7 +3082,7 @@
         checkBondRewards();
         keep();
         quoteOverride = 'So soft and cute… Miku-chan says keep making awesome art! (+0.5 Bond)';
-        showToast('Petted Miku Studio Plushie (+0.5 Bond, 1×/day used)!');
+        showToast('Petted Miku Studio Plushie (+0.5 Bond, 1x/day used)!');
       } else {
         quoteOverride = 'Miku plushie is smiling from the cushion! (daily Bond bonus already claimed)';
         showToast('Plushie daily bonus already claimed today!');
@@ -2870,11 +3111,11 @@
       quoteOverride = 'HIGH SCORE!! That quick game break was awesome! (+2 Bond)';
       emoteUntil = nowMs + 4000; tapEmote = '♪';
       keep(); updateHud(); sfx('doneModel');
-      showToast('Quick arcade break (+2 Bond, -3 Energy, 1×/day used)!');
+      showToast('Quick arcade break (+2 Bond, -3 Energy, 1x/day used)!');
       return studioPage();
     }
 
-    // Bed actions: daytime nap (Energy < 25, undisturbed until 25) & lounging toggle (1.5× regen)
+    // Bed actions: daytime nap (Energy < 25, undisturbed until 25) & lounging toggle (1.5x regen)
     // 3. Bed tapped (night: wake up for 1m; day: open Tidur/Rebahan popup; deep nap: undisturbed!)
     // When lounging (rebahan), let taps directly on Atria fall through to #4 for doom-scroll dialogue!
     const tapOnLoungingAtria = sc.pose === 'lounge' && x >= 10 && x <= 34 && y >= 54 && y <= 82;
@@ -2974,7 +3215,7 @@
     const rem = sleepEtaMs(25);
     const wakeAt = new Date(Date.now() + rem).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     quoteOverride = `Taking a deep nap… wakes automatically at ${wakeAt} (25 Energy).`;
-    showToast(`Napping (2× regen) — wakes automatically at ~${wakeAt} (${fmtTime(rem)}).`);
+    showToast(`Napping (2x regen) — wakes automatically at ~${wakeAt} (${fmtTime(rem)}).`);
     sfx('tap');
     studioPage();
   }
@@ -2985,7 +3226,7 @@
     A.lounging = !A.lounging;
     A.idleSince = Date.now();
     keep();
-    quoteOverride = A.lounging ? 'Doom-scrolling time! (1.5× energy recharge)' : 'Okay, up and stretching!';
+    quoteOverride = A.lounging ? 'Doom-scrolling time! (1.5x energy recharge)' : 'Okay, up and stretching!';
     sfx('tap');
     studioPage();
   }
@@ -3027,10 +3268,10 @@
     if (A.sleepLock) {
       const rem = sleepEtaMs(25);
       const wakeAt = new Date(Date.now() + rem).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      return `Zzz… deep nap (2× regen, ${Math.round(A.energy)}/25 Energy · wakes ~${wakeAt}).`;
+      return `Zzz… deep nap (2x regen, ${Math.round(A.energy)}/25 Energy · wakes ~${wakeAt}).`;
     }
-    if (sc.pose === 'lounge') return 'Doom-scrolling in bed (1.5× regen)… tap me to chat!';
-    if (A.energy < 25 && !isNightSleepHour()) return 'Tired… tap the bed to nap (2× regen until 25 Energy) or doom-scroll (1.5×)!';
+    if (sc.pose === 'lounge') return 'Doom-scrolling in bed (1.5x regen)… tap me to chat!';
+    if (A.energy < 25 && !isNightSleepHour()) return 'Tired… tap the bed to nap (2x regen until 25 Energy) or doom-scroll (1.5x)!';
     if (sc.modeling) return `Modeling ${PROD_MAP[A.modelJobs[0].pid]?.name} right now…`;
     if (sc.printing) return `Printer is humming! ${sc.readyCount ? sc.readyCount + ' finished on shelf.' : 'Watching the first layer.'}`;
     if (sc.pose === 'sleep') return bondTier() === 'high' ? 'Zzz… sweet dreams, love.' : 'Zzz… recharging for tomorrow.';
@@ -3053,6 +3294,12 @@
     if (A.location === 'park') return AtriaArt.paintPark(cv, A, { frame, emote });
     if (A.location === 'restaurant') return AtriaArt.paintRestaurant(cv, A, { frame, emote });
     if (A.location === 'beach') return AtriaArt.paintBeach(cv, A, { frame, emote });
+    if (A.location === 'shop' && A.shop) {
+      const truckReady = (A.shop.supplyOrders || []).some(o => o.end <= Date.now());
+      return A.shopInside
+        ? AtriaArt.paintShopInterior(cv, A, { frame })
+        : AtriaArt.paintShopExterior(cv, A, { frame, truckReady });
+    }
     const sc = sceneState();
     const moving = (sc.pose === 'idle' || sc.pose === 'sweep') && walkPause <= 0;
     AtriaArt.paintRoom(cv, A, {
@@ -3114,7 +3361,7 @@
             <div class="job-acts">
               <button class="btn-solid" onclick="event.stopPropagation();openPrintCard('${it.id}')">Ship</button>
               <button class="chip-btn" onclick="event.stopPropagation();listMarket('${it.id}')">Atlopedia</button>
-              <button class="chip-btn" onclick="event.stopPropagation();trashItem('${it.id}')" aria-label="Throw in bin">🗑</button>
+              <button class="chip-btn" onclick="event.stopPropagation();trashItem('${it.id}')" aria-label="Throw in bin"></button>
             </div>
           </div>`;
         }).join('')
@@ -3135,7 +3382,7 @@
       <div class="quick-bar">
         <button class="chip-btn" onclick="AtriaUI.openPC()">${AtriaArt.icon('studio3d')}PC Desktop${pcNotifCount() ? ` (${pcNotifCount()})` : ''}</button>
         <button class="chip-btn" onclick="AtriaUI.openPrinter()">${AtriaArt.icon('printer')}Printer</button>
-        <button class="chip-btn" onclick="AtriaUI.openKitchen()">${AtriaArt.icon('kitchen')}Dapur</button>
+        <button class="chip-btn" onclick="AtriaUI.openKitchen()">${AtriaArt.icon('kitchen')}Kitchen</button>
       </div>
       ${moveHtml}${salonHtml}${cookHtml}${delivHtml}
       <h3>Active Bench</h3>
@@ -3271,7 +3518,7 @@
         `${buffTextPct(AtriaData.OUTFIT_BUFFS[it.id])} · ${on ? 'Wearing' : owned ? 'Owned' : `${it.price} ATLO`}`) +
       group('Accessory', 'acc', ACCS, 'Style') +
       group('Room Background (car trip to move)', 'room', ROOMS, 'Room', (it, owned, on) =>
-        `Lv.${AtriaData.ROOM_LVL[it.id] || 1} · ${on ? 'Current room' : owned ? `Travel: ~${AtriaData.moveTravelMin(A.room, it.id)}m` : `${it.price} ATLO in Atlopedia`}`)
+        `Lv.${AtriaData.ROOM_LVL[it.id] || 1} · ${on ? 'Current room' : owned ? `Travel: ~${AtriaData.moveTravelMin(A.room, it.id)} Mnt` : `${it.price} ATLO in Atlopedia`}`)
     );
   }
 
@@ -3349,16 +3596,28 @@
     const loc = A.location || 'home';
     const tripBanner = A.trip ? `<div class="scene-panel"><div class="scene-top"><div><b>${esc(A.trip.label || 'On the way…')}</b><small><span data-end="${A.trip.end}">${fmtTime(A.trip.end - now.getTime())}</span> remaining</small></div></div></div>` : '';
     const scenePanel = loc !== 'home' ? (() => {
+      if (loc === 'shop' && A.shop) {
+        const truckReady = (A.shop.supplyOrders || []).some(o => o.end <= now.getTime());
+        return `<div class="scene-panel">
+          <div class="scene-top"><div><b>${esc(A.shop.name)} (${A.shopInside ? 'Interior' : 'Exterior'})</b><small>${A.shopInside ? 'Tap POS register for Finance & Supply, or manage below.' : (truckReady ? 'Delivery truck ready! Tap the box truck to unload.' : 'Tap the shop door to go inside.')}</small></div><button class="chip-btn" onclick="returnHome()">Return Home</button></div>
+          <div class="scene-acts">
+            <button class="btn-solid" onclick="atria.shopInside=!atria.shopInside;studioPage()">${A.shopInside ? 'Go Outside' : 'Enter Shop'}</button>
+            ${truckReady && !A.shopInside ? `<button class="btn-solid" onclick="claimShopTruck()">Unload Truck</button>` : ''}
+            <button class="chip-btn" onclick="AtriaUI.openRegisterApps()">Register (2 Apps)</button>
+            <button class="chip-btn" onclick="AtriaUI.openShopMgmt('Products')">Manage Shop</button>
+          </div>
+        </div>`;
+      }
       const sp = AtriaData.DATE_SPOTS.find(x => x.id === loc);
       const topics = AtriaData.SCENE_TALKS[loc] || [];
       const canPropose = loc === 'restaurant' && !!A.own.engagementRing && !A.married;
-      const hint = loc === 'park' ? 'Tap bench, fountain (+2 Bond), or tree!' : loc === 'beach' ? 'Tap seashell (+2 Bond), sandcastle, or pier!' : 'Order an exclusive dine-in dish (1×/day, cutscene)!';
+      const hint = loc === 'park' ? 'Tap bench, fountain (+2 Bond), or tree!' : loc === 'beach' ? 'Tap seashell (+2 Bond), sandcastle, or pier!' : 'Order an exclusive dine-in dish (1x/day, cutscene)!';
       return `<div class="scene-panel">
         <div class="scene-top"><div><b>${esc(sp?.name || loc)}</b><small>${hint}</small></div><button class="chip-btn" onclick="returnHome()">Return Home</button></div>
-        <div class="talk-chips">${topics.map(t => `<button onclick="talkAtScene('${t.id}')">💬 ${esc(t.label)}</button>`).join('')}</div>
+        <div class="talk-chips">${topics.map(t => `<button onclick="talkAtScene('${t.id}')">${esc(t.label)}</button>`).join('')}</div>
         <div class="scene-acts">
           ${loc === 'restaurant' ? `<button class="btn-solid" onclick="AtriaUI.openRestMenu()">Exclusive Menu</button>` : ''}
-          ${canPropose ? `<button class="propose-btn" onclick="startProposal()">💍 Propose</button>` : ''}
+          ${canPropose ? `<button class="propose-btn" onclick="startProposal()">Propose</button>` : ''}
         </div>
       </div>`;
     })() : '';
@@ -3551,7 +3810,7 @@
     A, PRODUCTS, PROD_MAP, FILAMENTS, FIL_MAP, PC_TIERS, PRINTER_TIERS, CHAIR_TIERS,
     FOODS, DRINKS, HAIR, HAIR_DYES, TOPS, ACCS, ROOMS, DECOR,
     FOOD_BUFF_MS, DRINK_BUFF_MS, STORAGE_MAX,
-    tick, keep, esc, fmtTime, day, hashStr, buffText, sfx, showToast,
+    tick, keep, esc, fmtTime, fmtAtlo, day, hashStr, buffText, sfx, showToast,
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
     isModelUnlocked, maxQueueLen, startModel, queueOrPrint, cancelQueue,
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, claimDelivery, applyHairDye,
@@ -3562,7 +3821,9 @@
     clientState, clientPerk, chatClient, giftFoodToClient, acceptOrder, declineOrder, deliverOrder, pcNotifCount,
     checkSpotTime, startDateTrip, returnHome, talkAtScene, orderRestMeal, startProposal, completeProposal,
     bondLevel, bondStageName, BOND_MAX,
-    isNightSleepHour, isNightSleeping, regenPerHr, sleepEtaMs, startNap, toggleLounge
+    isNightSleepHour, isNightSleeping, regenPerHr, sleepEtaMs, startNap, toggleLounge,
+    buyShopfront, demolishShopfront, goToShopfront, orderShopSupply, claimShopTruck,
+    toggleShopProduct, upgradeShopLevel, upgradeShopTool, hireShopStaff, upgradeShopStaff, settleShopDay
   };
 
   Object.assign(window, {
@@ -3585,6 +3846,7 @@
     setPrinterType,
     syncScrollLock,
     returnHome,
+    claimShopTruck,
     talkAtScene,
     startProposal,
     completeProposal,

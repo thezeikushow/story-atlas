@@ -242,14 +242,14 @@ const AtriaData = (() => {
   const HEART_SIZE = 70;
   const MAX_HEARTS = 5;
   const BOND_MAX = HEART_SIZE * MAX_HEARTS; // 350
-  const BOND_STAGES = ['Stranger', 'Kenalan', 'Teman', 'Sahabat', 'Dekat', 'Sayang'];
+  const BOND_STAGES = ['Stranger', 'Acquaintance', 'Friend', 'Close Friend', 'Sweetheart', 'Beloved'];
   const BOND_REWARDS = [
     null,
-    { lvl: 1, atlo: 35,  label: 'Kenalan — Restoran Mewah date unlocked!' },
-    { lvl: 2, atlo: 65,  label: 'Teman — Pantai date unlocked!' },
-    { lvl: 3, atlo: 100, label: 'Sahabat — Cozy studio milestone reward!' },
-    { lvl: 4, atlo: 160, label: 'Dekat — Deep bond reward!' },
-    { lvl: 5, atlo: 250, label: 'Sayang — Engagement Ring unlocked in Atlopedia!' }
+    { lvl: 1, atlo: 35,  label: 'Acquaintance — Fine Dining date unlocked!' },
+    { lvl: 2, atlo: 65,  label: 'Friend — Beach date unlocked!' },
+    { lvl: 3, atlo: 100, label: 'Close Friend — Studio milestone reward!' },
+    { lvl: 4, atlo: 160, label: 'Sweetheart — Deep bond reward!' },
+    { lvl: 5, atlo: 250, label: 'Beloved — Engagement Ring unlocked in Atlopedia!' }
   ];
   // Client 5-Heart Perks (business-focused, distinct from partner perks!)
   const CLIENT_PERKS = [
@@ -260,16 +260,135 @@ const AtriaData = (() => {
     { lvl: 4, title: 'VIP',        bonusPct: 22, label: '+22% order pay' },
     { lvl: 5, title: 'Patron',     bonusPct: 30, label: '+30% order pay' }
   ];
-  const ENGAGEMENT_RING = { id: 'engagementRing', name: 'Engagement Ring', price: 500, desc: 'Unlocks at 5 full hearts. Propose once in a lifetime at the Restoran Mewah!' };
+  const ENGAGEMENT_RING = { id: 'engagementRing', name: 'Engagement Ring', price: 500, desc: 'Unlocks at 5 full hearts. Propose once in a lifetime at Fine Dining!' };
 
-  // --- Date Spots (unlocked via Door! Travel < 3 min, 1×/day!) ---
+  // --- Date Spots (unlocked via Door! Travel < 3 Mnt, 1x/day!) ---
   const DATE_SPOTS = [
-    { id: 'park', name: 'Taman', minBond: 0, travelSec: 45, energyCost: 20, bondGain: 10, timeRule: 'Sunrise – Sunset only (closed at night)', desc: 'Seasonal park stroll with bench, fountain & trees.' },
-    { id: 'restaurant', name: 'Restoran Mewah', minBond: 70, travelSec: 90, energyCost: 28, bondGain: 12, timeRule: 'Night dinner only (18:00 – 20:00)', desc: 'Candlelit luxury dining with exclusive cutscene menu.' },
-    { id: 'beach', name: 'Pantai', minBond: 140, travelSec: 150, energyCost: 32, bondGain: 15, timeRule: 'Sunrise (05–07) or Sunset (17–18:45)', desc: 'Golden waves, seashells, sandcastles & lantern pier.' }
+    { id: 'park', name: 'Park', minBond: 0, travelSec: 45, energyCost: 20, bondGain: 10, timeRule: 'Sunrise - Sunset only (closed at night)', desc: 'Seasonal park stroll with bench, fountain & trees.' },
+    { id: 'restaurant', name: 'Fine Dining', minBond: 70, travelSec: 90, energyCost: 28, bondGain: 12, timeRule: 'Night dinner only (18:00 - 20:00)', desc: 'Candlelit luxury dining with exclusive cutscene menu.' },
+    { id: 'beach', name: 'Beach', minBond: 140, travelSec: 150, energyCost: 32, bondGain: 15, timeRule: 'Sunrise (05-07) or Sunset (17-18:45)', desc: 'Golden waves, seashells, sandcastles & lantern pier.' }
   ];
 
-  // --- Restoran Mewah Exclusive Dine-in Menu (1×/day, NO buff, unique cutscene + dialogue!) ---
+  // --- Shopfront / Commercial Store Catalog (1 max, Lv.1-5, Passive Income settled after midnight) ---
+  const SHOP_PRICE = 1200;
+  const SHOP_DEMOLISH_PRICE = 250;
+  const SHOP_TRAVEL_SEC = 20;
+  const SUPPLY_DELIV_MS = 10 * 60000; // 10 minutes
+  const SHOP_LEVEL_COSTS = [0, 0, 800, 1600, 2800, 4500]; // Upgrade to Lv.2..5
+  const SHOP_TOOL_UPGRADE_COSTS = [0, 0, 180, 360, 620, 980];
+  const SHOP_STAFF_HIRE_BASE = 220;
+  const SHOP_STAFF_UPGRADE_COSTS = [0, 0, 160, 320, 560, 900];
+  const SHOP_STAFF_WAGE_BASE = 22; // per staff per day * lvl factor
+
+  const buildShopProds = (prefix, rows) => rows.map(([lvl, name, rev, matCost, tools]) => ({
+    id: `${prefix}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+    lvl, name, rev, matCost, tools
+  }));
+
+  const SHOP_BIZ = {
+    bakery: {
+      id: 'bakery', name: 'Bakery', short: 'Artisan Bakeshop',
+      pros: 'High revenue on weekends & public holidays (1.85x).',
+      cons: 'Quieter sales on normal weekdays (0.65x).',
+      pattern: 'Peak: Sat, Sun & Holidays',
+      rentBase: 28,
+      colors: { awning: '#d96b6b', awning2: '#fff5eb', wall: '#f5e4cc', trim: '#8c553b' },
+      tools: [
+        { id: 't1', name: 'Deck Oven', desc: 'Bakes loaves, pastries & cakes.' },
+        { id: 't2', name: 'Stand Mixer', desc: 'Whips dough, buttercream & batter.' },
+        { id: 't3', name: 'Proofing Rack', desc: 'Ferments & cools specialty bakes.' }
+      ],
+      materials: [
+        { id: 'flour', name: 'Bread Flour', price: 18, unit: 'sack' },
+        { id: 'butter', name: 'Cultured Butter', price: 24, unit: 'pack' },
+        { id: 'sugar_mix', name: 'Sugar & Yeast', price: 16, unit: 'box' }
+      ],
+      products: buildShopProds('bk', [
+        [1,'White Loaf',32,1,['t1']], [1,'Butter Roll',36,1,['t1']], [1,'Cookie Jar',38,1,['t2']], [1,'Choco Croissant',54,2,['t1','t2']], [1,'Garlic Bread',44,1,['t1']],
+        [2,'Milk Brioche',62,2,['t1','t2']], [2,'Cinnamon Roll',68,2,['t1','t3']], [2,'Cream Puff',58,1,['t2']], [2,'Fruit Danish',74,2,['t1','t3']], [2,'Sourdough Loaf',92,2,['t1','t2','t3']],
+        [3,'Matcha Mille',96,2,['t2','t3']], [3,'Focaccia Herb',84,2,['t1','t3']], [3,'Cheese Tart',90,2,['t1','t2']], [3,'Baguette Box',78,2,['t1','t3']], [3,'Layer Cake',132,3,['t1','t2','t3']],
+        [4,'Tiramisu Cup',112,2,['t2','t3']], [4,'Berry Entremet',138,3,['t1','t2','t3']], [4,'Pretzel Twist',88,2,['t1','t3']], [4,'Macaron Set',126,3,['t1','t2','t3']], [4,'Almond Galette',116,2,['t1','t2']],
+        [5,'Wedding Tier',210,4,['t1','t2','t3']], [5,'Gold Croissant',165,3,['t1','t2','t3']], [5,'Truffle Loaf',148,3,['t1','t3']], [5,'Chef Pastry Box',188,4,['t1','t2','t3']], [5,'Opera Cake',172,3,['t1','t2','t3']]
+      ])
+    },
+    plants: {
+      id: 'plants', name: 'Ornamental Plants', short: 'Botanical Nursery',
+      pros: 'Very high upside profit potential (up to 2.2x on lucky days).',
+      cons: 'Unpredictable, volatile daily demand (down to 0.4x).',
+      pattern: 'Volatile: Random daily swing',
+      rentBase: 24,
+      colors: { awning: '#4e8f57', awning2: '#e6f5e6', wall: '#d9ebd8', trim: '#5e4632' },
+      tools: [
+        { id: 't1', name: 'Grow Light', desc: 'Boosts tropical & rare foliage.' },
+        { id: 't2', name: 'Mist System', desc: 'Maintains humidity for delicate leaves.' },
+        { id: 't3', name: 'Soil Bench', desc: 'Potting & propagation workstation.' }
+      ],
+      materials: [
+        { id: 'soil', name: 'Organic Soil Mix', price: 16, unit: 'bag' },
+        { id: 'pots', name: 'Ceramic Pots', price: 22, unit: 'crate' },
+        { id: 'fert', name: 'Plant Nutrients', price: 20, unit: 'bottle' }
+      ],
+      products: buildShopProds('pl', [
+        [1,'Succulent Pot',34,1,['t3']], [1,'Herb Trio',36,1,['t3']], [1,'Pothos Vine',42,1,['t2']], [1,'Fern Basket',58,2,['t2','t3']], [1,'Aloe Vera',38,1,['t1']],
+        [2,'Monstera Mini',76,2,['t1','t2']], [2,'Snake Plant',60,1,['t3']], [2,'Calathea Leaf',78,2,['t1','t2']], [2,'Jade Bonsai',96,2,['t1','t2','t3']], [2,'Peace Lily',70,2,['t2','t3']],
+        [3,'Fiddle Fig',102,2,['t1','t3']], [3,'Orchid Bloom',118,3,['t1','t2','t3']], [3,'ZZ Raven',88,2,['t1','t3']], [3,'Moss Terrarium',108,2,['t2','t3']], [3,'String Pearls',94,2,['t1','t2']],
+        [4,'Albo Monstera',165,3,['t1','t2','t3']], [4,'Anthurium Rare',152,3,['t1','t2','t3']], [4,'Cactus Trio',104,2,['t1','t3']], [4,'Hanging Garden',134,2,['t2','t3']], [4,'Bonsai Maple',148,3,['t1','t2','t3']],
+        [5,'Spiritus Rare',245,4,['t1','t2','t3']], [5,'Glasshouse Kit',215,4,['t1','t2','t3']], [5,'Royal Orchid',188,3,['t1','t2','t3']], [5,'Zen Courtyard',205,4,['t1','t2','t3']], [5,'Collector Pack',230,4,['t1','t2','t3']]
+      ])
+    },
+    copyshop: {
+      id: 'copyshop', name: 'Copy & Print', short: 'Print Center',
+      pros: 'Strong steady rush on weekdays (1.55x Mon-Fri non-holidays).',
+      cons: 'Slow traffic on weekends & public holidays (0.45x).',
+      pattern: 'Peak: Workdays (Mon-Fri)',
+      rentBase: 26,
+      colors: { awning: '#2a7eb8', awning2: '#e8f5ff', wall: '#dce4eb', trim: '#344154' },
+      tools: [
+        { id: 't1', name: 'Laser Copier', desc: 'High-speed B&W and color prints.' },
+        { id: 't2', name: 'Binder Press', desc: 'Thermal & spiral book binding.' },
+        { id: 't3', name: 'Paper Cutter', desc: 'Precision trimming & cards.' }
+      ],
+      materials: [
+        { id: 'paper', name: 'A4 Paper Ream', price: 14, unit: 'ream' },
+        { id: 'toner', name: 'Laser Toner', price: 24, unit: 'cart' },
+        { id: 'cover', name: 'Bind Covers', price: 18, unit: 'pack' }
+      ],
+      products: buildShopProds('cp', [
+        [1,'Doc Copies',28,1,['t1']], [1,'Color Flyers',36,1,['t1']], [1,'Trimmed Cards',34,1,['t3']], [1,'Spiral Notes',52,2,['t1','t2']], [1,'ID Print Set',30,1,['t1']],
+        [2,'Thesis Bind',72,2,['t1','t2']], [2,'Menu Cards',64,2,['t1','t3']], [2,'Brochure Pack',68,2,['t1','t3']], [2,'Poster A2',58,1,['t1']], [2,'Full Booklet',88,2,['t1','t2','t3']],
+        [3,'Art Zine Run',106,3,['t1','t2','t3']], [3,'Office Pack',82,2,['t1','t3']], [3,'Hardcover Set',118,3,['t1','t2','t3']], [3,'Label Sheets',74,2,['t1','t3']], [3,'Manual Bind',92,2,['t1','t2']],
+        [4,'Catalog Print',142,3,['t1','t2','t3']], [4,'Foil Invites',128,3,['t1','t2','t3']], [4,'Sticker Cut',98,2,['t1','t3']], [4,'Yearbook Run',156,3,['t1','t2','t3']], [4,'Blueprint Set',112,2,['t1','t3']],
+        [5,'Corp Press Kit',198,4,['t1','t2','t3']], [5,'Indie Manga',184,4,['t1','t2','t3']], [5,'Archival Book',176,3,['t1','t2','t3']], [5,'Event Signage',158,3,['t1','t3']], [5,'Bulk Contract',218,4,['t1','t2','t3']]
+      ])
+    },
+    electronics: {
+      id: 'electronics', name: 'Electronics', short: 'Tech & Parts Shop',
+      pros: 'Fast, reliable, steady daily cashflow every single day.',
+      cons: 'Lower profit margin per item compared to peak businesses.',
+      pattern: 'Steady: Consistent daily',
+      rentBase: 30,
+      colors: { awning: '#26344d', awning2: '#4cc9f0', wall: '#cfd6de', trim: '#1e2633' },
+      tools: [
+        { id: 't1', name: 'Solder Station', desc: 'Assembles & repairs circuits.' },
+        { id: 't2', name: 'Test Bench', desc: 'QA diagnostics & calibration.' },
+        { id: 't3', name: 'Part Sorter', desc: 'Packages cables, kits & sensors.' }
+      ],
+      materials: [
+        { id: 'pcb', name: 'PCB Boards', price: 20, unit: 'pack' },
+        { id: 'chips', name: 'IC Components', price: 26, unit: 'tray' },
+        { id: 'casing', name: 'Shell Casings', price: 18, unit: 'box' }
+      ],
+      products: buildShopProds('el', [
+        [1,'USB Cable',24,1,['t3']], [1,'LED Strip',28,1,['t1']], [1,'Fuse Pack',22,1,['t3']], [1,'Phone Repair',42,2,['t1','t2']], [1,'Power Plug',26,1,['t3']],
+        [2,'Relay Module',48,2,['t1','t2']], [2,'Audio Jack',40,1,['t1']], [2,'Battery Cell',44,1,['t2']], [2,'Mini Fan',46,2,['t2','t3']], [2,'Sensor Kit',62,2,['t1','t2','t3']],
+        [3,'WiFi Board',68,2,['t1','t2']], [3,'LED Lamp',64,2,['t1','t3']], [3,'USB Hub',72,2,['t2','t3']], [3,'Power Bank',84,3,['t1','t2','t3']], [3,'Cable Tester',66,2,['t2','t3']],
+        [4,'Smart Switch',94,3,['t1','t2','t3']], [4,'Mini Drone Kit',108,3,['t1','t2','t3']], [4,'Audio Amp',88,2,['t1','t2']], [4,'Solar Pack',92,2,['t2','t3']], [4,'IoT Node',98,3,['t1','t2','t3']],
+        [5,'Pro Controller',126,3,['t1','t2','t3']], [5,'Workstation Hub',132,3,['t1','t2','t3']], [5,'Server Fan Kit',118,3,['t2','t3']], [5,'Drone ESC Set',122,3,['t1','t2','t3']], [5,'Smart Bundle',142,4,['t1','t2','t3']]
+      ])
+    }
+  };
+
+  // --- Fine Dining Exclusive Dine-in Menu (1×/day, NO buff, unique cutscene + dialogue!) ---
   const REST_MENU = [
     {
       id: 'truffle_bruschetta', name: 'Truffle Bruschetta', price: 28, bond: 4,
@@ -554,7 +673,7 @@ const AtriaData = (() => {
       desc: 'Sweet chilled dessert drink from your smart fridge.'
     },
     {
-      id: 'burnt', name: 'Makanan Gosong', cookSec: 8, energy: 5, bond: -1,
+      id: 'burnt', name: 'Burnt Dish', cookSec: 8, energy: 5, bond: -1,
       tools: [], ing: [], seas: [], buff: null, unlock: 'hidden',
       desc: 'Charcoal surprise... Oops! Try following a recipe.'
     }
@@ -856,6 +975,8 @@ const AtriaData = (() => {
     ING_STACK_MAX, SPOOL_STACK_MAX, SEAS_USE_PCT,
     HEART_SIZE, MAX_HEARTS, BOND_MAX, BOND_STAGES, BOND_REWARDS, CLIENT_PERKS, ENGAGEMENT_RING,
     DATE_SPOTS, REST_MENU, SCENE_TALKS,
+    SHOP_PRICE, SHOP_DEMOLISH_PRICE, SHOP_TRAVEL_SEC, SUPPLY_DELIV_MS,
+    SHOP_LEVEL_COSTS, SHOP_TOOL_UPGRADE_COSTS, SHOP_STAFF_HIRE_BASE, SHOP_STAFF_UPGRADE_COSTS, SHOP_STAFF_WAGE_BASE, SHOP_BIZ,
     FRIDGE_TIERS, KITCHEN_TIERS, INTERACTIVES,
     ROOM_LVL, ROOM_THEMES, RESINS, METALS, METAL_PRODUCTS, OUTFIT_BUFFS, MOVE_CONGRATS, moveTravelMin,
     HAIR, PRODUCTS, COOKWARE, INGREDIENTS, SEASONINGS, RECIPES, CLIENTS, clientAvatar

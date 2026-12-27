@@ -1426,6 +1426,136 @@ const AtriaArt = (() => {
     drawAtriaSprite(g, st, opts.pose || 'idle', 'happy', frame, opts.walkX || 94, 0, opts.emote || null, null);
   }
 
+  // --- Shopfront Exterior Pixel Art (front view, adapts to business type + box truck!) ---
+  function paintShopExterior(canvas, st, opts) {
+    if (!canvas || !st.shop) return;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const shop = st.shop;
+    const biz = (typeof AtriaData !== 'undefined' && AtriaData.SHOP_BIZ[shop.biz]) || null;
+    const c = biz ? biz.colors : { awning: '#d96b6b', awning2: '#fff5eb', wall: '#f5e4cc', trim: '#8c553b' };
+    const now = opts.now ? new Date(opts.now) : new Date();
+    const hf = now.getHours() + now.getMinutes() / 60;
+    const frame = opts.frame || 0;
+    const sky = skyGradient(hf);
+    for (let i = 0; i < 4; i++) px(g, 0, i * 16, W, 17, i < 2 ? sky[0] : sky[1]);
+    // Sidewalk & asphalt road
+    px(g, 0, 108, W, 12, '#cfc8bc');
+    px(g, 0, 118, W, 22, '#3d414a');
+    for (let dx = 4; dx < W; dx += 26) px(g, dx, 128, 12, 2, '#f5cf78');
+    // Neighbor buildings lightly faded
+    px(g, 0, 42, 32, 68, '#7a7268');
+    px(g, 192, 38, 32, 72, '#697282');
+    // Main shopfront building (Lv.1-5 taller trim accent!)
+    box(g, 28, 22, 168, 88, c.wall, OUT);
+    // Upper signboard displaying custom store name
+    box(g, 40, 28, 144, 18, c.trim, OUT);
+    px(g, 42, 30, 140, 14, shop.biz === 'electronics' ? '#172238' : '#fffaf2');
+    g.fillStyle = shop.biz === 'electronics' ? '#4cc9f0' : '#2b1e16';
+    g.font = 'bold 9px monospace';
+    g.textAlign = 'center';
+    g.fillText((shop.name || biz?.name || 'MY SHOP').toUpperCase().slice(0, 20), 112, 40);
+    // Striped awning matching business type
+    for (let ax = 30; ax < 194; ax += 12) {
+      box(g, ax, 48, 12, 10, ((ax - 30) / 12) % 2 === 0 ? c.awning : c.awning2, OUT);
+    }
+    // Display window (left) with business-specific showcase
+    box(g, 38, 66, 76, 36, '#1f2d40', OUT);
+    px(g, 40, 68, 72, 32, shop.biz === 'electronics' ? '#1c3552' : '#cfe8f5');
+    if (shop.biz === 'bakery') {
+      box(g, 46, 86, 60, 10, '#a6764c', OUT);
+      px(g, 50, 80, 10, 6, '#e3b46b'); px(g, 66, 78, 12, 8, '#fffaf2'); px(g, 68, 76, 8, 2, '#d94f63'); px(g, 86, 80, 12, 6, '#c4814b');
+    } else if (shop.biz === 'plants') {
+      for (const px0 of [48, 68, 88]) {
+        box(g, px0, 86, 12, 10, '#bf734e', OUT);
+        disc(g, px0 + 6, 80, 6, '#488c4b'); dot(g, px0 + 4, 78, '#7ec482');
+      }
+    } else if (shop.biz === 'copyshop') {
+      box(g, 48, 76, 24, 18, '#fffaf2', OUT); px(g, 52, 80, 16, 2, '#2a7eb8'); px(g, 52, 84, 12, 2, '#64748b');
+      box(g, 80, 74, 24, 22, '#e8f5ff', OUT); px(g, 84, 78, 16, 6, '#2a7eb8');
+    } else {
+      box(g, 48, 78, 18, 14, '#1e293b', OUT); px(g, 50, 80, 14, 10, '#4cc9f0');
+      box(g, 74, 80, 28, 12, '#334155', OUT); px(g, 78, 84, 6, 4, '#6ee6a4'); px(g, 88, 84, 6, 4, '#f5cf78');
+    }
+    // Shop entrance door (center-right, x=132..166, y=64..110) — tap to enter!
+    box(g, 134, 64, 34, 46, c.trim, OUT);
+    box(g, 138, 68, 26, 24, '#bae6fd', OUT);
+    px(g, 161, 88, 3, 4, '#f5cf78');
+    // Level plaque (Lv.1..5)
+    box(g, 174, 70, 16, 12, '#172238', '#f5cf78');
+    g.fillStyle = '#f5cf78'; g.font = 'bold 7px monospace'; g.fillText(`L${shop.lvl || 1}`, 182, 78);
+    // Delivery Box Truck (mobil box) parked outside when supply order arrived!
+    if (opts.truckReady) {
+      const tx = 14, ty = 96 + (frame % 2);
+      shd(g, tx, 126, 76, 5);
+      // Cargo box
+      box(g, tx, ty, 52, 26, '#fffaf2', OUT);
+      px(g, tx + 2, ty + 6, 48, 5, '#03ac0e');
+      g.fillStyle = '#fff'; g.font = 'bold 6px monospace'; g.fillText('ATLO SUPPLY', tx + 26, ty + 10);
+      // Cab
+      box(g, tx + 52, ty + 8, 22, 18, '#2a7eb8', OUT);
+      box(g, tx + 56, ty + 11, 14, 7, '#bae6fd', OUT);
+      // Wheels
+      disc(g, tx + 14, ty + 26, 5, OUT); disc(g, tx + 14, ty + 26, 2, '#cbd5e1');
+      disc(g, tx + 60, ty + 26, 5, OUT); disc(g, tx + 60, ty + 26, 2, '#cbd5e1');
+      drawBubble(g, tx + 28, ty - 2, '!', '#03ac0e', '#f0fff2', frame % 2);
+    }
+  }
+
+  // --- Shopfront Interior Grid View (6 cols × 3 rows customizable!) ---
+  function paintShopInterior(canvas, st, opts) {
+    if (!canvas || !st.shop) return;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const shop = st.shop;
+    const biz = (typeof AtriaData !== 'undefined' && AtriaData.SHOP_BIZ[shop.biz]) || null;
+    const wallCol = biz ? mix(biz.colors.wall, '#ffffff', 0.1) : '#f0e6d6';
+    px(g, 0, 0, W, 42, wallCol);
+    px(g, 0, 42, W, 2, OUT);
+    // Floor tile grid (6 cols × 3 rows: x=14..210, y=46..130)
+    const gx0 = 14, gy0 = 46, cw = 32, ch = 28;
+    for (let r = 0; r < 3; r++) {
+      for (let col = 0; col < 6; col++) {
+        const bg = (r + col) % 2 === 0 ? '#e3d8c4' : '#d6c8b0';
+        px(g, gx0 + col * cw, gy0 + r * ch, cw, ch, bg);
+        g.fillStyle = 'rgba(61,44,48,0.12)';
+        g.fillRect(gx0 + col * cw, gy0 + r * ch, cw, 1);
+        g.fillRect(gx0 + col * cw, gy0 + r * ch, 1, ch);
+      }
+    }
+    // Sign strip at top
+    box(g, 52, 10, 120, 18, '#172238', '#f5cf78');
+    g.fillStyle = '#fffaf2'; g.font = 'bold 8px monospace'; g.textAlign = 'center';
+    g.fillText(`${(shop.name || 'SHOP').slice(0, 14).toUpperCase()} LV.${shop.lvl || 1}`, 112, 22);
+    // Draw placed grid objects: reg (cash register) + t1, t2, t3
+    const layout = shop.layout || { reg: [0, 0], t1: [2, 0], t2: [4, 0], t3: [2, 2] };
+    const items = [
+      { key: 'reg', label: 'POS', col: '#1877f2', lvl: shop.lvl || 1 },
+      { key: 't1',  label: 'T1',  col: '#d96b6b', lvl: shop.tools?.t1 || 1 },
+      { key: 't2',  label: 'T2',  col: '#4e8f57', lvl: shop.tools?.t2 || 1 },
+      { key: 't3',  label: 'T3',  col: '#d9952b', lvl: shop.tools?.t3 || 1 }
+    ];
+    for (const it of items) {
+      const [col, r] = layout[it.key] || [0, 0];
+      const x = gx0 + col * cw + 3, y = gy0 + r * ch + 3;
+      shd(g, x, y + 20, 26, 3);
+      box(g, x, y, 26, 22, it.col, OUT);
+      px(g, x + 2, y + 2, 22, 6, mix(it.col, '#fff', 0.35));
+      g.fillStyle = '#fff'; g.font = 'bold 7px monospace'; g.textAlign = 'center';
+      g.fillText(`${it.label}`, x + 13, y + 15);
+      g.fillStyle = '#f5cf78'; g.font = 'bold 6px monospace';
+      g.fillText(`L${it.lvl}`, x + 13, y + 20);
+    }
+    // Draw hired employees standing along back wall
+    const staff = shop.staff || [];
+    staff.slice(0, 5).forEach((s, i) => {
+      const sx = 24 + i * 38, sy = 36;
+      box(g, sx - 4, sy - 6, 8, 8, '#f7d9c4', OUT);
+      px(g, sx - 4, sy - 6, 8, 3, '#3b2c26');
+      box(g, sx - 5, sy + 2, 10, 6, '#2a7eb8', OUT);
+    });
+  }
+
   // Crisp 5-Heart Pixel Meter (Atria header unchanged; Atlobook clients = white+blue outline!)
   let heartClipSeq = 0;
   function heartsHtml(bond, maxHearts = 5, married = false, cls = '') {
@@ -1704,7 +1834,18 @@ const AtriaArt = (() => {
       truffle_bruschetta: R(2,8,12,5,'#e3b46b')+R(3,6,10,3,'#6b4431')+R(5,7,2,1,'#70a85c')+R(9,6,2,1,'#fffaf2'),
       lobster_bisque: R(2,7,12,6,'#fffaf2')+R(3,6,10,3,'#e06b42')+R(5,7,2,1,'#fae08a')+R(9,7,2,1,'#70a85c'),
       wagyu_steak: R(2,8,12,5,'#cbd5e1')+R(3,5,10,5,'#6b2824')+R(5,6,6,2,'#9e423d')+R(7,7,3,1,'#f5cf78'),
-      creme_brulee: R(2,8,12,5,'#fffaf2')+R(3,6,10,3,'#d9952b')+R(4,6,8,1,'#f7d26a')+R(8,3,3,3,'#d94c4c')
+      creme_brulee: R(2,8,12,5,'#fffaf2')+R(3,6,10,3,'#d9952b')+R(4,6,8,1,'#f7d26a')+R(8,3,3,3,'#d94c4c'),
+      // Shopfront, Businesses & PC Finance/Supply Apps
+      shopfront: R(2,5,12,9,'#f5e4cc')+R(1,3,14,3,'#d96b6b')+R(3,3,2,3,'#fff5eb')+R(7,3,2,3,'#fff5eb')+R(11,3,2,3,'#fff5eb')+R(4,8,4,4,'#bae6fd')+R(10,8,3,6,'#8c553b'),
+      bakery: R(2,8,12,5,'#d99532')+R(3,5,10,4,'#f5cf78')+R(5,6,2,2,'#c4814b')+R(9,6,2,2,'#c4814b'),
+      plants: R(4,9,8,5,'#bf734e')+R(4,4,4,5,'#488c4b')+R(8,3,4,6,'#6bbd6f')+R(6,2,4,3,'#7ec482'),
+      copyshop: R(2,6,12,7,'#344154')+R(4,3,8,4,'#fffaf2')+R(5,9,6,4,'#e8f5ff')+R(10,7,2,2,'#4cc9f0'),
+      electronics: R(2,3,12,10,'#172238')+R(4,5,8,6,'#4cc9f0')+R(5,6,6,4,'#1e293b')+R(6,7,4,2,'#6ee6a4'),
+      atlosupply: R(2,4,12,9,'#2a7eb8')+R(2,8,12,5,'#fffaf2')+R(4,9,8,2,'#03ac0e')+R(10,5,3,3,'#bae6fd'),
+      atlofinance: R(2,2,12,12,'#1e293b')+R(4,9,2,3,'#4cc9f0')+R(7,6,2,6,'#6ee6a4')+R(10,4,2,8,'#f5cf78'),
+      register: R(3,6,10,7,'#344154')+R(5,3,6,4,'#1877f2')+R(6,4,4,2,'#bae6fd')+R(5,9,6,2,'#f5cf78'),
+      demolish: R(2,9,12,4,'#8f8273')+R(4,6,8,3,'#b85c52')+R(7,2,2,6,'#d9952b')+R(9,2,4,3,'#475569'),
+      truck: R(1,5,10,7,'#fffaf2')+R(2,7,8,2,'#03ac0e')+R(11,7,4,5,'#2a7eb8')+R(3,12,3,2,'#1e293b')+R(11,12,3,2,'#1e293b')
     };
     return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="${bg}"/>${art[id] || R(4,4,8,8,'#b5a694')}</svg>`;
   }
@@ -1754,5 +1895,5 @@ const AtriaArt = (() => {
     return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="#f5ebd6"/>${R(4,3,8,10,hex)}${R(5,2,6,2,hex)}${R(5,4,4,2,'rgba(255,255,255,0.28)')}${R(3,5,1,6,OUT)}${R(12,5,1,6,OUT)}${R(4,13,8,1,OUT)}</svg>`;
   }
 
-  return { W, H, paintRoom, paintMoving, paintPark, paintRestaurant, paintBeach, heartsHtml, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
+  return { W, H, paintRoom, paintMoving, paintPark, paintRestaurant, paintBeach, paintShopExterior, paintShopInterior, heartsHtml, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
 })();
