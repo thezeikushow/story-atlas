@@ -183,7 +183,7 @@ const AtriaUI = (() => {
     };
   }
 
-  // --- Cash Register PC (Retro beige CRT frame + Windows 7 Aero theme — 3 apps: Finance, Supply, Atlobook!) ---
+  // --- Cash Register PC (layar POS kasir — 3 apps: Finance, Supply, Atlobook!) ---
   function openRegisterApps() {
     const c = ctx();
     if (!c.A.shop) return;
@@ -193,7 +193,7 @@ const AtriaUI = (() => {
         <div class="pc-bezel">
           <div class="pc-screen">
             <div class="pc-topbar">
-              <span><b>${c.esc(c.A.shop.name)} POS</b> · Windows 7</span>
+              <span><b>${c.esc(c.A.shop.name)} POS</b></span>
               <button class="pc-x" id="posClose">x</button>
             </div>
             <div class="pc-desk">
@@ -202,11 +202,11 @@ const AtriaUI = (() => {
               <button class="pc-app" onclick="AtriaUI.closeTop();AtriaUI.openAtlobook()">${AtriaArt.icon('atlobook')}${notif ? `<i class="pc-badge">${notif}</i>` : ''}<span>Atlobook</span></button>
             </div>
             <div class="pc-taskbar">
-              <span>Start · Cash: ${c.fmtAtlo(c.A.shop.cash || 0)}</span>
+              <span>Cash: ${c.fmtAtlo(c.A.shop.cash || 0)}</span>
               <span>${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
             </div>
           </div>
-          <div class="pc-brand">ATLO-POS 2009 CRT</div>
+          <div class="pc-brand">ATLO POS</div>
         </div>
         <div class="pc-stand"></div>
       </div>`);
@@ -1443,7 +1443,7 @@ const AtriaUI = (() => {
         ${(AtriaData.PC_THEMES || []).map(t => `<button class="pc-theme-dot${t.id === theme.id ? ' on' : ''}" title="${c.esc(t.name)}" style="background:${t.bg};border-color:${t.id === theme.id ? '#fff' : t.accent}" onclick="AtriaUI.pcTheme('${t.id}')"></button>`).join('')}
       </div>` : '';
     makeVeil('pcVeil', `
-      <div class="pc-monitor pc-lv${Math.min(3, lvl)}">
+      <div class="pc-monitor pc-lv${Math.min(3, lvl)} os-${lvl <= 1 ? 1 : lvl <= 3 ? 2 : lvl <= 5 ? 3 : lvl <= 7 ? 4 : 5}">
         <div class="pc-bezel">
           <div class="pc-cam"></div>
           <div class="pc-screen" style="background:${theme.bg};color:${theme.text}">
