@@ -2857,6 +2857,11 @@
       if (typeof s.shiftStart !== 'number') s.shiftStart = 8;
       if (typeof s.shiftEnd !== 'number') s.shiftEnd = 20;
       if (!s.status) s.status = 'Idle';
+      if (typeof s.bond !== 'number') s.bond = 0;
+      if (!s.perk) s.perk = 'none'; // Free starter gets no perk until Bond Lv.1 (35)!
+      if (!s.gender) s.gender = s.id === 'st_free' ? 'm' : 'f';
+      if (!s.hairStyle) s.hairStyle = s.gender === 'f' ? 'bob' : 'short';
+      if (!s.hairColor) s.hairColor = '#3a2620';
     });
     assignShopStations(shop);
     if (typeof shop.lastSaleCheck !== 'number') shop.lastSaleCheck = Date.now();
@@ -2883,9 +2888,123 @@
     return pct;
   }
 
+  function activeStaffPerkKey(s) {
+    if (!s) return 'none';
+    if (s.perk && s.perk !== 'none') return s.perk;
+    return 'none';
+  }
+  function staffPerkBonus(shop, kind) {
+    const onShift = shopStaffOnShift(shop);
+    let total = 0;
+    onShift.forEach(s => {
+      if (s.perk !== kind) return;
+      const b = s.bond || 0;
+      const scale = b >= 70 ? 1.5 : b >= 35 ? 1.2 : 1.0;
+      if (kind === 'speed') total += 0.08 * scale;
+      else if (kind === 'quality') total += Math.round(5 * scale);
+      else if (kind === 'traffic') total += 0.08 * scale;
+    });
+    return kind === 'quality' ? Math.min(18, total) : Math.min(0.24, total);
+  }
+  function grantStaffBond(shop, s, delta) {
+    if (!shop || !s) return;
+    const before = s.bond || 0;
+    s.bond = clamp(before + delta, 0, 100);
+    const th = AtriaData.SHOP_STAFF_BOND_L1 || 35;
+    if (before < th && s.bond >= th && (!s.perk || s.perk === 'none')) {
+      const pool = ['speed', 'quality', 'traffic'];
+      s.perk = pool[Math.floor(Math.random() * pool.length)];
+      const pDef = AtriaData.SHOP_STAFF_PERKS[s.perk];
+      addShopStaffMsg(`I hit Bond Lv.1! Unlocked perk: ${pDef.label} (${pDef.desc})`, { from: s.name });
+    }
+  }
+  function greetStaffGroup() {
+    if (!A.shop) return false;
+    migrateShop(A.shop);
+    const today = day();
+    if (A.shop.lastGroupGreetDay === today) { showToast('Already greeted the team today (1x/day).'); return false; }
+    if (!(A.shop.staff || []).length) { showToast('Hire a staff member first!'); return false; }
+    A.shop.lastGroupGreetDay = today;
+    A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: 'Boss (You)', text: 'Good morning team! Keep up the great work today.', me: true, at: Date.now() });
+    A.shop.staff.forEach(s => {
+      grantStaffBond(A.shop, s, 4);
+      const pk = activeStaffPerkKey(s);
+      const line = pickLine(AtriaData.SHOP_STAFF_LINES.greet[pk] || AtriaData.SHOP_STAFF_LINES.greet.none);
+      A.shop.staffMsgs.push({ id: 'sm_' + Date.now() + '_' + s.id, from: s.name, text: line, at: Date.now() });
+    });
+    if (A.shop.staffMsgs.length > 40) A.shop.staffMsgs = A.shop.staffMsgs.slice(-40);
+    keep(); sfx('tap');
+    showToast('Greeted shop team (+4 Bond to all staff)!');
+    return true;
+  }
+  async function giftStaffGroup() {
+    if (!A.shop) return false;
+    migrateShop(A.shop);
+    const today = day();
+    if (A.shop.lastGroupGiftDay === today) { showToast('Already sent a group treat today (1x/day).'); return false; }
+    if (!(A.shop.staff || []).length) { showToast('Hire a staff member first!'); return false; }
+    const cost = AtriaData.SHOP_STAFF_TREAT_PRICE || 25;
+    const r = await Atlo.spend(cost, 'stafftreat:' + today, `Group treat for ${A.shop.name} staff`);
+    if (!r.ok) { showToast(`Need ${fmtAtlo(cost)} ATLO in Bank for group treats.`); return false; }
+    A.shop.lastGroupGiftDay = today;
+    A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: 'Boss (You)', text: 'Sent a snack & coffee box for everyone!', me: true, at: Date.now() });
+    A.shop.staff.forEach(s => {
+      grantStaffBond(A.shop, s, 10);
+      const pk = activeStaffPerkKey(s);
+      const line = pickLine(AtriaData.SHOP_STAFF_LINES.gift[pk] || AtriaData.SHOP_STAFF_LINES.gift.none);
+      A.shop.staffMsgs.push({ id: 'sm_' + Date.now() + '_' + s.id, from: s.name, text: line, at: Date.now() });
+    });
+    if (A.shop.staffMsgs.length > 40) A.shop.staffMsgs = A.shop.staffMsgs.slice(-40);
+    keep(); updateHud(); sfx('coin');
+    showToast(`Sent group treat (-${cost} ATLO, +10 Bond to all staff)!`);
+    return true;
+  }
+  async function bossPayRestock(msgId) {
+    if (!A.shop) return false;
+    migrateShop(A.shop);
+    const msg = (A.shop.staffMsgs || []).find(m => m.id === msgId);
+    if (!msg || !msg.restockReq || msg.restocked) return false;
+    const req = msg.restockReq;
+    const cost = req.totalCost || 0;
+    const r = await Atlo.spend(cost, 'bossrestock:' + msgId, `Boss personal restock for ${A.shop.name}`);
+    if (!r.ok) { showToast(`Need ${fmtAtlo(cost)} ATLO in Bank (personal balance).`); return false; }
+    A.shop.finance.invCost = (A.shop.finance.invCost || 0) + cost;
+    req.items.forEach(it => {
+      A.shop.stock[it.id] = (A.shop.stock[it.id] || 0) + it.qty;
+    });
+    A.shop.finance.reports.unshift({
+      date: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · Bank Restock',
+      rev: 0, exp: cost, pay: 0, net: -cost,
+      note: `Boss paid from Bank: ${req.items.map(i => `${i.name} x${i.qty}`).join(', ')}`
+    });
+    A.shop.finance.reports = A.shop.finance.reports.slice(0, 30);
+    msg.restocked = true;
+    msg.restockBy = 'Bank';
+    A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: 'Boss (You)', text: `I handled it from my personal Bank (-${fmtAtlo(cost)} ATLO). Go ahead!`, me: true, at: Date.now() });
+    const tk = (A.shop.staffTasks || []).find(t => t.id === req.taskId);
+    if (tk) tk.alertedAt = 0;
+    keep(); updateHud(); sfx('coin');
+    showToast(`Restocked from personal Bank (-${fmtAtlo(cost)} ATLO)! Staff resumed.`);
+    tickShop(Date.now());
+    studioPage();
+    return true;
+  }
+  function getHireCandidates() {
+    const used = new Set((A.shop?.staff || []).map(s => s.name));
+    const pool = AtriaData.SHOP_STAFF_POOL.filter(c => !used.has(c.name));
+    const src = pool.length >= 3 ? pool : AtriaData.SHOP_STAFF_POOL;
+    const out = [];
+    const wantPerks = ['speed', 'quality', 'traffic'];
+    wantPerks.forEach((pk, idx) => {
+      const pick = src.find(c => c.perk === pk && !out.includes(c)) || src[idx % src.length];
+      if (pick) out.push(pick);
+    });
+    return out;
+  }
+
   function shopGradeDist(shop, prod, useNutrient = false) {
     const toolAvg = prod.tools.reduce((s, tid) => s + (shop.tools?.[tid] || 1), 0) / Math.max(1, prod.tools.length);
-    const staffBonus = (shop.staff || []).reduce((s, st) => s + st.lvl * 3, 0);
+    const staffBonus = (shop.staff || []).reduce((s, st) => s + st.lvl * 3, 0) + staffPerkBonus(shop, 'quality');
     // Nutrient buff ONLY applies if recipe uses Mist System (t2) AND nutrient was enabled/applied!
     const nutCfg = AtriaData.SHOP_NUTRIENT_BUFF || { shiftScore: 18, bonusA: 10, bonusS: 6 };
     const nutActive = !!(useNutrient && prod.tools.includes('t2'));
@@ -2913,9 +3032,11 @@
     const st = prod.steps[stepIdx] || { tool: 't1', min: 60 };
     const tLvl = shop.tools?.[st.tool] || 1;
     const onShift = shopStaffOnShift(shop);
-    const staffMult = onShift.length ? Math.max(0.75, 1 - onShift.reduce((s, x) => s + (x.lvl - 1) * 0.04, 0)) : 1.25;
+    const bondSpd = onShift.length ? Math.min(0.08, (onShift.reduce((s, x) => s + (x.bond || 0), 0) / onShift.length) / 100 * 0.08) : 0;
+    const perkSpd = staffPerkBonus(shop, 'speed');
+    const staffMult = onShift.length ? Math.max(0.65, 1 - onShift.reduce((s, x) => s + (x.lvl - 1) * 0.04, 0) - bondSpd - perkSpd) : 1.25;
     const toolMult = Math.max(0.70, 1 - (tLvl - 1) * 0.06);
-    // Enforce meaningful production times (never instant; minimum 45 min for 1-2h stages, 60s min for custom short tests)
+    // Enforce meaningful production times (never instant; minimum 45 min for 1-2h stages, 15s min for custom short tests)
     const minFloorMs = st.min >= 30 ? 45 * 60000 : 15000;
     return Math.max(minFloorMs, Math.round(st.min * 60000 * toolMult * staffMult));
   }
@@ -3370,10 +3491,11 @@
       else if (biz.id === 'plants') demand = 0.55 + ((hashStr('plh:' + day() + ':' + new Date(now).getHours()) % 130) / 100);
       else demand = 1.05;
       const decorBoost = 1 + shopDecorBonusPct(shop) / 100;
+      const trafficBoost = 1 + staffPerkBonus(shop, 'traffic');
       const idx = Math.floor(Math.random() * shop.display.length);
       const it = shop.display[idx];
       const onlineBoost = it.channel === 'online' ? 1.05 : 1.0;
-      const chance = Math.min(0.92, 0.34 * demand * onlineBoost * decorBoost * shelfBoost);
+      const chance = Math.min(0.92, 0.34 * demand * onlineBoost * decorBoost * shelfBoost * trafficBoost);
       if (Math.random() < chance) {
         shop.display.splice(idx, 1);
         const gross = it.price;
@@ -3521,8 +3643,8 @@
       staffTasks: [],
       completedCounts: {},
       selling: starterProd ? { [starterProd.id]: 1 } : {},
-      // 1 FREE starter employee with default shift 08:00-20:00!
-      staff: [{ id: 'st_free', name: STAFF_NAMES[0], lvl: 1, status: 'Idle', shiftStart: 8, shiftEnd: 20, station: 'roam' }],
+      // 1 FREE starter employee with NO starting perk (unlocks after Bond Lv.1 = 35!)
+      staff: [{ id: 'st_free', name: STAFF_NAMES[0], gender: 'm', hairStyle: 'short', hairColor: '#2d2420', perk: 'none', bond: 0, lvl: 1, status: 'Idle', shiftStart: 8, shiftEnd: 20, station: 'roam' }],
       targets: {},
       staffMsgs: [],
       staffUnread: 0,
@@ -3720,7 +3842,7 @@
     studioPage();
   }
 
-  async function hireShopStaff() {
+  async function hireShopStaff(cand) {
     if (!A.shop) return;
     A.shop.staff = A.shop.staff || [];
     if (A.shop.staff.length >= A.shop.lvl) return showToast('Upgrade shopfront level to hire more staff.');
@@ -3730,11 +3852,27 @@
       const r = await Atlo.spend(cost, 'hire:' + Date.now(), `Hired shop employee`);
       if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
     }
-    const name = STAFF_NAMES[A.shop.staff.length % STAFF_NAMES.length];
-    A.shop.staff.push({ id: 'st_' + Date.now().toString(36), name, lvl: 1, shiftStart: 8, shiftEnd: 20, station: 'roam' });
+    const chosen = isFree
+      ? { name: STAFF_NAMES[0], gender: 'm', hairStyle: 'short', hairColor: '#2d2420', perk: 'none' }
+      : (cand || getHireCandidates()[0]);
+    A.shop.staff.push({
+      id: 'st_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4),
+      name: chosen.name,
+      gender: chosen.gender || 'f',
+      hairStyle: chosen.hairStyle || 'bob',
+      hairColor: chosen.hairColor || '#3a2620',
+      perk: isFree ? 'none' : (chosen.perk || 'speed'),
+      bond: 0,
+      lvl: 1,
+      status: 'Idle',
+      shiftStart: 8,
+      shiftEnd: 20,
+      station: 'roam'
+    });
     assignShopStations(A.shop);
     keep(); updateHud(); sfx('donePrint');
-    showToast(`Hired ${name}${isFree ? ' (FREE starter employee!)' : ' — stationed at dedicated machine'}!`);
+    const pkTxt = isFree ? 'FREE starter (perk unlocks at Bond Lv.1)' : (AtriaData.SHOP_STAFF_PERKS[chosen.perk]?.label || '');
+    showToast(`Hired ${chosen.name} — ${pkTxt}!`);
     studioPage();
   }
 
@@ -4307,7 +4445,13 @@
     const activeCnt = (A.shop.crafting || []).filter(j => j.status === 'active').length;
     const supplyReady = (A.shop.supplyOrders || []).some(o => o.end <= Date.now());
     if (supplyReady) return 'AT-GO Supply package is waiting at the front door! Tap it to sign.';
-    if (activeCnt > 0) return `Checking ${A.shop.name} — ${activeCnt} item${activeCnt > 1 ? 's' : ''} growing in the machines!`;
+    if (activeCnt > 0) {
+      const perkStaff = onShift.find(s => s.perk && s.perk !== 'none');
+      if (perkStaff && AtriaData.SHOP_STAFF_LINES?.atriaPerk?.[perkStaff.perk]) {
+        return AtriaData.SHOP_STAFF_LINES.atriaPerk[perkStaff.perk];
+      }
+      return `Checking ${A.shop.name} — ${activeCnt} item${activeCnt > 1 ? 's' : ''} growing in the machines!`;
+    }
     if (onShift.length > 0 && A.shop.display.length > 0) return `${A.shop.display.length} item${A.shop.display.length > 1 ? 's' : ''} looking lovely on the Showcase!`;
     if (onShift.length === 0) return 'Shop is quiet — no staff on shift right now.';
     return `Welcome to ${A.shop.name}! Register holds ${fmtAtlo(A.shop.cash || 0)} ATLO until midnight.`;
@@ -4362,11 +4506,11 @@
       const onShift = shopStaffOnShift(A.shop);
     const staffPos = onShift.map((s, idx) => {
       if (onShift.length === 1) {
-        return { x: shopStaffWalker.x, y: 88, moving: shopStaffWalker.pause <= 0, station: activeTools[0] || '' };
+        return { x: shopStaffWalker.x, y: 88, moving: shopStaffWalker.pause <= 0, station: activeTools[0] || '', staff: s };
       }
       const stId = s.station && MACHINE_X[s.station] ? s.station : ['t1', 't2', 't3'][idx % 3];
       const wobble = (frame % 8 < 4 ? -2 : 2) * (idx % 2 ? -1 : 1);
-      return { x: MACHINE_X[stId] + wobble, y: 88, moving: activeTools.includes(stId) && frame % 2 === 0, station: stId };
+      return { x: MACHINE_X[stId] + wobble, y: 88, moving: activeTools.includes(stId) && frame % 2 === 0, station: stId, staff: s };
     });
     return AtriaArt.paintShopInterior(cv, A, {
       frame, walkX: clamp(walkX, 54, 152), walkDir: walkPause <= 0 ? walkDir : 0, emote,
@@ -4740,8 +4884,8 @@
       const hireCost = isFree ? 0 : AtriaData.SHOP_STAFF_HIRE_BASE + (staff.length - 1) * 140;
       return `
         <div class="row2 market-card">
-          <div class="item-l">${AtriaArt.icon('register')}<span><b>Hire Employee (${staff.length}/${A.shop.lvl})</b><br><small>${isFree ? 'First starter employee is FREE!' : 'Staff handle all plant production!'}</small></span></div>
-          <button class="btn-solid" onclick="AtriaUI.hireShopStaff()" ${canHire ? '' : 'disabled'}>${canHire ? (isFree ? 'FREE' : fmtAtlo(hireCost)) : 'Cap'}</button>
+          <div class="item-l">${AtriaArt.icon('register')}<span><b>Hire Employee (${staff.length}/${A.shop.lvl})</b><br><small>${isFree ? 'First starter employee is FREE (perk unlocks at Bond Lv.1)!' : 'Pick 1 of 3 candidates (different perks!)'}</small></span></div>
+          <button class="btn-solid" onclick="${isFree ? 'AtriaUI.hireShopStaff()' : 'AtriaUI.openHirePicker()'}" ${canHire ? '' : 'disabled'}>${canHire ? (isFree ? 'FREE' : fmtAtlo(hireCost)) : 'Cap'}</button>
         </div>
         ${staff.map(s => {
           const cost = s.lvl < 5 ? AtriaData.SHOP_STAFF_UPGRADE_COSTS[s.lvl + 1] : 0;
@@ -4753,7 +4897,7 @@
           return `<div class="job-card" style="display:grid;gap:6px">
             <div style="display:flex;align-items:center;gap:8px">
               <span class="uni-swatch" style="background:${biz.uniform?.apron || '#555'};width:18px;height:18px"></span>
-              <div><b>${esc(s.name)} (Lv.${s.lvl}/5)</b> <span class="qty-b">${stStatus}</span> <span class="qty-b">${onNow ? 'ON' : 'OFF'}</span><br><small>${tProd ? `${esc(tProd.name)} · ${task.done || 0}/${task.qty}` : 'Idle — assign a plant task'} · Shift ${String(s.shiftStart ?? 8).padStart(2,'0')}:00-${String(s.shiftEnd ?? 20).padStart(2,'0')}:00</small></div>
+              <div><b>${esc(s.name)} (Lv.${s.lvl}/5)</b> <span class="qty-b">${stStatus}</span> <span class="qty-b">${onNow ? 'ON' : 'OFF'}</span><br><small>${esc(AtriaData.SHOP_STAFF_PERKS[s.perk || 'none']?.label || 'Rookie')} · Bond ${Math.round(s.bond || 0)}/100 · ${tProd ? `${esc(tProd.name)} ${task.done || 0}/${task.qty}` : 'Idle'}</small></div>
             </div>
             <div class="job-acts">
               <button class="btn-solid" onclick="AtriaUI.openAssignTask('${s.id}')">Assign Task</button>
@@ -5014,7 +5158,7 @@
     shopGradeDist, shopDecorBonusPct, shopStaffOnShift, setStaffShift, buyShopStyle,
     shopWarehouseUsed, shopWarehouseCap, shopPendingUnits, shopCartUnits, shopShelfCap, shopMachineCap, shopMachineActiveCount,
     isShopItemUnlocked, getShopReqMats, checkShopMissingMats, setShopTarget, clearShopTarget, buyMissingForTarget, upgradeShopShelf,
-    assignStaffTask, cancelStaffTask, approveStaffRestock, movePlantToShowcase, removePlantFromShowcase, fmtDurHM,
+    assignStaffTask, cancelStaffTask, approveStaffRestock, bossPayRestock, greetStaffGroup, giftStaffGroup, getHireCandidates, movePlantToShowcase, removePlantFromShowcase, fmtDurHM,
     toggleShopProduct, upgradeShopLevel, upgradeShopTool, hireShopStaff, upgradeShopStaff, settleShopDay
   };
 

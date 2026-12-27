@@ -292,6 +292,44 @@ const AtriaData = (() => {
   const SHOP_STAFF_HIRE_BASE = 220; // 1st starter employee is FREE!
   const SHOP_STAFF_UPGRADE_COSTS = [0, 0, 160, 320, 560, 900];
   const SHOP_STAFF_WAGE_BASE = 22;
+  const SHOP_STAFF_BOND_L1 = 35; // Starter employee unlocks perk after Bond Lv.1 (35)!
+  const SHOP_STAFF_TREAT_PRICE = 25; // Group snack/coffee box gift (1x/day)
+  const SHOP_STAFF_PERKS = {
+    none:    { id: 'none',    label: 'Rookie',  desc: 'Unlocks a perk after Bond Lv.1 (35).' },
+    speed:   { id: 'speed',   label: 'Speedy',  desc: 'Work speed +8% (scales modestly with Bond).' },
+    quality: { id: 'quality', label: 'Crafty',  desc: 'Quality score +5 (scales modestly with Bond).' },
+    traffic: { id: 'traffic', label: 'Warm',    desc: 'Customer chance +8% (scales modestly with Bond).' }
+  };
+  const SHOP_STAFF_POOL = [
+    { name: 'Rina',  gender: 'f', hairStyle: 'bob',   hairColor: '#3a2620', perk: 'speed' },
+    { name: 'Dina',  gender: 'f', hairStyle: 'pony',  hairColor: '#6b3e2e', perk: 'quality' },
+    { name: 'Maya',  gender: 'f', hairStyle: 'long',  hairColor: '#1f232b', perk: 'traffic' },
+    { name: 'Sari',  gender: 'f', hairStyle: 'bun',   hairColor: '#8c4b32', perk: 'speed' },
+    { name: 'Nadia', gender: 'f', hairStyle: 'wave',  hairColor: '#4c3a4f', perk: 'quality' },
+    { name: 'Bimo',  gender: 'm', hairStyle: 'short', hairColor: '#2d2420', perk: 'traffic' },
+    { name: 'Kevin', gender: 'm', hairStyle: 'short', hairColor: '#5c4033', perk: 'speed' },
+    { name: 'Arif',  gender: 'm', hairStyle: 'short', hairColor: '#1e293b', perk: 'quality' },
+    { name: 'Raka',  gender: 'm', hairStyle: 'short', hairColor: '#7a4b2a', perk: 'traffic' }
+  ];
+  const SHOP_STAFF_LINES = {
+    greet: {
+      none:    ['Morning Boss! Ready to learn everything today.', 'Hello Boss! Thanks for checking in on the shop.'],
+      speed:   ['Morning Boss! Machines are warmed up — let us move fast!', 'Hi Boss! I already lined up the trays for speed.'],
+      quality: ['Good morning Boss! I will inspect every leaf and pot carefully.', 'Morning Boss! Aiming for Grade A & S today.'],
+      traffic: ['Morning Boss! Door is open and the shop feels super welcoming!', 'Hey Boss! I already straightened the Showcase for guests.']
+    },
+    gift: {
+      none:    ['Whoa, treats for us? Thank you so much, Boss!', 'This really made my shift! Thanks Boss!'],
+      speed:   ['Fuel for the shift! Watch how fast these orders fly now!', 'Thanks Boss! Instant energy boost!'],
+      quality: ['You spoil us, Boss! We will pour extra care into every batch.', 'So thoughtful — thank you! Going to make pristine plants.'],
+      traffic: ['This makes the whole team smile! Customers will feel the vibe!', 'Thank you Boss! Sharing this around the counter.']
+    },
+    atriaPerk: {
+      speed:   'The team is flying through the machines today — super crisp pace!',
+      quality: 'Everyone is double-checking details for higher grade plants!',
+      traffic: 'Customers seem extra drawn to the shop today — warm energy!'
+    }
+  };
 
   const SHOP_CUSTOMER_ARCHETYPES = [
     { id: 'c_cap',    hair: '#3b2c25', style: 'cap',   cap: '#d95b5b', skin: '#f5d0b5', top: '#4a6fa5', pants: '#2d3748', bag: '#d4a373' },
@@ -1093,6 +1131,7 @@ const AtriaData = (() => {
     SHOP_LEVEL_COSTS, SHOP_TOOL_UPGRADE_COSTS, SHOP_SHELF_UPGRADE_COSTS, SHOP_WAREHOUSE_CAP, SHOP_SHELF_CAP, SHOP_MACHINE_SLOT_CAP,
     SHOP_NUTRIENT_BUFF, SHOP_POT_TIERS, distinctMachineCount, requiredPotId,
     SHOP_STAFF_HIRE_BASE, SHOP_STAFF_UPGRADE_COSTS, SHOP_STAFF_WAGE_BASE,
+    SHOP_STAFF_BOND_L1, SHOP_STAFF_TREAT_PRICE, SHOP_STAFF_PERKS, SHOP_STAFF_POOL, SHOP_STAFF_LINES,
     SHOP_CUSTOMER_ARCHETYPES, SHOP_DECOR_STYLES, SHOP_CUSTOMER_LINES, SHOP_BIZ,
     FRIDGE_TIERS, KITCHEN_TIERS, INTERACTIVES,
     ROOM_LVL, ROOM_THEMES, RESINS, METALS, METAL_PRODUCTS, OUTFIT_BUFFS, MOVE_CONGRATS, moveTravelMin,

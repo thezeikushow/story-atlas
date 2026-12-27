@@ -1585,7 +1585,7 @@ const AtriaArt = (() => {
     }
   }
 
-  function drawStaffSprite(g, bizId, x, by, frame, moving, roleDot) {
+  function drawStaffSprite(g, bizId, x, by, frame, moving, roleDot, staffMeta) {
     const uMap = {
       bakery:      { shirt: '#fffaf2', apron: '#d96b6b', hat: '#fffaf2' },
       plants:      { shirt: '#e6f5e6', apron: '#3f7d47', hat: '' },
@@ -1595,13 +1595,29 @@ const AtriaArt = (() => {
     const u = uMap[bizId] || uMap.plants;
     const bob = frame % 2 === 0 ? 0 : 1;
     const step = moving ? (frame % 4 < 2 ? -1 : 1) : 0;
+    const hCol = staffMeta?.hairColor || '#403028';
+    const hStyle = staffMeta?.hairStyle || (staffMeta?.gender === 'f' ? 'bob' : 'short');
     shd(g, x - 6, by - 1, 12, 3);
     box(g, x - 5, by - 7 + step, 4, 7, '#2b303a', OUT);
     box(g, x + 1, by - 7 - step, 4, 7, '#2b303a', OUT);
+    // Back hair styles reused from Atria's hairstyles for female/varied staff!
+    if (hStyle === 'long' || hStyle === 'wave') {
+      box(g, x - 7, by - 27 + bob, 14, 15, hCol, OUT);
+    } else if (hStyle === 'bob') {
+      box(g, x - 7, by - 27 + bob, 14, 11, hCol, OUT);
+    } else if (hStyle === 'pony') {
+      box(g, x + 5, by - 25 + bob, 4, 9, hCol, OUT);
+    } else if (hStyle === 'bun') {
+      box(g, x - 3, by - 32 + bob, 6, 4, hCol, OUT);
+    }
     box(g, x - 6, by - 16 + bob, 12, 10, u.shirt, OUT);
     px(g, x - 4, by - 14 + bob, 8, 8, u.apron);
     box(g, x - 6, by - 27 + bob, 12, 12, '#f5d5be', OUT);
-    px(g, x - 5, by - 26 + bob, 10, 4, '#403028');
+    px(g, x - 5, by - 26 + bob, 10, 4, hCol);
+    if (hStyle === 'bob' || hStyle === 'long' || hStyle === 'wave') {
+      px(g, x - 6, by - 25 + bob, 2, 7, hCol);
+      px(g, x + 4, by - 25 + bob, 2, 7, hCol);
+    }
     if (u.hat) box(g, x - 5, by - 31 + bob, 10, 5, u.hat, OUT);
     dot(g, x - 3, by - 20 + bob, '#2b1e29'); dot(g, x + 2, by - 20 + bob, '#2b1e29');
     if (roleDot) dot(g, x + 5, by - 15 + bob, roleDot);
@@ -1822,7 +1838,7 @@ const AtriaArt = (() => {
     const staffPos = opts.staffPos || [];
     const roleCols = { t1: '#f5cf78', t2: '#38bdf8', t3: '#4ade80' };
     staffPos.forEach(sp => {
-      drawStaffSprite(g, shop.biz, Math.round(sp.x), Math.round(sp.y || 96), frame, !!sp.moving, roleCols[sp.station] || '');
+      drawStaffSprite(g, shop.biz, Math.round(sp.x), Math.round(sp.y || 96), frame, !!sp.moving, roleCols[sp.station] || '', sp.staff);
     });
 
     // 10. Animated Customers (distinct silhouettes — walk, browse display shelf, sit on bench!)
