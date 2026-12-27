@@ -1275,15 +1275,21 @@
     }
     checkMilestones();
 
-    // Notify arrived Shopfront supply truck via Atlobook driver DM!
+    // Advance Shopfront pipeline (t1 -> t2 -> t3 -> display shelf with D-S Grade) + Online/Offline Auto Sales!
+    if (A.shop) {
+      migrateShop(A.shop);
+      tickShop(now);
+    }
+
+    // Notify arrived Shopfront supply deliveries via Atlobook driver DM!
     if (A.shop && Array.isArray(A.shop.supplyOrders)) {
       const arrived = A.shop.supplyOrders.filter(o => o.end <= now && !o.notified);
       if (arrived.length) {
         arrived.forEach(o => { o.notified = true; });
-        const driverText = `Supply Driver: Your delivery truck has arrived in front of ${A.shop.name}! Head to your shopfront and tap the box truck to unload.`;
+        const driverText = `AT-GO Supply Driver: Your package has arrived at the front door of ${A.shop.name}! Visit the shop and tap the box to sign & receive.`;
         addClientMsg('budi', 'them', driverText);
         sfx('doorbell');
-        showToast(`Supply truck arrived at ${A.shop.name}! Check Atlobook & visit shopfront.`);
+        showToast(`AT-GO Supply arrived at ${A.shop.name}! Tap the door package to sign.`);
       }
     }
 
@@ -2643,32 +2649,238 @@
     document.getElementById('fridgeBtnShop').onclick = () => { close(); AtriaUI.openAtlopedia('Ingredients'); };
   }
 
-  // --- Shopfront / Commercial Business Actions (1 max, Lv.1-5, Midnight Passive Income!) ---
+  // --- Shopfront / Commercial Business Actions (Home-Quality Interior, Full Pipeline, Grade D-S, Online/Offline!) ---
   const STAFF_NAMES = ['Bimo', 'Sari', 'Dian', 'Kevin', 'Nadia'];
+  function migrateShop(shop) {
+    if (!shop) return;
+    const biz = AtriaData.SHOP_BIZ[shop.biz];
+    if (!biz) return;
+    shop.tools = shop.tools || { t1: 1 };
+    if (!shop.tools.t1) shop.tools.t1 = 1;
+    shop.stock = shop.stock || {};
+    shop.supplyOrders = shop.supplyOrders || [];
+    shop.supplyCart = shop.supplyCart || [];
+    shop.crafting = shop.crafting || [];
+    shop.display = shop.display || [];
+    shop.finance = shop.finance || { revenue: 0, expenses: 0, payroll: 0, invCost: 0, reports: [] };
+    shop.own = shop.own || { walls: { sw_cream: 1 }, floors: { sf_oak: 1 }, decors: {} };
+    shop.cfg = shop.cfg || { wall: 'sw_cream', floor: 'sf_oak' };
+    shop.staff = shop.staff || [];
+    shop.staff.forEach(s => {
+      if (typeof s.shiftStart !== 'number') s.shiftStart = 8;
+      if (typeof s.shiftEnd !== 'number') s.shiftEnd = 20;
+    });
+    if (typeof shop.lastSaleCheck !== 'number') shop.lastSaleCheck = Date.now();
+  }
+
+  const shopStaffOnShift = (shop, hr = new Date().getHours()) => {
+    if (!shop) return [];
+    return (shop.staff || []).filter(s => {
+      const a = typeof s.shiftStart === 'number' ? s.shiftStart : 8;
+      const b = typeof s.shiftEnd === 'number' ? s.shiftEnd : 20;
+      return a <= b ? (hr >= a && hr < b) : (hr >= a || hr < b);
+    });
+  };
+
+  function shopDecorBonusPct(shop) {
+    if (!shop) return 0;
+    const styles = AtriaData.SHOP_DECOR_STYLES;
+    let pct = 0;
+    const w = styles.walls.find(x => x.id === shop.cfg?.wall);
+    const f = styles.floors.find(x => x.id === shop.cfg?.floor);
+    if (w) pct += w.bonusPct || 0;
+    if (f) pct += f.bonusPct || 0;
+    styles.decors.forEach(d => { if (shop.own?.decors?.[d.id]) pct += d.bonusPct || 0; });
+    return pct;
+  }
+
+  function shopGradeDist(shop, prod) {
+    const toolAvg = prod.tools.reduce((s, tid) => s + (shop.tools?.[tid] || 1), 0) / Math.max(1, prod.tools.length);
+    const staffBonus = (shop.staff || []).reduce((s, st) => s + st.lvl * 3, 0);
+    const score = clamp(toolAvg * 12 + (shop.lvl || 1) * 5 + staffBonus - (prod.diff || 0), 0, 100);
+    const wD = Math.max(2, 30 - score * 0.5);
+    const wC = Math.max(8, 34 - score * 0.3);
+    const wB = Math.max(12, 26 - Math.abs(score - 42) * 0.18);
+    const wA = Math.max(6, 8 + score * 0.36);
+    const wS = Math.max(2, Math.pow(score / 100, 1.4) * 44);
+    const arr = [wD, wC, wB, wA, wS];
+    const sum = arr.reduce((a, b) => a + b, 0);
+    return arr.map((v, i) => ({ ...GRADES[i], pct: (v / sum) * 100 }));
+  }
+
+  function rollShopGrade(seedStr, shop, prod) {
+    const dist = shopGradeDist(shop, prod);
+    const r = (hashStr(seedStr) % 10000) / 100;
+    let acc = 0;
+    for (const d of dist) { acc += d.pct; if (r <= acc) return d.g; }
+    return dist[dist.length - 1].g;
+  }
+
+  function shopStepDurMs(shop, prod, stepIdx) {
+    const st = prod.steps[stepIdx] || { tool: 't1', min: 2 };
+    const tLvl = shop.tools?.[st.tool] || 1;
+    const onShift = shopStaffOnShift(shop);
+    const staffMult = onShift.length ? Math.max(0.55, 1 - onShift.reduce((s, x) => s + x.lvl * 0.08, 0)) : 1.35;
+    const toolMult = Math.max(0.45, 1 - (tLvl - 1) * 0.12);
+    return Math.max(15000, Math.round(st.min * 60000 * toolMult * staffMult));
+  }
+
+  function startShopCraft(prodId) {
+    if (!A.shop) return false;
+    migrateShop(A.shop);
+    const biz = AtriaData.SHOP_BIZ[A.shop.biz];
+    const prod = biz?.products.find(p => p.id === prodId);
+    if (!prod) return false;
+    if (prod.lvl > A.shop.lvl) { showToast(`Requires Shop Lv.${prod.lvl}!`); return false; }
+    // Verify required machines are owned
+    for (const tid of prod.tools) {
+      if (!A.shop.tools[tid]) {
+        const tName = biz.tools.find(t => t.id === tid)?.name || tid;
+        showToast(`Buy ${tName} in Atlo Supply first!`);
+        return false;
+      }
+    }
+    // Deduct materials across shop stock
+    const totalStock = Object.values(A.shop.stock || {}).reduce((s, n) => s + (n || 0), 0);
+    if (totalStock < prod.matCost) {
+      showToast(`Need ${prod.matCost} materials in stock — order via Atlo Supply!`);
+      return false;
+    }
+    let rem = prod.matCost;
+    for (const m of biz.materials) {
+      if (rem <= 0) break;
+      const take = Math.min(A.shop.stock[m.id] || 0, rem);
+      A.shop.stock[m.id] = (A.shop.stock[m.id] || 0) - take;
+      rem -= take;
+    }
+    const now = Date.now();
+    const dur = shopStepDurMs(A.shop, prod, 0);
+    A.shop.crafting.push({
+      id: 'sc_' + now.toString(36) + Math.random().toString(36).slice(2, 4),
+      prodId: prod.id,
+      stepIdx: 0,
+      stageStart: now,
+      stageEnd: now + dur
+    });
+    keep(); sfx('startPrint');
+    showToast(`Staff started ${prod.name} (${biz.tools.find(t => t.id === prod.steps[0].tool)?.name})!`);
+    studioPage();
+    return true;
+  }
+
+  function toggleShopDisplayChannel(itemId) {
+    if (!A.shop) return;
+    const it = (A.shop.display || []).find(x => x.id === itemId);
+    if (!it) return;
+    it.channel = it.channel === 'online' ? 'offline' : 'online';
+    keep(); sfx('tap');
+  }
+
+  function tickShop(now = Date.now()) {
+    const shop = A.shop;
+    if (!shop) return;
+    const biz = AtriaData.SHOP_BIZ[shop.biz];
+    if (!biz) return;
+
+    // 1. Advance crafting jobs across machines (t1 -> t2 -> t3 -> Display Shelf!)
+    const keepJobs = [];
+    for (const job of (shop.crafting || [])) {
+      const prod = biz.products.find(p => p.id === job.prodId);
+      if (!prod) continue;
+      if (job.stageEnd <= now) {
+        if (job.stepIdx + 1 < prod.steps.length) {
+          job.stepIdx += 1;
+          const dur = shopStepDurMs(shop, prod, job.stepIdx);
+          job.stageStart = now;
+          job.stageEnd = now + dur;
+          keepJobs.push(job);
+        } else {
+          const grade = rollShopGrade(job.id + ':' + now, shop, prod);
+          const gMult = GRADES[GRADE_RANK[grade] ?? 1].mult;
+          const price = Math.round(prod.rev * gMult * (1 + shopDecorBonusPct(shop) / 100));
+          shop.display.push({
+            id: 'sd_' + job.id,
+            prodId: prod.id,
+            name: prod.name,
+            grade,
+            price,
+            channel: 'offline',
+            at: now
+          });
+          sfx('doneModel');
+          showToast(`${prod.name} (Grade ${grade}) placed on display shelf!`);
+        }
+      } else {
+        keepJobs.push(job);
+      }
+    }
+    shop.crafting = keepJobs;
+
+    // 2. Automatic customer sales from Display Shelf (Online sells +5% more often, -3% admin fee!)
+    const intervalMs = 120000; // check every 2 min
+    if ((shop.display || []).length > 0 && now - (shop.lastSaleCheck || now) >= intervalMs) {
+      shop.lastSaleCheck = now;
+      const dow = new Date(now).getDay();
+      const isWknd = dow === 0 || dow === 6 || !!todayRealEvent(new Date(now));
+      let demand = 1.0;
+      if (biz.id === 'bakery') demand = isWknd ? 1.55 : 0.72;
+      else if (biz.id === 'copyshop') demand = isWknd ? 0.52 : 1.45;
+      else if (biz.id === 'plants') demand = 0.55 + ((hashStr('plh:' + day() + ':' + new Date(now).getHours()) % 130) / 100);
+      else demand = 1.05;
+      const decorBoost = 1 + shopDecorBonusPct(shop) / 100;
+      const idx = Math.floor(Math.random() * shop.display.length);
+      const it = shop.display[idx];
+      const onlineBoost = it.channel === 'online' ? 1.05 : 1.0;
+      const chance = Math.min(0.92, 0.34 * demand * onlineBoost * decorBoost);
+      if (Math.random() < chance) {
+        shop.display.splice(idx, 1);
+        const gross = it.price;
+        const adminFee = it.channel === 'online' ? Math.max(1, Math.round(gross * 0.03)) : 0;
+        const net = gross - adminFee;
+        shop.finance.revenue = (shop.finance.revenue || 0) + gross;
+        shop.finance.expenses = (shop.finance.expenses || 0) + adminFee;
+        shop.finance.reports.unshift({
+          date: new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ` · ${it.channel === 'online' ? 'Online' : 'Offline'}`,
+          rev: gross, exp: adminFee, pay: 0, net,
+          note: `${it.name} (${it.grade})${adminFee ? ` -${adminFee} fee` : ''}`
+        });
+        shop.finance.reports = shop.finance.reports.slice(0, 30);
+        pay(net, 'shopsale:' + it.id, `${shop.name} ${it.channel} sale: ${it.name} (${it.grade})`);
+        sfx('coin');
+        showToast(`${it.channel === 'online' ? 'Online' : 'Walk-in'} sale: ${it.name} (${it.grade}) +${fmtAtlo(net)} ATLO${adminFee ? ` (-${adminFee} fee)` : ''}`);
+      }
+    }
+  }
+
   async function buyShopfront(bizId, storeName) {
-    if (A.shop) { showToast('You already own a Shopfront! Demolish it in Atlopedia to switch.'); return false; }
+    if (A.shop) { showToast('You already own a Shopfront! Demolish it in Atlo Finance to switch.'); return false; }
     const biz = AtriaData.SHOP_BIZ[bizId];
     if (!biz) return false;
     const r = await Atlo.spend(AtriaData.SHOP_PRICE, 'buyshop:' + Date.now(), `Purchased Shopfront: ${storeName} (${biz.name})`);
     if (!r.ok) { showToast(`Need ${fmtAtlo(AtriaData.SHOP_PRICE)} ATLO (have ${fmtAtlo(r.balance)}).`); return false; }
-    const starterProds = biz.products.filter(p => p.lvl === 1).slice(0, 2);
-    const selling = {};
-    starterProds.forEach(p => { selling[p.id] = 1; });
+    const starterProd = biz.products.find(p => p.lvl === 1);
     A.shop = {
       biz: bizId,
       name: (storeName || biz.name).trim().slice(0, 20),
       lvl: 1,
-      tools: { t1: 1, t2: 1, t3: 1 },
-      stock: Object.fromEntries(biz.materials.map(m => [m.id, 6])),
-      selling,
-      staff: [],
+      tools: { t1: 1 }, // Start with machine t1; t2 unlocks at Lv.2, t3 at Lv.3 in Atlo Supply!
+      stock: Object.fromEntries(biz.materials.map(m => [m.id, 4])),
+      selling: starterProd ? { [starterProd.id]: 1 } : {},
+      // 1 FREE starter employee with default shift 08:00-20:00!
+      staff: [{ id: 'st_free', name: STAFF_NAMES[0], lvl: 1, shiftStart: 8, shiftEnd: 20 }],
       layout: { reg: [0, 0], t1: [2, 0], t2: [4, 0], t3: [2, 2] },
+      cfg: { wall: 'sw_cream', floor: 'sf_oak' },
+      own: { walls: { sw_cream: 1 }, floors: { sf_oak: 1 }, decors: {} },
+      supplyCart: [],
       supplyOrders: [],
+      crafting: [],
+      display: [],
+      lastSaleCheck: Date.now(),
       finance: { revenue: 0, expenses: 0, payroll: 0, invCost: 0, reports: [] },
       lastSettleDay: day()
     };
     keep(); updateHud(); sfx('donePrint');
-    showToast(`Opened ${A.shop.name}! Visit via Front Door.`);
+    showToast(`Opened ${A.shop.name} with 1 FREE employee & starter stock!`);
     studioPage();
     return true;
   }
@@ -2705,41 +2917,94 @@
     if (!A.shop) return showToast('Buy a Shopfront first!');
     if (A.trip || A.moving || A.salon) return showToast('Already busy traveling or at the salon!');
     const now = Date.now();
-    A.shopInside = false;
+    A.shopInside = true; // Straight inside! No exterior view!
     A.trip = { to: 'shop', label: `TO ${A.shop.name.toUpperCase().slice(0, 12)}...`, start: now, dur: AtriaData.SHOP_TRAVEL_SEC * 1000, end: now + AtriaData.SHOP_TRAVEL_SEC * 1000 };
     keep(); sfx('whoosh');
     showToast(`Heading to ${A.shop.name} (${AtriaData.SHOP_TRAVEL_SEC}s)!`);
     studioPage();
   }
 
-  async function orderShopSupply(matId, qty = 1) {
+  // --- Atlo Supply Cart & Checkout (10 Mnt door delivery with Signature Pad!) ---
+  function addSupplyCart(kind, id, qty = 1) {
     if (!A.shop) return;
+    migrateShop(A.shop);
     const biz = AtriaData.SHOP_BIZ[A.shop.biz];
-    const mat = biz?.materials.find(m => m.id === matId);
-    if (!mat) return;
-    const cost = mat.price * qty;
-    const r = await Atlo.spend(cost, 'supply:' + Date.now() + ':' + matId, `Atlo Supply: ${mat.name} x${qty}`);
-    if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO (have ${fmtAtlo(r.balance)}).`);
-    const now = Date.now();
-    A.shop.supplyOrders = A.shop.supplyOrders || [];
-    A.shop.supplyOrders.push({ id: 'sup_' + now.toString(36), matId, name: mat.name, qty, cost, start: now, end: now + AtriaData.SUPPLY_DELIV_MS, notified: false });
-    A.shop.finance.invCost = (A.shop.finance.invCost || 0) + cost;
-    keep(); updateHud(); sfx('whoosh');
-    showToast(`Ordered ${mat.name} x${qty}. Delivery truck arrives in 10 Mnt!`);
+    let spec = null;
+    if (kind === 'mat') {
+      const m = biz.materials.find(x => x.id === id);
+      if (m) spec = { kind, id: m.id, name: m.name, icon: m.icon, price: m.price, once: false };
+    } else if (kind === 'tool') {
+      const t = biz.tools.find(x => x.id === id);
+      if (!t || A.shop.tools[id]) return showToast('Machine already installed!');
+      if (A.shop.lvl < t.unlockLvl) return showToast(`Requires Shop Lv.${t.unlockLvl}!`);
+      if (A.shop.supplyOrders.some(o => (o.items || []).some(i => i.kind === 'tool' && i.id === id))) {
+        return showToast(`${t.name} is already being delivered!`);
+      }
+      spec = { kind, id: t.id, name: t.name, icon: `shop_${t.id}`, price: t.buyPrice, once: true };
+    }
+    if (!spec) return;
+    const ex = A.shop.supplyCart.find(x => x.kind === kind && x.id === id);
+    if (ex) {
+      if (spec.once) return showToast(`${spec.name} is already in cart.`);
+      ex.qty += qty;
+    } else {
+      A.shop.supplyCart.push({ ...spec, qty: spec.once ? 1 : qty });
+    }
+    keep(); sfx('tap');
+    showToast(`Added ${spec.name} to Atlo Supply cart.`);
   }
 
-  function claimShopTruck() {
+  function updateSupplyCartQty(kind, id, delta) {
     if (!A.shop) return;
+    const idx = A.shop.supplyCart.findIndex(x => x.kind === kind && x.id === id);
+    if (idx < 0) return;
+    const it = A.shop.supplyCart[idx];
+    if (it.once && delta > 0) return;
+    it.qty += delta;
+    if (it.qty <= 0) A.shop.supplyCart.splice(idx, 1);
+    keep();
+  }
+
+  async function checkoutSupplyCart() {
+    if (!A.shop || !A.shop.supplyCart.length) return false;
+    const total = A.shop.supplyCart.reduce((s, x) => s + x.price * x.qty, 0);
+    const r = await Atlo.spend(total, 'supcart:' + Date.now(), `Atlo Supply checkout (${A.shop.name})`);
+    if (!r.ok) { showToast(`Need ${fmtAtlo(total)} ATLO (have ${fmtAtlo(r.balance)}).`); return false; }
     const now = Date.now();
-    const ready = (A.shop.supplyOrders || []).filter(o => o.end <= now);
-    if (!ready.length) return showToast('No supply truck ready to unload.');
-    A.shop.supplyOrders = A.shop.supplyOrders.filter(o => o.end > now);
-    A.shop.stock = A.shop.stock || {};
-    ready.forEach(o => { A.shop.stock[o.matId] = (A.shop.stock[o.matId] || 0) + o.qty; });
+    A.shop.supplyOrders.push({
+      id: 'sup_' + now.toString(36),
+      items: A.shop.supplyCart.map(x => ({ ...x })),
+      cost: total,
+      start: now,
+      end: now + AtriaData.SUPPLY_DELIV_MS,
+      notified: false
+    });
+    A.shop.finance.invCost = (A.shop.finance.invCost || 0) + total;
+    A.shop.supplyCart = [];
+    keep(); updateHud(); sfx('whoosh');
+    showToast(`Atlo Supply dispatched! Arrives at shop door in 10 Mnt.`);
+    return true;
+  }
+
+  function claimShopDelivery(orderId) {
+    if (!A.shop) return;
+    const idx = (A.shop.supplyOrders || []).findIndex(o => o.id === orderId && o.end <= Date.now());
+    if (idx < 0) return;
+    const ord = A.shop.supplyOrders.splice(idx, 1)[0];
+    const items = ord.items || (ord.matId ? [{ kind: 'mat', id: ord.matId, name: ord.name, qty: ord.qty }] : []);
+    items.forEach(it => {
+      if (it.kind === 'tool') A.shop.tools[it.id] = 1;
+      else A.shop.stock[it.id] = (A.shop.stock[it.id] || 0) + (it.qty || 1);
+    });
     keep(); sfx('coin');
-    showToast(`Unloaded ${ready.map(o => `${o.name} x${o.qty}`).join(', ')}!`);
+    showToast(`Received supply: ${items.map(i => `${i.name} x${i.qty}`).join(', ')}!`);
     studioPage();
   }
+  const orderShopSupply = (matId, qty = 1) => addSupplyCart('mat', matId, qty);
+  const claimShopTruck = () => {
+    const first = (A.shop?.supplyOrders || []).find(o => o.end <= Date.now());
+    if (first) claimShopDelivery(first.id);
+  };
 
   function toggleShopProduct(pid) {
     if (!A.shop) return;
@@ -2762,14 +3027,15 @@
 
   async function upgradeShopTool(tid) {
     if (!A.shop) return;
-    const cur = A.shop.tools?.[tid] || 1;
+    const cur = A.shop.tools?.[tid] || 0;
+    if (!cur) return showToast('Buy this machine in Atlo Supply first!');
     if (cur >= 5) return;
     const cost = AtriaData.SHOP_TOOL_UPGRADE_COSTS[cur + 1];
     const r = await Atlo.spend(cost, 'shoptool:' + tid + ':' + (cur + 1) + ':' + Date.now(), `Shop tool ${tid} upgraded to Lv.${cur + 1}`);
     if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
     A.shop.tools[tid] = cur + 1;
     keep(); updateHud(); sfx('donePrint');
-    showToast(`Tool upgraded to Lv.${cur + 1}!`);
+    showToast(`Machine upgraded to Lv.${cur + 1}!`);
     studioPage();
   }
 
@@ -2777,13 +3043,46 @@
     if (!A.shop) return;
     A.shop.staff = A.shop.staff || [];
     if (A.shop.staff.length >= A.shop.lvl) return showToast('Upgrade shopfront level to hire more staff.');
-    const cost = AtriaData.SHOP_STAFF_HIRE_BASE + A.shop.staff.length * 140;
-    const r = await Atlo.spend(cost, 'hire:' + Date.now(), `Hired shop employee`);
-    if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
+    const isFree = A.shop.staff.length === 0;
+    const cost = isFree ? 0 : AtriaData.SHOP_STAFF_HIRE_BASE + (A.shop.staff.length - 1) * 140;
+    if (cost > 0) {
+      const r = await Atlo.spend(cost, 'hire:' + Date.now(), `Hired shop employee`);
+      if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
+    }
     const name = STAFF_NAMES[A.shop.staff.length % STAFF_NAMES.length];
-    A.shop.staff.push({ id: 'st_' + Date.now().toString(36), name, lvl: 1 });
+    A.shop.staff.push({ id: 'st_' + Date.now().toString(36), name, lvl: 1, shiftStart: 8, shiftEnd: 20 });
     keep(); updateHud(); sfx('donePrint');
-    showToast(`Hired ${name}!`);
+    showToast(`Hired ${name}${isFree ? ' (FREE starter employee!)' : ''}!`);
+    studioPage();
+  }
+
+  function setStaffShift(sid, startHr, endHr) {
+    if (!A.shop) return;
+    const s = (A.shop.staff || []).find(x => x.id === sid);
+    if (!s) return;
+    s.shiftStart = clamp(parseInt(startHr, 10) || 0, 0, 23);
+    s.shiftEnd = clamp(parseInt(endHr, 10) || 0, 0, 23);
+    keep(); sfx('tap');
+    showToast(`${s.name} shift set to ${String(s.shiftStart).padStart(2, '0')}:00 - ${String(s.shiftEnd).padStart(2, '0')}:00.`);
+  }
+
+  async function buyShopStyle(kind, id) {
+    if (!A.shop) return;
+    migrateShop(A.shop);
+    const key = kind === 'wall' ? 'walls' : kind === 'floor' ? 'floors' : 'decors';
+    const item = AtriaData.SHOP_DECOR_STYLES[key]?.find(x => x.id === id);
+    if (!item) return;
+    if (A.shop.own[key][id]) {
+      if (kind === 'wall' || kind === 'floor') A.shop.cfg[kind] = id;
+      keep(); studioPage(); return;
+    }
+    const r = await Atlo.spend(item.price, 'shopstyle:' + id, `Shop style: ${item.name}`);
+    if (!r.ok) return showToast(`Need ${fmtAtlo(item.price)} ATLO.`);
+    A.shop.own[key][id] = 1;
+    if (kind === 'wall' || kind === 'floor') A.shop.cfg[kind] = id;
+    A.shop.finance.expenses = (A.shop.finance.expenses || 0) + item.price;
+    keep(); updateHud(); sfx('coin');
+    showToast(`Applied ${item.name} (+${item.bonusPct}% shop bonus)!`);
     studioPage();
   }
 
@@ -2806,48 +3105,16 @@
     if (A.shop.lastSettleDay === today) return;
     const prevDate = new Date(now - 86400000);
     const prevStr = prevDate.toLocaleDateString('en-CA');
-    const dow = prevDate.getDay();
-    const isWeekendOrHol = dow === 0 || dow === 6 || !!todayRealEvent(prevDate);
     const biz = AtriaData.SHOP_BIZ[A.shop.biz];
     if (!biz) return;
-    let dayMult = 1.0;
-    if (biz.id === 'bakery') dayMult = isWeekendOrHol ? 1.85 : 0.65;
-    else if (biz.id === 'copyshop') dayMult = isWeekendOrHol ? 0.45 : 1.55;
-    else if (biz.id === 'plants') dayMult = 0.4 + ((hashStr('pl:' + prevStr) % 181) / 100); // 0.40 - 2.20
-    else dayMult = 0.95 + ((hashStr('el:' + prevStr) % 11) / 100); // 0.95 - 1.05 steady
-    const staffBonus = 1 + (A.shop.staff || []).reduce((s, st) => s + st.lvl * 0.15, 0);
-    const activeProds = biz.products.filter(p => A.shop.selling?.[p.id] && p.lvl <= A.shop.lvl);
-    let rev = 0;
-    let totalStock = Object.values(A.shop.stock || {}).reduce((s, n) => s + (n || 0), 0);
-    const matKeys = Object.keys(A.shop.stock || {});
-    activeProds.forEach(p => {
-      if (totalStock <= 0) return;
-      const toolAvg = p.tools.reduce((s, tid) => s + (A.shop.tools?.[tid] || 1), 0) / p.tools.length;
-      const toolMult = 1 + (toolAvg - 1) * 0.22;
-      const use = Math.min(totalStock, p.matCost);
-      let rem = use;
-      for (const mk of matKeys) {
-        if (rem <= 0) break;
-        const take = Math.min(A.shop.stock[mk] || 0, rem);
-        A.shop.stock[mk] -= take;
-        rem -= take;
-        totalStock -= take;
-      }
-      const stockRatio = use / Math.max(1, p.matCost);
-      rev += Math.round(p.rev * toolMult * staffBonus * dayMult * stockRatio);
-    });
     const exp = biz.rentBase + (A.shop.lvl - 1) * 14;
     const payroll = (A.shop.staff || []).reduce((s, st) => s + AtriaData.SHOP_STAFF_WAGE_BASE * st.lvl, 0);
-    const net = rev - exp - payroll;
-    A.shop.finance.revenue = (A.shop.finance.revenue || 0) + rev;
     A.shop.finance.expenses = (A.shop.finance.expenses || 0) + exp;
     A.shop.finance.payroll = (A.shop.finance.payroll || 0) + payroll;
-    A.shop.finance.reports = A.shop.finance.reports || [];
-    A.shop.finance.reports.unshift({ date: prevStr, rev, exp, pay: payroll, net, note: totalStock <= 0 ? 'Low stock' : (isWeekendOrHol ? 'Holiday/Wknd' : 'Weekday') });
+    A.shop.finance.reports.unshift({ date: prevStr, rev: 0, exp, pay: payroll, net: -(exp + payroll), note: 'Rent & payroll' });
     A.shop.finance.reports = A.shop.finance.reports.slice(0, 30);
     A.shop.lastSettleDay = today;
-    if (net > 0) pay(net, 'shopnet:' + prevStr, `${A.shop.name} daily net profit`);
-    showToast(`${A.shop.name} settled! Net profit: ${net >= 0 ? '+' : ''}${fmtAtlo(net)} ATLO`);
+    showToast(`${A.shop.name} daily rent & payroll posted (-${fmtAtlo(exp + payroll)} ATLO).`);
   }
 
   // --- Date Spot Time Rules, Trips, Talks, Exclusive Restaurant Menu & Proposal ---
@@ -3012,27 +3279,50 @@
       return AtriaUI.openRestMenu();
     }
     if (A.location === 'shop' && A.shop) {
-      if (!A.shopInside) {
-        const truckReady = (A.shop.supplyOrders || []).some(o => o.end <= Date.now());
-        if (truckReady && x >= 12 && x <= 92 && y >= 92 && y <= 132) {
-          return claimShopTruck();
-        }
-        if (x >= 132 && x <= 170 && y >= 62 && y <= 112) {
-          A.shopInside = true; keep(); sfx('tap');
-          return studioPage();
-        }
-        return;
-      } else {
-        const layout = A.shop.layout || { reg: [0, 0], t1: [2, 0], t2: [4, 0], t3: [2, 2] };
-        const [rc, rr] = layout.reg || [0, 0];
-        const rx = 14 + rc * 32, ry = 46 + rr * 28;
-        if (x >= rx && x <= rx + 32 && y >= ry && y <= ry + 28) {
-          sfx('tap');
-          return AtriaUI.openRegisterApps();
-        }
+      migrateShop(A.shop);
+      const supplyReady = (A.shop.supplyOrders || []).some(o => o.end <= Date.now());
+      // 1. Bottom-center door: sign AT-GO Supply receipt or open Door menu
+      if (x >= 94 && x <= 132 && y >= 112 && y <= 140) {
         sfx('tap');
-        return AtriaUI.openShopMgmt('Products');
+        if (supplyReady) return AtriaUI.openShopDelivery();
+        return AtriaUI.openDoor();
       }
+      // 2. Cash Register desk (left side) -> Register (2 apps: Finance & Supply)
+      if (x >= 12 && x <= 64 && y >= 42 && y <= 84) {
+        sfx('tap');
+        return AtriaUI.openRegisterApps();
+      }
+      // 3. Display Shelf (right side) -> Display Shelf tab
+      if (x >= 188 && x <= 224 && y >= 36 && y <= 88) {
+        sfx('tap');
+        return AtriaUI.openShopMgmt('Display');
+      }
+      // 4. Production Machines (center row) -> Craft tab
+      if (x >= 72 && x <= 184 && y >= 40 && y <= 84) {
+        sfx('tap');
+        return AtriaUI.openShopMgmt('Craft');
+      }
+      // 5. Visiting Customer -> cute greeting dialogue!
+      if (x >= 140 && x <= 174 && y >= 86 && y <= 122) {
+        const lines = AtriaData.SHOP_CUSTOMER_LINES[A.shop.biz] || AtriaData.SHOP_CUSTOMER_LINES.plants;
+        quoteOverride = pickLine(lines);
+        tapEmote = Math.random() < 0.5 ? '♥' : '♪';
+        emoteUntil = Date.now() + 3800;
+        sfx('tap');
+        paintLive();
+        const q = document.querySelector('.atria-quote');
+        if (q) q.textContent = `“${quoteOverride}”`;
+        return;
+      }
+      // 6. Atria inside shop -> idle chat!
+      if (Math.abs(x - walkX) <= 18 && y >= 76 && y <= 118) {
+        quoteOverride = `Welcome to ${A.shop.name}! Checking on our ${A.shop.display.length} displayed items.`;
+        tapEmote = '♪'; emoteUntil = Date.now() + 3500; sfx('tap');
+        paintLive();
+        const q = document.querySelector('.atria-quote');
+        if (q) q.textContent = `“${quoteOverride}”`;
+      }
+      return;
     }
 
     const sc = sceneState();
@@ -3332,10 +3622,20 @@
     if (A.location === 'restaurant') return AtriaArt.paintRestaurant(cv, A, { frame, emote });
     if (A.location === 'beach') return AtriaArt.paintBeach(cv, A, { frame, emote });
     if (A.location === 'shop' && A.shop) {
-      const truckReady = (A.shop.supplyOrders || []).some(o => o.end <= Date.now());
-      return A.shopInside
-        ? AtriaArt.paintShopInterior(cv, A, { frame })
-        : AtriaArt.paintShopExterior(cv, A, { frame, truckReady });
+      migrateShop(A.shop);
+      const supplyReady = (A.shop.supplyOrders || []).filter(o => o.end <= Date.now()).length;
+      const biz = AtriaData.SHOP_BIZ[A.shop.biz];
+      const activeTools = (A.shop.crafting || []).map(j => {
+        const p = biz?.products.find(x => x.id === j.prodId);
+        return p?.steps?.[j.stepIdx]?.tool;
+      }).filter(Boolean);
+      const cust = (A.shop.display.length > 0 || (new Date().getHours() >= 8 && new Date().getHours() < 20))
+        ? { x: 156, tint: ['#7aa2c4', '#c4837a', '#7da883'][Math.floor(Date.now() / 60000) % 3] }
+        : null;
+      return AtriaArt.paintShopInterior(cv, A, {
+        frame, walkX, walkDir: walkPause <= 0 ? walkDir : 0, emote,
+        activeTools, supplyReady, customer: cust, inSalon: !!A.salon
+      });
     }
     const sc = sceneState();
     const moving = (sc.pose === 'idle' || sc.pose === 'sweep') && walkPause <= 0;
@@ -3637,14 +3937,15 @@
     const tripBanner = A.trip ? `<div class="scene-panel"><div class="scene-top"><div><b>${esc(A.trip.label || 'On the way…')}</b><small><span data-end="${A.trip.end}">${fmtTime(A.trip.end - now.getTime())}</span> remaining</small></div></div></div>` : '';
     const scenePanel = loc !== 'home' ? (() => {
       if (loc === 'shop' && A.shop) {
-        const truckReady = (A.shop.supplyOrders || []).some(o => o.end <= now.getTime());
+        migrateShop(A.shop);
+        const supplyReady = (A.shop.supplyOrders || []).some(o => o.end <= now.getTime());
         return `<div class="scene-panel">
-          <div class="scene-top"><div><b>${esc(A.shop.name)} (${A.shopInside ? 'Interior' : 'Exterior'})</b><small>${A.shopInside ? 'Tap POS register for Finance & Supply, or manage below.' : (truckReady ? 'Delivery truck ready! Tap the box truck to unload.' : 'Tap the shop door to go inside.')}</small></div><button class="chip-btn" onclick="returnHome()">Return Home</button></div>
+          <div class="scene-top"><div><b>${esc(A.shop.name)} (Lv.${A.shop.lvl})</b><small>${supplyReady ? 'AT-GO Supply package at the door! Tap to sign receipt.' : `Crafting: ${A.shop.crafting.length} · Display: ${A.shop.display.length} · Tap register, machines, shelf, or customer.`}</small></div><button class="chip-btn" onclick="returnHome()">Return Home</button></div>
           <div class="scene-acts">
-            <button class="btn-solid" onclick="atria.shopInside=!atria.shopInside;studioPage()">${A.shopInside ? 'Go Outside' : 'Enter Shop'}</button>
-            ${truckReady && !A.shopInside ? `<button class="btn-solid" onclick="claimShopTruck()">Unload Truck</button>` : ''}
+            ${supplyReady ? `<button class="btn-solid" onclick="AtriaUI.openShopDelivery()">Sign Supply Receipt</button>` : ''}
             <button class="chip-btn" onclick="AtriaUI.openRegisterApps()">Register (2 Apps)</button>
-            <button class="chip-btn" onclick="AtriaUI.openShopMgmt('Products')">Manage Shop</button>
+            <button class="chip-btn" onclick="AtriaUI.openShopMgmt('Craft')">Craft &amp; Machines</button>
+            <button class="chip-btn" onclick="AtriaUI.openShopMgmt('Display')">Display (${A.shop.display.length})</button>
           </div>
         </div>`;
       }
@@ -3731,6 +4032,8 @@
         if (document.getElementById('kitchenVeil')) AtriaUI.openKitchen();
         if (document.getElementById('shopVeil')) AtriaUI.openAtlopedia();
         if (document.getElementById('bookVeil')) AtriaUI.openAtlobook();
+        if (document.getElementById('supplyVeil')) AtriaUI.openAtloSupply();
+        if (document.getElementById('shopMgmtVeil')) AtriaUI.openShopMgmt();
       }
     }
   }, 260);
@@ -3862,7 +4165,10 @@
     checkSpotTime, startDateTrip, returnHome, talkAtScene, orderRestMeal, startProposal, completeProposal,
     bondLevel, bondStageName, BOND_MAX,
     isNightSleepHour, isNightSleeping, regenPerHr, sleepEtaMs, startNap, toggleLounge,
-    buyShopfront, renameShopfront, demolishShopfront, goToShopfront, orderShopSupply, claimShopTruck,
+    buyShopfront, renameShopfront, demolishShopfront, goToShopfront,
+    addSupplyCart, updateSupplyCartQty, checkoutSupplyCart, claimShopDelivery,
+    orderShopSupply, claimShopTruck, migrateShop, startShopCraft, toggleShopDisplayChannel,
+    shopGradeDist, shopDecorBonusPct, shopStaffOnShift, setStaffShift, buyShopStyle,
     toggleShopProduct, upgradeShopLevel, upgradeShopTool, hireShopStaff, upgradeShopStaff, settleShopDay
   };
 

@@ -1426,135 +1426,322 @@ const AtriaArt = (() => {
     drawAtriaSprite(g, st, opts.pose || 'idle', 'happy', frame, opts.walkX || 94, 0, opts.emote || null, null);
   }
 
-  // --- Shopfront Exterior Pixel Art (front view, adapts to business type + box truck!) ---
-  function paintShopExterior(canvas, st, opts) {
-    if (!canvas || !st.shop) return;
-    const g = canvas.getContext('2d');
-    g.imageSmoothingEnabled = false;
-    const shop = st.shop;
-    const biz = (typeof AtriaData !== 'undefined' && AtriaData.SHOP_BIZ[shop.biz]) || null;
-    const c = biz ? biz.colors : { awning: '#d96b6b', awning2: '#fff5eb', wall: '#f5e4cc', trim: '#8c553b' };
-    const now = opts.now ? new Date(opts.now) : new Date();
-    const hf = now.getHours() + now.getMinutes() / 60;
-    const frame = opts.frame || 0;
-    const sky = skyGradient(hf);
-    for (let i = 0; i < 4; i++) px(g, 0, i * 16, W, 17, i < 2 ? sky[0] : sky[1]);
-    // Sidewalk & asphalt road
-    px(g, 0, 108, W, 12, '#cfc8bc');
-    px(g, 0, 118, W, 22, '#3d414a');
-    for (let dx = 4; dx < W; dx += 26) px(g, dx, 128, 12, 2, '#f5cf78');
-    // Neighbor buildings lightly faded
-    px(g, 0, 42, 32, 68, '#7a7268');
-    px(g, 192, 38, 32, 72, '#697282');
-    // Main shopfront building (Lv.1-5 taller trim accent!)
-    box(g, 28, 22, 168, 88, c.wall, OUT);
-    // Upper signboard displaying custom store name
-    box(g, 40, 28, 144, 18, c.trim, OUT);
-    px(g, 42, 30, 140, 14, shop.biz === 'electronics' ? '#172238' : '#fffaf2');
-    g.fillStyle = shop.biz === 'electronics' ? '#4cc9f0' : '#2b1e16';
-    g.font = 'bold 9px monospace';
-    g.textAlign = 'center';
-    g.fillText((shop.name || biz?.name || 'MY SHOP').toUpperCase().slice(0, 20), 112, 40);
-    // Striped awning matching business type
-    for (let ax = 30; ax < 194; ax += 12) {
-      box(g, ax, 48, 12, 10, ((ax - 30) / 12) % 2 === 0 ? c.awning : c.awning2, OUT);
-    }
-    // Display window (left) with business-specific showcase
-    box(g, 38, 66, 76, 36, '#1f2d40', OUT);
-    px(g, 40, 68, 72, 32, shop.biz === 'electronics' ? '#1c3552' : '#cfe8f5');
-    if (shop.biz === 'bakery') {
-      box(g, 46, 86, 60, 10, '#a6764c', OUT);
-      px(g, 50, 80, 10, 6, '#e3b46b'); px(g, 66, 78, 12, 8, '#fffaf2'); px(g, 68, 76, 8, 2, '#d94f63'); px(g, 86, 80, 12, 6, '#c4814b');
-    } else if (shop.biz === 'plants') {
-      for (const px0 of [48, 68, 88]) {
-        box(g, px0, 86, 12, 10, '#bf734e', OUT);
-        disc(g, px0 + 6, 80, 6, '#488c4b'); dot(g, px0 + 4, 78, '#7ec482');
+  // --- Shopfront Interior (Home-Quality Cozy Pixel Art, NO Text, Bespoke Animated Machines!) ---
+  function drawShopMachine(g, bizId, tid, x, y, lvl, active, frame) {
+    shd(g, x, y + 32, 26, 4);
+    const tierCol = lvl >= 5 ? '#1e293b' : lvl >= 4 ? '#334155' : lvl >= 3 ? '#475569' : lvl >= 2 ? '#6b7280' : '#8f725a';
+    const trim = lvl >= 5 ? '#f5cf78' : lvl >= 4 ? '#6ee6a4' : lvl >= 3 ? '#59c7de' : lvl >= 2 ? '#cbd5e1' : '#d6c1a8';
+
+    if (bizId === 'plants') {
+      if (tid === 't1') {
+        // Grow Light: tall stand + glowing LED hood + seedling tray!
+        box(g, x, y + 20, 26, 13, '#6e4e38', OUT);
+        px(g, x + 2, y + 22, 22, 3, '#8f674b');
+        px(g, x + 2, y + 2, 2, 20, '#334155'); px(g, x + 22, y + 2, 2, 20, '#334155');
+        box(g, x + 1, y, 24, 6, tierCol, OUT);
+        px(g, x + 3, y + 5, 20, 2, active ? (frame % 2 ? '#e8ff9e' : '#fef08a') : '#fde68a');
+        if (active) {
+          g.fillStyle = frame % 2 ? 'rgba(255,244,160,0.22)' : 'rgba(255,230,120,0.14)';
+          g.fillRect(x + 4, y + 7, 18, 13);
+        }
+        // Seedlings in tray
+        for (const px0 of [x + 5, x + 11, x + 17]) {
+          px(g, px0, y + 17, 4, 3, '#b86c48');
+          px(g, px0 + 1, y + 14 - (active ? frame % 2 : 0), 2, 3, '#58a85c');
+        }
+      } else if (tid === 't2') {
+        // Mist System: glass humidity dome + nozzle + rising mist puffs!
+        box(g, x, y + 22, 26, 11, tierCol, OUT);
+        px(g, x + 2, y + 23, 22, 2, trim);
+        box(g, x + 2, y + 2, 22, 21, '#263847', OUT);
+        px(g, x + 4, y + 4, 18, 17, '#a5d8e6');
+        px(g, x + 5, y + 5, 2, 12, 'rgba(255,255,255,0.55)');
+        // Brass nozzle at top
+        px(g, x + 11, y + 4, 4, 3, '#475569');
+        // Tropical leaf inside
+        disc(g, x + 13, y + 16, 4, '#3f8f4b');
+        if (active) {
+          const lift = frame % 4;
+          dot(g, x + 9, y + 8 + lift, '#fff');
+          dot(g, x + 14, y + 10 + ((lift + 2) % 4), '#fff');
+          dot(g, x + 17, y + 7 + ((lift + 1) % 4), 'rgba(255,255,255,0.8)');
+        }
+      } else {
+        // Soil Bench: potting table + soil mound + watering can!
+        box(g, x, y + 14, 26, 19, '#7a5236', OUT);
+        px(g, x + 2, y + 16, 22, 4, '#a6764c');
+        box(g, x + 1, y + 10, 24, 5, '#593b28', OUT);
+        // Dark soil mound
+        disc(g, x + 9, y + 10, 4, '#3b281c');
+        // Empty terracotta pot waiting + watering can
+        box(g, x + 16, y + 6, 7, 6, '#c2714a', OUT);
+        box(g, x + 2, y + 4, 6, 6, trim, OUT);
+        if (active && frame % 2 === 0) dot(g, x + 19, y + 3, '#74e8ff');
       }
-    } else if (shop.biz === 'copyshop') {
-      box(g, 48, 76, 24, 18, '#fffaf2', OUT); px(g, 52, 80, 16, 2, '#2a7eb8'); px(g, 52, 84, 12, 2, '#64748b');
-      box(g, 80, 74, 24, 22, '#e8f5ff', OUT); px(g, 84, 78, 16, 6, '#2a7eb8');
-    } else {
-      box(g, 48, 78, 18, 14, '#1e293b', OUT); px(g, 50, 80, 14, 10, '#4cc9f0');
-      box(g, 74, 80, 28, 12, '#334155', OUT); px(g, 78, 84, 6, 4, '#6ee6a4'); px(g, 88, 84, 6, 4, '#f5cf78');
+      return;
     }
-    // Shop entrance door (center-right, x=132..166, y=64..110) — tap to enter!
-    box(g, 134, 64, 34, 46, c.trim, OUT);
-    box(g, 138, 68, 26, 24, '#bae6fd', OUT);
-    px(g, 161, 88, 3, 4, '#f5cf78');
-    // Level plaque (Lv.1..5)
-    box(g, 174, 70, 16, 12, '#172238', '#f5cf78');
-    g.fillStyle = '#f5cf78'; g.font = 'bold 7px monospace'; g.fillText(`L${shop.lvl || 1}`, 182, 78);
-    // Delivery Box Truck (mobil box) parked outside when supply order arrived!
-    if (opts.truckReady) {
-      const tx = 14, ty = 96 + (frame % 2);
-      shd(g, tx, 126, 76, 5);
-      // Cargo box
-      box(g, tx, ty, 52, 26, '#fffaf2', OUT);
-      px(g, tx + 2, ty + 6, 48, 5, '#ea580c');
-      g.fillStyle = '#fff'; g.font = 'bold 6px monospace'; g.fillText('AT-GO SUPPLY', tx + 26, ty + 10);
-      // Cab
-      box(g, tx + 52, ty + 8, 22, 18, '#2a7eb8', OUT);
-      box(g, tx + 56, ty + 11, 14, 7, '#bae6fd', OUT);
-      // Wheels
-      disc(g, tx + 14, ty + 26, 5, OUT); disc(g, tx + 14, ty + 26, 2, '#cbd5e1');
-      disc(g, tx + 60, ty + 26, 5, OUT); disc(g, tx + 60, ty + 26, 2, '#cbd5e1');
-      drawBubble(g, tx + 28, ty - 2, '!', '#03ac0e', '#f0fff2', frame % 2);
+
+    if (bizId === 'bakery') {
+      if (tid === 't1') {
+        // Deck Oven: windowed oven + glowing heat + bread loaf!
+        box(g, x, y + 4, 26, 29, tierCol, OUT);
+        px(g, x + 1, y + 5, 24, 2, trim);
+        box(g, x + 3, y + 10, 20, 12, '#1e1b18', OUT);
+        px(g, x + 5, y + 18, 16, 2, active ? (frame % 2 ? '#f97316' : '#ef4444') : '#78350f');
+        box(g, x + 8, y + 14, 10, 5, '#d99532', OUT);
+        if (active && frame % 2 === 0) dot(g, x + 12, y + 1, 'rgba(255,255,255,0.8)');
+        box(g, x + 4, y + 25, 18, 5, '#292524', OUT);
+      } else if (tid === 't2') {
+        // Stand Mixer: heavy base + bowl + spinning whisk!
+        box(g, x, y + 19, 26, 14, '#8f674b', OUT);
+        box(g, x + 5, y + 10, 12, 10, '#cbd5e1', OUT);
+        px(g, x + 6, y + 11, 10, 3, '#fef3c7');
+        box(g, x + 15, y + 3, 7, 16, tierCol, OUT);
+        px(g, x + 7, y + 3, 12, 5, tierCol);
+        px(g, x + 10 + (active ? (frame % 3) - 1 : 0), y + 8, 2, 5, '#475569');
+      } else {
+        // Proofing Rack: multi-tray rack with rising loaves!
+        box(g, x + 2, y + 2, 22, 31, tierCol, OUT);
+        for (let ty = y + 6; ty <= y + 24; ty += 9) {
+          px(g, x + 4, ty, 18, 6, '#27201a');
+          px(g, x + 6, ty + 2, 6, 3, '#f5d5a2');
+          px(g, x + 14, ty + 2, 6, 3, active && frame % 2 ? '#fae0b0' : '#f5d5a2');
+        }
+      }
+      return;
+    }
+
+    if (bizId === 'copyshop') {
+      if (tid === 't1') {
+        // Laser Copier: detailed copier + cyan scan bar + paper stack!
+        box(g, x, y + 9, 26, 24, '#e2e8f0', OUT);
+        px(g, x + 1, y + 10, 24, 3, trim);
+        box(g, x + 2, y + 4, 22, 6, tierCol, OUT);
+        px(g, x + 5, y + 16, 16, 2, '#64748b');
+        if (active) px(g, x + 4 + (frame * 3) % 14, y + 10, 4, 2, '#38bdf8');
+        box(g, x + 4, y + 22, 18, 7, '#fffaf2', OUT);
+      } else if (tid === 't2') {
+        // Binder Press: vertical press arm moving down onto booklets!
+        box(g, x, y + 18, 26, 15, tierCol, OUT);
+        px(g, x + 4, y + 15, 18, 4, '#fffaf2');
+        const py = active ? y + 7 + (frame % 4) : y + 5;
+        px(g, x + 11, y + 2, 4, py - y + 2, '#475569');
+        box(g, x + 5, py, 16, 5, '#2a7eb8', OUT);
+      } else {
+        // Paper Cutter: guillotine table + animated blade!
+        box(g, x, y + 16, 26, 17, '#64748b', OUT);
+        box(g, x + 2, y + 10, 22, 7, '#e2e8f0', OUT);
+        px(g, x + 5, y + 12, 12, 3, '#fffaf2');
+        line(g, x + 20, y + 12, x + 6, active && frame % 2 ? y + 12 : y + 4, '#cbd5e1');
+      }
+      return;
+    }
+
+    // Electronics
+    if (tid === 't1') {
+      // Solder Station
+      box(g, x, y + 16, 26, 17, '#475569', OUT);
+      px(g, x + 2, y + 12, 22, 5, '#1e293b');
+      px(g, x + 6, y + 14, 12, 2, '#16a34a');
+      box(g, x + 17, y + 6, 6, 7, '#0ea5e9', OUT);
+      if (active && frame % 2 === 0) {
+        dot(g, x + 12, y + 11, '#fde047');
+        dot(g, x + 11, y + 8, 'rgba(255,255,255,0.75)');
+      }
+    } else if (tid === 't2') {
+      // Oscilloscope Test Bench
+      box(g, x, y + 18, 26, 15, '#334155', OUT);
+      box(g, x + 2, y + 3, 22, 16, tierCol, OUT);
+      box(g, x + 4, y + 5, 13, 10, '#0f172a', OUT);
+      for (let i = 0; i < 10; i++) {
+        const wy = y + 9 + Math.round(Math.sin((i + (active ? frame : 0)) * 0.9) * 3);
+        dot(g, x + 5 + i, wy, '#4ade80');
+      }
+      dot(g, x + 20, y + 7, '#f5cf78'); dot(g, x + 20, y + 11, '#38bdf8');
+    } else {
+      // Part Sorter Rack
+      box(g, x + 1, y + 2, 24, 31, '#334155', OUT);
+      const cols = ['#38bdf8', '#f59e0b', '#4ade80', '#e879f9'];
+      for (let r = 0; r < 3; r++)
+        for (let c = 0; c < 3; c++)
+          box(g, x + 3 + c * 7, y + 5 + r * 9, 6, 7, cols[(r + c) % 4], OUT);
+      if (active && frame % 2) dot(g, x + 22, y + 4, '#4ade80');
     }
   }
 
-  // --- Shopfront Interior Grid View (6 cols × 3 rows customizable!) ---
+  function drawStaffSprite(g, bizId, x, by, frame) {
+    const uMap = {
+      bakery:      { shirt: '#fffaf2', apron: '#d96b6b', hat: '#fffaf2' },
+      plants:      { shirt: '#e6f5e6', apron: '#3f7d47', hat: '' },
+      copyshop:    { shirt: '#2a7eb8', apron: '#1e3a5f', hat: '' },
+      electronics: { shirt: '#334155', apron: '#0ea5e9', hat: '' }
+    };
+    const u = uMap[bizId] || uMap.plants;
+    const bob = frame % 2 === 0 ? 0 : 1;
+    shd(g, x - 6, by - 1, 12, 3);
+    box(g, x - 5, by - 7, 4, 7, '#2b303a', OUT);
+    box(g, x + 1, by - 7, 4, 7, '#2b303a', OUT);
+    box(g, x - 6, by - 16 + bob, 12, 10, u.shirt, OUT);
+    px(g, x - 4, by - 14 + bob, 8, 8, u.apron);
+    box(g, x - 6, by - 27 + bob, 12, 12, '#f5d5be', OUT);
+    px(g, x - 5, by - 26 + bob, 10, 4, '#403028');
+    if (u.hat) box(g, x - 5, by - 31 + bob, 10, 5, u.hat, OUT);
+    dot(g, x - 3, by - 20 + bob, '#2b1e29'); dot(g, x + 2, by - 20 + bob, '#2b1e29');
+  }
+
+  function drawCustomerSprite(g, x, by, tint, frame, hasBubble) {
+    const bob = frame % 2 === 0 ? 0 : 1;
+    shd(g, x - 6, by - 1, 12, 3);
+    box(g, x - 5, by - 7, 4, 7, '#3b4252', OUT);
+    box(g, x + 1, by - 7, 4, 7, '#3b4252', OUT);
+    box(g, x - 6, by - 16 + bob, 12, 10, tint || '#7aa2c4', OUT);
+    box(g, x - 6, by - 27 + bob, 12, 12, '#f7d9c4', OUT);
+    px(g, x - 5, by - 26 + bob, 10, 4, '#5e4234');
+    dot(g, x - 3, by - 20 + bob, '#2b1e29'); dot(g, x + 2, by - 20 + bob, '#2b1e29');
+    if (hasBubble) drawBubble(g, x, by - 30 + bob, '...', '#4a6b8c', '#fffdf7', bob);
+  }
+
   function paintShopInterior(canvas, st, opts) {
     if (!canvas || !st.shop) return;
     const g = canvas.getContext('2d');
     g.imageSmoothingEnabled = false;
     const shop = st.shop;
     const biz = (typeof AtriaData !== 'undefined' && AtriaData.SHOP_BIZ[shop.biz]) || null;
-    const wallCol = biz ? mix(biz.colors.wall, '#ffffff', 0.1) : '#f0e6d6';
-    px(g, 0, 0, W, 42, wallCol);
-    px(g, 0, 42, W, 2, OUT);
-    // Floor tile grid (6 cols × 3 rows: x=14..210, y=46..130)
-    const gx0 = 14, gy0 = 46, cw = 32, ch = 28;
-    for (let r = 0; r < 3; r++) {
-      for (let col = 0; col < 6; col++) {
-        const bg = (r + col) % 2 === 0 ? '#e3d8c4' : '#d6c8b0';
-        px(g, gx0 + col * cw, gy0 + r * ch, cw, ch, bg);
-        g.fillStyle = 'rgba(61,44,48,0.12)';
-        g.fillRect(gx0 + col * cw, gy0 + r * ch, cw, 1);
-        g.fillRect(gx0 + col * cw, gy0 + r * ch, 1, ch);
+    const styles = (typeof AtriaData !== 'undefined' && AtriaData.SHOP_DECOR_STYLES) || { walls: [], floors: [], decors: [] };
+    const wDef = styles.walls.find(w => w.id === shop.cfg?.wall) || styles.walls[0] || { color: biz?.colors.wall || '#f0e2c8', pat: 'speck' };
+    const fDef = styles.floors.find(f => f.id === shop.cfg?.floor) || styles.floors[0] || { color: '#b88d63', pat: 'plank' };
+    const now = opts.now ? new Date(opts.now) : new Date();
+    const hf = typeof opts.hour === 'number' ? opts.hour : (now.getHours() + now.getMinutes() / 60);
+    const isNight = hf < 6.2 || hf > 18.8;
+    const season = opts.season || getSeason(now);
+    const ev = getActiveEvent(st, now);
+    const frame = opts.frame || 0;
+    const bob = frame % 2 === 0 ? 0 : 1;
+
+    // 1. Cozy Wall & Floor (exact same home quality & scale!)
+    const wCol = isNight ? mix(wDef.color, '#1b1e2e', 0.36) : wDef.color;
+    const fCol = isNight ? mix(fDef.color, '#191824', 0.30) : fDef.color;
+    drawWallPattern(g, 0, 0, W, 62, wCol, wDef.pat);
+    px(g, 0, 59, W, 3, mix('#7a5d54', wCol, 0.25));
+    px(g, 0, 62, W, 2, OUT);
+    drawFloorPattern(g, 64, H - 64, fCol, fDef.pat);
+
+    // 2. Live Time/Season Window on left wall (same as Home Studio!)
+    const wx = 12, wy = 10, ww = 42, wh = 34;
+    box(g, wx, wy, ww, wh, '#6e4e3a', OUT);
+    drawSky(g, wx + 2, wy + 2, ww - 4, wh - 4, hf, season, ev, frame, 'city');
+    px(g, wx + 21, wy + 2, 2, wh - 4, '#6e4e3a');
+    px(g, wx + 2, wy + 17, ww - 4, 2, '#6e4e3a');
+    box(g, wx - 2, wy + wh - 1, ww + 4, 5, '#8f674b', OUT);
+
+    // 3. Shop Decor (paid upgrades with profit bonuses!)
+    const decOwn = shop.own?.decors || {};
+    if (decOwn.sd_lights) {
+      for (let i = 0; i < 14; i++) {
+        const lx = 8 + i * 16;
+        px(g, lx, 6 + (i % 2), 16, 1, OUT);
+        px(g, lx + 7, 7 + (i % 2), 2, 2, (i + (frame >> 2)) % 2 === 0 ? '#ffe082' : '#fff3c4');
       }
     }
-    // Sign strip at top
-    box(g, 52, 10, 120, 18, '#172238', '#f5cf78');
-    g.fillStyle = '#fffaf2'; g.font = 'bold 8px monospace'; g.textAlign = 'center';
-    g.fillText(`${(shop.name || 'SHOP').slice(0, 14).toUpperCase()} LV.${shop.lvl || 1}`, 112, 22);
-    // Draw placed grid objects: reg (cash register) + t1, t2, t3
-    const layout = shop.layout || { reg: [0, 0], t1: [2, 0], t2: [4, 0], t3: [2, 2] };
-    const items = [
-      { key: 'reg', label: 'POS', col: '#1877f2', lvl: shop.lvl || 1 },
-      { key: 't1',  label: 'T1',  col: '#d96b6b', lvl: shop.tools?.t1 || 1 },
-      { key: 't2',  label: 'T2',  col: '#4e8f57', lvl: shop.tools?.t2 || 1 },
-      { key: 't3',  label: 'T3',  col: '#d9952b', lvl: shop.tools?.t3 || 1 }
-    ];
-    for (const it of items) {
-      const [col, r] = layout[it.key] || [0, 0];
-      const x = gx0 + col * cw + 3, y = gy0 + r * ch + 3;
-      shd(g, x, y + 20, 26, 3);
-      box(g, x, y, 26, 22, it.col, OUT);
-      px(g, x + 2, y + 2, 22, 6, mix(it.col, '#fff', 0.35));
-      g.fillStyle = '#fff'; g.font = 'bold 7px monospace'; g.textAlign = 'center';
-      g.fillText(`${it.label}`, x + 13, y + 15);
-      g.fillStyle = '#f5cf78'; g.font = 'bold 6px monospace';
-      g.fillText(`L${it.lvl}`, x + 13, y + 20);
+    if (decOwn.sd_poster) {
+      box(g, 68, 12, 22, 18, '#faf3e6', OUT);
+      px(g, 70, 14, 18, 14, biz?.colors.awning || '#5c82a6');
+      px(g, 73, 18, 12, 2, 'rgba(255,255,255,0.65)');
+      px(g, 73, 22, 8, 2, 'rgba(255,255,255,0.45)');
     }
-    // Draw hired employees standing along back wall
-    const staff = shop.staff || [];
-    staff.slice(0, 5).forEach((s, i) => {
-      const sx = 24 + i * 38, sy = 36;
-      box(g, sx - 4, sy - 6, 8, 8, '#f7d9c4', OUT);
-      px(g, sx - 4, sy - 6, 8, 3, '#3b2c26');
-      box(g, sx - 5, sy + 2, 10, 6, '#2a7eb8', OUT);
+    if (decOwn.sd_shelf) {
+      box(g, 134, 12, 26, 24, '#694a36', OUT);
+      px(g, 136, 15, 22, 8, '#3b281e'); px(g, 136, 26, 22, 7, '#3b281e');
+      px(g, 139, 17, 4, 5, '#d96b6b'); px(g, 146, 16, 4, 6, '#59c7de'); px(g, 152, 18, 4, 4, '#f5cf78');
+    }
+    if (decOwn.sd_plant) {
+      const px0 = 8, py0 = 104;
+      box(g, px0 + 1, py0 + 8, 12, 11, '#bf734e', OUT);
+      disc(g, px0 + 5, py0 + 3, 4, '#4f8f54'); disc(g, px0 + 10, py0 + 1, 5, '#6bbd6f');
+    }
+
+    // 4. Detailed Cash Register Desk (left side, x=14..64, y=52..82 — NO text!)
+    const rx = 14, ry = 54;
+    shd(g, rx, ry + 26, 48, 4);
+    box(g, rx, ry, 48, 26, biz?.colors.trim || '#7a5236', OUT);
+    px(g, rx + 2, ry + 2, 44, 6, mix(biz?.colors.trim || '#7a5236', '#fff', 0.25));
+    // Cash Register machine sitting cleanly on counter!
+    box(g, rx + 12, ry - 8, 22, 14, '#334155', OUT);
+    px(g, rx + 14, ry - 6, 18, 6, '#bae6fd');
+    px(g, rx + 15, ry - 5, 8, 2, '#0ea5e9');
+    px(g, rx + 14, ry + 2, 18, 2, '#cbd5e1');
+    box(g, rx + 11, ry + 5, 24, 5, '#1e293b', OUT);
+    px(g, rx + 21, ry + 7, 4, 1, '#f5cf78');
+    // Subtle notification above register when unread Atlobook/Finance event exists
+    if ((opts.regNotif || 0) > 0) drawBubble(g, rx + 23, ry - 11, '!', '#c93848', '#fff5f5', bob);
+
+    // 5. Three Bespoke Production Machines (center row x=72..182, y=46..80 — NO text!)
+    const activeSet = new Set(opts.activeTools || []);
+    const toolSlots = [
+      { id: 't1', x: 76 },
+      { id: 't2', x: 112 },
+      { id: 't3', x: 148 }
+    ];
+    for (const slot of toolSlots) {
+      if (!shop.tools || !shop.tools[slot.id]) {
+        // Subtle empty floor pad where locked/unbought machine will be installed
+        box(g, slot.x + 2, 68, 22, 12, 'rgba(61,44,48,0.12)', 'rgba(61,44,48,0.28)');
+        continue;
+      }
+      drawShopMachine(g, shop.biz, slot.id, slot.x, 48, shop.tools[slot.id], activeSet.has(slot.id), frame);
+    }
+
+    // 6. Display Shelf Showcase (right side x=190..220, y=40..84)
+    const sx = 190, sy = 40;
+    shd(g, sx, sy + 42, 28, 4);
+    box(g, sx, sy, 28, 42, '#694a36', OUT);
+    const dispCnt = (shop.display || []).length;
+    for (let r = 0; r < 3; r++) {
+      px(g, sx + 2, sy + 3 + r * 13, 24, 9, '#3d2a1e');
+      for (let c = 0; c < 3; c++) {
+        if (r * 3 + c < dispCnt) {
+          const itemCol = shop.biz === 'plants' ? '#58a85c' : shop.biz === 'bakery' ? '#e3b46b' : shop.biz === 'copyshop' ? '#60a5fa' : '#38bdf8';
+          box(g, sx + 4 + c * 7, sy + 5 + r * 13, 5, 6, itemCol, OUT);
+        }
+      }
+    }
+
+    // 7. On-Shift Employees (wearing business uniform!)
+    const hr = now.getHours();
+    const onShift = (shop.staff || []).filter(s => {
+      const a = typeof s.shiftStart === 'number' ? s.shiftStart : 8;
+      const b = typeof s.shiftEnd === 'number' ? s.shiftEnd : 20;
+      return a <= b ? (hr >= a && hr < b) : (hr >= a || hr < b);
     });
+    onShift.slice(0, 3).forEach((s, i) => {
+      drawStaffSprite(g, shop.biz, 34 + i * 74, 102, frame);
+    });
+
+    // 8. Visiting Customer inside shop (tappable!)
+    const cust = opts.customer || null;
+    if (cust) {
+      drawCustomerSprite(g, cust.x || 156, 118, cust.tint || '#7aa2c4', frame, true);
+    }
+
+    // 9. Atria strolling idle inside the shop just like at home!
+    if (!opts.inSalon) {
+      drawAtriaSprite(g, st, 'idle', 'happy', frame, opts.walkX || 110, opts.walkDir || 0, opts.emote || null, null);
+    }
+
+    // 10. Front doormat & AT-GO Supply Package at bottom-center door!
+    box(g, 96, 131, 32, 6, '#9c6e4b', OUT);
+    px(g, 99, 133, 26, 2, '#c79972');
+    if ((opts.supplyReady || 0) > 0) {
+      const bx = 101, by = 117 + (frame % 2);
+      shd(g, bx - 1, 133, 24, 4);
+      box(g, bx, by, 22, 16, '#fffaf2', OUT);
+      px(g, bx + 1, by + 1, 20, 3, '#ea580c');
+      px(g, bx + 5, by + 7, 12, 5, '#fed7aa');
+      drawBubble(g, 112, by - 3, '!', '#ea580c', '#fff7ed', bob);
+    }
+    if (isNight) { g.fillStyle = 'rgba(12,16,36,0.20)'; g.fillRect(0, 0, W, H); }
   }
+  const paintShopExterior = paintShopInterior;
 
   // Crisp 5-Heart Pixel Meter (Atria header unchanged; Atlobook clients = white+blue outline!)
   let heartClipSeq = 0;
@@ -1881,7 +2068,24 @@ const AtriaArt = (() => {
       pkg_food: R(3,4,10,10,'#dc2626')+R(4,5,8,2,'#b91c1c')+R(6,2,1,2,'#fffaf2')+R(9,2,1,2,'#fffaf2')+R(6,2,4,1,'#fffaf2')+R(5,8,6,3,'#fffaf2')+R(6,9,4,1,'#dc2626'),
       pkg_produce: R(2,3,12,10,'#fffdf7')+R(2,3,12,2,'#d9f7e1')+R(7,8,2,4,'#8bc34a')+R(5,5,6,4,'#2e7d32')+R(4,6,8,2,'#388e3c'),
       pkg_meat: R(2,3,12,10,'#fffdf7')+R(2,3,12,2,'#2563eb')+R(4,6,8,5,'#dc2626')+R(5,7,6,1,'#ef4444')+R(8,8,2,2,'#fffaf2'),
-      pkg_cargo: R(2,3,12,10,'#94a3b8')+R(2,3,12,2,'#f59e0b')+R(2,7,12,1,'#64748b')+R(4,9,4,3,'#f8fafc')
+      pkg_cargo: R(2,3,12,10,'#94a3b8')+R(2,3,12,2,'#f59e0b')+R(2,7,12,1,'#64748b')+R(4,9,4,3,'#f8fafc'),
+      // Dedicated Shopfront Material Icons (exact representations!)
+      pot_empty: R(3,5,10,2,'#c2714a')+R(4,7,8,6,'#a85c38')+R(5,7,2,5,'#d98d66'),
+      soil_sack: R(3,4,10,10,'#6e4b32')+R(4,2,8,2,'#8f6544')+R(5,7,6,4,'#4a3222')+R(6,8,4,2,'#b8956a'),
+      fert_bottle: R(5,4,6,10,'#3f8f4b')+R(6,2,4,2,'#e2e8f0')+R(6,7,4,4,'#d9f7e1')+R(7,8,2,2,'#2e7d32'),
+      seed_pack: R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#58a85c')+R(6,8,2,2,'#7a5236')+R(9,9,2,2,'#7a5236'),
+      flour_sack: R(3,4,10,10,'#f5efe6')+R(4,2,8,2,'#d9ceb8')+R(5,7,6,4,'#d99532')+R(6,8,4,2,'#fffaf2'),
+      butter_pack: R(2,6,12,6,'#fde68a')+R(3,7,10,4,'#facc15')+R(4,6,8,1,'#fef9c3'),
+      sugar_box: R(3,3,10,10,'#e0f2fe')+R(3,3,10,3,'#38bdf8')+R(5,8,6,3,'#ffffff'),
+      paper_ream: R(2,5,12,7,'#ffffff')+R(2,8,12,2,'#2a7eb8')+R(3,4,10,1,'#cbd5e1'),
+      toner_cart: R(2,6,12,6,'#1e293b')+R(4,5,8,2,'#475569')+R(5,8,6,2,'#38bdf8'),
+      bind_cover: R(3,2,10,12,'#334155')+R(4,3,8,10,'#bae6fd')+R(3,2,2,12,'#1e293b'),
+      pcb_board: R(2,3,12,10,'#166534')+R(4,5,3,3,'#1e293b')+R(9,6,3,3,'#f5cf78')+R(5,10,6,1,'#4ade80'),
+      ic_chip: R(4,4,8,8,'#1e293b')+R(2,5,2,1,'#cbd5e1')+R(2,8,2,1,'#cbd5e1')+R(12,5,2,1,'#cbd5e1')+R(12,8,2,1,'#cbd5e1')+R(6,6,4,4,'#475569'),
+      shell_case: R(3,4,10,8,'#64748b')+R(4,5,8,6,'#94a3b8')+R(6,7,4,2,'#1e293b'),
+      shop_t1: R(2,4,12,9,'#64748b')+R(4,6,8,5,'#f5cf78')+R(3,12,10,2,'#334155'),
+      shop_t2: R(2,3,12,10,'#2a7eb8')+R(4,5,8,6,'#bae6fd')+R(6,7,4,2,'#38bdf8'),
+      shop_t3: R(2,3,12,10,'#3f8f4b')+R(4,5,8,6,'#d9f7e1')+R(5,6,6,4,'#6bbd6f')
     };
     return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="${bg}"/>${art[id] || R(4,4,8,8,'#b5a694')}</svg>`;
   }

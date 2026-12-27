@@ -269,7 +269,7 @@ const AtriaData = (() => {
     { id: 'beach', name: 'Beach', minBond: 140, travelSec: 150, energyCost: 32, bondGain: 15, timeRule: 'Sunrise (05-07) or Sunset (17-18:45)', desc: 'Golden waves, seashells, sandcastles & lantern pier.' }
   ];
 
-  // --- Shopfront / Commercial Store Catalog (1 max, Lv.1-5, Passive Income settled after midnight) ---
+  // --- Shopfront / Commercial Store Catalog (1 max, Lv.1-5, Full Pipeline + Grade D-S + Online/Offline!) ---
   const SHOP_PRICE = 300;
   const SHOP_RENAME_TAX = 120;
   const SHOP_DEMOLISH_PRICE = 250;
@@ -277,14 +277,50 @@ const AtriaData = (() => {
   const SUPPLY_DELIV_MS = 10 * 60000; // 10 minutes
   const SHOP_LEVEL_COSTS = [0, 0, 800, 1600, 2800, 4500]; // Upgrade to Lv.2..5
   const SHOP_TOOL_UPGRADE_COSTS = [0, 0, 180, 360, 620, 980];
-  const SHOP_STAFF_HIRE_BASE = 220;
+  const SHOP_STAFF_HIRE_BASE = 220; // 1st starter employee is FREE!
   const SHOP_STAFF_UPGRADE_COSTS = [0, 0, 160, 320, 560, 900];
-  const SHOP_STAFF_WAGE_BASE = 22; // per staff per day * lvl factor
+  const SHOP_STAFF_WAGE_BASE = 22;
 
-  const buildShopProds = (prefix, rows) => rows.map(([lvl, name, rev, matCost, tools]) => ({
-    id: `${prefix}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
-    lvl, name, rev, matCost, tools
-  }));
+  const SHOP_DECOR_STYLES = {
+    walls: [
+      { id: 'sw_cream', name: 'Warm Cream',  price: 0,   color: '#f0e2c8', pat: 'speck',    bonusPct: 0 },
+      { id: 'sw_sage',  name: 'Botanic Sage',price: 75,  color: '#c8dcc6', pat: 'stripe',   bonusPct: 3 },
+      { id: 'sw_blush', name: 'Bakery Blush',price: 85,  color: '#edd4cf', pat: 'dots',     bonusPct: 4 },
+      { id: 'sw_slate', name: 'Studio Slate',price: 95,  color: '#ccd6e2', pat: 'wainscot', bonusPct: 5 }
+    ],
+    floors: [
+      { id: 'sf_oak',   name: 'Oak Planks',   price: 0,   color: '#b88d63', pat: 'plank',   bonusPct: 0 },
+      { id: 'sf_tile',  name: 'Cream Tile',   price: 80,  color: '#dfd5c3', pat: 'checker', bonusPct: 3 },
+      { id: 'sf_stone', name: 'Warm Stone',   price: 95,  color: '#9c9388', pat: 'tile',    bonusPct: 4 },
+      { id: 'sf_walnut',name: 'Rich Walnut',  price: 110, color: '#6b4d38', pat: 'plank',   bonusPct: 5 }
+    ],
+    decors: [
+      { id: 'sd_lights', name: 'Shop String Lights', price: 70,  kind: 'led',    col: '#ffe082', bonusPct: 3 },
+      { id: 'sd_poster', name: 'Framed Menu Art',    price: 85,  kind: 'poster', col: '#5c82a6', bonusPct: 4 },
+      { id: 'sd_plant',  name: 'Corner Monstera',    price: 95,  kind: 'plant',  col: '#4f8f54', bonusPct: 5 },
+      { id: 'sd_shelf',  name: 'Display Bookrack',   price: 120, kind: 'shelf',  col: '#694a36', bonusPct: 6 }
+    ]
+  };
+
+  const SHOP_CUSTOMER_LINES = {
+    bakery:      ['Fresh bread smells amazing in here!', 'Saving a croissant for my coffee break.', 'These loaves look golden and perfect!'],
+    plants:      ['This shop feels so calm and green.', 'Looking for a bright desk plant!', 'Your leaves look super healthy!'],
+    copyshop:    ['Fastest printing in the neighborhood!', 'Need clean bindings before my meeting.', 'Sharp color prints every time.'],
+    electronics: ['Always glad you stock clean parts!', 'Perfect bench gear for my weekend build.', 'Reliable components, fair prices!']
+  };
+
+  // Helper: rows = [lvl, name, rev, diff, desc, matsObj, stepsArr ([toolId, minutes])]
+  const buildShopProds = (prefix, rows) => rows.map(([lvl, name, rev, matCost, tools, extra]) => {
+    const stepMinBase = Math.max(2, Math.round(rev / (tools.length * 14)));
+    const steps = tools.map((tid, idx) => ({ tool: tid, min: stepMinBase + idx }));
+    return {
+      id: `${prefix}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+      lvl, name, rev, matCost, tools, steps,
+      diff: extra?.diff ?? (lvl * 4 + tools.length * 2),
+      desc: extra?.desc || `Crafted Lv.${lvl} ${name} processed step-by-step by your staff.`,
+      reqMats: extra?.reqMats || null
+    };
+  });
 
   const SHOP_BIZ = {
     bakery: {
@@ -293,19 +329,20 @@ const AtriaData = (() => {
       cons: 'Quieter sales on normal weekdays (0.65x).',
       pattern: 'Peak: Sat, Sun & Holidays',
       rentBase: 28,
+      uniform: { shirt: '#fffaf2', apron: '#d96b6b', hat: '#fffaf2' },
       colors: { awning: '#d96b6b', awning2: '#fff5eb', wall: '#f5e4cc', trim: '#8c553b' },
       tools: [
-        { id: 't1', name: 'Deck Oven', desc: 'Bakes loaves, pastries & cakes.' },
-        { id: 't2', name: 'Stand Mixer', desc: 'Whips dough, buttercream & batter.' },
-        { id: 't3', name: 'Proofing Rack', desc: 'Ferments & cools specialty bakes.' }
+        { id: 't1', name: 'Deck Oven',     unlockLvl: 1, buyPrice: 0,   desc: 'Bakes loaves, pastries & cakes.' },
+        { id: 't2', name: 'Stand Mixer',   unlockLvl: 2, buyPrice: 140, desc: 'Whips dough, buttercream & batter.' },
+        { id: 't3', name: 'Proofing Rack', unlockLvl: 3, buyPrice: 240, desc: 'Ferments & cools specialty bakes.' }
       ],
       materials: [
-        { id: 'flour', name: 'Bread Flour', price: 18, unit: 'sack' },
-        { id: 'butter', name: 'Cultured Butter', price: 24, unit: 'pack' },
-        { id: 'sugar_mix', name: 'Sugar & Yeast', price: 16, unit: 'box' }
+        { id: 'flour',     name: 'Bread Flour',      icon: 'flour_sack',  price: 14, unit: 'sack', desc: 'High-protein milled bread flour.' },
+        { id: 'butter',    name: 'Cultured Butter',  icon: 'butter_pack', price: 20, unit: 'pack', desc: 'Rich creamy baking butter.' },
+        { id: 'sugar_mix', name: 'Sugar & Yeast',    icon: 'sugar_box',   price: 12, unit: 'box',  desc: 'Essential rising yeast & cane sugar.' }
       ],
       products: buildShopProds('bk', [
-        [1,'White Loaf',32,1,['t1']], [1,'Butter Roll',36,1,['t1']], [1,'Cookie Jar',38,1,['t2']], [1,'Choco Croissant',54,2,['t1','t2']], [1,'Garlic Bread',44,1,['t1']],
+        [1,'White Loaf',32,1,['t1']], [1,'Butter Roll',36,1,['t1']], [1,'Cookie Jar',38,1,['t1']], [1,'Choco Croissant',54,2,['t1','t2']], [1,'Garlic Bread',44,1,['t1']],
         [2,'Milk Brioche',62,2,['t1','t2']], [2,'Cinnamon Roll',68,2,['t1','t3']], [2,'Cream Puff',58,1,['t2']], [2,'Fruit Danish',74,2,['t1','t3']], [2,'Sourdough Loaf',92,2,['t1','t2','t3']],
         [3,'Matcha Mille',96,2,['t2','t3']], [3,'Focaccia Herb',84,2,['t1','t3']], [3,'Cheese Tart',90,2,['t1','t2']], [3,'Baguette Box',78,2,['t1','t3']], [3,'Layer Cake',132,3,['t1','t2','t3']],
         [4,'Tiramisu Cup',112,2,['t2','t3']], [4,'Berry Entremet',138,3,['t1','t2','t3']], [4,'Pretzel Twist',88,2,['t1','t3']], [4,'Macaron Set',126,3,['t1','t2','t3']], [4,'Almond Galette',116,2,['t1','t2']],
@@ -318,20 +355,22 @@ const AtriaData = (() => {
       cons: 'Unpredictable, volatile daily demand (down to 0.4x).',
       pattern: 'Volatile: Random daily swing',
       rentBase: 24,
+      uniform: { shirt: '#e6f5e6', apron: '#3f7d47', hat: '' },
       colors: { awning: '#4e8f57', awning2: '#e6f5e6', wall: '#d9ebd8', trim: '#5e4632' },
       tools: [
-        { id: 't1', name: 'Grow Light', desc: 'Boosts tropical & rare foliage.' },
-        { id: 't2', name: 'Mist System', desc: 'Maintains humidity for delicate leaves.' },
-        { id: 't3', name: 'Soil Bench', desc: 'Potting & propagation workstation.' }
+        { id: 't1', name: 'Grow Light',  unlockLvl: 1, buyPrice: 0,   desc: 'LED nursery hood for sprouting seeds.' },
+        { id: 't2', name: 'Mist System', unlockLvl: 2, buyPrice: 140, desc: 'Glass humidity dome for tropical leaves.' },
+        { id: 't3', name: 'Soil Bench',  unlockLvl: 3, buyPrice: 240, desc: 'Potting table for finishing mature plants.' }
       ],
       materials: [
-        { id: 'soil', name: 'Organic Soil Mix', price: 16, unit: 'bag' },
-        { id: 'pots', name: 'Ceramic Pots', price: 22, unit: 'crate' },
-        { id: 'fert', name: 'Plant Nutrients', price: 20, unit: 'bottle' }
+        { id: 'seeds', name: 'Plant Seeds',     icon: 'seed_pack',   price: 12, unit: 'pack',   desc: 'Assorted starter nursery seeds.' },
+        { id: 'soil',  name: 'Organic Soil Mix',icon: 'soil_sack',   price: 14, unit: 'sack',   desc: 'Rich nutrient-blended potting soil.' },
+        { id: 'pots',  name: 'Ceramic Pots',    icon: 'pot_empty',   price: 18, unit: 'pot',    desc: 'Plain terracotta pots (no plant inside).' },
+        { id: 'fert',  name: 'Plant Nutrients', icon: 'fert_bottle', price: 16, unit: 'bottle', desc: 'Liquid botanical growth fertilizer.' }
       ],
       products: buildShopProds('pl', [
-        [1,'Succulent Pot',34,1,['t3']], [1,'Herb Trio',36,1,['t3']], [1,'Pothos Vine',42,1,['t2']], [1,'Fern Basket',58,2,['t2','t3']], [1,'Aloe Vera',38,1,['t1']],
-        [2,'Monstera Mini',76,2,['t1','t2']], [2,'Snake Plant',60,1,['t3']], [2,'Calathea Leaf',78,2,['t1','t2']], [2,'Jade Bonsai',96,2,['t1','t2','t3']], [2,'Peace Lily',70,2,['t2','t3']],
+        [1,'Aloe Vera',38,1,['t1']], [1,'Succulent Pot',34,1,['t1']], [1,'Herb Trio',36,1,['t1']], [1,'Pothos Vine',42,1,['t1']], [1,'Fern Basket',58,2,['t1','t2']],
+        [2,'Monstera Mini',76,2,['t1','t2']], [2,'Snake Plant',60,1,['t1']], [2,'Calathea Leaf',78,2,['t1','t2']], [2,'Jade Bonsai',96,2,['t1','t2','t3']], [2,'Peace Lily',70,2,['t1','t2']],
         [3,'Fiddle Fig',102,2,['t1','t3']], [3,'Orchid Bloom',118,3,['t1','t2','t3']], [3,'ZZ Raven',88,2,['t1','t3']], [3,'Moss Terrarium',108,2,['t2','t3']], [3,'String Pearls',94,2,['t1','t2']],
         [4,'Albo Monstera',165,3,['t1','t2','t3']], [4,'Anthurium Rare',152,3,['t1','t2','t3']], [4,'Cactus Trio',104,2,['t1','t3']], [4,'Hanging Garden',134,2,['t2','t3']], [4,'Bonsai Maple',148,3,['t1','t2','t3']],
         [5,'Spiritus Rare',245,4,['t1','t2','t3']], [5,'Glasshouse Kit',215,4,['t1','t2','t3']], [5,'Royal Orchid',188,3,['t1','t2','t3']], [5,'Zen Courtyard',205,4,['t1','t2','t3']], [5,'Collector Pack',230,4,['t1','t2','t3']]
@@ -343,19 +382,20 @@ const AtriaData = (() => {
       cons: 'Slow traffic on weekends & public holidays (0.45x).',
       pattern: 'Peak: Workdays (Mon-Fri)',
       rentBase: 26,
+      uniform: { shirt: '#2a7eb8', apron: '#1e3a5f', hat: '' },
       colors: { awning: '#2a7eb8', awning2: '#e8f5ff', wall: '#dce4eb', trim: '#344154' },
       tools: [
-        { id: 't1', name: 'Laser Copier', desc: 'High-speed B&W and color prints.' },
-        { id: 't2', name: 'Binder Press', desc: 'Thermal & spiral book binding.' },
-        { id: 't3', name: 'Paper Cutter', desc: 'Precision trimming & cards.' }
+        { id: 't1', name: 'Laser Copier', unlockLvl: 1, buyPrice: 0,   desc: 'High-speed B&W and color prints.' },
+        { id: 't2', name: 'Binder Press', unlockLvl: 2, buyPrice: 140, desc: 'Thermal & spiral book binding.' },
+        { id: 't3', name: 'Paper Cutter', unlockLvl: 3, buyPrice: 240, desc: 'Precision trimming & cards.' }
       ],
       materials: [
-        { id: 'paper', name: 'A4 Paper Ream', price: 14, unit: 'ream' },
-        { id: 'toner', name: 'Laser Toner', price: 24, unit: 'cart' },
-        { id: 'cover', name: 'Bind Covers', price: 18, unit: 'pack' }
+        { id: 'paper', name: 'A4 Paper Ream', icon: 'paper_ream', price: 12, unit: 'ream', desc: 'Crisp bright white paper sheets.' },
+        { id: 'toner', name: 'Laser Toner',   icon: 'toner_cart', price: 22, unit: 'cart', desc: 'High-yield black & color toner.' },
+        { id: 'cover', name: 'Bind Covers',   icon: 'bind_cover', price: 16, unit: 'pack', desc: 'Durable frosted & cardstock covers.' }
       ],
       products: buildShopProds('cp', [
-        [1,'Doc Copies',28,1,['t1']], [1,'Color Flyers',36,1,['t1']], [1,'Trimmed Cards',34,1,['t3']], [1,'Spiral Notes',52,2,['t1','t2']], [1,'ID Print Set',30,1,['t1']],
+        [1,'Doc Copies',28,1,['t1']], [1,'Color Flyers',36,1,['t1']], [1,'Trimmed Cards',34,1,['t1']], [1,'Spiral Notes',52,2,['t1','t2']], [1,'ID Print Set',30,1,['t1']],
         [2,'Thesis Bind',72,2,['t1','t2']], [2,'Menu Cards',64,2,['t1','t3']], [2,'Brochure Pack',68,2,['t1','t3']], [2,'Poster A2',58,1,['t1']], [2,'Full Booklet',88,2,['t1','t2','t3']],
         [3,'Art Zine Run',106,3,['t1','t2','t3']], [3,'Office Pack',82,2,['t1','t3']], [3,'Hardcover Set',118,3,['t1','t2','t3']], [3,'Label Sheets',74,2,['t1','t3']], [3,'Manual Bind',92,2,['t1','t2']],
         [4,'Catalog Print',142,3,['t1','t2','t3']], [4,'Foil Invites',128,3,['t1','t2','t3']], [4,'Sticker Cut',98,2,['t1','t3']], [4,'Yearbook Run',156,3,['t1','t2','t3']], [4,'Blueprint Set',112,2,['t1','t3']],
@@ -368,19 +408,20 @@ const AtriaData = (() => {
       cons: 'Lower profit margin per item compared to peak businesses.',
       pattern: 'Steady: Consistent daily',
       rentBase: 30,
+      uniform: { shirt: '#334155', apron: '#0ea5e9', hat: '' },
       colors: { awning: '#26344d', awning2: '#4cc9f0', wall: '#cfd6de', trim: '#1e2633' },
       tools: [
-        { id: 't1', name: 'Solder Station', desc: 'Assembles & repairs circuits.' },
-        { id: 't2', name: 'Test Bench', desc: 'QA diagnostics & calibration.' },
-        { id: 't3', name: 'Part Sorter', desc: 'Packages cables, kits & sensors.' }
+        { id: 't1', name: 'Solder Station', unlockLvl: 1, buyPrice: 0,   desc: 'Assembles & repairs circuits.' },
+        { id: 't2', name: 'Test Bench',     unlockLvl: 2, buyPrice: 140, desc: 'QA diagnostics & calibration.' },
+        { id: 't3', name: 'Part Sorter',    unlockLvl: 3, buyPrice: 240, desc: 'Packages cables, kits & sensors.' }
       ],
       materials: [
-        { id: 'pcb', name: 'PCB Boards', price: 20, unit: 'pack' },
-        { id: 'chips', name: 'IC Components', price: 26, unit: 'tray' },
-        { id: 'casing', name: 'Shell Casings', price: 18, unit: 'box' }
+        { id: 'pcb',    name: 'PCB Boards',    icon: 'pcb_board',  price: 18, unit: 'pack', desc: 'Clean multi-layer circuit boards.' },
+        { id: 'chips',  name: 'IC Components', icon: 'ic_chip',    price: 24, unit: 'tray', desc: 'Microcontrollers & solder parts.' },
+        { id: 'casing', name: 'Shell Casings', icon: 'shell_case', price: 16, unit: 'box',  desc: 'Snap-fit plastic & metal shells.' }
       ],
       products: buildShopProds('el', [
-        [1,'USB Cable',24,1,['t3']], [1,'LED Strip',28,1,['t1']], [1,'Fuse Pack',22,1,['t3']], [1,'Phone Repair',42,2,['t1','t2']], [1,'Power Plug',26,1,['t3']],
+        [1,'USB Cable',24,1,['t1']], [1,'LED Strip',28,1,['t1']], [1,'Fuse Pack',22,1,['t1']], [1,'Phone Repair',42,2,['t1','t2']], [1,'Power Plug',26,1,['t1']],
         [2,'Relay Module',48,2,['t1','t2']], [2,'Audio Jack',40,1,['t1']], [2,'Battery Cell',44,1,['t2']], [2,'Mini Fan',46,2,['t2','t3']], [2,'Sensor Kit',62,2,['t1','t2','t3']],
         [3,'WiFi Board',68,2,['t1','t2']], [3,'LED Lamp',64,2,['t1','t3']], [3,'USB Hub',72,2,['t2','t3']], [3,'Power Bank',84,3,['t1','t2','t3']], [3,'Cable Tester',66,2,['t2','t3']],
         [4,'Smart Switch',94,3,['t1','t2','t3']], [4,'Mini Drone Kit',108,3,['t1','t2','t3']], [4,'Audio Amp',88,2,['t1','t2']], [4,'Solar Pack',92,2,['t2','t3']], [4,'IoT Node',98,3,['t1','t2','t3']],
@@ -977,7 +1018,8 @@ const AtriaData = (() => {
     HEART_SIZE, MAX_HEARTS, BOND_MAX, BOND_STAGES, BOND_REWARDS, CLIENT_PERKS, ENGAGEMENT_RING,
     DATE_SPOTS, REST_MENU, SCENE_TALKS,
     SHOP_PRICE, SHOP_RENAME_TAX, SHOP_DEMOLISH_PRICE, SHOP_TRAVEL_SEC, SUPPLY_DELIV_MS,
-    SHOP_LEVEL_COSTS, SHOP_TOOL_UPGRADE_COSTS, SHOP_STAFF_HIRE_BASE, SHOP_STAFF_UPGRADE_COSTS, SHOP_STAFF_WAGE_BASE, SHOP_BIZ,
+    SHOP_LEVEL_COSTS, SHOP_TOOL_UPGRADE_COSTS, SHOP_STAFF_HIRE_BASE, SHOP_STAFF_UPGRADE_COSTS, SHOP_STAFF_WAGE_BASE,
+    SHOP_DECOR_STYLES, SHOP_CUSTOMER_LINES, SHOP_BIZ,
     FRIDGE_TIERS, KITCHEN_TIERS, INTERACTIVES,
     ROOM_LVL, ROOM_THEMES, RESINS, METALS, METAL_PRODUCTS, OUTFIT_BUFFS, MOVE_CONGRATS, moveTravelMin,
     HAIR, PRODUCTS, COOKWARE, INGREDIENTS, SEASONINGS, RECIPES, CLIENTS, clientAvatar
