@@ -238,6 +238,127 @@ const AtriaData = (() => {
     { id: 'resin_cast', name: 'Castable Resin', price: 72, score: 46, mult: 2.8,  desc: 'Ultra-fine luxury finish.' }
   ];
 
+  // --- 5-Heart Bond System (Atria & Clients: 5 hearts × 70 = 350 max!) ---
+  const HEART_SIZE = 70;
+  const MAX_HEARTS = 5;
+  const BOND_MAX = HEART_SIZE * MAX_HEARTS; // 350
+  const BOND_STAGES = ['Stranger', 'Kenalan', 'Teman', 'Sahabat', 'Dekat', 'Sayang'];
+  const BOND_REWARDS = [
+    null,
+    { lvl: 1, atlo: 35,  label: 'Kenalan — Restoran Mewah date unlocked!' },
+    { lvl: 2, atlo: 65,  label: 'Teman — Pantai date unlocked!' },
+    { lvl: 3, atlo: 100, label: 'Sahabat — Cozy studio milestone reward!' },
+    { lvl: 4, atlo: 160, label: 'Dekat — Deep bond reward!' },
+    { lvl: 5, atlo: 250, label: 'Sayang — Engagement Ring unlocked in Atlopedia!' }
+  ];
+  // Client 5-Heart Perks (business-focused, distinct from partner perks!)
+  const CLIENT_PERKS = [
+    { lvl: 0, title: 'New Client', bonusPct: 0,  label: 'Base order rate' },
+    { lvl: 1, title: 'Regular',    bonusPct: 5,  label: '+5% order pay' },
+    { lvl: 2, title: 'Trusted',    bonusPct: 10, label: '+10% order pay' },
+    { lvl: 3, title: 'Partner',    bonusPct: 15, label: '+15% order pay' },
+    { lvl: 4, title: 'VIP',        bonusPct: 22, label: '+22% order pay' },
+    { lvl: 5, title: 'Patron',     bonusPct: 30, label: '+30% order pay' }
+  ];
+  const ENGAGEMENT_RING = { id: 'engagementRing', name: 'Engagement Ring', price: 500, desc: 'Unlocks at 5 full hearts. Propose once in a lifetime at the Restoran Mewah!' };
+
+  // --- Date Spots (unlocked via Door! Travel < 3 min, 1×/day!) ---
+  const DATE_SPOTS = [
+    { id: 'park', name: 'Taman', minBond: 0, travelSec: 45, energyCost: 20, bondGain: 10, timeRule: 'Sunrise – Sunset only (closed at night)', desc: 'Seasonal park stroll with bench, fountain & trees.' },
+    { id: 'restaurant', name: 'Restoran Mewah', minBond: 70, travelSec: 90, energyCost: 28, bondGain: 12, timeRule: 'Night dinner only (18:00 – 20:00)', desc: 'Candlelit luxury dining with exclusive cutscene menu.' },
+    { id: 'beach', name: 'Pantai', minBond: 140, travelSec: 150, energyCost: 32, bondGain: 15, timeRule: 'Sunrise (05–07) or Sunset (17–18:45)', desc: 'Golden waves, seashells, sandcastles & lantern pier.' }
+  ];
+
+  // --- Restoran Mewah Exclusive Dine-in Menu (1×/day, NO buff, unique cutscene + dialogue!) ---
+  const REST_MENU = [
+    {
+      id: 'truffle_bruschetta', name: 'Truffle Bruschetta', price: 28, bond: 4,
+      desc: 'Crisp artisan toast topped with truffle & herbs.',
+      lines: {
+        low: 'Oh, this smells fancy… crisp and delicious. Thanks for ordering it.',
+        mid: 'Ooh, truffle! Sharing starters like this feels weirdly grown-up, huh?',
+        high: 'Feed me one bite? Hehe, kidding… unless you want to.',
+        married: 'Every dinner with you still feels like our very first date, love.'
+      }
+    },
+    {
+      id: 'lobster_bisque', name: 'Lobster Bisque', price: 45, bond: 6,
+      desc: 'Silky creamy bisque simmered with roasted shells.',
+      lines: {
+        low: 'Whoa, this is really rich and warm. I appreciate you bringing me here.',
+        mid: 'So creamy! I think my stress from all those 3D prints just melted away.',
+        high: 'I love how calm this candlelight makes everything… especially looking at you.',
+        married: 'Warm soup, quiet music, and my favorite ring on my hand. Perfect night.'
+      }
+    },
+    {
+      id: 'wagyu_steak', name: 'Wagyu Steak', price: 75, bond: 9,
+      desc: 'Tender seared steak plated with garlic butter.',
+      lines: {
+        low: 'W-wait, wagyu?! That looks expensive… thank you, I will savor every bite.',
+        mid: 'OH wow, it literally melts in my mouth! Best studio reward ever!',
+        high: 'You seriously spoil me way too much… but I love spending evenings like this with you.',
+        married: 'Our anniversary-worthy dinner, anytime we want. Thank you for loving me so well.'
+      }
+    },
+    {
+      id: 'creme_brulee', name: 'Crème Brûlée', price: 35, bond: 5,
+      desc: 'Vanilla custard with a glossy caramelized sugar crust.',
+      lines: {
+        low: 'Hearing the sugar crack on top is so satisfying. Thank you for dessert.',
+        mid: 'Crack! The custard underneath is so smooth — save me the last spoonful!',
+        high: 'Sweetest dessert for the sweetest date… wait, that sounded cheesy, right?',
+        married: 'Here’s to a thousand more sweet desserts together, darling.'
+      }
+    }
+  ];
+
+  // --- Scene Conversation Topics ---
+  const SCENE_TALKS = {
+    park: [
+      { id: 'weather', label: 'Admire the view', lines: {
+        low: 'The breeze feels nice today… glad we stepped out of the studio.',
+        mid: 'This season makes the trees look like a painting! Good choice coming here.',
+        high: 'The park is pretty, sure… though honestly I keep looking at you instead.',
+        married: 'Holding your hand under these trees never gets old.'
+      }},
+      { id: 'future', label: 'Talk about projects', lines: {
+        low: 'Oh, I have a few 3D ideas sketched out. Maybe we can try them later.',
+        mid: 'Fresh air gives me way better ideas than staring at the monitor all day!',
+        high: 'Whatever we build next, doing it side by side with you is the best part.',
+        married: 'I love our quiet little life and our busy studio dreams equally.'
+      }}
+    ],
+    restaurant: [
+      { id: 'mood', label: 'Compliment the vibe', lines: {
+        low: 'The chandeliers are really pretty… thanks for inviting me somewhere nice.',
+        mid: 'I feel like we’re in a movie right now! Glad we dressed up a bit.',
+        high: 'Just the two of us by candlelight… my heart is definitely beating faster.',
+        married: 'Every time we sit at this table, I fall in love with you all over again.'
+      }},
+      { id: 'toast', label: 'Make a toast', lines: {
+        low: 'Cheers to a peaceful evening and smooth prints.',
+        mid: 'Cheers to us getting closer and surviving deadlines!',
+        high: 'Cheers to you — thank you for always being so warm to me.',
+        married: 'Cheers to forever, my love.'
+      }}
+    ],
+    beach: [
+      { id: 'waves', label: 'Listen to waves', lines: {
+        low: 'The waves sound really calming at this hour… thanks for coming here.',
+        mid: 'Sunset on the water looks unreal! Let’s remember this color palette!',
+        high: 'Watch the sky fade with me a little longer… I don’t want this moment to end.',
+        married: 'Listening to the ocean with my spouse feels like pure peace.'
+      }},
+      { id: 'wish', label: 'Share a wish', lines: {
+        low: 'I just hope tomorrow goes well for both of us.',
+        mid: 'I wish we can visit the coast together more often!',
+        high: 'My wish? Staying right beside you through every sunrise and sunset.',
+        married: 'I don’t need to wish for much anymore — I already have you.'
+      }}
+    ]
+  };
+
   // --- Interactive Purchasable Decor (placed in the room's open floor area, per-room! Effects 1×/day) ---
   const INTERACTIVES = [
     { id: 'sofa',         name: 'Cozy Sofa',       price: 90,  desc: 'Tap to rest on the sofa (+4 Energy, 1×/day).' },
@@ -443,7 +564,7 @@ const AtriaData = (() => {
   const CLIENTS = [
     {
       id: 'hana', name: 'Dr. Hana', job: 'Clinic Doctor', trait: 'Calm & Caring',
-      favFood: 'sup_sayur', gift: { type: 'model', id: 'medcase', bondReq: 35, label: 'Emergency Med Case blueprint' },
+      favFood: 'sup_sayur', gift: { type: 'model', id: 'medcase', bondReq: 90, label: 'Emergency Med Case blueprint' },
       prefers: ['grip', 'medcase', 'stand', 'planter'],
       avatar: { hair: '#2e2630', skin: '#f5d8c6', shirt: '#eef3f7', acc: 'glasses', style: 'bun' },
       reasons: {
@@ -495,7 +616,7 @@ const AtriaData = (() => {
     },
     {
       id: 'sera', name: 'Sera', job: 'Drone Club Captain', trait: 'Bold & Competitive',
-      favFood: 'ayam_panggang', gift: { type: 'model', id: 'gimbal', bondReq: 40, label: 'Micro Drone Gimbal blueprint' },
+      favFood: 'ayam_panggang', gift: { type: 'model', id: 'gimbal', bondReq: 110, label: 'Micro Drone Gimbal blueprint' },
       prefers: ['drone', 'gimbal', 'sensor', 'cable'],
       avatar: { hair: '#7d2f3f', skin: '#f2d0be', shirt: '#2b3447', acc: 'bandana', style: 'pony' },
       reasons: {
@@ -547,7 +668,7 @@ const AtriaData = (() => {
     },
     {
       id: 'budi', name: 'Pak Budi', job: 'Repair Shop Owner', trait: 'Friendly & Nostalgic',
-      favFood: 'telur_dadar', gift: { type: 'recipe', id: 'soto_ayam', bondReq: 35, label: 'Soto Ayam secret recipe' },
+      favFood: 'telur_dadar', gift: { type: 'recipe', id: 'soto_ayam', bondReq: 90, label: 'Soto Ayam secret recipe' },
       prefers: ['grip', 'prosthetic', 'cable', 'stand'],
       avatar: { hair: '#737680', skin: '#d9b18f', shirt: '#8c6b4d', acc: 'glasses', style: 'short' },
       reasons: {
@@ -625,7 +746,7 @@ const AtriaData = (() => {
     },
     {
       id: 'tama', name: 'Tama', job: 'Robotics Student', trait: 'Curious & Chaotic',
-      favFood: 'mie_goreng', gift: { type: 'model', id: 'gearbox', bondReq: 35, label: 'Servo Gearbox blueprint' },
+      favFood: 'mie_goreng', gift: { type: 'model', id: 'gearbox', bondReq: 95, label: 'Servo Gearbox blueprint' },
       prefers: ['drone', 'gearbox', 'sensor', 'cable'],
       avatar: { hair: '#2e2924', skin: '#e6bfa0', shirt: '#d98a4a', acc: 'none', style: 'messy' },
       reasons: {
@@ -651,7 +772,7 @@ const AtriaData = (() => {
     },
     {
       id: 'lita', name: 'Chef Lita', job: 'Bakery Owner', trait: 'Cheerful & Foodie',
-      favFood: 'ikan_bakar', gift: { type: 'recipe', id: 'ikan_bakar', bondReq: 30, label: 'Ikan Bakar coastal recipe' },
+      favFood: 'ikan_bakar', gift: { type: 'recipe', id: 'ikan_bakar', bondReq: 80, label: 'Ikan Bakar coastal recipe' },
       prefers: ['planter', 'stand', 'lantern', 'cable'],
       avatar: { hair: '#693c2e', skin: '#f2ccb4', shirt: '#d96b6b', acc: 'chefhat', style: 'pony' },
       reasons: {
@@ -677,7 +798,7 @@ const AtriaData = (() => {
     },
     {
       id: 'ardi', name: 'Capt. Ardi', job: 'Field Surveyor', trait: 'Stoic & Practical',
-      favFood: 'rendang_sapi', gift: { type: 'recipe', id: 'rendang_sapi', bondReq: 45, label: 'Rendang Sapi heirloom recipe' },
+      favFood: 'rendang_sapi', gift: { type: 'recipe', id: 'rendang_sapi', bondReq: 140, label: 'Rendang Sapi heirloom recipe' },
       prefers: ['sensor', 'prosthetic', 'drone', 'medcase'],
       avatar: { hair: '#262930', skin: '#cca180', shirt: '#4f634c', acc: 'none', style: 'short' },
       reasons: {
@@ -733,6 +854,8 @@ const AtriaData = (() => {
 
   return {
     ING_STACK_MAX, SPOOL_STACK_MAX, SEAS_USE_PCT,
+    HEART_SIZE, MAX_HEARTS, BOND_MAX, BOND_STAGES, BOND_REWARDS, CLIENT_PERKS, ENGAGEMENT_RING,
+    DATE_SPOTS, REST_MENU, SCENE_TALKS,
     FRIDGE_TIERS, KITCHEN_TIERS, INTERACTIVES,
     ROOM_LVL, ROOM_THEMES, RESINS, METALS, METAL_PRODUCTS, OUTFIT_BUFFS, MOVE_CONGRATS, moveTravelMin,
     HAIR, PRODUCTS, COOKWARE, INGREDIENTS, SEASONINGS, RECIPES, CLIENTS, clientAvatar

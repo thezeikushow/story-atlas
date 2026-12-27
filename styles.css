@@ -155,6 +155,7 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .atlo-info{flex:1;min-width:0}.atlo-info b{display:block;font-size:13px;color:#1e2b20}.atlo-info small{display:block;font-size:11px;color:#5b6e5e;line-height:1.35}
 .atlo-buy{padding:6px 10px;border-radius:7px;background:#03ac0e;color:#fff;font-size:12px;font-weight:700;white-space:nowrap}.atlo-buy.incart{background:#1b8a24}.atlo-buy:disabled{background:#d4e0d5;color:#627564;cursor:default}
 .atlo-foot{flex:none;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;background:#fff;border-top:2px solid #d2e6d4;font-size:12.5px}.atlo-foot small{display:block;font-size:11px;color:#556b58}
+.atlo-foot .chip-btn{background:#fff;color:#1e2b20!important;border:1.5px solid #b8d8bc;border-radius:7px;padding:6px 10px;font-weight:700}
 .cart-qty{display:inline-flex;align-items:center;gap:6px;flex:none}.cart-qty b{min-width:16px;text-align:center;font-size:13px}.qty-btn{width:26px;height:26px;padding:0;border-radius:6px;border:1.5px solid #03ac0e;background:#e6f7e8;color:#03ac0e;font-weight:800;font-size:15px;line-height:1}.qty-btn:disabled{opacity:.35;cursor:default}
 .atlo-card .fridge-sec{color:#276b2f;margin:4px 0 0}
 /* Kitchen / Dapur (warm cream & amber inspired by Screenshot 2!) */
@@ -210,6 +211,38 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .wd-ev-grid button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--sheet));color:var(--accent);font-weight:700}
 .fb-card .btn-solid:disabled,.s3d-card .btn-solid:disabled,.k-card .btn-solid:disabled{opacity:.45;cursor:not-allowed}
 /* Play popup open/close animation ONCE only (not on tab/category switches!) */
+/* Bond 5-Heart Meter & Married State */
+.atria-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:2px}
+.bond-hearts{display:inline-flex;align-items:center;gap:2px;vertical-align:middle}
+.bond-hearts.cli-hearts{margin-top:3px}
+.bh{width:13px;height:13px;flex:none;image-rendering:pixelated}
+.cli-hearts .bh{width:12px;height:12px}
+.married-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:99px;background:#fffdf5;border:1.5px solid #d4af37;color:#8a6814;font:700 10.5px/1.3 system-ui,sans-serif;letter-spacing:.3px}
+.married-chip .bh{width:12px;height:12px}
+.bar2.married i{position:relative;height:14px;background:#fff;border:1.5px solid #d4af37;border-radius:99px;overflow:hidden}
+.bar2.married b{width:100%!important;background:#fff!important}
+.bar2.married i::after{content:'MARRIED';position:absolute;inset:0;display:grid;place-items:center;font:800 9px/1 system-ui,sans-serif;letter-spacing:1.4px;color:#a07818}
+/* Door Navigation & Date Scene Controls */
+.door-list{display:grid;gap:7px}
+.door-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);text-align:left;width:100%}
+.door-row .px-ico{width:38px;height:38px;flex:none}
+.door-row>div{flex:1;min-width:0}.door-row b{display:block;font-size:13px}.door-row small{display:block;font-size:11px;color:var(--muted)}
+.scene-panel{margin:6px 0 10px;padding:10px 12px;border-radius:12px;background:var(--sheet);border:1.5px solid var(--line);display:grid;gap:8px}
+.scene-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.scene-top b{font-size:14px}.scene-top small{display:block;font-size:11px;color:var(--muted)}
+.scene-acts{display:flex;flex-wrap:wrap;gap:6px}
+.propose-btn{padding:7px 12px;border-radius:8px;background:linear-gradient(135deg,#fff8e1,#f5cf78);color:#5e4209;border:1.5px solid #d4af37;font-weight:800;font-size:12.5px}
+.talk-chips{display:flex;flex-wrap:wrap;gap:6px}
+.talk-chips button{padding:6px 10px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-size:12px;font-weight:600}
+/* Restaurant & Proposal Cutscenes */
+.cutscene-card{width:min(350px,92vw);padding:18px;border-radius:16px;background:linear-gradient(180deg,#1d192b,#2e2238);color:#fff8ee;border:2.5px solid #d4af37;box-shadow:0 20px 52px #000c;text-align:center;animation:pop .28s}
+.cutscene-stage{height:132px;border-radius:12px;border:1.5px solid #d4af3766;background:radial-gradient(circle at 50% 35%,#4a3559,#171321);display:grid;place-items:center;margin:8px 0 12px;position:relative;overflow:hidden}
+.cutscene-stage .px-ico{width:74px;height:74px;border-radius:12px;border:2px solid #d4af37;box-shadow:0 0 22px #f5cf7855}
+.spark-row{position:absolute;inset:0;pointer-events:none;font-size:18px;animation:sparkFloat 2s ease-in-out infinite}
+@keyframes sparkFloat{0%,100%{opacity:.45;transform:translateY(2px)}50%{opacity:1;transform:translateY(-4px)}}
+.cutscene-card h3{color:#f5d57d;font-size:19px;margin:2px 0 4px}
+.cutscene-quote{font:italic 13.5px/1.5 'Noto Serif',Georgia,serif;color:#f5ebd6;background:#ffffff12;border-radius:10px;padding:10px 12px;margin:8px 0 12px}
+.cutscene-card .ship-btn{background:linear-gradient(180deg,#fae08a,#e0b043);color:#2b1e0e}
 .claim-veil.no-anim,.claim-veil.no-anim>*{animation:none!important}
 .claim-veil.closing{animation:fadeOut .16s ease forwards!important;pointer-events:none}
 .claim-veil.closing>*{animation:popOut .16s ease forwards!important}

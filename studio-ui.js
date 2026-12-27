@@ -13,12 +13,12 @@ const AtriaUI = (() => {
     syncLock();
   };
   const closeAll = () => {
-    ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'confirmVeil'].forEach(closeId);
+    ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'confirmVeil', 'doorVeil', 'cutsceneVeil', 'restVeil'].forEach(closeId);
   };
-  const anyOpen = () => ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'confirmVeil', 'fridgeVeil', 'shipVeil']
+  const anyOpen = () => ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'confirmVeil', 'fridgeVeil', 'shipVeil', 'doorVeil', 'cutsceneVeil', 'restVeil']
     .some(id => !!document.getElementById(id));
   const closeTop = () => {
-    for (const id of ['confirmVeil', 'delivVeil', 'shipVeil', 'printerVeil', 'kitchenVeil', 'fridgeVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'pcVeil']) {
+    for (const id of ['confirmVeil', 'cutsceneVeil', 'restVeil', 'doorVeil', 'delivVeil', 'shipVeil', 'printerVeil', 'kitchenVeil', 'fridgeVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'pcVeil']) {
       const el = document.getElementById(id);
       if (el && !el.classList.contains('closing')) { closeId(id); return true; }
     }
@@ -47,6 +47,171 @@ const AtriaUI = (() => {
     v.onclick = e => { if (e.target === v) { closeId(id); if (onClose) onClose(); } };
     return v;
   };
+
+  // --- Door Navigation Popup (Owned Homes + Unlocked Date Spots ONLY!) ---
+  function openDoor() {
+    const c = ctx();
+    c.tick();
+    const otherRooms = c.ROOMS.filter(r => r.id !== c.A.room && c.A.own[r.id]);
+    const unlockedSpots = AtriaData.DATE_SPOTS.filter(sp => c.A.bond >= sp.minBond);
+    const datedToday = c.A.lastDateDay === c.day();
+
+    const dateRows = unlockedSpots.map(sp => {
+      const check = c.checkSpotTime(sp.id);
+      const canGo = check.ok && !datedToday && !c.A.trip && !c.A.moving && !c.A.salon;
+      const travelTxt = sp.travelSec < 60 ? `${sp.travelSec}s` : `${Math.floor(sp.travelSec / 60)}m${sp.travelSec % 60 ? ' ' + (sp.travelSec % 60) + 's' : ''}`;
+      return `<button class="door-row" ${canGo ? `onclick="AtriaUI.confirmDate('${sp.id}')"` : 'disabled'} style="opacity:${canGo ? 1 : 0.58}">
+        ${AtriaArt.icon(sp.id)}
+        <div>
+          <b>${c.esc(sp.name)}</b>
+          <small>${c.esc(sp.desc)}</small>
+          <small>${datedToday ? 'Date already used today (1×/day)' : !check.ok ? `⏰ ${check.reason}` : `Trip: ${travelTxt} · -${sp.energyCost}E · +${sp.bondGain} Bond`}</small>
+        </div>
+        <span class="qty-b">${canGo ? 'Go ›' : 'Closed'}</span>
+      </button>`;
+    }).join('');
+
+    const roomRows = otherRooms.map(r => {
+      const mins = AtriaData.moveTravelMin(c.A.room, r.id);
+      return `<button class="door-row" onclick="AtriaUI.confirmMoveRoom('${r.id}')">
+        ${AtriaArt.icon(r.id)}
+        <div><b>${c.esc(r.name)}</b><small>Owned house (Lv.${AtriaData.ROOM_LVL[r.id] || 1}) · Travel ~${mins}m</small></div>
+        <span class="qty-b">Move ›</span>
+      </button>`;
+    }).join('');
+
+    makeVeil('doorVeil', `
+      <div class="fridge-card">
+        <div class="ship-top">
+          <div class="fridge-title">${AtriaArt.icon('door')}<div><h3>Front Door</h3><small>Go on a date (1×/day) or visit owned rooms</small></div></div>
+          <button class="ship-x" id="doorClose">✕</button>
+        </div>
+        <div class="fridge-list">
+          <div class="fridge-sec">Date Spots (1×/day)</div>
+          <div class="door-list">${dateRows}</div>
+          ${roomRows ? `<div class="fridge-sec">Your Other Homes</div><div class="door-list">${roomRows}</div>` : ''}
+        </div>
+      </div>`);
+    document.getElementById('doorClose').onclick = () => closeId('doorVeil');
+  }
+
+  function confirmDate(spotId) {
+    const c = ctx();
+    const sp = AtriaData.DATE_SPOTS.find(x => x.id === spotId);
+    if (!sp) return;
+    const travelTxt = sp.travelSec < 60 ? `${sp.travelSec}s` : `${Math.floor(sp.travelSec / 60)}m${sp.travelSec % 60 ? ' ' + (sp.travelSec % 60) + 's' : ''}`;
+    makeVeil('confirmVeil', `
+      <div class="mini-card">
+        <h3>Date at ${c.esc(sp.name)}?</h3>
+        <div class="dye-prev">${AtriaArt.icon(sp.id)}<div style="text-align:left"><b>${c.esc(sp.name)}</b><small style="display:block">Travel: ${travelTxt} · -${sp.energyCost} Energy · +${sp.bondGain} Bond</small></div></div>
+        <p class="sub">${c.esc(sp.timeRule)}.<br>Only <b>1 date per day</b> — go now?</p>
+        <div class="confirm-acts confirm-stack">
+          <button class="btn-solid" id="confDateYes">Yes, Let’s Go!</button>
+          <button class="chip-btn" id="confDateNo">Cancel</button>
+        </div>
+      </div>`);
+    document.getElementById('confDateYes').onclick = () => {
+      closeId('confirmVeil');
+      closeId('doorVeil');
+      c.startDateTrip(spotId);
+    };
+    document.getElementById('confDateNo').onclick = () => closeId('confirmVeil');
+  }
+
+  // --- Luxury Restaurant Exclusive Dine-In Menu (1×/day, NO buff, Cutscene + Bond Dialogue!) ---
+  function openRestMenu() {
+    const c = ctx();
+    const eatenToday = c.A.lastRestMealDay === c.day();
+    const rows = AtriaData.REST_MENU.map(m => `
+      <div class="fridge-row">
+        <div class="item-l">${AtriaArt.icon(m.id)}<div><b>${c.esc(m.name)}</b><small>${c.esc(m.desc)}<br>Dine-in cutscene · +${m.bond} Bond · No buff</small></div></div>
+        <button class="btn-solid" onclick="AtriaUI.orderMeal('${m.id}')" ${eatenToday ? 'disabled' : ''}>${eatenToday ? 'Done' : `${m.price} ATLO`}</button>
+      </div>`).join('');
+    makeVeil('restVeil', `
+      <div class="fridge-card">
+        <div class="ship-top">
+          <div class="fridge-title">${AtriaArt.icon('restaurant')}<div><h3>Restoran Mewah Menu</h3><small>${eatenToday ? 'Already ordered today (1×/day)' : 'Exclusive dine-in dishes · 1×/day'}</small></div></div>
+          <button class="ship-x" id="restClose">✕</button>
+        </div>
+        <div class="fridge-list">${rows}</div>
+      </div>`);
+    document.getElementById('restClose').onclick = () => closeId('restVeil');
+  }
+
+  function playMealCutscene(mealId, line) {
+    const c = ctx();
+    const m = AtriaData.REST_MENU.find(x => x.id === mealId);
+    if (!m) return;
+    makeVeil('cutsceneVeil', `
+      <div class="cutscene-card">
+        <div class="claim-tag" style="background:#d4af37">✦ DINNER CUTSCENE</div>
+        <div class="cutscene-stage">
+          <div class="spark-row">✨　　　　　　✨</div>
+          ${AtriaArt.icon(m.id)}
+        </div>
+        <h3>${c.esc(m.name)}</h3>
+        <small style="color:#d4c8b8">+${m.bond} Bond · Dine-in special (no buff)</small>
+        <p class="cutscene-quote">“${c.esc(line)}”</p>
+        <button class="ship-btn" id="csClose">Continue Date</button>
+      </div>`);
+    document.getElementById('csClose').onclick = () => closeId('cutsceneVeil');
+  }
+
+  // --- Once-in-a-Lifetime Proposal Cutscene at Restoran Mewah ---
+  function playProposalCutscene() {
+    const c = ctx();
+    let step = 0;
+    const renderStep = () => {
+      const stages = [
+        { tag: '✦ MOMENT OF A LIFETIME', title: 'Under the Chandelier…', ico: 'restaurant', quote: 'The candlelight flickers softly across the white-linen table. You reach quietly into your pocket…', btn: 'Open Ring Box' },
+        { tag: '💍 WILL YOU MARRY ME?', title: 'Engagement Ring', ico: 'engagementRing', quote: 'Atria gasps, eyes shining with tears of joy. “Wait… are you serious?! Of course… yes! A thousand times yes!!”', btn: 'Slip the Ring On' },
+        { tag: '♥ MARRIED FOREVER', title: 'Just Married!', ico: 'married', quote: '“Thank you for every print, every late night, every meal, and every memory. I love you forever.”', btn: 'Celebrate ♥' }
+      ];
+      const s = stages[step];
+      makeVeil('cutsceneVeil', `
+        <div class="cutscene-card">
+          <div class="claim-tag" style="background:#f5cf78">${s.tag}</div>
+          <div class="cutscene-stage">
+            <div class="spark-row">✨　♥　　♥　✨</div>
+            ${AtriaArt.icon(s.ico)}
+          </div>
+          <h3>${s.title}</h3>
+          <p class="cutscene-quote">${s.quote}</p>
+          <button class="ship-btn" id="propNext">${s.btn}</button>
+        </div>`);
+      document.getElementById('propNext').onclick = () => {
+        if (step < 2) {
+          step++;
+          c.sfx(step === 1 ? 'doneModel' : 'donePrint');
+          renderStep();
+        } else {
+          closeId('cutsceneVeil');
+          c.completeProposal();
+        }
+      };
+    };
+    renderStep();
+  }
+
+  // --- Eat Food Without Buff Confirmation Modal (when another buff is active) ---
+  function confirmEatNoBuff(itemId) {
+    const c = ctx();
+    const item = c.getConsumable(itemId);
+    if (!item || item.kind !== 'food') return;
+    const rem = c.fmtTime(c.A.buff.until - Date.now());
+    makeVeil('confirmVeil', `
+      <div class="mini-card">
+        <h3>Eat without buff?</h3>
+        <div class="dye-prev">${AtriaArt.icon(item.id)}<div style="text-align:left"><b>${c.esc(item.name)}</b><small style="display:block">+${item.energy} Energy · No buff effect</small></div></div>
+        <p class="sub">Active buff <b>${c.esc(c.A.buff.name)}</b> (${rem} left).<br>Eat <b>${c.esc(item.name)}</b> anyway? You will still gain Energy, but you won’t get its buff effect.</p>
+        <div class="confirm-acts confirm-stack">
+          <button class="btn-solid" id="confEatYes">Eat Anyway (+${item.energy} Energy)</button>
+          <button class="chip-btn" id="confEatNo">Cancel</button>
+        </div>
+      </div>`);
+    document.getElementById('confEatYes').onclick = () => { closeId('confirmVeil'); c.consume(itemId, true); };
+    document.getElementById('confEatNo').onclick = () => closeId('confirmVeil');
+  }
 
   // --- Hair Dye Confirmation Modal ---
   function confirmHairDye(colorId) {
@@ -616,7 +781,10 @@ const AtriaUI = (() => {
           card('ultraclean', 'Ultrasound Cleaner', 'Required to wash finished UV resin prints', 95, 'Owned ✓', `AtriaUI.shopAdd('Upgrades','ultraclean')`, !!c.A.own.ultraclean, 'Upgrades', 'ultraclean') +
           card('metalPrinter', 'Metal 3D Printer', rLvl >= 4 ? 'Prints separate metal recipes · min Grade C!' : `Requires Room Lv.4+ (you are Lv.${rLvl})`, 380, c.A.own.metalPrinter ? 'Owned ✓' : 'Lv.4+ 🔒', `AtriaUI.shopAdd('Upgrades','metalPrinter')`, !!c.A.own.metalPrinter || rLvl < 4, 'Upgrades', 'metalPrinter');
       } else if (shopCat === 'Style') {
+        const ringEligible = Math.round(c.A.bond) >= AtriaData.BOND_MAX && !c.A.own.engagementRing && !c.A.married;
         body = `<small class="atlo-note">Delivery: 1m · Salon applies new hairstyles!</small>` +
+          (ringEligible ? `<div class="fridge-sec">Special — 5 Hearts Unlocked!</div>` +
+            card(AtriaData.ENGAGEMENT_RING.id, AtriaData.ENGAGEMENT_RING.name, AtriaData.ENGAGEMENT_RING.desc, AtriaData.ENGAGEMENT_RING.price, 'Owned ✓', `AtriaUI.shopAdd('StyleRing','engagementRing')`, false, 'StyleRing', 'engagementRing') : '') +
           `<div class="fridge-sec">Hairstyles</div>` +
           c.HAIR.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, `Salon time: ${x.salonSec}s · +${x.bond} Bond`, x.price, 'Owned ✓', `AtriaUI.shopAdd('Hair','${x.id}')`, !!c.A.own[x.id], 'Hair', x.id)).join('') +
           `<div class="fridge-sec">Outfits</div>` +
@@ -860,7 +1028,8 @@ const AtriaUI = (() => {
           ${AtriaData.clientAvatar(cli.id)}
           <div class="fb-info">
             <b>${c.esc(cli.name)}</b> ${cs.unread ? `<i class="pc-badge inline">${cs.unread}</i>` : ''} ${hasOrd ? '<span class="fb-tag pending">ORDER</span>' : ''}
-            <small>${c.esc(cli.job)} · Bond ${Math.round(cs.bond)}/100</small>
+            <small>${c.esc(cli.job)} · ${c.clientPerk(cs.bond).title} (${c.clientPerk(cs.bond).label})</small>
+            ${AtriaArt.heartsHtml(cs.bond, AtriaData.MAX_HEARTS, false, 'cli-hearts')}
           </div>
           <span class="fb-arrow">›</span>
         </button>`;
@@ -903,12 +1072,13 @@ const AtriaUI = (() => {
             : `<small class="muted" style="display:block;padding:4px 0">Already sent a gift to ${c.esc(cli.name)} today ✓ (resets tomorrow)</small>`)
         : `<small class="muted" style="display:block;padding:4px 0">Cook dishes in Dapur to gift — 1×/day (Fav: ${c.esc(favName)})</small>`;
 
+      const perk = c.clientPerk(cs.bond);
       inner = `
         <div class="fb-profile">
           ${AtriaData.clientAvatar(cli.id)}
           <div>
             <b>${c.esc(cli.name)}</b> <small>${c.esc(cli.job)} · ${c.esc(cli.trait)}</small>
-            <div class="bar2" style="margin-top:4px"><span>Bond</span><i><b style="width:${Math.round(cs.bond)}%;background:#1877f2"></b></i><small>${Math.round(cs.bond)}</small></div>
+            <div style="display:flex;align-items:center;gap:6px;margin-top:3px">${AtriaArt.heartsHtml(cs.bond, AtriaData.MAX_HEARTS, false, 'cli-hearts')}<small><b>${perk.title}</b> · ${perk.label} (${Math.round(cs.bond)}/${AtriaData.BOND_MAX})</small></div>
             ${cli.gift ? `<small style="font-size:10.5px">${cs.claimedGift ? '✓ Gift claimed: ' : `Gift at Bond ${cli.gift.bondReq}: `}${c.esc(cli.gift.label)}</small>` : ''}
           </div>
         </div>
@@ -936,6 +1106,9 @@ const AtriaUI = (() => {
 
   return {
     anyOpen, closeTop, closeAll,
+    openDoor, confirmDate, openRestMenu, playMealCutscene, playProposalCutscene,
+    orderMeal: id => ctx().orderRestMeal(id),
+    confirmEatNoBuff,
     confirmHairDye,
     confirmModel,
     confirmMoveRoom,

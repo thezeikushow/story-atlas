@@ -1254,11 +1254,196 @@ const AtriaArt = (() => {
       px(g, wx - 1 + (frame % 2), cy + 28, 2, 2, '#1e293b');
     }
     // Floating "ON THE WAY" pill at top center
-    box(g, 66, 12, 92, 16, '#172238', '#f5cf78');
+    box(g, 58, 12, 108, 16, '#172238', '#f5cf78');
     g.fillStyle = '#fffaf2';
     g.font = 'bold 9px monospace';
     g.textAlign = 'center';
-    g.fillText('ON THE WAY...', 112, 23);
+    g.fillText(opts.tripLabel || 'ON THE WAY...', 112, 23);
+  }
+
+  // --- Date Spot 1: Seasonal Taman / Park (sunrise, morning, day, afternoon, sunset!) ---
+  function paintPark(canvas, st, opts) {
+    if (!canvas) return;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const now = opts.now ? new Date(opts.now) : new Date();
+    const hf = typeof opts.hour === 'number' ? opts.hour : (now.getHours() + now.getMinutes() / 60);
+    const season = opts.season || getSeason(now);
+    const frame = opts.frame || 0;
+    const sky = skyGradient(hf);
+    for (let i = 0; i < 6; i++) {
+      const k = i / 5;
+      px(g, 0, i * 13, W, 14, k < 0.5 ? mix(sky[0], sky[1], k * 2) : mix(sky[1], sky[2], (k - 0.5) * 2));
+    }
+    const sunT = clamp((hf - 5) / 14, 0, 1);
+    const scx = 22 + sunT * 180, scy = 58 - Math.sin(sunT * Math.PI) * 42;
+    disc(g, scx, scy, 9, 'rgba(255,235,165,0.28)');
+    disc(g, scx, scy, 5, '#fff09e');
+    // Distant hills & seasonal lawn
+    const grass = { spring: '#6eab5d', summer: '#50944b', autumn: '#b88c42', winter: '#d8e6f0' }[season];
+    const grassDark = mix(grass, '#2d4a26', 0.25);
+    const leaf = { spring: '#f5a8c4', summer: '#3e8042', autumn: '#d96b27', winter: '#e8f3fa' }[season];
+    const leafHi = mix(leaf, '#ffffff', 0.3);
+    px(g, 0, 68, W, 72, grass);
+    px(g, 0, 68, W, 5, grassDark);
+    // Stone walkway path
+    px(g, 0, 108, W, 22, '#cfc4b2');
+    for (let px0 = 0; px0 < W; px0 += 16) px(g, px0, 108, 1, 22, '#b0a38e');
+    // Interactive 1: Seasonal Tree (right, x=170..218)
+    box(g, 186, 62, 10, 44, '#6b4730', OUT);
+    disc(g, 191, 48, 22, OUT); disc(g, 191, 48, 20, leaf);
+    disc(g, 182, 42, 12, leafHi); disc(g, 200, 52, 11, mix(leaf, '#4a2b1d', 0.16));
+    // Falling seasonal petals/leaves/snow
+    const partCol = season === 'spring' ? '#ffd4e3' : season === 'autumn' ? '#f29f4b' : season === 'winter' ? '#fff' : '#d8f5c4';
+    for (let i = 0; i < 10; i++) {
+      dot(g, (Math.floor(h2(i, 7) * W) + frame * 2) % W, (Math.floor(h2(i, 13) * 110) + frame * 3) % 118, partCol);
+    }
+    // Interactive 2: Wishing Fountain (center, x=92..136)
+    shd(g, 90, 96, 48, 8);
+    box(g, 92, 82, 44, 18, '#b8b2a6', OUT);
+    px(g, 95, 84, 38, 10, '#62b3d9');
+    px(g, 98, 86, 12, 2, frame % 2 ? '#bae6fd' : '#e0f2fe');
+    box(g, 110, 68, 8, 18, '#d4cec2', OUT);
+    px(g, 113, 61 + (frame % 2), 2, 8, '#bae6fd');
+    dot(g, 108, 66 + (frame % 3), '#e0f2fe'); dot(g, 119, 66 + ((frame + 1) % 3), '#e0f2fe');
+    // Interactive 3: Cozy Park Bench (left, x=18..64)
+    shd(g, 18, 105, 46, 5);
+    px(g, 22, 92, 3, 14, '#334155'); px(g, 57, 92, 3, 14, '#334155');
+    box(g, 18, 80, 46, 10, '#9e683e', OUT);
+    box(g, 18, 92, 46, 7, '#b57b4c', OUT);
+    px(g, 20, 82, 42, 2, '#c98e5d');
+    // Atria strolling in park
+    drawAtriaSprite(g, st, opts.pose || 'idle', opts.expr || 'happy', frame, opts.walkX || 76, 0, opts.emote || null, null);
+    if (hf > 16.5) { g.fillStyle = 'rgba(255,148,88,0.12)'; g.fillRect(0, 0, W, H); }
+  }
+
+  // --- Date Spot 2: Luxury Fine Dining Restaurant (Restoran Mewah, 18:00–20:00) ---
+  function paintRestaurant(canvas, st, opts) {
+    if (!canvas) return;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const frame = opts.frame || 0;
+    // Rich burgundy velvet wall & wainscoting
+    px(g, 0, 0, W, 76, '#3d1c28');
+    for (let sx = 0; sx < W; sx += 16) px(g, sx, 0, 2, 76, '#4f2434');
+    px(g, 0, 56, W, 20, '#2b131c');
+    px(g, 0, 56, W, 2, '#d4af37');
+    // Grand night city windows
+    for (const wx of [18, 154]) {
+      box(g, wx, 14, 52, 38, '#10172a', '#d4af37');
+      for (let bx = wx + 2; bx < wx + 48; bx += 10) {
+        const bh = 12 + Math.floor(h2(bx, 5) * 18);
+        px(g, bx, 50 - bh, 8, bh, '#1e2942');
+        if (h2(bx, 9) > 0.35) px(g, bx + 2, 50 - bh + 4, 2, 2, '#ffe08a');
+      }
+    }
+    // Golden chandelier overhead
+    px(g, 111, 0, 2, 14, '#d4af37');
+    box(g, 90, 14, 44, 6, '#b89228', '#5e4209');
+    for (const lx of [94, 106, 118, 128]) {
+      px(g, lx, 10, 3, 5, frame % 2 ? '#fff4b8' : '#ffe066');
+      disc(g, lx + 1, 12, 8, 'rgba(255,220,120,0.12)');
+    }
+    // Polished marble checker floor
+    for (let fy = 76; fy < H; fy += 12)
+      for (let fx = 0; fx < W; fx += 16)
+        px(g, fx, fy, 16, 12, (((fy / 12 | 0) + (fx / 16 | 0)) % 2 === 0) ? '#2e2629' : '#42363a');
+    // Velvet booth & Atria seated behind candlelit white-linen table
+    box(g, 76, 66, 72, 28, '#6e2338', OUT);
+    drawAtriaSprite(g, st, 'sofa', 'happy', frame, 112, 0, opts.emote || null, null);
+    // Fine dining table (white cloth + gold trim + candle + wine glasses)
+    shd(g, 64, 118, 96, 8);
+    box(g, 66, 92, 92, 28, '#f7f2e8', OUT);
+    px(g, 68, 94, 88, 4, '#fffdf7');
+    px(g, 66, 108, 92, 2, '#d4af37');
+    // Glowing candle centerpiece
+    box(g, 109, 84, 6, 10, '#fffaf2', OUT);
+    px(g, 111, 80 + (frame % 2), 2, 4, frame % 2 ? '#ffae3d' : '#ffe066');
+    disc(g, 112, 82, 12, 'rgba(255,210,120,0.18)');
+    // Two plates & golden cutlery
+    box(g, 80, 90, 14, 5, '#fffdf7', '#cbd5e1');
+    box(g, 130, 90, 14, 5, '#fffdf7', '#cbd5e1');
+    if (st.married) {
+      // Subtle gold sparkles celebrating married dinner!
+      dot(g, 100 + (frame % 6), 60 - (frame % 4), '#ffe082');
+      dot(g, 126 - (frame % 5), 58 - ((frame + 2) % 4), '#ffe082');
+    }
+  }
+
+  // --- Date Spot 3: Pantai / Beach (sunrise & sunset only!) ---
+  function paintBeach(canvas, st, opts) {
+    if (!canvas) return;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const now = opts.now ? new Date(opts.now) : new Date();
+    const hf = typeof opts.hour === 'number' ? opts.hour : (now.getHours() + now.getMinutes() / 60);
+    const frame = opts.frame || 0;
+    const isSunrise = hf < 12;
+    const sky = isSunrise ? ['#4b4d8a', '#e08982', '#fbd49a'] : ['#3d2e63', '#cf625f', '#f7b966'];
+    for (let i = 0; i < 6; i++) {
+      const k = i / 5;
+      px(g, 0, i * 10, W, 11, k < 0.5 ? mix(sky[0], sky[1], k * 2) : mix(sky[1], sky[2], (k - 0.5) * 2));
+    }
+    // Glowing sun low on horizon with water reflection
+    const sx = isSunrise ? 156 : 74, sy = 56;
+    disc(g, sx, sy, 14, 'rgba(255,215,130,0.3)');
+    disc(g, sx, sy, 9, '#fff09e');
+    // Shimmering ocean band
+    px(g, 0, 58, W, 30, isSunrise ? '#2c6d8c' : '#284c73');
+    for (let i = 0; i < 12; i++) {
+      const rx = sx - 16 + ((i * 7 + frame * 2) % 32);
+      px(g, rx, 60 + (i % 5) * 5, 6, 1, '#ffd984');
+    }
+    // Animated white foam shoreline
+    for (let x = 0; x < W; x += 14) {
+      const wy = 86 + ((x / 14 + frame) % 2);
+      px(g, x, wy, 12, 3, '#e6f5fa');
+    }
+    // Warm golden beach sand
+    px(g, 0, 89, W, 51, '#e8c996');
+    px(g, 0, 89, W, 3, '#d6b27c');
+    // Palm tree on far left
+    box(g, 14, 42, 7, 56, '#8c623d', OUT);
+    for (const [dx, dy] of [[-12, -4], [10, -6], [-6, -12], [6, -14], [16, 2]]) {
+      box(g, 14 + dx, 38 + dy, 16, 6, '#488c4b', OUT);
+    }
+    // Interactive 1: Wooden Lantern Pier (right, x=162..224)
+    box(g, 166, 78, 58, 12, '#7a5234', OUT);
+    px(g, 174, 88, 5, 16, '#593b28'); px(g, 206, 88, 5, 16, '#593b28');
+    px(g, 180, 62, 2, 18, '#3d2c30');
+    box(g, 177, 56, 8, 8, frame % 2 ? '#ffe082' : '#ffbf5e', OUT);
+    disc(g, 181, 60, 10, 'rgba(255,215,120,0.22)');
+    // Interactive 2: Sandcastle (center-right, x=122..152)
+    shd(g, 120, 120, 32, 4);
+    box(g, 124, 108, 24, 12, '#d9b579', OUT);
+    box(g, 122, 100, 8, 18, '#e3be84', OUT);
+    box(g, 142, 100, 8, 18, '#e3be84', OUT);
+    box(g, 132, 104, 8, 14, '#e3be84', OUT);
+    px(g, 125, 96, 1, 5, '#e05a6d'); px(g, 126, 96, 4, 2, '#e05a6d');
+    // Interactive 3: Pretty Seashell (left-center, x=48..66)
+    disc(g, 58, 118, 5, OUT); disc(g, 58, 118, 4, '#f7c8d0');
+    px(g, 56, 117, 4, 2, '#fff5f7');
+    drawAtriaSprite(g, st, opts.pose || 'idle', 'happy', frame, opts.walkX || 94, 0, opts.emote || null, null);
+  }
+
+  // Crisp 5-Heart Pixel Meter (for header next to clock & Atlobook clients!)
+  function heartsHtml(bond, maxHearts = 5, married = false, cls = '') {
+    if (married) {
+      return `<span class="married-chip" title="Married">${icon('married')}<b>Married</b></span>`;
+    }
+    const per = 70;
+    let out = '';
+    for (let i = 0; i < maxHearts; i++) {
+      const fill = clamp((bond - i * per) / per, 0, 1);
+      const col = fill >= 1 ? '#e0456f' : fill > 0 ? '#f29cb0' : '#6e625c';
+      const empty = fill <= 0;
+      const pct = Math.round(fill * 100);
+      out += `<svg class="bh" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+        <path d="M2 2h3v1h2V2h3v1h1v4h-1v1H9v1H8v1H7v1H5v-1H4V9H3V8H2V7H1V3h1z" fill="${empty ? 'none' : '#3a1f28'}" stroke="#3a1f28" stroke-width="0.6"/>
+        ${fill > 0 ? `<defs><clipPath id="hc_${i}_${pct}_${cls}"><rect x="0" y="${12 - Math.round(fill * 10)}" width="12" height="12"/></clipPath></defs><path clip-path="url(#hc_${i}_${pct}_${cls})" d="M2 3h3v1h2V3h3v4H9v1H8v1H7v1H5V9H4V8H3V7H2z" fill="${col}"/>` : ''}
+      </svg>`;
+    }
+    return `<span class="bond-hearts ${cls}" title="${Math.round(bond)}/${maxHearts * per} Bond">${out}</span>`;
   }
 
   function paintRoom(canvas, st, opts) {
@@ -1494,7 +1679,18 @@ const AtriaArt = (() => {
       sofa: R(1,6,14,7,'#c46f61')+R(2,4,12,4,'#de8b7c')+R(2,8,6,3,'#b55e50')+R(8,8,6,3,'#b55e50')+R(3,6,3,3,'#f5cf78'),
       coffee_table: R(2,7,12,3,'#a6764c')+R(3,10,2,4,'#593b28')+R(11,10,2,4,'#593b28')+R(4,5,3,2,'#fffaf2'),
       plushie: R(1,4,3,9,'#39c5bb')+R(12,4,3,9,'#39c5bb')+R(2,5,1,5,'#6be0d7')+R(13,5,1,5,'#6be0d7')+R(3,3,2,2,'#242730')+R(11,3,2,2,'#242730')+R(3,4,1,1,'#e63d7f')+R(12,4,1,1,'#e63d7f')+R(4,3,8,7,'#f7d9c4')+R(4,2,8,4,'#39c5bb')+R(5,3,6,1,'#6be0d7')+R(6,7,1,2,'#1e7874')+R(9,7,1,2,'#1e7874')+R(5,8,1,1,'#f29cb0')+R(10,8,1,1,'#f29cb0')+R(5,10,6,4,'#cbd5e1')+R(7,10,2,3,'#39c5bb')+R(5,13,6,2,'#1e293b'),
-      arcade: R(3,2,10,12,'#2b3447')+R(4,3,8,2,'#ff6b9d')+R(4,6,8,4,'#38bdf8')+R(4,10,8,2,'#475569')+R(5,9,2,2,'#e05a6d')+R(9,10,1,1,'#f5cf78')
+      arcade: R(3,2,10,12,'#2b3447')+R(4,3,8,2,'#ff6b9d')+R(4,6,8,4,'#38bdf8')+R(4,10,8,2,'#475569')+R(5,9,2,2,'#e05a6d')+R(9,10,1,1,'#f5cf78'),
+      // Date Spots, Door, Wedding & Luxury Menu
+      door: R(3,2,10,12,'#7a5036')+R(4,3,8,10,'#9e6b49')+R(5,4,6,3,'#7a5036')+R(5,8,6,4,'#7a5036')+R(10,8,2,2,'#f5cf78'),
+      park: R(1,9,14,5,'#6eab5d')+R(6,6,4,6,'#6b4730')+R(3,2,10,6,'#f5a8c4')+R(5,3,4,3,'#ffd4e3')+R(11,10,3,2,'#cfc4b2'),
+      restaurant: R(1,2,14,12,'#3d1c28')+R(5,2,6,2,'#d4af37')+R(7,4,2,2,'#ffe066')+R(3,8,10,5,'#f7f2e8')+R(7,6,2,3,'#ffae3d'),
+      beach: R(1,2,14,5,'#f7b966')+R(6,4,4,3,'#fff09e')+R(1,7,14,4,'#2c6d8c')+R(1,11,14,3,'#e8c996')+R(11,5,2,6,'#8c623d'),
+      engagementRing: R(5,6,6,7,'#d4af37')+R(6,7,4,5,bg)+R(6,3,4,4,'#74e8ff')+R(7,4,2,2,'#e0f7ff'),
+      married: R(3,7,6,6,'#d4af37')+R(4,8,4,4,'#fffdf5')+R(7,6,6,6,'#f5cf78')+R(8,7,4,4,'#fffdf5')+R(6,4,3,2,'#e0456f'),
+      truffle_bruschetta: R(2,8,12,5,'#e3b46b')+R(3,6,10,3,'#6b4431')+R(5,7,2,1,'#70a85c')+R(9,6,2,1,'#fffaf2'),
+      lobster_bisque: R(2,7,12,6,'#fffaf2')+R(3,6,10,3,'#e06b42')+R(5,7,2,1,'#fae08a')+R(9,7,2,1,'#70a85c'),
+      wagyu_steak: R(2,8,12,5,'#cbd5e1')+R(3,5,10,5,'#6b2824')+R(5,6,6,2,'#9e423d')+R(7,7,3,1,'#f5cf78'),
+      creme_brulee: R(2,8,12,5,'#fffaf2')+R(3,6,10,3,'#d9952b')+R(4,6,8,1,'#f7d26a')+R(8,3,3,3,'#d94c4c')
     };
     return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="${bg}"/>${art[id] || R(4,4,8,8,'#b5a694')}</svg>`;
   }
@@ -1544,5 +1740,5 @@ const AtriaArt = (() => {
     return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="#f5ebd6"/>${R(4,3,8,10,hex)}${R(5,2,6,2,hex)}${R(5,4,4,2,'rgba(255,255,255,0.28)')}${R(3,5,1,6,OUT)}${R(12,5,1,6,OUT)}${R(4,13,8,1,OUT)}</svg>`;
   }
 
-  return { W, H, paintRoom, paintMoving, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
+  return { W, H, paintRoom, paintMoving, paintPark, paintRestaurant, paintBeach, heartsHtml, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
 })();

@@ -194,6 +194,13 @@
     const base = {
       energy: 85,
       bond: 40,
+      bondRewardsClaimed: {},
+      married: false,
+      location: 'home',
+      trip: null,
+      lastDateDay: '',
+      lastRestMealDay: '',
+      sceneUsedDay: {},
       last: Date.now(),
       hair: 'pony',
       hairColor: 'brown',
@@ -348,6 +355,13 @@
     base.clients = base.clients || {};
     base.orders = base.orders || [];
     base.interactUsedDay = base.interactUsedDay || {};
+    base.bondRewardsClaimed = base.bondRewardsClaimed || {};
+    base.sceneUsedDay = base.sceneUsedDay || {};
+    base.location = base.location || 'home';
+    base.trip = base.trip || null;
+    base.married = !!base.married;
+    base.lastDateDay = base.lastDateDay || '';
+    base.lastRestMealDay = base.lastRestMealDay || '';
     base.done = base.done || {};
     base.seen = base.seen || [];
     base.claimable = base.claimable || [];
@@ -363,10 +377,29 @@
   let tapEmote = '', emoteUntil = 0, tapCount = 0, lastTapAt = 0, quoteOverride = '', lastQuote = '';
   let eventShownCount = 0;
 
-  // --- Bond Tier, Time-of-Day Periods & Real-Life Event Calendar ---
-  const bondTier = () => A.bond <= 30 ? 'low' : A.bond <= 60 ? 'mid' : 'high';
+  // --- 5-Heart Bond System (Atria: 5 hearts × 70 = 350 max; Clients: separate business perks!) ---
+  const BOND_MAX = AtriaData.BOND_MAX;
+  const HEART_SIZE = AtriaData.HEART_SIZE;
+  const bondLevel = (val = A.bond) => Math.min(AtriaData.MAX_HEARTS, Math.floor(Math.max(0, val) / HEART_SIZE));
+  const bondStageName = (val = A.bond) => A.married ? 'Married' : AtriaData.BOND_STAGES[Math.max(1, bondLevel(val) || 1)] || 'Kenalan';
+  const bondTier = () => A.bond < 105 ? 'low' : A.bond < 210 ? 'mid' : 'high';
+  const talkTier = () => A.married ? 'married' : bondTier();
+  const clientPerk = b => AtriaData.CLIENT_PERKS[Math.min(5, Math.floor(Math.max(0, b) / HEART_SIZE))] || AtriaData.CLIENT_PERKS[0];
   const dayPeriod = (h = new Date().getHours()) => (h >= 5 && h < 12) ? 'morning' : (h >= 12 && h < 18) ? 'afternoon' : 'night';
   const periodLabel = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' };
+
+  function checkBondRewards() {
+    const lvl = bondLevel(A.bond);
+    for (let i = 1; i <= lvl; i++) {
+      if (A.bondRewardsClaimed[i]) continue;
+      const rew = AtriaData.BOND_REWARDS[i];
+      if (!rew) continue;
+      A.bondRewardsClaimed[i] = 1;
+      pay(rew.atlo, 'bondlvl:' + i, `Bond Lv.${i} (${AtriaData.BOND_STAGES[i]}) reward`);
+      sfx('donePrint');
+      showToast(`♥ Bond Lv.${i} ${AtriaData.BOND_STAGES[i]}! +${rew.atlo} ATLO — ${rew.label}`);
+    }
+  }
 
   function pickLine(pool) {
     if (!pool || !pool.length) return '';
@@ -775,20 +808,45 @@
     }
     else if (name === 'annoyed') { tone(220, 0.1, 'sawtooth', 0.05, 0, 165); }
   }
-  const BGM_CHORDS = [
-    [261.6, 329.6, 392.0, 493.9],
-    [220.0, 261.6, 329.6, 392.0],
-    [174.6, 220.0, 261.6, 329.6],
-    [196.0, 246.9, 293.7, 349.2]
-  ];
+  // Per-location cozy procedural BGM palettes (studio / park / restaurant / beach)!
+  const BGM_BY_LOC = {
+    home: [
+      [261.6, 329.6, 392.0, 493.9],
+      [220.0, 261.6, 329.6, 392.0],
+      [174.6, 220.0, 261.6, 329.6],
+      [196.0, 246.9, 293.7, 349.2]
+    ],
+    park: [
+      [261.6, 329.6, 392.0, 523.3],
+      [329.6, 392.0, 493.9, 587.3],
+      [349.2, 440.0, 523.3, 659.3],
+      [392.0, 493.9, 587.3, 493.9]
+    ],
+    restaurant: [
+      [293.7, 349.2, 440.0, 523.3],
+      [246.9, 349.2, 392.0, 493.9],
+      [261.6, 329.6, 392.0, 493.9],
+      [220.0, 277.2, 329.6, 392.0]
+    ],
+    beach: [
+      [220.0, 261.6, 329.6, 392.0],
+      [174.6, 220.0, 261.6, 329.6],
+      [261.6, 329.6, 392.0, 493.9],
+      [196.0, 246.9, 293.7, 392.0]
+    ]
+  };
   function startBgm() {
     if (bgmTimer || !AudioPrefs.get().bgm) return;
     const playStep = () => {
       if (!AudioPrefs.get().bgm) return stopBgm();
-      const ch = BGM_CHORDS[Math.floor(bgmStep / 4) % BGM_CHORDS.length];
+      const loc = A.location || 'home';
+      const set = BGM_BY_LOC[loc] || BGM_BY_LOC.home;
+      const ch = set[Math.floor(bgmStep / 4) % set.length];
       const note = ch[bgmStep % 4];
-      tone(note, 0.95, 'sine', 0.022, 0);
-      if (bgmStep % 4 === 0) tone(ch[0] / 2, 1.8, 'triangle', 0.018, 0);
+      const wave = loc === 'restaurant' ? 'triangle' : 'sine';
+      const vol = loc === 'beach' ? 0.018 : 0.022;
+      tone(note, loc === 'restaurant' ? 1.15 : 0.95, wave, vol, 0);
+      if (bgmStep % 4 === 0) tone(ch[0] / 2, 1.8, 'triangle', 0.016, 0);
       bgmStep++;
     };
     playStep();
@@ -983,7 +1041,7 @@
     const m = MAT_MAP[matId] || FILAMENTS[0];
     const pc = PC_TIERS[A.pcLvl] || PC_TIERS[1];
     const pr = PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1];
-    const bondBonus = A.bond >= 80 ? 4 : A.bond >= 60 ? 2 : 0;
+    const bondBonus = A.bond >= 280 ? 5 : A.bond >= 210 ? 3 : A.bond >= 140 ? 2 : 0;
     const isPrem = isResinMat(matId) || isMetalMat(matId);
     const score = clamp((isPrem ? (isMetalMat(matId) ? 30 : 24) : pr.score) + m.score + pc.score + bondBonus - p.diff, 0, 100);
     // Resin & Metal guarantee NO Grade D (minimum Grade C)!
@@ -1071,12 +1129,36 @@
       const sal = A.salon;
       A.salon = null;
       A.hair = sal.hairId;
-      A.bond = clamp(A.bond + (sal.bond || 2), 20, 100);
+      A.bond = clamp(A.bond + (sal.bond || 2), 20, BOND_MAX);
+      checkBondRewards();
       quoteOverride = `Back from the salon! How do you like my ${sal.hairName}?`;
       emoteUntil = now + 4500;
       tapEmote = '✦';
       sfx('donePrint');
       showToast(`Back from salon! New hairstyle: ${sal.hairName} (+${sal.bond || 2} Bond)`);
+    }
+
+    // Complete Date / Return Home car trip!
+    if (A.trip && A.trip.end <= now) {
+      const tr = A.trip;
+      A.trip = null;
+      A.location = tr.to || 'home';
+      bgmStep = 0;
+      if (tr.to && tr.to !== 'home') {
+        const sp = AtriaData.DATE_SPOTS.find(x => x.id === tr.to);
+        if (sp) {
+          A.bond = clamp(A.bond + sp.bondGain, 20, BOND_MAX);
+          checkBondRewards();
+          quoteOverride = `We made it to ${sp.name}! (+${sp.bondGain} Bond)`;
+          emoteUntil = now + 5000;
+          tapEmote = '♥';
+          showToast(`Arrived at ${sp.name}! (+${sp.bondGain} Bond)`);
+        }
+      } else {
+        quoteOverride = 'Home sweet studio! Thanks for taking me out today.';
+        showToast('Back home at Atria Studio!');
+      }
+      sfx('donePrint');
     }
 
     // Notify arrived deliveries at the front door with custom DOORBELL chime!
@@ -1101,17 +1183,18 @@
         : `Finished cooking ${ck.name}! Stored in the Fridge.`);
     }
 
-    // Energy drain while awake, gentle sleep recharge (2x faster when forced sleepLock < 20!)
+    // Energy drain while awake, gentle sleep recharge — SLIGHTLY faster based on Bond (max +25% at 5 hearts)!
     const hr = new Date(now).getHours();
-    const asleep = ((hr >= 23 || hr < 7) && now >= (A.awakeUntil || 0)) || A.sleepLock;
+    const bondRegenMult = 1 + (clamp(A.bond, 0, BOND_MAX) / BOND_MAX) * 0.25;
+    const asleep = (A.location === 'home') && (((hr >= 23 || hr < 7) && now >= (A.awakeUntil || 0)) || A.sleepLock);
     if (A.sleepLock) {
-      A.energy = clamp(A.energy + hrs * 12, 0, 100);
+      A.energy = clamp(A.energy + hrs * 12 * bondRegenMult, 0, 100);
       if (A.energy >= 20) {
         A.sleepLock = false;
         showToast('Atria rested up! Back to minimum energy (20+).');
       }
     } else if (asleep && A.energy < 65) {
-      A.energy = clamp(A.energy + hrs * 6, 0, 65);
+      A.energy = clamp(A.energy + hrs * 6 * bondRegenMult, 0, 65);
     } else if (!asleep) {
       A.energy = clamp(A.energy - hrs * 1.0);
     }
@@ -1119,7 +1202,8 @@
     if (!A.modelJobs.length && !A.sleepLock && !A.lounging && A.energy > 30 && (now - (A.idleSince || now)) >= 18e5) {
       A.lounging = true;
     }
-    A.bond = clamp(A.bond - hrs / 18, 20, 100);
+    A.bond = clamp(A.bond - hrs / 24, 20, BOND_MAX);
+    checkBondRewards();
 
     if (A.buff && A.buff.until <= now) {
       A.buff = null;
@@ -1308,7 +1392,7 @@
         const cli = AtriaData.CLIENTS.find(x => x.id === o.clientId);
         if (o.status === 'accepted' && cli) {
           const cs = clientState(cli.id);
-          cs.bond = clamp(cs.bond - 8, 1, 100);
+          cs.bond = clamp(cs.bond - 8, 1, BOND_MAX);
           addClientMsg(cli.id, 'them', `Hey, looks like the deadline passed for ${PROD_MAP[o.pid]?.name}. Maybe next time.`);
           showToast(`${cli.name}'s order expired (-8 Bond).`);
         }
@@ -1333,7 +1417,8 @@
   }
 
   function pay(n, key, note) {
-    A.bond = clamp(A.bond + Math.min(4, n / 15), 20, 100);
+    A.bond = clamp(A.bond + Math.min(4, n / 15), 20, BOND_MAX);
+    checkBondRewards();
     Atlo.earn(n, key, note).then(r => {
       updateHud();
       if (r.ok && page === 'studio') studioPage();
@@ -1482,7 +1567,7 @@
   const maxQueueLen = () => A.pcLvl >= 3 ? 4 : A.pcLvl === 2 ? 2 : 1;
   const deliveryDurMs = cat => {
     if (['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Filaments', 'ModelRecipe', 'CookRecipe'].includes(cat)) return 10000;
-    if (['Hair', 'Tops', 'Acc', 'Cookware'].includes(cat)) return 60000;
+    if (['Hair', 'Tops', 'Acc', 'Cookware', 'StyleRing'].includes(cat)) return 60000;
     return 180000;
   };
   const deliveryReadyCount = () => A.deliveries.filter(d => d.end <= Date.now()).length;
@@ -1493,7 +1578,7 @@
     }
     return A.clients[cid];
   }
-  const clientBondTier = b => b <= 30 ? 'low' : b <= 60 ? 'mid' : 'high';
+  const clientBondTier = b => b < 105 ? 'low' : b < 210 ? 'mid' : 'high';
   function addClientMsg(cid, from, text) {
     const cs = clientState(cid);
     cs.msgs.push({ from, text, at: Date.now() });
@@ -1566,16 +1651,19 @@
     const total = o.basePay + tip;
     const cli = AtriaData.CLIENTS.find(x => x.id === o.clientId);
     const cs = clientState(o.clientId);
+    const perk = clientPerk(cs.bond);
+    const perkBonus = Math.round(o.basePay * (perk.bonusPct / 100));
+    const totalWithPerk = total + perkBonus;
     A.inventory = A.inventory.filter(x => x.id !== item.id);
     A.orders = A.orders.filter(x => x.id !== oid);
     A.total.sold += 1;
-    cs.bond = clamp(cs.bond + 10 + (GRADE_RANK[item.grade] || 0), 1, 100);
+    cs.bond = clamp(cs.bond + 10 + (GRADE_RANK[item.grade] || 0), 1, BOND_MAX);
     const tier = clientBondTier(cs.bond);
     addClientMsg(o.clientId, 'them', cli.thanks[tier]);
     checkClientGift(o.clientId);
-    pay(total, 'client:' + o.id, `${cli.name}: ${PROD_MAP[o.pid]?.name} (${FIL_MAP[o.fil]?.name}, Grade ${item.grade}${tip ? ` +${tip} tip` : ''})`);
+    pay(totalWithPerk, 'client:' + o.id, `${cli.name}: ${PROD_MAP[o.pid]?.name} (${FIL_MAP[o.fil]?.name}, Grade ${item.grade}${tip ? ` +${tip} tip` : ''}${perkBonus ? ` +${perkBonus} ${perk.title}` : ''})`);
     sfx('coin');
-    showToast(`Delivered to ${cli.name}! +${total} ATLO${tip ? ` (incl. +${tip} tip)` : ''}`);
+    showToast(`Delivered to ${cli.name}! +${totalWithPerk} ATLO${perkBonus ? ` (+${perk.bonusPct}% ${perk.title})` : ''}`);
     checkMissions();
     keep();
     studioPage();
@@ -1586,7 +1674,7 @@
     const cs = clientState(cid);
     if (cs.lastChatDay === day()) return showToast(`Already chatted with ${cli.name} today.`);
     cs.lastChatDay = day();
-    cs.bond = clamp(cs.bond + 1, 1, 100);
+    cs.bond = clamp(cs.bond + 1, 1, BOND_MAX);
     const tier = clientBondTier(cs.bond);
     addClientMsg(cid, 'me', `Hey ${cli.name}, how's your day going?`);
     addClientMsg(cid, 'them', pickLine(cli.chats[tier]));
@@ -1606,7 +1694,7 @@
     if (A.fridge[dishId] <= 0) delete A.fridge[dishId];
     const isFav = dishId === cli.favFood;
     const gain = isFav ? 12 : 5;
-    cs.bond = clamp(cs.bond + gain, 1, 100);
+    cs.bond = clamp(cs.bond + gain, 1, BOND_MAX);
     const dishName = AtriaData.RECIPES.find(r => r.id === dishId)?.name || dishId;
     addClientMsg(cid, 'me', `Sent you a warm plate of ${dishName}!`);
     addClientMsg(cid, 'them', isFav ? cli.foodThanks.fav : cli.foodThanks.other);
@@ -1953,6 +2041,10 @@
       }
       return null;
     }
+    if (cat === 'StyleRing') {
+      if (id !== 'engagementRing' || Math.round(A.bond) < BOND_MAX || A.own.engagementRing || A.married) return null;
+      return { cat, id: 'engagementRing', name: AtriaData.ENGAGEMENT_RING.name, price: AtriaData.ENGAGEMENT_RING.price, once: true };
+    }
     if (cat === 'RoomInteract') {
       const rk = A.room || 'bedroom';
       const th = AtriaData.ROOM_THEMES[rk];
@@ -2126,6 +2218,8 @@
       } else if (it.cat === 'Rooms') {
         A.own[it.id] = 1;
         if (!A.roomsData[it.id]) A.roomsData[it.id] = freshRoomData();
+      } else if (it.cat === 'StyleRing') {
+        A.own.engagementRing = 1;
       } else if (it.cat === 'RoomInteract') {
         const rk = it.roomKey || A.room || 'bedroom';
         if (A.roomOwn[rk]) {
@@ -2295,23 +2389,32 @@
     };
   }
 
-  // --- Fridge Consume Action (no buff stacking!) ---
-  function consume(itemId) {
+  // --- Fridge Consume Action (no buff stacking; food can still be eaten for Energy after confirmation!) ---
+  function consume(itemId, skipBuffConfirm) {
     tick();
     const item = getConsumable(itemId);
     if (!item) return;
     if ((A.fridge[itemId] || 0) < 1) {
       return showToast(`No ${item.name} left in the fridge.`);
     }
-    if (item.buff && buffActive()) {
-      const rem = fmtTime(A.buff.until - Date.now());
-      quoteOverride = `Still enjoying my ${A.buff.name} (${rem} left) — can't stack another buff yet!`;
-      showToast(`Buff active: ${A.buff.name} (${rem} left). No stacking!`);
-      if (document.getElementById('fridgeVeil')) openFridge();
-      paintLive();
-      const q = document.querySelector('.atria-quote');
-      if (q) q.textContent = `“${quoteOverride}”`;
-      return;
+    const hasBuff = buffActive();
+    let applyBuff = !!item.buff;
+    if (item.buff && hasBuff) {
+      if (item.kind === 'food') {
+        if (!skipBuffConfirm) {
+          return AtriaUI.confirmEatNoBuff(itemId);
+        }
+        applyBuff = false;
+      } else {
+        const rem = fmtTime(A.buff.until - Date.now());
+        quoteOverride = `Still enjoying my ${A.buff.name} (${rem} left) — can't stack another drink buff yet!`;
+        showToast(`Buff active: ${A.buff.name} (${rem} left). Drinks don't restore Energy.`);
+        if (document.getElementById('fridgeVeil')) openFridge();
+        paintLive();
+        const q = document.querySelector('.atria-quote');
+        if (q) q.textContent = `“${quoteOverride}”`;
+        return;
+      }
     }
     const now = Date.now();
     A.fridge[itemId] -= 1;
@@ -2321,25 +2424,28 @@
     }
     const metCraving = !!A.craving && A.craving === itemId;
     const bonusBond = metCraving ? 2 : 0;
-    A.bond = clamp(A.bond + (item.bond || 0) + bonusBond, 20, 100);
+    A.bond = clamp(A.bond + (item.bond || 0) + bonusBond, 20, BOND_MAX);
+    checkBondRewards();
     if (metCraving) A.craving = null;
-    if (item.buff) {
+    if (applyBuff) {
       A.buff = { id: item.id, name: item.name, kind: item.kind, stat: item.buff.stat, mult: item.buff.mult, until: now + item.durMs };
     }
     eatUntil = now + 4500;
     const tier = bondTier();
     quoteOverride = metCraving
       ? `Whoa! ${item.name} was EXACTLY what I was craving! Thank you so much!! (+2 Bond)`
-      : item.id === 'burnt' ? 'Ugh… it’s burnt, but I’ll eat it anyway.' : pickLine(FEED_LINES[item.kind][tier]).replace('{name}', item.name);
+      : item.id === 'burnt' ? 'Ugh… it’s burnt, but I’ll eat it anyway.'
+      : (item.buff && !applyBuff) ? `Yum, ${item.name}! Got the Energy boost (kept my ${A.buff.name} buff).`
+      : pickLine(FEED_LINES[item.kind][tier]).replace('{name}', item.name);
     emoteUntil = now + 4500;
     tapEmote = metCraving ? '♥' : item.id === 'burnt' ? '?!' : item.kind === 'drink' ? '✦' : '♥';
     keep();
     updateHud();
     sfx(metCraving ? 'donePrint' : item.id === 'burnt' ? 'annoyed' : 'eat');
     const cravTag = metCraving ? ' · Craving fulfilled (+2 Bond)!' : '';
-    showToast((item.buff
+    showToast((applyBuff
       ? `${item.kind === 'food' ? `Ate ${item.name} (+${item.energy} Energy) · ` : `Drank ${item.name} · `}${buffText(item.buff, item.durMs)}`
-      : `Ate ${item.name} (+${item.energy} Energy, ${item.bond} Bond)`) + cravTag);
+      : (item.buff ? `Ate ${item.name} (+${item.energy} Energy, kept ${A.buff.name} buff)` : `Ate ${item.name} (+${item.energy} Energy, ${item.bond} Bond)`)) + cravTag);
     if (document.getElementById('fridgeVeil')) openFridge();
     if (page === 'studio') studioPage();
   }
@@ -2359,7 +2465,7 @@
           <div>
             <b>Active: ${esc(A.buff.name)}</b>
             <small>${BUFF_LABEL[A.buff.stat]} -${Math.round((1 - A.buff.mult) * 100)}% · <span data-end="${A.buff.until}">${fmtTime(A.buff.until - now)}</span> left</small>
-            <small class="fridge-warn">Cannot stack another buff while active.</small>
+            <small class="fridge-warn">No buff stacking — food can still restore Energy (confirm first).</small>
           </div>
         </div>`
       : `<div class="fridge-buff">No active buff — pick a food, dish, or drink below!</div>`;
@@ -2381,14 +2487,14 @@
 
     const foodRows = ownedFoods.map(f => `
       <div class="fridge-row">
-        <div class="item-l">${AtriaArt.icon(f.id)}<div><b>${f.name}</b> <span class="qty-b">×${A.fridge[f.id]}</span><small>+${f.energy} Energy · +${f.bond} Bond · ${buffText(f.buff, FOOD_BUFF_MS)}</small></div></div>
-        <button class="btn-solid" onclick="consume('${f.id}')" ${active ? 'disabled' : ''}>${active ? 'Buffed' : 'Feed'}</button>
+        <div class="item-l">${AtriaArt.icon(f.id)}<div><b>${f.name}</b> <span class="qty-b">×${A.fridge[f.id]}</span><small>+${f.energy} Energy · +${f.bond} Bond · ${active ? 'Energy only (no buff)' : buffText(f.buff, FOOD_BUFF_MS)}</small></div></div>
+        <button class="btn-solid" onclick="consume('${f.id}')">Feed</button>
       </div>`).join('');
 
     const dishRows = ownedDishes.map(r => `
       <div class="fridge-row">
-        <div class="item-l">${AtriaArt.icon(r.id)}<div><b>${r.name}</b> <span class="qty-b">×${A.fridge[r.id]}</span><small>+${r.energy} Energy · ${r.bond >= 0 ? '+' : ''}${r.bond} Bond${r.buff ? ` · ${buffText(r.buff, FOOD_BUFF_MS)}` : ''}</small></div></div>
-        <button class="btn-solid" onclick="consume('${r.id}')" ${r.buff && active ? 'disabled' : ''}>${r.buff && active ? 'Buffed' : 'Eat'}</button>
+        <div class="item-l">${AtriaArt.icon(r.id)}<div><b>${r.name}</b> <span class="qty-b">×${A.fridge[r.id]}</span><small>+${r.energy} Energy · ${r.bond >= 0 ? '+' : ''}${r.bond} Bond${r.buff ? ` · ${active ? 'Energy only (no buff)' : buffText(r.buff, FOOD_BUFF_MS)}` : ''}</small></div></div>
+        <button class="btn-solid" onclick="consume('${r.id}')">Eat</button>
       </div>`).join('');
 
     const pantryRows = ownedIng.map(x => `
@@ -2447,14 +2553,169 @@
     document.getElementById('fridgeBtnShop').onclick = () => { close(); AtriaUI.openAtlopedia('Ingredients'); };
   }
 
-  // --- Interactive Canvas Taps (Door Box / Fridge / Printer / PC / Bed / Atria) ---
+  // --- Date Spot Time Rules, Trips, Talks, Exclusive Restaurant Menu & Proposal ---
+  function checkSpotTime(spotId, date = new Date()) {
+    const hf = date.getHours() + date.getMinutes() / 60;
+    if (spotId === 'park') {
+      return (hf >= 5 && hf < 18.75) ? { ok: true } : { ok: false, reason: 'Open sunrise–sunset only (closed at night)' };
+    }
+    if (spotId === 'restaurant') {
+      return (hf >= 18 && hf < 20) ? { ok: true } : { ok: false, reason: 'Open 18:00 – 20:00 (6–8 PM) only' };
+    }
+    if (spotId === 'beach') {
+      const sunrise = hf >= 5 && hf < 7;
+      const sunset = hf >= 17 && hf <= 18.75;
+      return (sunrise || sunset) ? { ok: true } : { ok: false, reason: 'Sunrise (05–07) or Sunset (17–18:45) only' };
+    }
+    return { ok: false, reason: 'Closed' };
+  }
+
+  function startDateTrip(spotId) {
+    tick();
+    const sp = AtriaData.DATE_SPOTS.find(x => x.id === spotId);
+    if (!sp) return;
+    if (A.bond < sp.minBond) return showToast(`Need higher Bond level for ${sp.name}.`);
+    if (A.lastDateDay === day()) return showToast('Already went on a date today (1×/day)!');
+    if (A.trip || A.moving || A.salon) return showToast('Already busy traveling or at the salon!');
+    const tc = checkSpotTime(spotId);
+    if (!tc.ok) return showToast(`${sp.name}: ${tc.reason}`);
+    if (A.energy < sp.energyCost) return showToast(`Need ${sp.energyCost} Energy for a date at ${sp.name}!`);
+    const now = Date.now();
+    A.energy = clamp(A.energy - sp.energyCost);
+    A.lastDateDay = day();
+    A.trip = { to: spotId, label: `TO ${sp.name.toUpperCase()}...`, start: now, dur: sp.travelSec * 1000, end: now + sp.travelSec * 1000 };
+    keep(); updateHud(); sfx('whoosh');
+    showToast(`Heading to ${sp.name}! (${sp.travelSec}s travel)`);
+    studioPage();
+  }
+
+  function returnHome() {
+    const now = Date.now();
+    if (A.location === 'home') return;
+    A.trip = { to: 'home', label: 'GOING HOME...', start: now, dur: 15000, end: now + 15000 };
+    keep(); sfx('whoosh');
+    showToast('Heading back to Atria Studio (15s)...');
+    studioPage();
+  }
+
+  function talkAtScene(topicId) {
+    const loc = A.location || 'home';
+    const topics = AtriaData.SCENE_TALKS[loc] || [];
+    const t = topics.find(x => x.id === topicId);
+    if (!t) return;
+    const line = t.lines[talkTier()] || t.lines.low;
+    quoteOverride = line;
+    emoteUntil = Date.now() + 5000;
+    tapEmote = A.married || bondTier() === 'high' ? '♥' : '♪';
+    sfx('tap');
+    paintLive();
+    const q = document.querySelector('.atria-quote');
+    if (q) q.textContent = `“${line}”`;
+  }
+
+  async function orderRestMeal(mealId) {
+    if (A.location !== 'restaurant') return showToast('Only available at Restoran Mewah!');
+    if (A.lastRestMealDay === day()) return showToast('Already ordered a restaurant dish today (1×/day).');
+    const m = AtriaData.REST_MENU.find(x => x.id === mealId);
+    if (!m) return;
+    const r = await Atlo.spend(m.price, 'restmeal:' + day() + ':' + m.id, `Restoran Mewah: ${m.name}`);
+    if (!r.ok) return showToast(`Need ${m.price} ATLO (have ${r.balance}).`);
+    A.lastRestMealDay = day();
+    A.bond = clamp(A.bond + m.bond, 20, BOND_MAX);
+    checkBondRewards();
+    const line = m.lines[talkTier()] || m.lines.low;
+    quoteOverride = line;
+    emoteUntil = Date.now() + 6000;
+    tapEmote = '♥';
+    keep(); updateHud(); sfx('eat');
+    const rv = document.getElementById('restVeil');
+    if (rv) rv.remove();
+    AtriaUI.playMealCutscene(m.id, line);
+    studioPage();
+  }
+
+  function startProposal() {
+    if (A.married || !A.own.engagementRing || A.location !== 'restaurant') return;
+    AtriaUI.playProposalCutscene();
+  }
+
+  function completeProposal() {
+    if (A.married) return;
+    A.married = true;
+    A.bond = BOND_MAX;
+    quoteOverride = 'I still can’t believe we’re married… I love you so much!';
+    emoteUntil = Date.now() + 8000;
+    tapEmote = '♥';
+    keep(); sfx('donePrint');
+    showToast('♥ Congratulations! You and Atria are now Married!');
+    studioPage();
+  }
+
+  // --- Interactive Canvas Taps (Date Spots / Door / Fridge / Printer / PC / Bed / Atria) ---
   function onRoomTap(ev) {
-    if (A.moving) return showToast(`On the way to ${(ROOMS.find(r => r.id === A.moving.to) || {}).name} (${fmtTime(A.moving.end - Date.now())} left)!`);
+    if (A.moving || A.trip) return showToast(`On the way… (${fmtTime((A.trip || A.moving).end - Date.now())} left)!`);
     const cv = document.getElementById('room');
     if (!cv) return;
     const rect = cv.getBoundingClientRect();
     const x = ((ev.clientX - rect.left) / rect.width) * AtriaArt.W;
     const y = ((ev.clientY - rect.top) / rect.height) * AtriaArt.H;
+
+    // Interactive items when visiting Taman (Park) or Pantai (Beach)!
+    if (A.location === 'park') {
+      const today = day();
+      A.sceneUsedDay = A.sceneUsedDay || {};
+      if (x >= 16 && x <= 66 && y >= 76 && y <= 112) {
+        quoteOverride = 'Sitting on this park bench with you makes the whole day feel peaceful.';
+        tapEmote = '♪'; emoteUntil = Date.now() + 3500; sfx('tap');
+        return studioPage();
+      }
+      if (x >= 88 && x <= 140 && y >= 62 && y <= 104) {
+        if (A.sceneUsedDay.park_fountain !== today) {
+          A.sceneUsedDay.park_fountain = today;
+          A.bond = clamp(A.bond + 2, 20, BOND_MAX); checkBondRewards(); keep();
+          quoteOverride = 'Made a wish together at the fountain! (+2 Bond)';
+          showToast('Tossed a wish at the fountain (+2 Bond, 1×/day)!');
+        } else quoteOverride = 'The fountain sparkles nicely in this light.';
+        tapEmote = '✦'; emoteUntil = Date.now() + 3500; sfx('coin');
+        return studioPage();
+      }
+      if (x >= 170 && x <= 220 && y >= 24 && y <= 108) {
+        quoteOverride = 'Look at the seasonal tree… let’s take a mental snapshot!';
+        tapEmote = '♥'; emoteUntil = Date.now() + 3500; sfx('tap');
+        return studioPage();
+      }
+      return;
+    }
+    if (A.location === 'beach') {
+      const today = day();
+      A.sceneUsedDay = A.sceneUsedDay || {};
+      if (x >= 44 && x <= 72 && y >= 108 && y <= 130) {
+        if (A.sceneUsedDay.beach_shell !== today) {
+          A.sceneUsedDay.beach_shell = today;
+          A.bond = clamp(A.bond + 2, 20, BOND_MAX); checkBondRewards(); keep();
+          quoteOverride = 'Found a pearly pink seashell! Keeping this as a souvenir. (+2 Bond)';
+          showToast('Collected a seashell (+2 Bond, 1×/day)!');
+        } else quoteOverride = 'The shells here shimmer in the sunset!';
+        tapEmote = '✦'; emoteUntil = Date.now() + 3500; sfx('tap');
+        return studioPage();
+      }
+      if (x >= 118 && x <= 156 && y >= 94 && y <= 126) {
+        quoteOverride = 'Look at our sandcastle! Almost as detailed as a 3D print!';
+        tapEmote = '♪'; emoteUntil = Date.now() + 3500; sfx('tap');
+        return studioPage();
+      }
+      if (x >= 164 && x <= 224 && y >= 50 && y <= 106) {
+        quoteOverride = 'The lantern pier glows so warmly over the waves… stay close?';
+        tapEmote = '♥'; emoteUntil = Date.now() + 3500; sfx('tap');
+        return studioPage();
+      }
+      return;
+    }
+    if (A.location === 'restaurant') {
+      sfx('tap');
+      return AtriaUI.openRestMenu();
+    }
+
     const sc = sceneState();
 
     // -2. Kitchen Counter (between 3D Printer & Fridge) -> open Dapur!
@@ -2463,10 +2724,11 @@
       return AtriaUI.openKitchen();
     }
 
-    // -1. Delivery Box at bottom-center door -> open receipt & signature pad!
-    if (deliveryReadyCount() > 0 && x >= 94 && x <= 132 && y >= 108 && y <= 140) {
+    // -1. Delivery Box at bottom-center door -> receipt; otherwise Front Door opens Home/Date menu!
+    if (x >= 94 && x <= 132 && y >= 114 && y <= 140) {
       sfx('tap');
-      return AtriaUI.openDelivery();
+      if (deliveryReadyCount() > 0) return AtriaUI.openDelivery();
+      return AtriaUI.openDoor();
     }
 
     // 0. Studio Fridge tapped -> open fridge storage modal!
@@ -2534,7 +2796,8 @@
       const gotBuff = A.interactUsedDay.plushie !== today;
       if (gotBuff) {
         A.interactUsedDay.plushie = today;
-        A.bond = clamp(A.bond + 0.5, 20, 100);
+        A.bond = clamp(A.bond + 0.5, 20, BOND_MAX);
+        checkBondRewards();
         keep();
         quoteOverride = 'So soft and cute… Miku-chan says keep making awesome art! (+0.5 Bond)';
         showToast('Petted Miku Studio Plushie (+0.5 Bond, 1×/day used)!');
@@ -2561,7 +2824,8 @@
       if (A.energy < 3) return showToast('Too tired for arcade games — rest or grab a snack!');
       A.interactUsedDay.arcade = today;
       A.energy = clamp(A.energy - 3);
-      A.bond = clamp(A.bond + 2, 20, 100);
+      A.bond = clamp(A.bond + 2, 20, BOND_MAX);
+      checkBondRewards();
       quoteOverride = 'HIGH SCORE!! That quick game break was awesome! (+2 Bond)';
       emoteUntil = nowMs + 4000; tapEmote = '♪';
       keep(); updateHud(); sfx('doneModel');
@@ -2625,7 +2889,7 @@
         sfx('annoyed');
         tapEmote = Math.random() < 0.5 ? '💢' : '?!';
         quoteOverride = pickLine(POKE_LINES[tier]);
-        A.bond = clamp(A.bond - 0.5, 20, 100);
+        A.bond = clamp(A.bond - 0.5, 20, BOND_MAX);
         keep();
       } else {
         sfx('tap');
@@ -2711,11 +2975,13 @@
   function paintLive() {
     const cv = document.getElementById('room');
     if (!cv) return;
-    if (A.moving) {
-      return AtriaArt.paintMoving(cv, A, { frame });
-    }
-    const sc = sceneState();
+    if (A.moving) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: 'ON THE WAY...' });
+    if (A.trip) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: A.trip.label || 'ON THE WAY...' });
     const emote = Date.now() < emoteUntil ? tapEmote : '';
+    if (A.location === 'park') return AtriaArt.paintPark(cv, A, { frame, emote });
+    if (A.location === 'restaurant') return AtriaArt.paintRestaurant(cv, A, { frame, emote });
+    if (A.location === 'beach') return AtriaArt.paintBeach(cv, A, { frame, emote });
+    const sc = sceneState();
     const moving = (sc.pose === 'idle' || sc.pose === 'sweep') && walkPause <= 0;
     AtriaArt.paintRoom(cv, A, {
       ...sc,
@@ -2999,12 +3265,33 @@
       : tab === 'Missions' ? renderMissionsTab()
       : renderWardrobeTab();
 
-    const bar = (lbl, v, col) => `<div class="bar2"><span>${lbl}</span><i><b style="width:${Math.round(v)}%;background:${col}"></b></i><small>${Math.round(v)}</small></div>`;
+    const bar = (lbl, v, col, max = 100) => `<div class="bar2"><span>${lbl}</span><i><b style="width:${Math.min(100, Math.round((v / max) * 100))}%;background:${col}"></b></i><small>${Math.round(v)}</small></div>`;
+    const bondBar = A.married
+      ? `<div class="bar2 married"><span>Bond</span><i><b></b></i><small>♥</small></div>`
+      : `<div class="bar2"><span>Bond</span><i><b style="width:${Math.min(100, Math.round((A.bond / BOND_MAX) * 100))}%;background:#c4627a"></b></i><small>${bondLevel()}/5</small></div>`;
+    const heartsTop = AtriaArt.heartsHtml(A.bond, AtriaData.MAX_HEARTS, A.married, 'hdr');
     const buffBar = activeBuff ? `<div class="buff-bar">${AtriaArt.icon(activeBuff.id)}<span><b>${esc(activeBuff.name)}</b> · ${BUFF_LABEL[activeBuff.stat]} -${Math.round((1 - activeBuff.mult) * 100)}%</span><small data-end="${activeBuff.until}">${fmtTime(activeBuff.until - now.getTime())}</small></div>` : '';
+
+    const loc = A.location || 'home';
+    const tripBanner = A.trip ? `<div class="scene-panel"><div class="scene-top"><div><b>${esc(A.trip.label || 'On the way…')}</b><small><span data-end="${A.trip.end}">${fmtTime(A.trip.end - now.getTime())}</span> remaining</small></div></div></div>` : '';
+    const scenePanel = loc !== 'home' ? (() => {
+      const sp = AtriaData.DATE_SPOTS.find(x => x.id === loc);
+      const topics = AtriaData.SCENE_TALKS[loc] || [];
+      const canPropose = loc === 'restaurant' && !!A.own.engagementRing && !A.married;
+      const hint = loc === 'park' ? 'Tap bench, fountain (+2 Bond), or tree!' : loc === 'beach' ? 'Tap seashell (+2 Bond), sandcastle, or pier!' : 'Order an exclusive dine-in dish (1×/day, cutscene)!';
+      return `<div class="scene-panel">
+        <div class="scene-top"><div><b>${esc(sp?.name || loc)}</b><small>${hint}</small></div><button class="chip-btn" onclick="returnHome()">Return Home</button></div>
+        <div class="talk-chips">${topics.map(t => `<button onclick="talkAtScene('${t.id}')">💬 ${esc(t.label)}</button>`).join('')}</div>
+        <div class="scene-acts">
+          ${loc === 'restaurant' ? `<button class="btn-solid" onclick="AtriaUI.openRestMenu()">Exclusive Menu</button>` : ''}
+          ${canPropose ? `<button class="propose-btn" onclick="startProposal()">💍 Propose</button>` : ''}
+        </div>
+      </div>`;
+    })() : '';
 
     main.innerHTML = `
       <div class="atria-head">
-        <div><h2>Atria${realEv ? ` <span class="event-pill">${esc(realEv.name)}</span>` : ''}</h2><small class="muted">${season} · ${ev.name} · ${phase} · ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>
+        <div><h2>Atria${realEv ? ` <span class="event-pill">${esc(realEv.name)}</span>` : ''}</h2><div class="atria-meta"><small class="muted">${season} · ${ev.name} · ${phase} · ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small>${heartsTop}</div></div>
         <div class="head-acts">
           <button class="fridge-btn" onclick="openFridge()" aria-label="Open Fridge">${AtriaArt.icon('fridge')}<span>Fridge</span></button>
           <button class="market-btn" onclick="AtriaUI.openAtlopedia('Food')" aria-label="Open Atlopedia">${AtriaArt.icon('atlopedia')}<span>Atlopedia</span></button>
@@ -3017,9 +3304,11 @@
       <div id="atriaToast" class="atria-toast" ${toast ? '' : 'hidden'}>${esc(toast)}</div>
       <div class="atria-bars">
         ${bar('Energy', A.energy, '#e09a3d')}
-        ${bar('Bond', A.bond, '#c4627a')}
+        ${bondBar}
       </div>
       ${buffBar}
+      ${tripBanner}
+      ${scenePanel}
       <div class="chips atria-tabs">${tabs.map(t => `<button class="${tab === t ? 'primary' : ''}" onclick="atriaTab('${t}')">${t}</button>`).join('')}</div>
       <div class="atria-body">${body}</div>
     `;
@@ -3194,8 +3483,11 @@
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, claimDelivery, applyHairDye,
     RESIN_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle, setPrinterType, syncScrollLock,
     isSpiceIng, ingStock, fridgeSlotCount, fridgeSlotMax, kitchenCookMult,
+    getConsumable, consume,
     findMatchingRecipe, startCooking,
-    clientState, chatClient, giftFoodToClient, acceptOrder, declineOrder, deliverOrder, pcNotifCount
+    clientState, clientPerk, chatClient, giftFoodToClient, acceptOrder, declineOrder, deliverOrder, pcNotifCount,
+    checkSpotTime, startDateTrip, returnHome, talkAtScene, orderRestMeal, startProposal, completeProposal,
+    bondLevel, bondStageName, BOND_MAX
   };
 
   Object.assign(window, {
@@ -3217,6 +3509,10 @@
     setRoomStyle,
     setPrinterType,
     syncScrollLock,
+    returnHome,
+    talkAtScene,
+    startProposal,
+    completeProposal,
     washResinItem,
     startModel,
     startPrint,
