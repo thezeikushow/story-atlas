@@ -1635,6 +1635,22 @@
   // --- Helpers for Unlocks, Print Queue, Kitchen, Deliveries, Salon & Atlobook Clients ---
   const isModelUnlocked = pid => !!A.unlockedModels[pid];
   const maxQueueLen = () => A.pcLvl >= 3 ? 4 : A.pcLvl === 2 ? 2 : 1;
+  // --- AT-GO Courier Package Types (grouped by type; takes longest duration per group!) ---
+  const PKG_META = {
+    food:    { icon: 'pkg_food',    label: 'Food & Drinks',    otw: 'AT-GO is delivering your food' },
+    produce: { icon: 'pkg_produce', label: 'Produce & Spices', otw: 'AT-GO is delivering your groceries' },
+    meat:    { icon: 'pkg_meat',    label: 'Meat & Protein',   otw: 'AT-GO is delivering your meat & protein' },
+    cargo:   { icon: 'pkg_cargo',   label: 'Hardware & Gear',  otw: 'AT-GO is delivering your package' }
+  };
+  const pkgTypeOf = (cat, id) => {
+    if (cat === 'Food' || cat === 'Drinks') return 'food';
+    if (cat === 'Ingredients') {
+      const ing = AtriaData.INGREDIENTS.find(x => x.id === id);
+      return ing && ing.cat === 'meat' ? 'meat' : 'produce';
+    }
+    if (cat === 'Seasonings' || cat === 'CookRecipe') return 'produce';
+    return 'cargo';
+  };
   const deliveryDurMs = cat => {
     if (['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Filaments', 'ModelRecipe', 'CookRecipe'].includes(cat)) return 10000;
     if (['Hair', 'Tops', 'Acc', 'Cookware', 'StyleRing'].includes(cat)) return 60000;
@@ -2215,22 +2231,26 @@
       showToast(`Need ${total} ATLO (you have ${r.balance}).`);
       return false;
     }
-    // Group cart items by exact delivery duration!
+    // Group cart items by AT-GO package TYPE; each package uses the LONGEST delivery duration!
     const groups = new Map();
     for (const it of A.cart) {
+      const pt = pkgTypeOf(it.cat, it.id);
       const dur = deliveryDurMs(it.cat);
-      if (!groups.has(dur)) groups.set(dur, []);
-      groups.get(dur).push({ cat: it.cat, id: it.id, name: it.name, qty: it.qty || 1, price: it.price, lvl: it.lvl, roomKey: it.roomKey });
+      if (!groups.has(pt)) groups.set(pt, { dur: 0, items: [] });
+      const grp = groups.get(pt);
+      grp.dur = Math.max(grp.dur, dur);
+      grp.items.push({ cat: it.cat, id: it.id, name: it.name, qty: it.qty || 1, price: it.price, lvl: it.lvl, roomKey: it.roomKey });
     }
     const now = Date.now();
     let idx = 0;
-    for (const [dur, items] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
+    for (const [pt, grp] of groups.entries()) {
       A.deliveries.push({
         id: 'dlv_' + now.toString(36) + '_' + (idx++) + Math.random().toString(36).slice(2, 4),
-        items,
-        durMs: dur,
+        pkgType: pt,
+        items: grp.items,
+        durMs: grp.dur,
         start: now,
-        end: now + dur,
+        end: now + grp.dur,
         notified: false
       });
     }
@@ -2238,7 +2258,7 @@
     keep();
     updateHud();
     sfx('whoosh');
-    showToast(`Checked out! ${groups.size} package${groups.size === 1 ? '' : 's'} being delivered.`);
+    showToast(`AT-GO dispatched ${groups.size} package${groups.size === 1 ? '' : 's'}!`);
     studioPage();
     return true;
   }
@@ -3319,6 +3339,7 @@
     }
     const sc = sceneState();
     const moving = (sc.pose === 'idle' || sc.pose === 'sweep') && walkPause <= 0;
+    const readyDelivs = A.deliveries.filter(d => d.end <= Date.now());
     AtriaArt.paintRoom(cv, A, {
       ...sc,
       frame,
@@ -3328,7 +3349,8 @@
       cravingId: (!A.salon && !A.moving && !buffActive() && A.craving && sc.pose !== 'sleep') ? A.craving : null,
       activeBuffId: buffActive() ? A.buff.id : null,
       fridgeCount: fridgeTotal(),
-      deliveryReady: deliveryReadyCount(),
+      deliveryReady: readyDelivs.length,
+      deliveryPkgType: readyDelivs[0]?.pkgType || 'cargo',
       pcNotif: pcNotifCount(),
       resinPrinting: A.resinJobs.length > 0,
       metalPrinting: A.metalJobs.length > 0,
@@ -3350,9 +3372,10 @@
     const delivHtml = A.deliveries.length
       ? A.deliveries.map(d => {
           const done = d.end <= now;
+          const meta = PKG_META[d.pkgType || 'cargo'] || PKG_META.cargo;
           return `<div class="job-card" onclick="${done ? `AtriaUI.openDelivery('${d.id}')` : `AtriaUI.openAtlopedia(null,'Deliveries')`}" style="cursor:pointer">
-            <div class="item-l">${AtriaArt.icon('parcel')}<div><b>${done ? 'Package arrived!' : 'The package is being delivered'}</b><small>${esc(d.items.map(i => i.name).join(', '))} · ${done ? 'Tap door box to sign' : `<span data-end="${d.end}">${fmtTime(d.end - now)}</span>`}</small></div></div>
-            ${done ? `<button class="btn-solid" onclick="event.stopPropagation();AtriaUI.openDelivery('${d.id}')">Sign</button>` : '<span class="qty-b">OTW</span>'}
+            <div class="item-l">${AtriaArt.icon(meta.icon)}<div><b>${done ? `AT-GO ${meta.label} arrived!` : meta.otw}</b><small>${esc(d.items.map(i => i.name).join(', '))} · ${done ? 'Tap door package to sign' : `<span data-end="${d.end}">${fmtTime(d.end - now)}</span>`}</small></div></div>
+            ${done ? `<button class="btn-solid" onclick="event.stopPropagation();AtriaUI.openDelivery('${d.id}')">Sign</button>` : '<span class="qty-b">AT-GO</span>'}
           </div>`;
         }).join('')
       : '';
@@ -3830,7 +3853,7 @@
     tick, keep, esc, fmtTime, fmtAtlo, day, hashStr, buffText, sfx, showToast,
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
     isModelUnlocked, maxQueueLen, startModel, queueOrPrint, cancelQueue,
-    buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, claimDelivery, applyHairDye,
+    buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, pkgTypeOf, PKG_META, claimDelivery, applyHairDye,
     RESIN_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle, setPrinterType, syncScrollLock,
     isSpiceIng, ingStock, fridgeSlotCount, fridgeSlotMax, kitchenCookMult,
     getConsumable, consume,

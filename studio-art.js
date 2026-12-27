@@ -1490,8 +1490,8 @@ const AtriaArt = (() => {
       shd(g, tx, 126, 76, 5);
       // Cargo box
       box(g, tx, ty, 52, 26, '#fffaf2', OUT);
-      px(g, tx + 2, ty + 6, 48, 5, '#03ac0e');
-      g.fillStyle = '#fff'; g.font = 'bold 6px monospace'; g.fillText('ATLO SUPPLY', tx + 26, ty + 10);
+      px(g, tx + 2, ty + 6, 48, 5, '#ea580c');
+      g.fillStyle = '#fff'; g.font = 'bold 6px monospace'; g.fillText('AT-GO SUPPLY', tx + 26, ty + 10);
       // Cab
       box(g, tx + 52, ty + 8, 22, 18, '#2a7eb8', OUT);
       box(g, tx + 56, ty + 11, 14, 7, '#bae6fd', OUT);
@@ -1628,15 +1628,46 @@ const AtriaArt = (() => {
       drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, opts.emote, opts.cravingId || null);
     }
 
-    // Delivery package box pops up at bottom-center door when arrived!
+    // AT-GO Arrived Delivery Package pops up at bottom-center door (unique art per pkgType!)
     if ((opts.deliveryReady || 0) > 0) {
+      const pType = opts.deliveryPkgType || 'cargo';
       const bx = 101, by = 117 + (frame % 2);
       shd(g, bx - 1, 133, 24, 4);
-      box(g, bx, by, 22, 16, '#d9aa66', OUT);
-      px(g, bx + 1, by + 5, 20, 2, '#b07d3f');
-      px(g, bx + 9, by + 1, 4, 14, '#e8d9bd');
-      px(g, bx + 2, by + 9, 6, 4, '#fffaf2');
-      drawBubble(g, 112, by - 2, '!', '#03ac0e', '#f0fff2', bob);
+      if (pType === 'food') {
+        // Red DoorDash-style paper bag with handles!
+        box(g, bx + 2, by + 2, 18, 14, '#dc2626', OUT);
+        px(g, bx + 3, by + 3, 16, 3, '#b91c1c');
+        // Paper bag handles
+        px(g, bx + 6, by - 1, 1, 3, '#fffaf2'); px(g, bx + 15, by - 1, 1, 3, '#fffaf2');
+        px(g, bx + 6, by - 1, 10, 1, '#fffaf2');
+        // Crisp white stripe emblem
+        px(g, bx + 7, by + 8, 8, 4, '#fffaf2');
+        px(g, bx + 9, by + 9, 4, 2, '#dc2626');
+      } else if (pType === 'produce') {
+        // White box with green broccoli in the center!
+        box(g, bx, by, 22, 16, '#fffdf7', OUT);
+        px(g, bx + 1, by + 1, 20, 2, '#d9f7e1');
+        // Broccoli stalk & fluffy green crown
+        px(g, bx + 10, by + 9, 2, 5, '#8bc34a');
+        disc(g, bx + 11, by + 7, 3, '#2e7d32');
+        disc(g, bx + 8, by + 8, 2, '#388e3c');
+        disc(g, bx + 14, by + 8, 2, '#388e3c');
+      } else if (pType === 'meat') {
+        // White box with blue top stripe & red meat icon in center!
+        box(g, bx, by, 22, 16, '#fffdf7', OUT);
+        px(g, bx + 1, by + 1, 20, 3, '#2563eb');
+        // Red steak/meat cut with bone dot
+        box(g, bx + 6, by + 6, 10, 7, '#dc2626', '#7f1d1d');
+        px(g, bx + 7, by + 7, 8, 2, '#ef4444');
+        px(g, bx + 11, by + 9, 2, 2, '#fffaf2');
+      } else {
+        // Grey cargo box with yellow top stripe (filaments, upgrades, gear)!
+        box(g, bx, by, 22, 16, '#94a3b8', OUT);
+        px(g, bx + 1, by + 1, 20, 3, '#f59e0b');
+        px(g, bx + 1, by + 6, 20, 1, '#64748b');
+        px(g, bx + 3, by + 9, 6, 4, '#f8fafc');
+      }
+      drawBubble(g, 112, by - 3, '!', pType === 'food' ? '#dc2626' : pType === 'meat' ? '#2563eb' : pType === 'produce' ? '#16a34a' : '#d97706', '#fffdf7', bob);
     }
 
     // Unread Atlobook DM / pending client order badge above shifted PC monitor!
@@ -1845,7 +1876,12 @@ const AtriaArt = (() => {
       atlofinance: R(2,2,12,12,'#1e293b')+R(4,9,2,3,'#4cc9f0')+R(7,6,2,6,'#6ee6a4')+R(10,4,2,8,'#f5cf78'),
       register: R(3,6,10,7,'#344154')+R(5,3,6,4,'#1877f2')+R(6,4,4,2,'#bae6fd')+R(5,9,6,2,'#f5cf78'),
       demolish: R(2,9,12,4,'#8f8273')+R(4,6,8,3,'#b85c52')+R(7,2,2,6,'#d9952b')+R(9,2,4,3,'#475569'),
-      truck: R(1,5,10,7,'#fffaf2')+R(2,7,8,2,'#03ac0e')+R(11,7,4,5,'#2a7eb8')+R(3,12,3,2,'#1e293b')+R(11,12,3,2,'#1e293b')
+      truck: R(1,5,10,7,'#fffaf2')+R(2,7,8,2,'#ea580c')+R(11,7,4,5,'#2a7eb8')+R(3,12,3,2,'#1e293b')+R(11,12,3,2,'#1e293b'),
+      // AT-GO Courier Package Icons
+      pkg_food: R(3,4,10,10,'#dc2626')+R(4,5,8,2,'#b91c1c')+R(6,2,1,2,'#fffaf2')+R(9,2,1,2,'#fffaf2')+R(6,2,4,1,'#fffaf2')+R(5,8,6,3,'#fffaf2')+R(6,9,4,1,'#dc2626'),
+      pkg_produce: R(2,3,12,10,'#fffdf7')+R(2,3,12,2,'#d9f7e1')+R(7,8,2,4,'#8bc34a')+R(5,5,6,4,'#2e7d32')+R(4,6,8,2,'#388e3c'),
+      pkg_meat: R(2,3,12,10,'#fffdf7')+R(2,3,12,2,'#2563eb')+R(4,6,8,5,'#dc2626')+R(5,7,6,1,'#ef4444')+R(8,8,2,2,'#fffaf2'),
+      pkg_cargo: R(2,3,12,10,'#94a3b8')+R(2,3,12,2,'#f59e0b')+R(2,7,12,1,'#64748b')+R(4,9,4,3,'#f8fafc')
     };
     return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="${bg}"/>${art[id] || R(4,4,8,8,'#b5a694')}</svg>`;
   }

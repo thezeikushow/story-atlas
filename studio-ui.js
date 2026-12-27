@@ -796,10 +796,11 @@ const AtriaUI = (() => {
     if (!d) return c.showToast('No arrived packages yet.');
     const rows = d.items.map(it => `<div class="rcpt-row"><span>${c.esc(it.name)} ×${it.qty || 1}</span><b>${(it.price || 0) * (it.qty || 1)} ATLO</b></div>`).join('');
     const total = d.items.reduce((s, it) => s + (it.price || 0) * (it.qty || 1), 0);
+    const pMeta = c.PKG_META[d.pkgType || 'cargo'] || c.PKG_META.cargo;
     makeVeil('delivVeil', `
       <div class="rcpt-card">
         <div class="rcpt-head">
-          <div><b>ATLOPEDIA EXPRESS</b><small>Delivery Receipt · #${d.id.slice(-6).toUpperCase()}</small></div>
+          <div style="display:flex;align-items:center;gap:8px">${AtriaArt.icon(pMeta.icon)}<div><b>AT-GO EXPRESS</b><small>${c.esc(pMeta.label)} · #${d.id.slice(-6).toUpperCase()}</small></div></div>
           <button class="ship-x" style="color:#3a2f25" id="delivClose">x</button>
         </div>
         <div class="rcpt-body">
@@ -1212,27 +1213,32 @@ const AtriaUI = (() => {
       if (!c.A.cart.length) {
         body = `<p class="muted" style="text-align:center;padding:28px 8px">Your cart is empty! Add items from the Shop tab first.</p>`;
       } else {
-        // Preview how packages will be merged by delivery duration!
+        // Group cart items by AT-GO package type; each package takes the LONGEST delivery time!
         const groups = new Map();
         for (const it of c.A.cart) {
-          const d = c.deliveryDurMs(it.cat);
-          if (!groups.has(d)) groups.set(d, []);
-          groups.get(d).push(it);
+          const pt = c.pkgTypeOf(it.cat, it.id);
+          const dur = c.deliveryDurMs(it.cat);
+          if (!groups.has(pt)) groups.set(pt, { dur: 0, items: [] });
+          const grp = groups.get(pt);
+          grp.dur = Math.max(grp.dur, dur);
+          grp.items.push(it);
         }
-        const sortedGroups = [...groups.entries()].sort((a, b) => a[0] - b[0]);
-        body = `<small class="atlo-note">Items with the same delivery time merge into <b>${sortedGroups.length} package${sortedGroups.length === 1 ? '' : 's'}</b> on checkout.</small>` +
-          sortedGroups.map(([dur, items], gi) => `
-            <div class="fridge-sec">Package #${gi + 1} · Delivery ${durLbl(dur)}</div>
-            ${items.map(it => `
-              <div class="atlo-item">
-                ${AtriaArt.icon(it.id)}
-                <div class="atlo-info"><b>${c.esc(it.name)}</b><small>${it.price} ATLO each · Subtotal: <b>${it.price * it.qty} ATLO</b></small></div>
-                <div class="cart-qty">
-                  <button class="qty-btn" onclick="AtriaUI.cartQty('${it.cat}','${it.id}',-1)" aria-label="Decrease">−</button>
-                  <b>${it.qty}</b>
-                  <button class="qty-btn" onclick="AtriaUI.cartQty('${it.cat}','${it.id}',1)" ${it.once ? 'disabled' : ''} aria-label="Increase">+</button>
-                </div>
-              </div>`).join('')}`).join('');
+        const sortedGroups = [...groups.entries()];
+        body = `<small class="atlo-note">AT-GO groups items by type into <b>${sortedGroups.length} package${sortedGroups.length === 1 ? '' : 's'}</b> (uses the longest time per type).</small>` +
+          sortedGroups.map(([pt, grp]) => {
+            const meta = c.PKG_META[pt] || c.PKG_META.cargo;
+            return `<div class="fridge-sec">${meta.label} · AT-GO Delivery ${durLbl(grp.dur)}</div>` +
+              grp.items.map(it => `
+                <div class="atlo-item">
+                  ${AtriaArt.icon(it.id)}
+                  <div class="atlo-info"><b>${c.esc(it.name)}</b><small>${c.fmtAtlo(it.price)} ATLO each · Subtotal: <b>${c.fmtAtlo(it.price * it.qty)} ATLO</b></small></div>
+                  <div class="cart-qty">
+                    <button class="qty-btn" onclick="AtriaUI.cartQty('${it.cat}','${it.id}',-1)" aria-label="Decrease">−</button>
+                    <b>${it.qty}</b>
+                    <button class="qty-btn" onclick="AtriaUI.cartQty('${it.cat}','${it.id}',1)" ${it.once ? 'disabled' : ''} aria-label="Increase">+</button>
+                  </div>
+                </div>`).join('');
+          }).join('');
       }
     } else if (shopTab === 'My Listings') {
       const bidders = ['Raka', 'Maya', 'Naru', 'Tama', 'Kurose', 'Sera'];
@@ -1257,16 +1263,17 @@ const AtriaUI = (() => {
       body = c.A.deliveries.length
         ? c.A.deliveries.map(d => {
             const done = d.end <= now;
+            const meta = c.PKG_META[d.pkgType || 'cargo'] || c.PKG_META.cargo;
             return `<div class="atlo-item">
-              ${AtriaArt.icon('parcel')}
+              ${AtriaArt.icon(meta.icon)}
               <div class="atlo-info">
-                <b>${c.esc(d.items.map(i => `${i.name}${i.qty > 1 ? ' ×' + i.qty : ''}`).join(', '))}</b>
-                <small>${done ? 'Arrived at your front door!' : `The package is being delivered… <span data-end="${d.end}">${c.fmtTime(d.end - now)}</span>`}</small>
+                <b>${c.esc(d.items.map(i => `${i.name}${i.qty > 1 ? ' x' + i.qty : ''}`).join(', '))}</b>
+                <small>${done ? `${meta.label} arrived at your front door!` : `${meta.otw} · <span data-end="${d.end}">${c.fmtTime(d.end - now)}</span>`}</small>
               </div>
-              ${done ? `<button class="atlo-buy" onclick="closeId_shop();AtriaUI.openDelivery('${d.id}')">Sign</button>` : `<span class="qty-b">OTW</span>`}
+              ${done ? `<button class="atlo-buy" onclick="closeId_shop();AtriaUI.openDelivery('${d.id}')">Sign</button>` : `<span class="qty-b">AT-GO</span>`}
             </div>`;
           }).join('')
-        : `<p class="muted" style="text-align:center;padding:24px 8px">No packages in transit.</p>`;
+        : `<p class="muted" style="text-align:center;padding:24px 8px">No AT-GO deliveries in transit.</p>`;
     }
 
     const delivBadge = c.A.deliveries.length ? ` (${c.A.deliveries.length})` : '';
