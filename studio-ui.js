@@ -379,6 +379,7 @@ const AtriaUI = (() => {
   const hourOpts = sel => Array.from({ length: 24 }, (_, h) =>
     `<option value="${h}"${h === sel ? ' selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
 
+  let finTab = 0;
   function openAtloFinance() {
     const c = ctx();
     c.tick();
@@ -449,7 +450,9 @@ const AtriaUI = (() => {
           <div class="atlo-logo">${AtriaArt.icon('atlofinance')}<span><b>Atlo Finance</b><small style="color:#ffe4e6">${shop ? c.esc(shop.name) : 'No Shopfront Yet'}</small></span></div>
           <button class="ship-x" style="color:#fff" id="finClose">x</button>
         </div>
+        <div style="display:flex;gap:4px;padding:6px 8px">${['Overall', 'Staff', 'Report', 'Business'].map((t, i) => `<button class="chip-btn" data-fintab="${i}" style="flex:1;color:#1e2b20;border:1.5px solid #fda4af">${t}</button>`).join('')}</div>
         <div class="fin-body">
+          <div data-finpane="0">
           <div class="fin-grid">
             <div class="fin-box pos"><small>Revenue</small><b>${c.fmtAtlo(f.revenue || 0)}</b></div>
             <div class="fin-box neg"><small>Expenses</small><b>${c.fmtAtlo(f.expenses || 0)}</b></div>
@@ -460,13 +463,19 @@ const AtriaUI = (() => {
             <small>Net Profit · Register Cash: ${c.fmtAtlo(shop?.cash || 0)} ATLO</small>
             <b>${net >= 0 ? '+' : ''}${c.fmtAtlo(net)} ATLO</b>
           </div>
-          ${pendRepHtml}
-          ${shiftHtml}
-          ${mgmtHtml}
-          <div class="fridge-sec">Financial Reports</div>
-          ${repHtml}
+          </div>
+          <div data-finpane="1">${shiftHtml || '<p class="muted">No staff yet.</p>'}</div>
+          <div data-finpane="2">${pendRepHtml}<div class="fridge-sec">Financial Reports</div>${repHtml}</div>
+          <div data-finpane="3">${mgmtHtml || '<p class="muted">No business registered yet.</p>'}</div>
         </div>
       </div>`);
+    const showFin = n => {
+      finTab = n;
+      document.querySelectorAll('#financeVeil [data-finpane]').forEach(x => { x.hidden = +x.dataset.finpane !== n; });
+      document.querySelectorAll('#financeVeil [data-fintab]').forEach(x => { x.style.background = +x.dataset.fintab === n ? '#fecdd3' : '#fff'; });
+    };
+    document.querySelectorAll('#financeVeil [data-fintab]').forEach(x => { x.onclick = () => showFin(+x.dataset.fintab); });
+    showFin(finTab);
     document.getElementById('finClose').onclick = () => closeId('financeVeil');
     const rBtn = document.getElementById('finRenameBtn');
     if (rBtn) rBtn.onclick = () => {
@@ -955,7 +964,7 @@ const AtriaUI = (() => {
               <button class="chip-btn" onclick="AtriaUI.openAtloSupply('Shop')">Supply</button>
             </div>`;
           }
-          const cost = lvl < 5 ? AtriaData.SHOP_TOOL_UPGRADE_COSTS[lvl + 1] : 0;
+          const cost = lvl < 5 ? Math.ceil(AtriaData.SHOP_TOOL_UPGRADE_COSTS[lvl + 1] * 6 / 5) : 0;
           return `<div class="fridge-row">
             <div class="item-l">${AtriaArt.icon(toolIcon(biz, t.id))}<div><b>${c.esc(t.name)} (Lv.${lvl}/5)</b><small>Capacity: ${c.shopMachineCap(shop, t.id)}${cost ? ` -> ${AtriaData.SHOP_MACHINE_SLOT_CAP[lvl + 1]}` : ''} simultaneous plants · Lv.2 unlocks new item!</small></div></div>
             ${cost ? `<button class="btn-solid" onclick="AtriaUI.upShopTool('${t.id}')">${c.fmtAtlo(cost)}</button>` : '<small>MAX</small>'}
@@ -1519,6 +1528,7 @@ const AtriaUI = (() => {
     const now = Date.now();
     const unlocked = c.PRODUCTS.filter(p => c.isModelUnlocked(p.id));
     const selP = unlocked.find(p => p.id === c.A.selectedProd) || unlocked[0];
+    s3dMode = c.A.printerType || 'fdm';
     const useResin = s3dMode === 'resin' && !!c.A.own.resinPrinter;
     const useMetal = s3dMode === 'metal' && !!c.A.own.metalPrinter;
     const selMat = useMetal
@@ -1618,11 +1628,7 @@ const AtriaUI = (() => {
         : `<p class="muted" style="font-size:12px;margin:4px 0">No blueprints ready — create one in the <b>Blueprint</b> tab!</p>`;
 
       body = useMetal ? `
-        <div class="s3d-mode">
-          <button onclick="AtriaUI.s3dSetMode('fdm')">FDM</button>
-          <button onclick="AtriaUI.s3dSetMode('resin')" ${c.A.own.resinPrinter ? '' : 'disabled'}>Resin${c.A.own.resinPrinter ? '' : ' (Locked)'}</button>
-          <button class="on" onclick="AtriaUI.s3dSetMode('metal')">Metal</button>
-        </div>
+        <div class="fridge-sec">Printer: ${c.PRINTER_TIERS[(useMetal ? c.A.metalLvl : useResin ? c.A.resinLvl : c.A.printerLvl) || 1].name} (${useMetal ? 'Metal' : useResin ? 'Resin' : 'FDM'})</div>
         <div class="fridge-sec">Select Metal Powder (min Grade C · separate recipes!)</div>
         <div class="s3d-fils">${AtriaData.METALS.map(m => {
           const arr = c.A.metalInv[m.id] || [];
@@ -1638,11 +1644,7 @@ const AtriaUI = (() => {
           return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(p.id)}<div><b>${c.esc(p.name)}</b><small>${c.esc(p.desc)}<br>Uses <b>${p.matPct}% ${selMat.name}</b> · Base ${p.base} ATLO</small></div></div><button class="btn-solid" onclick="AtriaUI.s3dPrintMetal('${p.id}','${selMat.id}')" ${(lack || busy) ? 'disabled' : ''}>${busy ? 'Busy' : lack ? `Need ${p.matPct}%` : 'Sinter'}</button></div>`;
         }).join('')}
         ${c.A.metalJobs.length ? `<div class="fridge-sec">Sintering Now</div>` + c.A.metalJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">METAL</span></div>`).join('') : ''}` : `
-        <div class="s3d-mode">
-          <button class="${!useResin ? 'on' : ''}" onclick="AtriaUI.s3dSetMode('fdm')">FDM</button>
-          <button class="${useResin ? 'on' : ''}" onclick="AtriaUI.s3dSetMode('resin')" ${c.A.own.resinPrinter ? '' : 'disabled'}>Resin${c.A.own.resinPrinter ? '' : ` (Locked ${AtriaArt.ICONS.house} 2)`}</button>
-          <button onclick="AtriaUI.s3dSetMode('metal')" ${c.A.own.metalPrinter ? '' : 'disabled'}>Metal${c.A.own.metalPrinter ? '' : ` (Locked ${AtriaArt.ICONS.house} 4)`}</button>
-        </div>
+        <div class="fridge-sec">Printer: ${c.PRINTER_TIERS[(useMetal ? c.A.metalLvl : useResin ? c.A.resinLvl : c.A.printerLvl) || 1].name} (${useMetal ? 'Metal' : useResin ? 'Resin' : 'FDM'})</div>
         <div class="fridge-sec">Select ${useResin ? 'UV Resin (min Grade C)' : 'Filament Material'}</div>
         <div class="s3d-fils">${matBtns}</div>
         <div class="grade-bar" style="margin:4px 0 2px">
@@ -1677,10 +1679,40 @@ const AtriaUI = (() => {
   // --- Atlopedia (Tokopedia-inspired Pixel Online Shop!) ---
   let shopTab = 'Shop', shopCat = 'Food', shopQuery = '';
   const SHOP_CATS = ['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Cookware', 'Recipes', 'Filaments', 'Resins', 'Metals', 'Upgrades', 'Style', 'Property'];
+  // Marketplace Atlobook: Properti, Teknologi, Furniture + jual barang bekas
+  const MARKET_CATS = { Property: 'Properti', Upgrades: 'Teknologi', Cookware: 'Furniture' };
+  let shopMarket = false;
+  const usedGoods = c => [
+    ...AtriaData.COOKWARE.filter(x => c.A.cookware[x.id]).map(x => ({ kind: 'cookware', id: x.id, name: x.name, buy: x.price })),
+    ...Object.keys(c.A.ownAddons || {}).map(id => c.addonById(id)).filter(a => a && c.A.ownAddons[a.id] && a.price).map(a => ({ kind: 'addon', id: a.id, name: a.name, buy: a.price }))
+  ];
+  function sellUsed(kind, id) {
+    const c = ctx();
+    const item = usedGoods(c).find(x => x.kind === kind && x.id === id);
+    if (!item) return;
+    if (kind === 'cookware') delete c.A.cookware[id];
+    else {
+      delete c.A.ownAddons[id];
+      for (const h in (c.A.printerAddon || {})) if (c.A.printerAddon[h] === id) c.A.printerAddon[h] = null;
+    }
+    const now = Date.now();
+    c.A.usedSales = [...(c.A.usedSales || []), { id: kind + id + now, name: item.name, price: Math.round(item.buy * 0.7), at: now, eta: now + (10 + Math.random() * 110) * 60000 }];
+    c.keep(); c.sfx('coin');
+    c.showToast(`${item.name} is now up for auction.`);
+    openAtlopedia();
+  }
+  function sellHtml(c) {
+    const row = (name, info, btn) => `<div class="atlo-item"><div class="mk-photo">Foto<br>${c.esc(name)}</div><div class="atlo-info"><b>${c.esc(name)}</b><small>${info}</small>${btn}</div></div>`;
+    const live = (c.A.usedSales || []).map(x => row(x.name, `${x.price} ATLO · ${1 + Math.floor((Date.now() - x.at) / 420000)} bid(s)`, '<small>Auction running…</small>'));
+    const own = usedGoods(c).map(x => row(x.name, `Fixed price ${Math.round(x.buy * 0.7)} ATLO · fee 5%`, `<button class="atlo-buy" onclick="AtriaUI.sellUsed('${x.kind}','${x.id}')">Auction</button>`));
+    return live.concat(own).join('') || '<p class="muted">No used goods to sell yet.</p>';
+  }
   function openAtlopedia(cat, tabName) {
     const c = ctx();
     if (c.A.location === 'shop') return c.showToast('Go home through the front door to access Atlopedia. Use Supply for the shop.');
-    if (cat) shopCat = cat;
+    if (cat) { shopCat = cat; shopMarket = !!MARKET_CATS[cat]; }
+    else if (!document.getElementById('shopVeil')) { shopMarket = false; if (MARKET_CATS[shopCat]) shopCat = 'Food'; }
+    if (!shopMarket && shopTab === 'Sell') shopTab = 'Shop';
     if (tabName) shopTab = tabName;
     c.tick();
     const now = Date.now();
@@ -1689,6 +1721,7 @@ const AtriaUI = (() => {
     let body = '';
 
     const durLbl = ms => ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.round(ms / 60000)} Mnt`;
+    if (shopTab === 'Sell') body = sellHtml(c);
     if (shopTab === 'Shop') {
       const card = (ico, name, sub, price, btnLabel, onclick, disabled, catKey, itemId, customSvg) => {
         const inCart = catKey && itemId ? c.A.cart.find(x => x.cat === catKey && x.id === itemId) : null;
@@ -1776,16 +1809,16 @@ const AtriaUI = (() => {
           .map(a => card(a.id, a.name, `[${a.host.toUpperCase()} Top] ${a.desc}`, a.price, 'Owned OK', `AtriaUI.shopAdd('Addon','${a.id}')`, !!c.A.ownAddons?.[a.id], 'Addon', a.id))
           .join('');
         body = `<small class="atlo-note">Delivery: 3 Mnt · PC &amp; Printers upgrade up to Lv.10!</small>` +
-          card('pc', `PC Upgrade (Lv.${c.A.pcLvl}/10)`, nextPc ? `Next: ${nextPc.name} (Model &amp; Queue ${nextPc.lvl})` : `Max (${c.PC_TIERS[c.A.pcLvl].name})`, nextPc?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','pc')`, !nextPc, 'Upgrades', 'pc') +
-          card('chair', 'Chair Upgrade', nextCh ? `Next: ${nextCh.name}` : `Max (${c.CHAIR_TIERS[c.A.chairLvl || 1].name})`, nextCh?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','chair')`, !nextCh, 'Upgrades', 'chair') +
-          card('fridge', 'Fridge Upgrade', nextFr ? `Next: ${nextFr.name} (${nextFr.slots} item slots)` : `Max (${AtriaData.FRIDGE_TIERS[3].slots} slots)`, nextFr?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','fridge')`, !nextFr, 'Upgrades', 'fridge') +
-          card('kitchen', 'Kitchen Counter', nextKt ? `Next: ${nextKt.name} (-${Math.round((1 - nextKt.cookMult) * 100)}% cook time)` : 'Max (White Granite · -10%)', nextKt?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','kitchen')`, !nextKt, 'Upgrades', 'kitchen') +
-          card('printer', `FDM Printer (Lv.${c.A.printerLvl}/10)`, nextPr ? `Next: ${nextPr.name}` : `Max (${c.PRINTER_TIERS[c.A.printerLvl].name})`, nextPr?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','printer')`, !nextPr, 'Upgrades', 'printer') +
+          card('pc', `PC Trade-in (Lv.${c.A.pcLvl}/10)`, nextPc ? `Next: ${nextPc.name} (Model &amp; Queue ${nextPc.lvl})` : `Max (${c.PC_TIERS[c.A.pcLvl].name})`, nextPc && Math.ceil(nextPc.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','pc')`, !nextPc, 'Upgrades', 'pc') +
+          card('chair', 'Chair Trade-in', nextCh ? `Next: ${nextCh.name}` : `Max (${c.CHAIR_TIERS[c.A.chairLvl || 1].name})`, nextCh && Math.ceil(nextCh.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','chair')`, !nextCh, 'Upgrades', 'chair') +
+          card('fridge', 'Fridge Trade-in', nextFr ? `Next: ${nextFr.name} (${nextFr.slots} item slots)` : `Max (${AtriaData.FRIDGE_TIERS[3].slots} slots)`, nextFr && Math.ceil(nextFr.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','fridge')`, !nextFr, 'Upgrades', 'fridge') +
+          card('kitchen', 'Kitchen Counter', nextKt ? `Next: ${nextKt.name} (-${Math.round((1 - nextKt.cookMult) * 100)}% cook time)` : 'Max (White Granite · -10%)', nextKt && Math.ceil(nextKt.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','kitchen')`, !nextKt, 'Upgrades', 'kitchen') +
+          card('printer', `FDM Printer (Lv.${c.A.printerLvl}/10)`, nextPr ? `Next: ${nextPr.name}` : `Max (${c.PRINTER_TIERS[c.A.printerLvl].name})`, nextPr && Math.ceil(nextPr.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','printer')`, !nextPr, 'Upgrades', 'printer') +
           card('slot2', '2nd Printer Slot', 'Print two FDM jobs simultaneously', 180, 'Owned OK', `AtriaUI.shopAdd('Upgrades','slot2')`, !!c.A.own.slot2, 'Upgrades', 'slot2') +
           card('resinPrinter', 'Resin UV Printer', rLvl >= 2 ? 'Replaces studio slot · min Grade C!' : `Locked ${hIco} 2 (you are ${hIco} ${rLvl})`, 240, c.A.own.resinPrinter ? 'Owned OK' : `Locked ${hIco} 2`, `AtriaUI.shopAdd('Upgrades','resinPrinter')`, !!c.A.own.resinPrinter || rLvl < 2, 'Upgrades', 'resinPrinter') +
-          (c.A.own.resinPrinter ? card('resinLvl', `Resin Printer Lv.${c.A.resinLvl || 1}/10`, nextRs ? `Next: ${nextRs.name}` : 'Max level', nextRs?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','resinLvl')`, !nextRs, 'Upgrades', 'resinLvl') : '') +
+          (c.A.own.resinPrinter ? card('resinLvl', `Resin Printer Lv.${c.A.resinLvl || 1}/10`, nextRs ? `Next: ${nextRs.name}` : 'Max level', nextRs && Math.ceil(nextRs.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','resinLvl')`, !nextRs, 'Upgrades', 'resinLvl') : '') +
           card('metalPrinter', 'Metal 3D Printer', rLvl >= 4 ? 'Prints metal recipes · min Grade C!' : `Locked ${hIco} 4 (you are ${hIco} ${rLvl})`, 380, c.A.own.metalPrinter ? 'Owned OK' : `Locked ${hIco} 4`, `AtriaUI.shopAdd('Upgrades','metalPrinter')`, !!c.A.own.metalPrinter || rLvl < 4, 'Upgrades', 'metalPrinter') +
-          (c.A.own.metalPrinter ? card('metalLvl', `Metal Printer Lv.${c.A.metalLvl || 1}/10`, nextMt ? `Next: ${nextMt.name}` : 'Max level', nextMt?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','metalLvl')`, !nextMt, 'Upgrades', 'metalLvl') : '') +
+          (c.A.own.metalPrinter ? card('metalLvl', `Metal Printer Lv.${c.A.metalLvl || 1}/10`, nextMt ? `Next: ${nextMt.name}` : 'Max level', nextMt && Math.ceil(nextMt.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','metalLvl')`, !nextMt, 'Upgrades', 'metalLvl') : '') +
           `<div class="fridge-sec">Printer Attachments (Max 1 mounted on top)</div>` +
           addonCards;
       } else if (shopCat === 'Style') {
@@ -1904,21 +1937,22 @@ const AtriaUI = (() => {
     makeVeil('shopVeil', `
       <div class="atlo-card">
         <div class="atlo-head">
-          <div class="atlo-logo">${AtriaArt.icon('atlopedia')}<span><b>atlopedia</b><small>${AtriaArt.ICONS.coin} ${c.fmtAtlo(Atlo.balance())} ATLO</small></span></div>
+          <div class="atlo-logo">${AtriaArt.icon('atlopedia')}<span><b>${shopMarket ? 'Marketplace' : 'atlopedia'}</b><small>${AtriaArt.ICONS.coin} ${c.fmtAtlo(Atlo.balance())} ATLO</small></span></div>
           <button class="ship-x" style="color:#fff" id="shopClose">x</button>
         </div>
         <div class="atlo-tabs">
           <button class="${shopTab === 'Shop' ? 'on' : ''}" onclick="AtriaUI.shopSetTab('Shop')">Shop</button>
           <button class="${shopTab === 'Cart' ? 'on' : ''}" onclick="AtriaUI.shopSetTab('Cart')">Cart${cartBadge}</button>
-          <button class="${shopTab === 'My Listings' ? 'on' : ''}" onclick="AtriaUI.shopSetTab('My Listings')">Sales${listBadge}</button>
+          ${shopMarket ? `<button class="${shopTab === 'Sell' ? 'on' : ''}" onclick="AtriaUI.shopSetTab('Sell')">Jual</button>` : `<button class="${shopTab === 'My Listings' ? 'on' : ''}" onclick="AtriaUI.shopSetTab('My Listings')">Sales${listBadge}</button>`}
           <button class="${shopTab === 'Deliveries' ? 'on' : ''}" onclick="AtriaUI.shopSetTab('Deliveries')">Orders${delivBadge}</button>
         </div>
         ${shopTab === 'Shop' ? `
-          <input class="atlo-search" id="shopSearch" placeholder="Search Atlopedia…" value="${c.esc(shopQuery)}">
-          <div class="chips atlo-cats">${SHOP_CATS.map(ct => `<button class="${shopCat === ct ? 'on' : ''}" onclick="AtriaUI.shopSetCat('${ct}')">${ct}</button>`).join('')}</div>` : ''}
+          <input class="atlo-search" id="shopSearch" placeholder="Search…" value="${c.esc(shopQuery)}">
+          <div class="chips atlo-cats">${SHOP_CATS.filter(ct => !!MARKET_CATS[ct] === shopMarket).map(ct => `<button class="${shopCat === ct ? 'on' : ''}" onclick="AtriaUI.shopSetCat('${ct}')">${MARKET_CATS[ct] || ct}</button>`).join('')}</div>` : ''}
         <div class="atlo-body">${body || '<p class="muted" style="text-align:center;padding:18px">No matching items.</p>'}</div>
         ${cartFooter}
       </div>`);
+    if (shopMarket) document.querySelector('#shopVeil .atlo-head').parentElement.classList.add('market-mode');
     document.getElementById('shopClose').onclick = () => closeId('shopVeil');
     const srch = document.getElementById('shopSearch');
     if (srch) srch.oninput = e => { shopQuery = e.target.value; openAtlopedia(); const n = document.getElementById('shopSearch'); if (n) { n.focus(); n.setSelectionRange(shopQuery.length, shopQuery.length); } };
@@ -2017,14 +2051,58 @@ const AtriaUI = (() => {
 
   // --- Atlobook (Facebook-inspired Client DM, Orders, Bond, Food Gifts!) ---
   let bookClientId = null;
+  // Beranda Atlobook. Gambar: taruh file di posts/<id>_<nomor>.png (belum ada = placeholder)
+  const POSTS = {
+    hana: ['Clinic is finally quiet. Tea time before the next patient.', 'The clinic cat fell asleep on the appointment book again.', 'Reminder from your doctor: drink water today.', 'Made warm soup after a long shift. Worth it.'],
+    raka: ['New soldering station day!! Look at this beauty.', 'My cable drawer has achieved sentience.', 'Debugged for 3 hours. It was one loose wire.', 'Instant noodles taste better at the lab at 2 AM.'],
+    sera: ['New lap record. Come and beat it.', 'Crashed. Rebuilt. Flying again before sunset.', 'Club practice was intense today. Loved it.', 'Grilled chicken after winning. Perfect.'],
+    kurose: ['Quarterly review complete. Progress is steady.', 'Early mornings remain the most productive hours.', 'A well organised desk. A rare achievement.'],
+    budi: ['This old radio came back to life today.', 'Grandpa style telur dadar, still the best.', 'Found my first toolbox. So many memories.', 'A stray cat now guards my shop. I call him Boss.'],
+    maya: ['Testing a new chair curve. My back approves.', 'Morning light in the studio is so gentle.', 'Repotted my little plant today.', 'Sketching slowly. No rush.'],
+    naru: ['um... I drew a small slime. please be nice.', 'my cat walked on the tablet. new art style?', 'finished one sprite today!! just one. but still.', 'rainy day, warm cocoa, pixel art.'],
+    tama: ['ROBOT ARM WORKS!! It threw my sandwich.', 'Question: can a gearbox have too many gears?', 'Mie goreng fuels science. Source: me.']
+  };
+  const seed = t => [...t].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  function feedHtml(c, clients) {
+    const today = c.day();
+    const liked = c.A.likes?.d === today ? c.A.likes.ids : {};
+    return [...clients].sort((a, b) => seed(today + a.id) - seed(today + b.id)).slice(0, 6).map(cli => {
+      const list = POSTS[cli.id] || [];
+      if (!list.length) return '';
+      const n = seed(cli.id + today) % list.length;
+      const file = `posts/${cli.id}_${n + 1}.png`;
+      return `<div style="background:#fff;color:#1c1e21;border-radius:10px;padding:10px;margin-bottom:10px">
+        <div style="display:flex;gap:8px;align-items:center">${AtriaData.clientAvatar(cli.id)}<b>${c.esc(cli.name)}</b></div>
+        <p style="margin:8px 0">${c.esc(list[n])}</p>
+        <div style="aspect-ratio:4/3;border:2px dashed #b0b3b8;border-radius:8px;display:grid;place-items:center;overflow:hidden;font-size:11px;color:#65676b"><img src="${file}" alt="${file}" style="width:100%;height:100%;object-fit:cover" onerror="this.replaceWith(this.alt)"></div>
+        <button class="chip-btn" style="margin-top:8px;color:#1877f2;border:1px solid #cfd8e6;background:#fff" ${liked[cli.id] ? 'disabled' : ''} onclick="AtriaUI.likePost('${cli.id}')">${liked[cli.id] ? 'Liked' : 'Like (+1 Bond)'}</button>
+      </div>`;
+    }).join('');
+  }
+  function likePost(id) {
+    const c = ctx();
+    const today = c.day();
+    if (c.A.likes?.d !== today) c.A.likes = { d: today, ids: {} };
+    if (c.A.likes.ids[id]) return;
+    c.A.likes.ids[id] = 1;
+    const cs = c.clientState(id);
+    cs.bond = Math.min(c.BOND_MAX, cs.bond + 1);
+    c.keep();
+    const top = document.querySelector('#bookVeil .fb-body')?.scrollTop || 0;
+    openAtlobook();
+    const body = document.querySelector('#bookVeil .fb-body');
+    if (body) body.scrollTop = top;
+  }
+
   function openAtlobook(cid) {
     if (cid !== undefined) bookClientId = cid;
+    else if (!document.getElementById('bookVeil')) bookClientId = null;
     const c = ctx();
     c.tick();
     const now = Date.now();
     let inner = '';
 
-    if (!bookClientId) {
+    if (!bookClientId || bookClientId === '__msg__') {
       const shop = c.A.shop;
       const staffBanner = shop ? `
         <div class="fb-sec">Shop Group Chat ${shop.staffUnread ? `<i class="pc-badge inline">${shop.staffUnread}</i>` : ''}</div>
@@ -2058,6 +2136,7 @@ const AtriaUI = (() => {
       }).join('');
 
       inner = staffBanner + ordBanner + `<div class="fb-sec">Contacts (${uClients.length} Clients · +5 per ${AtriaArt.ICONS.house})</div>` + list;
+      if (!bookClientId) inner = feedHtml(c, uClients);
     } else if (bookClientId === '__staff__' && c.A.shop) {
       const shop = c.A.shop;
       c.migrateShop(shop);
@@ -2092,7 +2171,7 @@ const AtriaUI = (() => {
           } else if (m.reportId) {
             const rep = (shop.pendingReports || []).find(r => r.id === m.reportId);
             act = rep?.stamped
-              ? `<br><small style="color:#15803d">Daily Report stamped (${rep.net >= 0 ? `+${c.fmtAtlo(rep.net)} banked` : 'loss — not banked'}).</small>`
+              ? `<br><small style="color:#15803d">Daily Report stamped (${rep.net >= 0 ? `+${c.fmtAtlo(rep.banked ?? rep.net)} banked` : 'loss — not banked'}).</small>`
               : `<div style="margin-top:6px"><button class="btn-solid" style="background:#15803d;color:#fff;padding:4px 10px;font-size:11px" onclick="AtriaUI.openDailyReport('${m.reportId}')">Open Daily Report</button></div>`;
           }
           return `<div class="fb-msg ${m.me ? 'me' : 'them'}">${m.me ? '' : `<b>${c.esc(m.from)}:</b> `}${c.esc(m.text)}${act}</div>`;
@@ -2103,7 +2182,7 @@ const AtriaUI = (() => {
           ${firstStaff ? `<button class="btn-solid" style="background:#1877f2;color:#fff" onclick="AtriaUI.openAssignTask('${firstStaff.id}')">Set Target</button>` : ''}
         </div>
         <div class="confirm-acts" style="margin-top:6px">
-          <button class="chip-btn" onclick="AtriaUI.openAtlobook(null)">← Contacts</button>
+          <button class="chip-btn" onclick="AtriaUI.openAtlobook('__msg__')">← Contacts</button>
           <button class="chip-btn" onclick="AtriaUI.openAtloSupply('Shop')">Supply</button>
         </div>`;
     } else {
@@ -2156,7 +2235,7 @@ const AtriaUI = (() => {
         <div class="fb-chat">${msgsHtml || '<p class="muted" style="font-size:12px;text-align:center">No messages yet. Say hi!</p>'}</div>
         ${giftBox}
         <div class="confirm-acts" style="margin-top:6px">
-          <button class="chip-btn" onclick="AtriaUI.openAtlobook(null)">← Contacts</button>
+          <button class="chip-btn" onclick="AtriaUI.openAtlobook('__msg__')">← Contacts</button>
           <button class="btn-solid" style="background:#1877f2;color:#fff" onclick="AtriaUI.bkChat('${cli.id}')" ${canChatToday ? '' : 'disabled'}>${canChatToday ? 'Chat (+1 Bond)' : 'Chatted Today OK'}</button>
         </div>`;
     }
@@ -2164,10 +2243,12 @@ const AtriaUI = (() => {
     makeVeil('bookVeil', `
       <div class="fb-card">
         <div class="fb-head">
-          <div class="atlo-logo">${AtriaArt.icon('atlobook')}<span><b>atlobook</b><small>Client Messenger</small></span></div>
+          <button class="chip-btn" style="margin-right:6px" onclick="AtriaUI.openMarket()">Marketplace</button>
+          <div class="atlo-logo">${AtriaArt.icon('atlobook')}<span><b>atlobook</b><small>${bookClientId ? 'Messenger' : 'Beranda'}</small></span></div>
+          <button class="chip-btn" style="margin-left:auto;margin-right:6px" onclick="AtriaUI.openAtlobook(${bookClientId ? 'null' : "'__msg__'"})">${bookClientId ? 'Beranda' : 'Messenger'}</button>
           <button class="ship-x" style="color:#fff" id="fbClose">x</button>
         </div>
-        <div class="fb-body${bookClientId ? ' chat-view' : ''}">${inner}</div>
+        <div class="fb-body${bookClientId && bookClientId !== '__msg__' ? ' chat-view' : ''}">${inner}</div>
       </div>`);
     document.getElementById('fbClose').onclick = () => closeId('bookVeil');
     const chatBox = document.querySelector('.fb-chat');
@@ -2181,6 +2262,8 @@ const AtriaUI = (() => {
     pcTheme: id => { ctx().setPcTheme(id); openPC(); },
     eqAddon: (host, id) => { ctx().equipPrinterAddon(host, id || null); openPrinter(); },
     openMachineMonitor, openWarehouse, whDetail: openWarehouseItemDetail, openAssignTask: openAssignTaskModal,
+    likePost, sellUsed,
+    openMarket: () => { closeId('bookVeil'); shopTab = 'Shop'; openAtlopedia('Upgrades'); },
     openDailyReport: reportId => {
       const c = ctx();
       const shop = c.A.shop;
@@ -2195,16 +2278,17 @@ const AtriaUI = (() => {
           </div>
           <div class="rcpt-body">
             <div class="rcpt-row"><span>Closed by</span><b>${c.esc(rep.closerName || 'Staff')}</b></div>
-            <div class="rcpt-row"><span>Register Revenue</span><b style="color:#15803d">+${c.fmtAtlo(rep.rev)} ATLO</b></div>
+            <div class="rcpt-row"><span>Register Cash</span><b style="color:#15803d">+${c.fmtAtlo(rep.rev)} ATLO</b></div>
             <div class="rcpt-row"><span>Daily Rent</span><b style="color:#b91c1c">-${c.fmtAtlo(rep.rent)} ATLO</b></div>
             <hr class="rcpt-dash">
             ${payRows || `<div class="rcpt-row"><span>Payroll</span><b style="color:#b91c1c">-${c.fmtAtlo(rep.payroll)} ATLO</b></div>`}
             <hr class="rcpt-dash">
             <div class="rcpt-row"><b>Net ${rep.net >= 0 ? 'Profit' : 'Loss'}</b><b style="color:${rep.net >= 0 ? '#15803d' : '#b91c1c'}">${rep.net >= 0 ? '+' : ''}${c.fmtAtlo(rep.net)} ATLO</b></div>
-            <small class="muted" style="display:block;margin-top:4px">${rep.net > 0 ? 'Profit transfers to your Bank after stamping.' : 'Loss/break-even: nothing is transferred to your Bank.'}</small>
+            <small class="muted" style="display:block;margin-top:4px">${rep.net > 0 ? 'Choose how much goes to your Bank, then stamp.' : 'Loss/break-even: nothing is transferred to your Bank.'}</small>
           </div>
-          <div class="sig-wrap">
-            <small>${rep.stamped ? 'Stamped & recorded ✓' : 'Tap to apply official digital plant stamp:'}</small>
+      ${!rep.stamped && rep.net > 0 ? `<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;padding:6px 10px">${[100, 70, 50, 30, 0].map(p => `<button class="chip-btn" data-split="${p}" style="color:#065f46;border:1.5px solid #10b981;background:${p === 100 ? '#a7f3d0' : '#fff'}">${p}% Bank</button>`).join('')}</div><small id="splitInfo" class="muted" style="display:block;text-align:center">Bank ${c.fmtAtlo(rep.net)} · Register 0</small>` : ''}
+      <div class="sig-wrap">
+        <small>${rep.stamped ? 'Stamped & recorded ✓' : 'Tap to apply official digital plant stamp:'}</small>
             <button class="sig-pad" id="plantStampPad" ${rep.stamped ? 'disabled' : ''} style="height:64px">
               ${rep.stamped ? `<svg viewBox="0 0 64 64" width="48" height="48"><circle cx="32" cy="32" r="26" fill="none" stroke="#15803d" stroke-width="3" stroke-dasharray="4 2"/><path d="M32 46 V24 M32 34 C22 34 18 26 24 18 C28 24 32 28 32 34 M32 30 C42 30 46 22 40 14 C36 20 32 24 32 30" fill="#15803d"/></svg>` : `<span id="stampHint">Stamp Here</span><svg id="plantStampSvg" viewBox="0 0 64 64" width="48" height="48" hidden><circle cx="32" cy="32" r="26" fill="none" stroke="#15803d" stroke-width="3" stroke-dasharray="4 2"/><path d="M32 46 V24 M32 34 C22 34 18 26 24 18 C28 24 32 28 32 34 M32 30 C42 30 46 22 40 14 C36 20 32 24 32 30" fill="#15803d"/></svg>`}
             </button>
@@ -2212,6 +2296,14 @@ const AtriaUI = (() => {
         </div>`);
       document.getElementById('drepClose').onclick = () => closeId('drepVeil');
       const pad = document.getElementById('plantStampPad');
+    let bankPct = 100;
+    const chips = [...document.querySelectorAll('#drepVeil [data-split]')];
+    chips.forEach(btn => btn.onclick = () => {
+      bankPct = +btn.dataset.split;
+      chips.forEach(x => { x.style.background = x === btn ? '#a7f3d0' : '#fff'; });
+      const bank = Math.round(rep.net * bankPct / 100);
+      document.getElementById('splitInfo').textContent = `Bank ${c.fmtAtlo(bank)} · Register ${c.fmtAtlo(rep.net - bank)}`;
+    });
       if (pad && !rep.stamped) {
         let done = false;
         pad.onclick = () => {
@@ -2223,7 +2315,7 @@ const AtriaUI = (() => {
           if (svg) svg.hidden = false;
           c.sfx('stamp');
           setTimeout(() => {
-            c.stampDailyReport(reportId);
+            c.stampDailyReport(reportId, bankPct);
             closeId('drepVeil');
             if (document.getElementById('bookVeil')) openAtlobook('__staff__');
             if (document.getElementById('financeVeil')) openAtloFinance();

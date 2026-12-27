@@ -1141,15 +1141,14 @@
     const gradeSBonus = ad?.buff?.kind === 'gradeS' ? ad.buff.pct : 0;
     const score = clamp(hostScore + m.score + pc.score + bondBonus - p.diff, 0, 100);
     // Resin & Metal guarantee NO Grade D (minimum Grade C)!
-    let wD = isPrem ? 0 : Math.max(2, 32 - score * 0.55 - qualDA * 1.4);
-    let wC = Math.max(6, (isPrem ? 28 : 36) - score * 0.35 - (isPrem ? qualDA * 1.2 : qualDA * 0.6));
-    let wB = Math.max(12, 26 - Math.abs(score - 40) * 0.18 + qualDA * 0.4);
-    let wA = Math.max(4, 6 + score * 0.38 + qualDA * 1.6);
     // S tidak dipengaruhi score/PC/printer/bond: cuma material + tempelan mesin.
     const matLv = Object.keys(isMetal ? METAL_MAP : isResin ? RESIN_MAP : FIL_MAP).indexOf(m.id) + 1;
     const base = S_BASE[matLv] || 0;
     const sPct = base ? base + gradeSBonus : 0;
-    const arr = [wD, wC, wB, wA];
+    // Tiap level material punya grade dominan: D, C, B, A, A. PC/printer/bond cuma menggeser sedikit.
+    const curve = [[55, 28, 13, 4], [28, 45, 20, 7], [12, 25, 45, 18], [6, 16, 33, 45], [3, 9, 26, 62]][Math.max(0, matLv - 1)];
+    const k = clamp(score * 0.0015 + qualDA * 0.01, 0, 0.2);
+    const arr = curve.map((v, i) => v * (i < 3 ? 1 - k : 1) + (i ? curve[i - 1] * k : 0));
     const sum = arr.reduce((x, y) => x + y, 0);
     const pcts = arr.map(v => (v / sum) * (100 - sPct)).concat(sPct);
     return pcts.map((pct, i) => ({ ...GRADES[i], pct }));
@@ -1538,12 +1537,23 @@
     maybeSpawnClientOrder(now);
 
     // Marketplace: random buyer arrives (at most 2 hours after listing) and pays automatically
+    const usedSold = (A.usedSales || []).filter(m => m.eta <= now);
+    if (usedSold.length) {
+      A.usedSales = A.usedSales.filter(m => m.eta > now);
+      usedSold.forEach(m => {
+        const net = m.price - Math.max(1, Math.round(m.price * 0.05));
+        pay(net, 'used:' + m.id, `Used goods auction: ${m.name}`);
+        showToast(`Auction sold: ${m.name} +${net} ATLO (fee 5%)`);
+      });
+    }
     const sold = A.market.filter(m => m.eta <= now);
     if (sold.length) {
       A.market = A.market.filter(m => m.eta > now);
       sold.forEach(m => {
         A.total.sold += 1;
-        pay(m.price, 'market:' + m.id, `Marketplace sale: ${PROD_MAP[m.pid]?.name} (Grade ${m.grade})`);
+        const fee = Math.max(1, Math.round(m.price * 0.05));
+        pay(m.price - fee, 'market:' + m.id, `Marketplace sale: ${PROD_MAP[m.pid]?.name} (Grade ${m.grade}), auction fee 5% -${fee}`);
+        showToast(`Auction sold: ${PROD_MAP[m.pid]?.name} +${m.price - fee} ATLO (fee 5%: -${fee})`);
       });
       sfx('coin');
       showToast(`Marketplace buyer bought ${sold.map(m => PROD_MAP[m.pid]?.name).join(', ')}! +${sold.reduce((n, m) => n + m.price, 0)} ATLO`);
@@ -2337,15 +2347,15 @@
     if (cat === 'Upgrades') {
       if (id === 'pc') {
         const next = PC_TIERS[A.pcLvl + 1];
-        return next ? { cat, id, name: 'PC: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
+        return next ? { cat, id, name: 'PC: ' + next.name, price: Math.ceil(next.price * 6 / 5), once: true, lvl: next.lvl } : null;
       }
       if (id === 'printer') {
         const next = PRINTER_TIERS[A.printerLvl + 1];
-        return next ? { cat, id, name: 'Printer: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
+        return next ? { cat, id, name: 'Printer: ' + next.name, price: Math.ceil(next.price * 6 / 5), once: true, lvl: next.lvl } : null;
       }
       if (id === 'chair') {
         const next = CHAIR_TIERS[(A.chairLvl || 1) + 1];
-        return next ? { cat, id, name: 'Chair: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
+        return next ? { cat, id, name: 'Chair: ' + next.name, price: Math.ceil(next.price * 6 / 5), once: true, lvl: next.lvl } : null;
       }
       if (id === 'slot2') {
         return !A.own.slot2 ? { cat, id, name: '2nd Printer Slot', price: 180, once: true } : null;
@@ -2361,12 +2371,12 @@
       if (id === 'resinLvl') {
         if (!A.own.resinPrinter) return null;
         const next = PRINTER_TIERS[(A.resinLvl || 1) + 1];
-        return next ? { cat, id, name: 'Resin Printer: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
+        return next ? { cat, id, name: 'Resin Printer: ' + next.name, price: Math.ceil(next.price * 6 / 5), once: true, lvl: next.lvl } : null;
       }
       if (id === 'metalLvl') {
         if (!A.own.metalPrinter) return null;
         const next = PRINTER_TIERS[(A.metalLvl || 1) + 1];
-        return next ? { cat, id, name: 'Metal Printer: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
+        return next ? { cat, id, name: 'Metal Printer: ' + next.name, price: Math.ceil(next.price * 6 / 5), once: true, lvl: next.lvl } : null;
       }
       if (id === 'metalPrinter') {
         if (roomLevel() < 4) return null; // Requires Room Lv.4+!
@@ -2374,11 +2384,11 @@
       }
       if (id === 'fridge') {
         const next = AtriaData.FRIDGE_TIERS[(A.fridgeLvl || 1) + 1];
-        return next ? { cat, id, name: 'Fridge: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
+        return next ? { cat, id, name: 'Fridge: ' + next.name, price: Math.ceil(next.price * 6 / 5), once: true, lvl: next.lvl } : null;
       }
       if (id === 'kitchen') {
         const next = AtriaData.KITCHEN_TIERS[(A.kitchenLvl || 1) + 1];
-        return next ? { cat, id, name: 'Kitchen: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
+        return next ? { cat, id, name: 'Kitchen: ' + next.name, price: Math.ceil(next.price * 6 / 5), once: true, lvl: next.lvl } : null;
       }
       return null;
     }
@@ -3333,7 +3343,55 @@
     showToast(`${s.name} wage set to ${s.wageHr} ATLO/hr · ${paceLbl}`);
     return true;
   }
-  function stampDailyReport(reportId) {
+  // Obrolan bagi hasil, beda sesuai Bond staff penutup
+  const SPLIT_BOSS = {
+    low: {
+      100: 'Please transfer all of it to my bank.',
+      70: 'Please send most of it to my bank. Keep a little in the register.',
+      50: 'Could you split it in half, bank and register?',
+      30: 'Just a small part to my bank, please. The rest stays here.',
+      0: 'I do not think I need it yet. Please keep it in the register.'
+    },
+    mid: {
+      100: 'Send the whole thing to my bank today, okay?',
+      70: 'Most of it goes to my bank, leave some for restocking.',
+      50: 'Fifty-fifty today. Half for me, half for the shop.',
+      30: 'I will take just a bit. Let the register grow.',
+      0: 'No need to transfer anything today. Keep it for the shop.'
+    },
+    high: {
+      100: 'I have plans for this one. Send it all over, partner.',
+      70: 'Send me most of it, and keep some safe for us.',
+      50: 'Half for home, half for our shop. Sound good?',
+      30: 'The shop needs it more than I do. Just send a little.',
+      0: 'I am fine for now. Keep it all, I trust you with our register.'
+    }
+  };
+  const SPLIT_STAFF = {
+    low: {
+      100: 'Understood, Boss. Transferring all of it.',
+      70: 'Okay, Boss. Most of it to the bank.',
+      50: 'Understood. Split in half.',
+      30: 'Okay, Boss. A small transfer, the rest stays.',
+      0: 'Understood. I will lock it in the register.'
+    },
+    mid: {
+      100: 'All sent, Boss! The register starts fresh tomorrow.',
+      70: 'Got it! I will keep enough for supplies.',
+      50: 'Fair and square. Done, Boss!',
+      30: 'Nice, we can restock more with this.',
+      0: 'Saving it all? The shop says thank you, Boss!'
+    },
+    high: {
+      100: 'Done, Boss. Treat yourself to something nice, okay?',
+      70: 'Sent. I will make the rest work hard for us.',
+      50: 'Half and half, just like good partners.',
+      30: 'You always think of the shop. I will not let you down.',
+      0: 'Leave it with me, Boss. It will be safe, I promise.'
+    }
+  };
+
+  function stampDailyReport(reportId, bankPct = 100) {
     if (!A.shop) return false;
     migrateShop(A.shop);
     const rep = (A.shop.pendingReports || []).find(r => r.id === reportId);
@@ -3354,11 +3412,16 @@
     A.shop.finance.reports = A.shop.finance.reports.slice(0, 30);
 
     if (rep.net > 0) {
-      A.shop.cash = Math.max(0, (A.shop.cash || 0) - rep.rev);
-      pay(rep.net, 'shoprep:' + rep.id, `${A.shop.name} Daily Report profit (${rep.date})`);
-      const thanks = AtriaData.SHOP_STAFF_LINES.bossThanks?.[avgTier] || AtriaData.SHOP_STAFF_LINES.bossThanks.low;
-      A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: 'Boss (You)', text: thanks, me: true, at: Date.now() });
-      showToast(`Report stamped! +${fmtAtlo(rep.net)} ATLO profit banked!`);
+      const bank = Math.round(rep.net * bankPct / 100);
+      A.shop.keptCash = rep.net - bank;
+      A.shop.cash = Math.max(0, (A.shop.cash || 0) - rep.rev) + A.shop.keptCash;
+      rep.banked = bank;
+      if (bank > 0) pay(bank, 'shoprep:' + rep.id, `${A.shop.name} Daily Report profit (${rep.date})`);
+      const tier = staffBondTier(closer);
+      const order = SPLIT_BOSS[tier][bankPct];
+      A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: 'Boss (You)', text: order, me: true, at: Date.now() });
+      if (closer) A.shop.staffMsgs.push({ id: 'sm_r' + Date.now(), from: closer.name, text: SPLIT_STAFF[tier][bankPct], at: Date.now() });
+      showToast(`Report stamped! +${fmtAtlo(bank)} ATLO to Bank, ${fmtAtlo(rep.net - bank)} kept in Register.`);
     } else {
       const apol = AtriaData.SHOP_STAFF_LINES.closeLossApology?.[avgTier] || AtriaData.SHOP_STAFF_LINES.closeLossApology.low;
       if (closer) {
@@ -4041,6 +4104,9 @@
     const closeHr = shopCloseHour(shop);
     shop.clockedOutDay = shop.clockedOutDay || {};
     shop.pendingReports = shop.pendingReports || [];
+    const closerPick = (shop.staff || [])
+      .filter(x => (typeof x.shiftEnd === 'number' ? x.shiftEnd : 20) === closeHr)
+      .sort((a, b) => (b.bond || 0) - (a.bond || 0))[0];
     for (const s of (shop.staff || [])) {
       const sEnd = typeof s.shiftEnd === 'number' ? s.shiftEnd : 20;
       const sStart = typeof s.shiftStart === 'number' ? s.shiftStart : 8;
@@ -4050,7 +4116,7 @@
         const tier = staffBondTier(s);
         const pk = activeStaffPerkKey(s);
         const lines = AtriaData.SHOP_STAFF_LINES.clockOut?.[tier]?.[pk] || AtriaData.SHOP_STAFF_LINES.clockOut.low.none;
-        const isCloser = sEnd === closeHr && shop.lastCloseReportDay !== today;
+        const isCloser = s.id === closerPick?.id && shop.lastCloseReportDay !== today;
         let msgTxt = pickLine(lines);
         let reportId = null;
         if (isCloser) {
@@ -4384,7 +4450,7 @@
     const cur = A.shop.tools?.[tid] || 0;
     if (!cur) return showToast('Buy this machine in Atlo Supply first!');
     if (cur >= 5) return;
-    const cost = AtriaData.SHOP_TOOL_UPGRADE_COSTS[cur + 1];
+    const cost = Math.ceil(AtriaData.SHOP_TOOL_UPGRADE_COSTS[cur + 1] * 6 / 5); // tukar tambah
     const r = await Atlo.spend(cost, 'shoptool:' + tid + ':' + (cur + 1) + ':' + Date.now(), `Shop tool ${tid} upgraded to Lv.${cur + 1}`);
     if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
     A.shop.tools[tid] = cur + 1;
@@ -4506,8 +4572,9 @@
     const regCash = A.shop.cash || 0;
     const net = regCash - (exp + payroll);
     if (net > 0) {
-      pay(net, 'shopcash:' + prevStr, `${A.shop.name} midnight net payout`);
-      A.shop.cash = 0;
+      const kept = Math.min(A.shop.keptCash || 0, net);
+      if (net > kept) pay(net - kept, 'shopcash:' + prevStr, `${A.shop.name} midnight net payout`);
+      A.shop.cash = kept;
     }
     A.shop.finance.expenses = (A.shop.finance.expenses || 0) + exp;
     A.shop.finance.payroll = (A.shop.finance.payroll || 0) + payroll;
@@ -5360,9 +5427,9 @@
       const nextPr = PRINTER_TIERS[A.printerLvl + 1];
       const nextCh = CHAIR_TIERS[(A.chairLvl || 1) + 1];
       body = `
-        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>PC Upgrade</b> (${PC_TIERS[A.pcLvl].name})<br><small>${nextPc ? `Next: ${nextPc.name} (${Math.round(nextPc.mult * 100)}% time, +${nextPc.score} quality)` : 'Max level reached'}</small></span></div>${nextPc ? `<button class="btn-solid" onclick="buy('Upgrades','pc')">${nextPc.price} ATLO</button>` : '<small>MAX</small>'}</div>
-        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>Chair Upgrade</b> (${CHAIR_TIERS[A.chairLvl || 1].name})<br><small>${nextCh ? `Next: ${nextCh.name} (-${Math.round((1 - nextCh.energyMult) * 100)}% energy, -${Math.round((1 - nextCh.speedMult) * 100)}% time)` : 'Max level reached'}</small></span></div>${nextCh ? `<button class="btn-solid" onclick="buy('Upgrades','chair')">${nextCh.price} ATLO</button>` : '<small>MAX</small>'}</div>
-        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>3D Printer Upgrade</b> (${PRINTER_TIERS[A.printerLvl].name})<br><small>${nextPr ? `Next: ${nextPr.name} (${Math.round(nextPr.mult * 100)}% time, +${nextPr.score} quality)` : 'Max level reached'}</small></span></div>${nextPr ? `<button class="btn-solid" onclick="buy('Upgrades','printer')">${nextPr.price} ATLO</button>` : '<small>MAX</small>'}</div>
+        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>PC Upgrade</b> (${PC_TIERS[A.pcLvl].name})<br><small>${nextPc ? `Next: ${nextPc.name} (${Math.round(nextPc.mult * 100)}% time, +${nextPc.score} quality)` : 'Max level reached'}</small></span></div>${nextPc ? `<button class="btn-solid" onclick="buy('Upgrades','pc')">Trade-in ${Math.ceil(nextPc.price * 6 / 5)} ATLO</button>` : '<small>MAX</small>'}</div>
+        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>Chair Upgrade</b> (${CHAIR_TIERS[A.chairLvl || 1].name})<br><small>${nextCh ? `Next: ${nextCh.name} (-${Math.round((1 - nextCh.energyMult) * 100)}% energy, -${Math.round((1 - nextCh.speedMult) * 100)}% time)` : 'Max level reached'}</small></span></div>${nextCh ? `<button class="btn-solid" onclick="buy('Upgrades','chair')">Trade-in ${Math.ceil(nextCh.price * 6 / 5)} ATLO</button>` : '<small>MAX</small>'}</div>
+        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>3D Printer Upgrade</b> (${PRINTER_TIERS[A.printerLvl].name})<br><small>${nextPr ? `Next: ${nextPr.name} (${Math.round(nextPr.mult * 100)}% time, +${nextPr.score} quality)` : 'Max level reached'}</small></span></div>${nextPr ? `<button class="btn-solid" onclick="buy('Upgrades','printer')">Trade-in ${Math.ceil(nextPr.price * 6 / 5)} ATLO</button>` : '<small>MAX</small>'}</div>
         <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('slot2')}<span><b>2nd Printer Slot</b><br><small>Run two prints at the same time</small></span></div>${A.own.slot2 ? '<small>Owned ✓</small>' : `<button class="btn-solid" onclick="buy('Upgrades','slot2')">180 ATLO</button>`}</div>
       `;
     } else {
@@ -5454,7 +5521,7 @@
         <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('shelf')}<span><b>Showcase Shelf</b> (Lv.${shLvl}/5)<br><small>${A.shop.display.length}/${shCap} slots · Unlocks new items at Lv.3 &amp; Lv.5</small></span></div>${shCost ? `<button class="btn-solid" onclick="AtriaUI.upShopShelf()">${fmtAtlo(shCost)}</button>` : '<small>MAX</small>'}</div>
         ${biz.tools.map(t => {
           const lvl = A.shop.tools?.[t.id] || 0;
-          const cost = lvl && lvl < 5 ? AtriaData.SHOP_TOOL_UPGRADE_COSTS[lvl + 1] : 0;
+          const cost = lvl && lvl < 5 ? Math.ceil(AtriaData.SHOP_TOOL_UPGRADE_COSTS[lvl + 1] * 6 / 5) : 0;
           return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(t.icon || 'shop_' + t.id)}<span><b>${esc(t.name)}</b> ${lvl ? `(Lv.${lvl}/5)` : '(Not Owned)'}<br><small>${lvl ? `Capacity: ${shopMachineCap(A.shop, t.id)} simultaneous plants` : `Buy in Supply (Shop Lv.${t.unlockLvl})`}</small></span></div>${!lvl ? `<button class="chip-btn" onclick="AtriaUI.openAtloSupply('Shop')">Supply</button>` : cost ? `<button class="btn-solid" onclick="AtriaUI.upShopTool('${t.id}')">${fmtAtlo(cost)}</button>` : '<small>MAX</small>'}</div>`;
         }).join('')}
         <h3>Wallpapers (profit boost)</h3>

@@ -345,3 +345,11 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .claim-veil.closing>*{animation:popOut .16s ease forwards!important}
 @keyframes fadeOut{to{opacity:0}}
 @keyframes popOut{to{transform:scale(.94);opacity:0}}
+
+/* Marketplace Atlobook: foto besar di kiri, harga di samping */
+.market-mode .atlo-head,.market-mode .atlo-tabs button.on{background:#1877f2;color:#fff}
+.market-mode .atlo-item{display:grid;grid-template-columns:44% 1fr;align-items:center}
+.market-mode .atlo-item>:first-child{width:100%;height:auto;aspect-ratio:1}
+.mk-photo{display:grid;place-items:center;text-align:center;border:2px dashed #b0b3b8;border-radius:8px;font-size:11px;color:#65676b}
+.market-mode .atlo-item>.atlo-buy{grid-column:2}
+.market-mode .atlo-item>:first-child{grid-row:span 2}
