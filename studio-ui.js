@@ -638,7 +638,7 @@ const AtriaUI = (() => {
     const matEntries = biz.materials.map(m => ({
       kind: 'mat', id: m.id, name: m.name, icon: m.icon || shop.biz,
       cat: m.cat || 'Materials', qty: shop.stock?.[m.id] || 0, unit: m.unit, desc: m.desc, secret: !!m.secret
-    })).filter(x => x.qty > 0 || whCat === x.cat);
+    })).filter(x => x.qty > 0);
 
     let items = [...plantEntries, ...matEntries];
     if (whCat !== 'All') items = items.filter(x => x.cat === whCat);
@@ -1529,9 +1529,10 @@ const AtriaUI = (() => {
       const matList = useResin ? AtriaData.RESINS : c.FILAMENTS;
       const matBtns = matList.map(m => {
         const arr = c.matPool(m.id) || [];
+        const totalPct = arr.reduce((s, v) => s + v, 0);
         const on = m.id === selMat.id;
         const shortName = m.name.replace('Standard ', '').replace('Tough ', '').replace('Pro ', '').replace(' Resin', '');
-        const durTxt = arr.length ? `${arr.length}/5 (${arr[0]}%${arr.length > 1 ? '+' : ''})` : '0/5 Empty';
+        const durTxt = arr.length ? `${arr.length}/5 (${totalPct}%)` : '0/5 Empty';
         return `<button class="s3d-fil ${on ? 'on' : ''}" onclick="AtriaUI.${useResin ? 's3dResin' : 's3dFil'}('${m.id}')">${AtriaArt.icon(m.id)}<span><b>${shortName}</b><small>${durTxt}</small></span></button>`;
       }).join('');
 
@@ -1560,8 +1561,9 @@ const AtriaUI = (() => {
         <div class="fridge-sec">Select Metal Powder (min Grade C · separate recipes!)</div>
         <div class="s3d-fils">${AtriaData.METALS.map(m => {
           const arr = c.A.metalInv[m.id] || [];
+          const totalPct = arr.reduce((s, v) => s + v, 0);
           const on = m.id === selMat.id;
-          return `<button class="s3d-fil ${on ? 'on' : ''}" onclick="AtriaUI.s3dMetal('${m.id}')">${AtriaArt.icon(m.id)}<span><b>${m.name.split(' ')[0]}</b><small>${arr.length ? `${arr.length}/5 (${arr[0]}%)` : '0/5 Empty'}</small></span></button>`;
+          return `<button class="s3d-fil ${on ? 'on' : ''}" onclick="AtriaUI.s3dMetal('${m.id}')">${AtriaArt.icon(m.id)}<span><b>${m.name.split(' ')[0]}</b><small>${arr.length ? `${arr.length}/5 (${totalPct}%)` : '0/5 Empty'}</small></span></button>`;
         }).join('')}</div>
         <div class="fridge-sec">Metal Recipes</div>
         ${AtriaData.METAL_PRODUCTS.map(p => {

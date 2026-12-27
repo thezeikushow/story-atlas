@@ -548,7 +548,8 @@ const AtriaArt = (() => {
   // Helper: average remaining % across a spool/bottle/powder array (0..1)
   function matFillRatio(arr) {
     if (!Array.isArray(arr) || !arr.length) return 0;
-    return clamp(arr[0] / 100, 0, 1);
+    const avg = arr.reduce((s, v) => s + v, 0) / arr.length;
+    return clamp(avg / 100, 0, 1);
   }
   // Helper: draw tiny vertical tank/roll fill gauge (NO numbers, pure visual level!)
   function drawFillRoll(g, x, y, w, h, ratio, fillCol) {
