@@ -528,7 +528,7 @@
     '2027-03-08': { name: 'Nyepi', low: ['It is Nyepi today... I will keep things quiet.'], mid: ['Happy Nyepi! Enjoy the quiet day off.'], high: ['Happy Nyepi. Let us enjoy this calm stillness together.'] },
     '2027-03-09': { name: 'Eid al-Fitr', low: ['M-Minal Aidzin... Happy Eid al-Fitr.'], mid: ['Selamat Idulfitri! Save me some ketupat!'], high: ['Selamat Idulfitri, my favorite person. Always grateful for you.'] },
     '2027-03-10': { name: 'Eid al-Fitr', low: ['Second day of Eid... Hope you are resting well.'], mid: ['Day two of Eid! Still full of holiday cookies?'], high: ['Day two of Eid — hope you are happy, cozy, and well-fed!'] },
-    '2027-03-25': { name: 'Good Friday', low: ['It is Good Friday... Take care on the day off.'], mid: ['Good Friday holiday! Relaxed vibes today.'], high: ['Happy Good Friday. Glad we have a slow day together.'] },
+    '2027-03-26': { name: 'Good Friday', low: ['It is Good Friday... Take care on the day off.'], mid: ['Good Friday holiday! Relaxed vibes today.'], high: ['Happy Good Friday. Glad we have a slow day together.'] },
     '2027-03-28': { name: 'Easter Sunday', low: ['Happy Easter... Hope you have a pleasant Sunday.'], mid: ['Happy Easter! Found any chocolate eggs yet?'], high: ['Happy Easter, love! Wishing you a bright, sweet day.'] },
     '2027-05-06': { name: 'Ascension Day', low: ['Ascension Day today... Enjoy the day off.'], mid: ['Ascension Day! Nice little break mid-week.'], high: ['Happy Ascension Day! Let us take it easy together today.'] },
     '2027-05-17': { name: 'Eid al-Adha', low: ['Happy Eid al-Adha... Hope today goes peacefully.'], mid: ['Selamat Iduladha! Lots of tasty food today!'], high: ['Selamat Iduladha, love. Wishing you warmth and blessings.'] },
@@ -673,113 +673,80 @@
     }
   };
 
+  // Setelah tabel habis, libur bergerak dihitung otomatis (bisa beda ±1 hari dari SKB resmi)
+  function movableHoliday(date) {
+    const md = cal => {
+      const parts = new Intl.DateTimeFormat('en-u-ca-' + cal, { month: 'numeric', day: 'numeric' }).formatToParts(date);
+      return ['month', 'day'].map(t => parts.find(x => x.type === t).value).join('-');
+    };
+    const y = date.getFullYear(), m = date.getMonth(), d = date.getDate();
+    const g = y % 19, c = Math.floor(y / 100), k = y % 100;
+    const h = (19 * g + c - Math.floor(c / 4) - Math.floor((c - Math.floor((c + 8) / 25) + 1) / 3) + 15) % 30;
+    const l = (32 + 2 * (c % 4) + 2 * Math.floor(k / 4) - h - (k % 4)) % 7;
+    const n = h + l - 7 * Math.floor((g + 11 * h + 22 * l) / 451) + 114;
+    const easter = Math.round((Date.UTC(y, m, d) - Date.UTC(y, Math.floor(n / 31) - 1, n % 31 + 1)) / 864e5);
+    const hijri = { '1-1': 'Islamic New Year', '3-12': 'Maulid Nabi', '7-27': 'Isra Mikraj', '10-1': 'Eid al-Fitr', '10-2': 'Eid al-Fitr', '12-10': 'Eid al-Adha' }[md('islamic-umalqura')];
+    const lunar = md('chinese');
+    const nyepi = lunar.endsWith('-1') && ((m === 2 && d >= 7) || (m === 3 && d <= 6));
+    return { '-2': 'Good Friday', 0: 'Easter Sunday', 39: 'Ascension Day' }[easter] || hijri ||
+      (lunar === '1-1' ? 'Lunar New Year' : lunar === '4-15' ? 'Waisak' : nyepi ? 'Nyepi' : null);
+  }
+
   function todayRealEvent(date = new Date()) {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
     const d = String(date.getDate()).padStart(2, '0');
-    return REAL_EVENTS_DATED[`${y}-${m}-${d}`] || REAL_EVENTS_ANNUAL[`${m}-${d}`] || null;
+    const key = `${y}-${m}-${d}`;
+    const name = key > Object.keys(REAL_EVENTS_DATED).pop() ? movableHoliday(date) : null;
+    return REAL_EVENTS_DATED[key] || (name && Object.values(REAL_EVENTS_DATED).find(e => e.name === name)) || REAL_EVENTS_ANNUAL[`${m}-${d}`] || null;
   }
 
-  // 3 Time-of-Day periods × 3 Bond tiers (<=30 awkward, 31-60 close friend, 61-100 affectionate partner)
-  const TAP_LINES = {
-    morning: {
-      low: [
-        'Oh—good morning. D-did you need something?',
-        'Morning... I just woke up, sorry if I look messy.',
-        'Um, hi... Have you had breakfast yet?',
-        'Oh! You startled me a little... Good morning.'
-      ],
-      mid: [
-        'Morning! Ready to tackle today together?',
-        'Hey hey, good morning! Grabbed coffee or tea yet?',
-        'Look at us starting early! What are we making today?',
-        'Morning sunshine! Feel free to grab a drink from the fridge.'
-      ],
-      high: [
-        'Good morning, love. Did you sleep well last night?',
-        'Morning, sweetheart! First thing I wanted to see today was you.',
-        'Hey there, sleepyhead. Eat something warm before working, okay?',
-        'Good morning! Come here for a second — okay, now I am energized!'
-      ]
-    },
-    afternoon: {
-      low: [
-        'Oh, hi... Just taking care of things around the studio.',
-        'Um, did you come to check on the printer?',
-        'It is getting busy this afternoon... Take care, okay?',
-        'Ah—yes? Sorry, I was zoning out a little.'
-      ],
-      mid: [
-        'Hey! Taking a quick afternoon break with me?',
-        'Halfway through the day — how is your draft going?',
-        'Afternoon check-in! Don’t forget to drink some water.',
-        'Ooh, perfect timing! Want to check the fridge for a snack?'
-      ],
-      high: [
-        'Hey, you have been working hard today. Come rest with me for a minute.',
-        'Missed you a little this afternoon! Did you remember to eat lunch?',
-        'Take a deep breath, darling. I am right here cheering you on.',
-        'You always look cute when you are focused… oh, did I say that out loud?'
-      ]
-    },
-    night: {
-      low: [
-        'Oh, it is getting late... Are you still up working?',
-        'Um, good evening... Please remember to rest soon.',
-        'It is quiet at night... Did you need anything from me?',
-        'Ah, hi. Try not to stay up too late, okay?'
-      ],
-      mid: [
-        'Still awake? Night owls club, I guess!',
-        'Cozy evening vibes in the studio. Wrapping up soon?',
-        'Hey, remember to stretch your back if you are still writing!',
-        'Evening! Maybe a warm cup of tea before turning in?'
-      ],
-      high: [
-        'Hey love, it is getting late… don’t stay up too long, okay? Go to sleep soon.',
-        'You did enough for today, sweetheart. Come wind down with me.',
-        'Stay warm tonight, okay? I hate seeing you push yourself past bedtime.',
-        'Sleep early so we can have a bright morning together. Promise me?'
-      ]
-    }
+  // Suara Atria per level hati: urutan [1, 2, 3, 4, 5, married]
+  const voiceLv = () => A.married ? 5 : Math.max(1, bondLevel(A.bond)) - 1;
+  const VOICE = {
+    morning: [
+      ["O-oh... good morning. I did not expect anyone this early.", "Um, morning. I will just be at my desk."],
+      ["Morning. Did you sleep okay?", "Good morning. You can sit here, if you like."],
+      ["Good morning! I made enough tea for two.", "Morning! Want to see what I am planning today?"],
+      ["Morning! I was hoping you would drop by first.", "There you are. Breakfast with me?"],
+      ["Good morning, love. My day starts properly now.", "I woke up thinking about you. Morning."],
+      ["Morning, darling. Stay five more minutes with your wife.", "Good morning, my love. I saved your side of the table."]
+    ],
+    afternoon: [
+      ["Ah... do you need something?", "I am working. You may look, I think."],
+      ["How is your day going so far?", "Could you tell me which color looks better?"],
+      ["Perfect timing, I wanted your opinion!", "Snack break? I will share."],
+      ["I kept looking at the door for you.", "Sit close, I work better that way."],
+      ["Lean on me for a bit, love.", "Busy day, but never too busy for you."],
+      ["Darling, come check on your favorite maker.", "Our studio feels right when you are home."]
+    ],
+    night: [
+      ["It is getting late... you should head home safely.", "Um, good night, I suppose."],
+      ["Still up? Do not push too hard.", "Get some rest, okay?"],
+      ["One more print, then we both sleep. Deal?", "Tonight was fun. Same time tomorrow?"],
+      ["Do not go yet. Just a little longer?", "Text me when you get to bed, okay?"],
+      ["Stay tonight, love. I do not want to say goodbye.", "You are the best part of my evening."],
+      ["Come to bed, darling. The printer can wait.", "Lights off soon, love. Hold my hand first."]
+    ],
+    poke: [
+      ["P-please do not do that...", "Eek! Personal space, please."],
+      ["Hey, that tickles. Stop.", "You are a bit of a tease, huh?"],
+      ["Oi! I will poke you back!", "Okay, okay, you have my attention!"],
+      ["If you want attention, just ask, silly.", "Hehe, stop it, you menace."],
+      ["Keep poking and I will demand a hug.", "You cannot get enough of me, can you, love?"],
+      ["Darling, you married me. You may just kiss me.", "Still poking your wife? Adorable."]
+    ],
+    lounge: [
+      ["Um... I am just resting. Please do not stare."],
+      ["You can sit on the other end, if you want."],
+      ["Come scroll with me, I found something funny."],
+      ["Scoot closer, you make a good pillow."],
+      ["Half the blanket is yours, love. All of it, if you hug me."],
+      ["Best part of marriage is quiet lounging beside you, darling.", "Found a hilarious video, look at my phone, love!"]
+    ],
+    tail: ["Um... that is all.", "Any plans for today?", "Let us spend some of it together!", "I am glad I get to share it with you.", "Stay close to me today, love.", "Our day, darling. Just us at home."]
   };
-
-  const POKE_LINES = {
-    low: [
-      'Ah—p-please stop poking me...',
-      'Um, that kind of makes me nervous... Please stop.'
-    ],
-    mid: [
-      'Hey! Stop poking me so much!',
-      'Okay, okay, I hear you! Stop poking my face!'
-    ],
-    high: [
-      'Heyy, stop poking me like that! ...Unless you want a hug instead.',
-      'No more poking, silly! You already have all my attention.'
-    ]
-  };
-
-  // Distinct doom-scrolling dialogue while lounging on bed (rebahan)
-  const LOUNGE_LINES = {
-    low: [
-      'Oh, just scrolling a bit to rest… please don’t mind me.',
-      'Um, my legs felt tired so I’m lying down for a little while.'
-    ],
-    mid: [
-      'Help, I fell into a 3D printing timelapse rabbit hole!',
-      'Just doom-scrolling memes… energy recharges 1.5x faster horizontally!',
-      'One more cat video, I promise I’ll get up after that… maybe.'
-    ],
-    high: [
-      'Come lie down with me and doom-scroll together, love!',
-      'Saved ten cute recipes to show you later while scrolling here~',
-      '1.5x energy recharge, 100% cozy vibes. Want half the blanket?'
-    ],
-    married: [
-      'Best part of marriage is doom-scrolling side by side in silence, darling.',
-      'Found a hilarious video — look at my phone, love!'
-    ]
-  };
+  const eventLine = ev => pickLine(ev[['low', 'low', 'mid', 'high', 'high', 'high'][voiceLv()]]) + ' ' + VOICE.tail[voiceLv()];
 
   const FEED_LINES = {
     food: {
@@ -1281,13 +1248,13 @@
         const sp = AtriaData.DATE_SPOTS.find(x => x.id === tr.to);
         if (sp) {
           const eCost = typeof tr.energyCost === 'number' ? tr.energyCost : sp.energyCost;
-          A.energy = clamp(A.energy - eCost);
+          if (!tr.ePaid) A.energy = clamp(A.energy - eCost);
           A.bond = clamp(A.bond + sp.bondGain, 20, BOND_MAX);
           checkBondRewards();
           quoteOverride = `We made it to ${sp.name}! (+${sp.bondGain} Bond)`;
           emoteUntil = now + 5000;
           tapEmote = '♥';
-          showToast(`Arrived at ${sp.name}! (-${eCost} Energy, +${sp.bondGain} Bond)`);
+          showToast(`Arrived at ${sp.name}! (+${sp.bondGain} Bond)`);
         }
       } else {
         quoteOverride = 'Home sweet studio! Thanks for taking me out today.';
@@ -1386,13 +1353,13 @@
     }
     if (A.w.week !== week()) A.w = { week: week(), words: 0, pages: 0, days: [] };
 
-    // Complete finished 3D modeling jobs → blueprints (Energy deducted AFTER work finishes!)
+    // Complete finished 3D modeling jobs → blueprints (Energy dipotong saat mulai; job lama tanpa ePaid dipotong di sini)
     const doneModels = A.modelJobs.filter(j => j.end <= now);
     if (doneModels.length) {
       A.modelJobs = A.modelJobs.filter(j => j.end > now);
       let usedE = 0;
       doneModels.forEach(j => {
-        if (j.eCost) { A.energy = clamp(A.energy - j.eCost); usedE += j.eCost; }
+        if (j.eCost && !j.ePaid) { A.energy = clamp(A.energy - j.eCost); usedE += j.eCost; }
         A.blueprints.push({ id: 'bp_' + j.id, pid: j.pid, at: now });
       });
       sfx('doneModel');
@@ -2108,12 +2075,13 @@
     const dur = modelDurMs(p);
     const now = Date.now();
     A.lounging = false;
-    A.modelJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, start: now, dur, end: now + dur, eCost });
+    A.energy = clamp(A.energy - eCost);
+    A.modelJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, start: now, dur, end: now + dur, eCost, ePaid: true });
     markWorked();
     keep();
     updateHud();
     sfx('startModel');
-    showToast(`Atria started modeling ${p.name}! (Uses ${eCost} Energy when done)`);
+    showToast(`Atria started modeling ${p.name}! (-${eCost} Energy)`);
     studioPage();
   }
 
@@ -4547,9 +4515,10 @@
     if (A.energy < sp.energyCost) return showToast(`Need ${sp.energyCost} Energy for a date at ${sp.name}!`);
     const now = Date.now();
     A.lastDateDay = day();
-    A.trip = { to: spotId, label: `TO ${sp.name.toUpperCase()}...`, start: now, dur: sp.travelSec * 1000, end: now + sp.travelSec * 1000, energyCost: sp.energyCost };
+    A.energy = clamp(A.energy - sp.energyCost);
+    A.trip = { to: spotId, label: `TO ${sp.name.toUpperCase()}...`, start: now, dur: sp.travelSec * 1000, end: now + sp.travelSec * 1000, energyCost: sp.energyCost, ePaid: true };
     keep(); updateHud(); sfx('whoosh');
-    showToast(`Heading to ${sp.name}! (${sp.travelSec}s travel · uses ${sp.energyCost} Energy on arrival)`);
+    showToast(`Heading to ${sp.name}! (${sp.travelSec}s travel · -${sp.energyCost} Energy)`);
     studioPage();
   }
 
@@ -4942,12 +4911,12 @@
       if (tapCount >= 3) {
         sfx('annoyed');
         tapEmote = Math.random() < 0.5 ? '💢' : '?!';
-        quoteOverride = pickLine(POKE_LINES[tier]);
+        quoteOverride = pickLine(VOICE.poke[voiceLv()]);
         A.bond = clamp(A.bond - 0.5, 20, BOND_MAX);
         keep();
       } else if (hitLounge) {
         sfx('tap');
-        quoteOverride = pickLine(LOUNGE_LINES[talkTier()] || LOUNGE_LINES[tier]);
+        quoteOverride = pickLine(VOICE.lounge[voiceLv()]);
         tapEmote = (A.married || tier === 'high') ? '♥' : '♪';
       } else {
         sfx('tap');
@@ -4956,9 +4925,9 @@
         const useEvent = !!realEv && (eventShownCount === 0 || Math.random() < 0.5);
         if (useEvent) {
           eventShownCount++;
-          quoteOverride = pickLine(realEv[tier]);
+          quoteOverride = eventLine(realEv);
         } else {
-          quoteOverride = pickLine(TAP_LINES[period][tier]);
+          quoteOverride = pickLine(VOICE[period][voiceLv()]);
         }
         if (tier === 'low') tapEmote = Math.random() < 0.5 ? '!' : '...';
         else if (tier === 'mid') tapEmote = Math.random() < 0.5 ? '?' : '♪';
@@ -5082,8 +5051,8 @@
     if (sc.pose === 'winddown') return bondTier() === 'high' ? 'Winding down for tonight… come sleep soon too, okay?' : 'Winding down with a warm cup before bedtime.';
     if (dailyDone()) return 'Daily goal cleared! Shop sales & client deliveries are open.';
     const realEv = todayRealEvent();
-    if (realEv) return realEv[bondTier()][0];
-    return TAP_LINES[dayPeriod()][bondTier()][0];
+    if (realEv) return realEv[['low', 'low', 'mid', 'high', 'high', 'high'][voiceLv()]][0] + ' ' + VOICE.tail[voiceLv()];
+    return VOICE[dayPeriod()][voiceLv()][0];
   }
 
   function paintLive() {
