@@ -1426,21 +1426,28 @@ const AtriaArt = (() => {
     drawAtriaSprite(g, st, opts.pose || 'idle', 'happy', frame, opts.walkX || 94, 0, opts.emote || null, null);
   }
 
-  // Crisp 5-Heart Pixel Meter (for header next to clock & Atlobook clients!)
+  // Crisp 5-Heart Pixel Meter (pink for Atria header, white+blue for Atlobook clients!)
+  let heartClipSeq = 0;
   function heartsHtml(bond, maxHearts = 5, married = false, cls = '') {
     if (married) {
       return `<span class="married-chip" title="Married">${icon('married')}<b>Married</b></span>`;
     }
     const per = 70;
+    const isClient = cls.includes('cli-hearts');
+    const shape = 'M2 2h3v1h2V2h3v1h1v4h-1v1H9v1H8v1H7v1H5v-1H4V9H3V8H2V7H1V3h1z';
     let out = '';
     for (let i = 0; i < maxHearts; i++) {
       const fill = clamp((bond - i * per) / per, 0, 1);
-      const col = fill >= 1 ? '#e0456f' : fill > 0 ? '#f29cb0' : '#6e625c';
-      const empty = fill <= 0;
-      const pct = Math.round(fill * 100);
+      const col = isClient
+        ? (fill >= 1 ? '#1877f2' : '#4f9cf9')
+        : (fill >= 1 ? '#e0456f' : '#f29cb0');
+      const stroke = isClient ? '#1e3a5f' : '#3a1f28';
+      const fillH = fill > 0 ? Math.max(1, Math.round(fill * 9)) : 0;
+      const cid = `hc_${++heartClipSeq}`;
       out += `<svg class="bh" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
-        <path d="M2 2h3v1h2V2h3v1h1v4h-1v1H9v1H8v1H7v1H5v-1H4V9H3V8H2V7H1V3h1z" fill="${empty ? 'none' : '#3a1f28'}" stroke="#3a1f28" stroke-width="0.6"/>
-        ${fill > 0 ? `<defs><clipPath id="hc_${i}_${pct}_${cls}"><rect x="0" y="${12 - Math.round(fill * 10)}" width="12" height="12"/></clipPath></defs><path clip-path="url(#hc_${i}_${pct}_${cls})" d="M2 3h3v1h2V3h3v4H9v1H8v1H7v1H5V9H4V8H3V7H2z" fill="${col}"/>` : ''}
+        <path d="${shape}" fill="#ffffff"/>
+        ${fill > 0 ? `<defs><clipPath id="${cid}"><rect x="0" y="${11 - fillH}" width="12" height="12"/></clipPath></defs><path clip-path="url(#${cid})" d="${shape}" fill="${col}"/>` : ''}
+        <path d="${shape}" fill="none" stroke="${stroke}" stroke-width="0.7"/>
       </svg>`;
     }
     return `<span class="bond-hearts ${cls}" title="${Math.round(bond)}/${maxHearts * per} Bond">${out}</span>`;
