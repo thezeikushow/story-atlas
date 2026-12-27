@@ -996,6 +996,22 @@ const AtriaArt = (() => {
       return;
     }
 
+    if (pose === 'sit') {
+      const cx = Math.round(walkX), by = 119;
+      shd(g, cx - 7, by - 1, 14, 3);
+      // Bent knees/legs forward on bench
+      box(g, cx - 5, by - 6, 4, 6, '#3d3042', OUT);
+      box(g, cx + 1, by - 6, 4, 6, '#3d3042', OUT);
+      box(g, cx - 6, by - 15 + bob, 12, 10, top[1], OUT);
+      px(g, cx - 4, by - 13 + bob, 8, 2, top[2]);
+      box(g, cx - 7, by - 27 + bob, 14, 13, hair[1], OUT);
+      px(g, cx - 5, by - 25 + bob, 10, 4, hair[2]);
+      px(g, cx - 5, by - 21 + bob, 10, 6, skin);
+      dot(g, cx - 3, by - 18 + bob, '#2b1e29'); dot(g, cx + 2, by - 18 + bob, '#2b1e29');
+      if (emote) drawBubble(g, cx, by - 31 + bob, emote, OUT, '#fffdf7', bob);
+      return;
+    }
+
     if (pose === 'desk') {
       const cx = 72, cy = 76;
       const ty = frame % 2;
@@ -1569,7 +1585,7 @@ const AtriaArt = (() => {
     }
   }
 
-  function drawStaffSprite(g, bizId, x, by, frame) {
+  function drawStaffSprite(g, bizId, x, by, frame, moving, roleDot) {
     const uMap = {
       bakery:      { shirt: '#fffaf2', apron: '#d96b6b', hat: '#fffaf2' },
       plants:      { shirt: '#e6f5e6', apron: '#3f7d47', hat: '' },
@@ -1578,27 +1594,78 @@ const AtriaArt = (() => {
     };
     const u = uMap[bizId] || uMap.plants;
     const bob = frame % 2 === 0 ? 0 : 1;
+    const step = moving ? (frame % 4 < 2 ? -1 : 1) : 0;
     shd(g, x - 6, by - 1, 12, 3);
-    box(g, x - 5, by - 7, 4, 7, '#2b303a', OUT);
-    box(g, x + 1, by - 7, 4, 7, '#2b303a', OUT);
+    box(g, x - 5, by - 7 + step, 4, 7, '#2b303a', OUT);
+    box(g, x + 1, by - 7 - step, 4, 7, '#2b303a', OUT);
     box(g, x - 6, by - 16 + bob, 12, 10, u.shirt, OUT);
     px(g, x - 4, by - 14 + bob, 8, 8, u.apron);
     box(g, x - 6, by - 27 + bob, 12, 12, '#f5d5be', OUT);
     px(g, x - 5, by - 26 + bob, 10, 4, '#403028');
     if (u.hat) box(g, x - 5, by - 31 + bob, 10, 5, u.hat, OUT);
     dot(g, x - 3, by - 20 + bob, '#2b1e29'); dot(g, x + 2, by - 20 + bob, '#2b1e29');
+    if (roleDot) dot(g, x + 5, by - 15 + bob, roleDot);
   }
 
-  function drawCustomerSprite(g, x, by, tint, frame, hasBubble) {
-    const bob = frame % 2 === 0 ? 0 : 1;
+  function drawCustomerSprite(g, cust, frame) {
+    const x = Math.round(cust.x || 156);
+    const by = Math.round(cust.y || 118);
+    const arch = cust.arch || { hair: '#4a352a', style: 'bob', cap: '', skin: '#f7d9c4', top: cust.tint || '#7aa2c4', pants: '#3b4252', bag: '' };
+    const sitting = !!cust.sitting;
+    const moving = !!cust.moving && !sitting;
+    const bob = sitting ? (frame % 4 === 0 ? 1 : 0) : (frame % 2 === 0 ? 0 : 1);
+    const step = moving ? (frame % 4 < 2 ? -1 : 1) : 0;
+
     shd(g, x - 6, by - 1, 12, 3);
-    box(g, x - 5, by - 7, 4, 7, '#3b4252', OUT);
-    box(g, x + 1, by - 7, 4, 7, '#3b4252', OUT);
-    box(g, x - 6, by - 16 + bob, 12, 10, tint || '#7aa2c4', OUT);
-    box(g, x - 6, by - 27 + bob, 12, 12, '#f7d9c4', OUT);
-    px(g, x - 5, by - 26 + bob, 10, 4, '#5e4234');
-    dot(g, x - 3, by - 20 + bob, '#2b1e29'); dot(g, x + 2, by - 20 + bob, '#2b1e29');
-    if (hasBubble) drawBubble(g, x, by - 30 + bob, '...', '#4a6b8c', '#fffdf7', bob);
+    // Legs (shorter bent silhouette when sitting!)
+    if (sitting) {
+      box(g, x - 5, by - 5, 4, 5, arch.pants, OUT);
+      box(g, x + 1, by - 5, 4, 5, arch.pants, OUT);
+    } else {
+      box(g, x - 5, by - 7 + step, 4, 7, arch.pants, OUT);
+      box(g, x + 1, by - 7 - step, 4, 7, arch.pants, OUT);
+    }
+    const ty = sitting ? by - 14 + bob : by - 16 + bob;
+    // Back hair for bob/long/pony styles so silhouette differs sharply from staff!
+    if (arch.style === 'long' || arch.style === 'bob') {
+      box(g, x - 7, ty - 11, 14, arch.style === 'long' ? 14 : 11, arch.hair, OUT);
+    } else if (arch.style === 'pony') {
+      box(g, x + 4, ty - 10, 4, 9, arch.hair, OUT);
+    }
+    // Torso (dress flare vs casual jacket vs hoodie)
+    if (arch.style === 'dress') {
+      box(g, x - 7, ty, 14, 10, arch.top, OUT);
+      px(g, x - 5, ty + 2, 10, 2, 'rgba(255,255,255,0.22)');
+    } else {
+      box(g, x - 6, ty, 12, 10, arch.top, OUT);
+      px(g, x - 2, ty + 1, 4, 8, mix(arch.top, '#fff', 0.2));
+    }
+    // Tote bag on side (gives shopper vibe!)
+    if (arch.bag && !sitting) {
+      box(g, x + 5, ty + 3, 5, 6, arch.bag, OUT);
+      px(g, x + 6, ty + 1, 3, 2, OUT);
+    }
+    // Head
+    box(g, x - 6, ty - 11, 12, 12, arch.skin, OUT);
+    // Top hair / hat / hood
+    if (arch.style === 'cap') {
+      box(g, x - 6, ty - 13, 12, 5, arch.cap || '#d95b5b', OUT);
+      px(g, x - 8, ty - 9, 6, 2, arch.cap || '#d95b5b');
+    } else if (arch.style === 'hood') {
+      box(g, x - 7, ty - 13, 14, 5, arch.top, OUT);
+      px(g, x - 5, ty - 9, 10, 2, arch.hair);
+    } else {
+      px(g, x - 6, ty - 11, 12, 4, arch.hair);
+      px(g, x - 5, ty - 12, 10, 2, arch.hair);
+    }
+    // Eyes & optional glasses
+    if (arch.acc === 'glasses') {
+      px(g, x - 5, ty - 6, 4, 3, '#1e293b'); px(g, x + 1, ty - 6, 4, 3, '#1e293b');
+      px(g, x - 4, ty - 5, 2, 1, '#9cd9ff'); px(g, x + 2, ty - 5, 2, 1, '#9cd9ff');
+    } else {
+      dot(g, x - 3, ty - 4, '#2b1e29'); dot(g, x + 2, ty - 4, '#2b1e29');
+    }
+    if (cust.bubble) drawBubble(g, x, ty - 16, cust.bubble, '#4a6b8c', '#fffdf7', bob);
   }
 
   function paintShopInterior(canvas, st, opts) {
@@ -1655,27 +1722,25 @@ const AtriaArt = (() => {
       px(g, 139, 17, 4, 5, '#d96b6b'); px(g, 146, 16, 4, 6, '#59c7de'); px(g, 152, 18, 4, 4, '#f5cf78');
     }
     if (decOwn.sd_plant) {
-      const px0 = 8, py0 = 104;
-      box(g, px0 + 1, py0 + 8, 12, 11, '#bf734e', OUT);
-      disc(g, px0 + 5, py0 + 3, 4, '#4f8f54'); disc(g, px0 + 10, py0 + 1, 5, '#6bbd6f');
+      const px0 = 8, py0 = 86;
+      box(g, px0 + 1, py0 + 8, 10, 9, '#bf734e', OUT);
+      disc(g, px0 + 4, py0 + 3, 4, '#4f8f54'); disc(g, px0 + 8, py0 + 2, 4, '#6bbd6f');
     }
 
-    // 4. Detailed Cash Register Desk (left side, x=14..64, y=52..82 — NO text!)
+    // 4. Detailed Cash Register Desk (left side, x=14..62, y=54..80 — NO text!)
     const rx = 14, ry = 54;
     shd(g, rx, ry + 26, 48, 4);
     box(g, rx, ry, 48, 26, biz?.colors.trim || '#7a5236', OUT);
     px(g, rx + 2, ry + 2, 44, 6, mix(biz?.colors.trim || '#7a5236', '#fff', 0.25));
-    // Cash Register machine sitting cleanly on counter!
     box(g, rx + 12, ry - 8, 22, 14, '#334155', OUT);
     px(g, rx + 14, ry - 6, 18, 6, '#bae6fd');
     px(g, rx + 15, ry - 5, 8, 2, '#0ea5e9');
     px(g, rx + 14, ry + 2, 18, 2, '#cbd5e1');
     box(g, rx + 11, ry + 5, 24, 5, '#1e293b', OUT);
     px(g, rx + 21, ry + 7, 4, 1, '#f5cf78');
-    // Subtle notification above register when unread Atlobook/Finance event exists
     if ((opts.regNotif || 0) > 0) drawBubble(g, rx + 23, ry - 11, '!', '#c93848', '#fff5f5', bob);
 
-    // 5. Three Bespoke Production Machines (center row x=72..182, y=46..80 — NO text!)
+    // 5. Three Bespoke Production Machines (center row x=76..174, y=48..81 — NO text!)
     const activeSet = new Set(opts.activeTools || []);
     const toolSlots = [
       { id: 't1', x: 76 },
@@ -1684,51 +1749,80 @@ const AtriaArt = (() => {
     ];
     for (const slot of toolSlots) {
       if (!shop.tools || !shop.tools[slot.id]) {
-        // Subtle empty floor pad where locked/unbought machine will be installed
         box(g, slot.x + 2, 68, 22, 12, 'rgba(61,44,48,0.12)', 'rgba(61,44,48,0.28)');
         continue;
       }
       drawShopMachine(g, shop.biz, slot.id, slot.x, 48, shop.tools[slot.id], activeSet.has(slot.id), frame);
     }
 
-    // 6. Display Shelf Showcase (right side x=190..220, y=40..84)
-    const sx = 190, sy = 40;
-    shd(g, sx, sy + 42, 28, 4);
-    box(g, sx, sy, 28, 42, '#694a36', OUT);
+    // 6. Upgradeable Display Shelf Showcase (right side x=188..220, y=34..84 — NO text!)
+    const shelfLvl = shop.shelfLvl || 1;
+    const sx = 188, sy = shelfLvl >= 4 ? 34 : 40;
+    const shH = shelfLvl >= 4 ? 48 : 42;
+    const shelfWood = shelfLvl >= 5 ? '#d4af37' : shelfLvl >= 3 ? '#7c5338' : '#694a36';
+    shd(g, sx, sy + shH, 30, 4);
+    box(g, sx, sy, 30, shH, shelfWood, OUT);
+    if (shelfLvl >= 3) px(g, sx + 2, sy + 1, 26, 2, shelfLvl >= 5 ? '#fff3a1' : '#c79972');
     const dispCnt = (shop.display || []).length;
-    for (let r = 0; r < 3; r++) {
-      px(g, sx + 2, sy + 3 + r * 13, 24, 9, '#3d2a1e');
-      for (let c = 0; c < 3; c++) {
-        if (r * 3 + c < dispCnt) {
-          const itemCol = shop.biz === 'plants' ? '#58a85c' : shop.biz === 'bakery' ? '#e3b46b' : shop.biz === 'copyshop' ? '#60a5fa' : '#38bdf8';
-          box(g, sx + 4 + c * 7, sy + 5 + r * 13, 5, 6, itemCol, OUT);
+    const rows = shelfLvl >= 4 ? 4 : 3;
+    const rowH = Math.floor((shH - 6) / rows);
+    for (let r = 0; r < rows; r++) {
+      px(g, sx + 2, sy + 4 + r * rowH, 26, rowH - 3, '#3d2a1e');
+      for (let c = 0; c < 4; c++) {
+        if (r * 4 + c < dispCnt) {
+          const item = shop.display[r * 4 + c];
+          const itemCol = item?.grade === 'S' ? '#c45274' : item?.grade === 'A' ? '#d48d3b' : shop.biz === 'plants' ? '#58a85c' : shop.biz === 'bakery' ? '#e3b46b' : shop.biz === 'copyshop' ? '#60a5fa' : '#38bdf8';
+          box(g, sx + 3 + c * 6, sy + 5 + r * rowH, 5, Math.max(4, rowH - 5), itemCol, OUT);
+          if (shop.biz === 'plants') px(g, sx + 4 + c * 6, sy + 4 + r * rowH, 3, 2, '#6bbd6f');
         }
       }
     }
 
-    // 7. On-Shift Employees (wearing business uniform!)
-    const hr = now.getHours();
-    const onShift = (shop.staff || []).filter(s => {
-      const a = typeof s.shiftStart === 'number' ? s.shiftStart : 8;
-      const b = typeof s.shiftEnd === 'number' ? s.shiftEnd : 20;
-      return a <= b ? (hr >= a && hr < b) : (hr >= a || hr < b);
-    });
-    onShift.slice(0, 3).forEach((s, i) => {
-      drawStaffSprite(g, shop.biz, 34 + i * 74, 102, frame);
-    });
-
-    // 8. Visiting Customer inside shop (tappable!)
-    const cust = opts.customer || null;
-    if (cust) {
-      drawCustomerSprite(g, cust.x || 156, 118, cust.tint || '#7aa2c4', frame, true);
+    // 7. Backroom Warehouse Crate Shelf (bottom-left corner x=8..42, y=108..132 — visually reflects fill!)
+    const whX = 8, whY = 112;
+    shd(g, whX, whY + 18, 34, 4);
+    box(g, whX, whY, 34, 18, '#6e4e3a', OUT);
+    const totalStock = Object.values(shop.stock || {}).reduce((s, n) => s + (n || 0), 0);
+    const whCap = (typeof AtriaData !== 'undefined' && AtriaData.SHOP_WAREHOUSE_CAP?.[shop.lvl || 1]) || 40;
+    const crateCount = Math.min(4, Math.ceil((totalStock / Math.max(1, whCap)) * 4));
+    for (let i = 0; i < crateCount; i++) {
+      const cx = whX + 3 + (i % 2) * 14, cy = whY + (i < 2 ? 2 : -6);
+      box(g, cx, cy, 12, 9, i % 2 ? '#c79972' : '#d4a373', OUT);
+      px(g, cx + 1, cy + 4, 10, 1, '#8c5e3c');
     }
 
-    // 9. Atria strolling idle inside the shop just like at home!
+    // 8. Cozy Wooden Waiting Bench / Chairs (bottom-right x=166..212, y=114..128 — Atria & customers sit here!)
+    const bx0 = 166, by0 = 115;
+    shd(g, bx0, by0 + 12, 46, 3);
+    box(g, bx0, by0 - 3, 46, 6, '#8f6544', OUT); // backrest
+    box(g, bx0 - 1, by0 + 3, 48, 5, '#b88d63', OUT); // seat
+    px(g, bx0 + 2, by0 + 8, 3, 5, '#5c3f2e');
+    px(g, bx0 + 41, by0 + 8, 3, 5, '#5c3f2e');
+    // Small cushion detail
+    px(g, bx0 + 6, by0 + 2, 10, 2, '#e8d4b8');
+    px(g, bx0 + 30, by0 + 2, 10, 2, '#d9b59c');
+
+    // 9. On-Shift Employees (animated! 1 staff walks between stations; 2+ staff stay stationed per machine!)
+    const staffPos = opts.staffPos || [];
+    const roleCols = { t1: '#f5cf78', t2: '#38bdf8', t3: '#4ade80' };
+    staffPos.forEach(sp => {
+      drawStaffSprite(g, shop.biz, Math.round(sp.x), Math.round(sp.y || 96), frame, !!sp.moving, roleCols[sp.station] || '');
+    });
+
+    // 10. Animated Customers (distinct silhouettes — walk, browse display shelf, sit on bench!)
+    const customers = opts.customers || [];
+    customers.forEach(c => drawCustomerSprite(g, c, frame));
+
+    // 11. Atria strolling or sitting on the waiting bench!
     if (!opts.inSalon) {
-      drawAtriaSprite(g, st, 'idle', 'happy', frame, opts.walkX || 110, opts.walkDir || 0, opts.emote || null, null);
+      if (opts.atriaSit) {
+        drawAtriaSprite(g, st, 'sit', 'happy', frame, opts.atriaSitX || 180, 0, opts.emote || null, null);
+      } else {
+        drawAtriaSprite(g, st, 'idle', 'happy', frame, opts.walkX || 110, opts.walkDir || 0, opts.emote || null, null);
+      }
     }
 
-    // 10. Front doormat & AT-GO Supply Package at bottom-center door!
+    // 12. Front doormat & AT-GO Supply Package at bottom-center door!
     box(g, 96, 131, 32, 6, '#9c6e4b', OUT);
     px(g, 99, 133, 26, 2, '#c79972');
     if ((opts.supplyReady || 0) > 0) {
@@ -2085,7 +2179,25 @@ const AtriaArt = (() => {
       shell_case: R(3,4,10,8,'#64748b')+R(4,5,8,6,'#94a3b8')+R(6,7,4,2,'#1e293b'),
       shop_t1: R(2,4,12,9,'#64748b')+R(4,6,8,5,'#f5cf78')+R(3,12,10,2,'#334155'),
       shop_t2: R(2,3,12,10,'#2a7eb8')+R(4,5,8,6,'#bae6fd')+R(6,7,4,2,'#38bdf8'),
-      shop_t3: R(2,3,12,10,'#3f8f4b')+R(4,5,8,6,'#d9f7e1')+R(5,6,6,4,'#6bbd6f')
+      shop_t3: R(2,3,12,10,'#3f8f4b')+R(4,5,8,6,'#d9f7e1')+R(5,6,6,4,'#6bbd6f'),
+      warehouse: R(2,3,12,11,'#6e4e3a')+R(3,5,4,4,'#d4a373')+R(9,5,4,4,'#c79972')+R(3,10,10,3,'#b88d63'),
+      shelf: R(2,2,12,12,'#694a36')+R(3,4,10,3,'#3d2a1e')+R(3,9,10,3,'#3d2a1e')+R(4,4,3,3,'#58a85c')+R(9,9,3,3,'#e3b46b'),
+      // 10 distinct named plant seed packets + 5 secret milestone seeds!
+      seed_aloe:     R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#63a668')+R(7,8,2,3,'#63a668')+R(6,10,1,2,'#4f8a54')+R(9,10,1,2,'#4f8a54'),
+      seed_fern:     R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#3b8c52')+R(5,8,6,1,'#3b8c52')+R(6,9,4,2,'#58a85c'),
+      seed_pothos:   R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#92b84a')+R(6,8,3,3,'#92b84a')+R(8,9,2,2,'#58a85c'),
+      seed_snake:    R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#2f6b47')+R(6,8,1,4,'#2f6b47')+R(9,7,1,5,'#5c946e'),
+      seed_lily:     R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#3f8f4b')+R(7,7,2,3,'#ffffff')+R(6,10,4,2,'#3f8f4b'),
+      seed_calathea: R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#8a3d5a')+R(6,8,4,3,'#4e8f57')+R(7,9,2,1,'#e8b4c8'),
+      seed_monstera: R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#2d6e3f')+R(5,7,6,4,'#2d6e3f')+R(7,8,1,1,'#f5ebd6'),
+      seed_jade:     R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#4e8f57')+R(7,9,2,3,'#6e4e3a')+R(5,7,6,2,'#5ca864'),
+      seed_orchid:   R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#b8c7d9')+R(6,7,4,3,'#ffffff')+R(7,8,2,1,'#f5cf78'),
+      seed_fiddle:   R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#346b3b')+R(5,7,5,4,'#346b3b')+R(7,11,2,1,'#6e4e3a'),
+      seed_albo:     R(4,3,8,10,'#e8f5e9')+R(4,3,8,3,'#2e7d32')+R(5,7,3,4,'#2e7d32')+R(8,7,3,4,'#ffffff'),
+      seed_spiritus: R(4,3,8,10,'#e0f2fe')+R(4,3,8,3,'#0284c7')+R(6,7,4,4,'#15803d')+R(7,7,2,1,'#38bdf8'),
+      seed_royal:    R(4,3,8,10,'#fdf2f8')+R(4,3,8,3,'#be185d')+R(6,7,4,3,'#e0456f')+R(7,8,2,1,'#fde047'),
+      seed_crystal:  R(4,3,8,10,'#f0f9ff')+R(4,3,8,3,'#38bdf8')+R(6,7,4,4,'#7dd3fc')+R(7,8,2,2,'#ffffff'),
+      seed_lotus:    R(4,3,8,10,'#fefce8')+R(4,3,8,3,'#d4af37')+R(5,7,6,4,'#facc15')+R(7,8,2,2,'#fffaf2')
     };
     return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="${bg}"/>${art[id] || R(4,4,8,8,'#b5a694')}</svg>`;
   }

@@ -212,14 +212,20 @@ const AtriaUI = (() => {
     let body = '';
 
     if (supTab === 'Shop') {
-      const matRows = biz.materials.map(m => `
-        <div class="fridge-row">
-          <div class="item-l">${AtriaArt.icon(m.icon || shop.biz)}<div><b>${c.esc(m.name)}</b><small>${c.esc(m.desc || '')}<br>Stock: ${shop.stock?.[m.id] || 0} · ${c.fmtAtlo(m.price)} ATLO / ${c.esc(m.unit)}</small></div></div>
-          <div class="job-acts">
-            <button class="chip-btn" onclick="AtriaUI.supAdd('mat','${m.id}',1)">+1</button>
-            <button class="btn-solid" onclick="AtriaUI.supAdd('mat','${m.id}',5)">+5</button>
-          </div>
-        </div>`).join('');
+      const whUsed = c.shopWarehouseUsed(shop);
+      const whPend = c.shopPendingUnits(shop);
+      const whCap = c.shopWarehouseCap(shop);
+      const whPct = Math.min(100, Math.round((whUsed / Math.max(1, whCap)) * 100));
+      const matRows = biz.materials.map(m => {
+        const unlocked = c.isShopItemUnlocked(shop, m);
+        const lockBadge = m.secret ? ` <span class="qty-b" style="background:#fef3c7;color:#92400e">SECRET</span>` : '';
+        return `<div class="fridge-row" style="opacity:${unlocked ? 1 : 0.62}">
+          <div class="item-l">${AtriaArt.icon(m.icon || shop.biz)}<div><b>${c.esc(m.name)}</b>${lockBadge}<small>${unlocked ? `${c.esc(m.desc || '')}<br>Stock: ${shop.stock?.[m.id] || 0} · ${c.fmtAtlo(m.price)} ATLO / ${c.esc(m.unit)}` : `Locked — ${c.esc(m.unlock?.label || 'Upgrade shop')}`}</small></div></div>
+          ${unlocked
+            ? `<div class="job-acts"><button class="chip-btn" onclick="AtriaUI.supAdd('mat','${m.id}',1)">+1</button><button class="btn-solid" onclick="AtriaUI.supAdd('mat','${m.id}',5)">+5</button></div>`
+            : '<span class="qty-b">Locked</span>'}
+        </div>`;
+      }).join('');
 
       const toolRows = biz.tools.map(t => {
         const owned = !!shop.tools?.[t.id];
@@ -227,7 +233,7 @@ const AtriaUI = (() => {
         const inTransit = orders.some(o => (o.items || []).some(i => i.kind === 'tool' && i.id === t.id));
         const locked = shop.lvl < t.unlockLvl;
         let btn = '';
-        if (owned) btn = '<span class="qty-b">Installed</span>';
+        if (owned) btn = `<span class="qty-b">Lv.${shop.tools[t.id]} (${c.shopMachineCap(shop, t.id)} slots)</span>`;
         else if (inTransit) btn = '<span class="qty-b">OTW</span>';
         else if (inCart) btn = '<span class="qty-b">In Cart</span>';
         else if (locked) btn = `<button class="chip-btn" disabled>Lv.${t.unlockLvl}</button>`;
@@ -238,7 +244,11 @@ const AtriaUI = (() => {
         </div>`;
       }).join('');
 
-      body = `<div class="fridge-sec">Raw Materials (10 Mnt door delivery)</div>${matRows}
+      body = `<div class="fin-box" style="border-color:#fed7aa;background:#fff7ed">
+                <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#9a3412"><b>Warehouse Storage</b><span>${whUsed}${whPend ? ` (+${whPend} OTW)` : ''} / ${whCap} units (Shop Lv.${shop.lvl})</span></div>
+                <div style="height:6px;border-radius:99px;background:#ffedd5;margin-top:4px;overflow:hidden"><div style="height:100%;width:${whPct}%;background:#ea580c"></div></div>
+              </div>
+              <div class="fridge-sec">Seeds &amp; Raw Materials (10 Mnt door delivery)</div>${matRows}
               <div class="fridge-sec">Production Machines (unlock by shop level)</div>${toolRows}`;
     } else if (supTab === 'Cart') {
       if (!cart.length) {
@@ -489,7 +499,7 @@ const AtriaUI = (() => {
     };
   }
 
-  // --- Detailed Seed / Product Card (step durations + Grade D-S odds + Start Craft!) ---
+  // --- Detailed Seed / Product Card (exact mats + step durations + Grade D-S odds + Daily Staff Target!) ---
   function openShopProductCard(prodId) {
     const c = ctx();
     const shop = c.A.shop;
@@ -498,35 +508,59 @@ const AtriaUI = (() => {
     const biz = AtriaData.SHOP_BIZ[shop.biz];
     const prod = biz?.products.find(p => p.id === prodId);
     if (!prod) return;
+    const unlocked = c.isShopItemUnlocked(shop, prod);
     const dist = c.shopGradeDist(shop, prod);
     const decorMult = 1 + c.shopDecorBonusPct(shop) / 100;
     const minRev = Math.round(prod.rev * dist[0].mult * decorMult);
     const maxRev = Math.round(prod.rev * dist[dist.length - 1].mult * decorMult);
-    const totalStock = Object.values(shop.stock || {}).reduce((s, n) => s + (n || 0), 0);
+    const reqMap = c.getShopReqMats(biz, prod);
+    const missingOne = c.checkShopMissingMats(shop, prod, 1);
     const missingTool = prod.tools.find(tid => !shop.tools?.[tid]);
+    const tgt = shop.targets?.[prod.id];
+    const matRows = Object.entries(reqMap).map(([mid, qty]) => {
+      const m = biz.materials.find(x => x.id === mid);
+      const have = shop.stock?.[mid] || 0;
+      return `<div class="fridge-row" style="padding:5px 8px">
+        <div class="item-l">${AtriaArt.icon(m?.icon || shop.biz)}<div><b>${c.esc(m?.name || mid)}</b><small>Need ${qty} · In warehouse: ${have}</small></div></div>
+        <span class="qty-b" style="background:${have >= qty ? '#dcfce7' : '#fee2e2'};color:${have >= qty ? '#166534' : '#991b1b'}">${have >= qty ? 'OK' : `-${qty - have}`}</span>
+      </div>`;
+    }).join('');
     const stepsHtml = prod.steps.map((st, idx) => {
       const t = biz.tools.find(x => x.id === st.tool);
       const owned = !!shop.tools?.[st.tool];
-      return `<div class="fridge-row" style="padding:6px 8px">
-        <div class="item-l">${AtriaArt.icon('shop_' + st.tool)}<div><b>Step ${idx + 1}: ${c.esc(t?.name || st.tool)}</b><small>${st.min} Mnt base${owned ? ` · Lv.${shop.tools[st.tool]}` : ' · Not owned'}</small></div></div>
+      const cap = owned ? c.shopMachineCap(shop, st.tool) : 0;
+      return `<div class="fridge-row" style="padding:5px 8px">
+        <div class="item-l">${AtriaArt.icon('shop_' + st.tool)}<div><b>Step ${idx + 1}: ${c.esc(t?.name || st.tool)}</b><small>${st.min} Mnt base${owned ? ` · Lv.${shop.tools[st.tool]} (${cap} slots)` : ' · Not owned'}</small></div></div>
         <span class="qty-b">${owned ? 'OK' : 'BUY'}</span>
       </div>`;
     }).join('');
-    const canCraft = !missingTool && prod.lvl <= shop.lvl && totalStock >= prod.matCost;
+    const canCraft = unlocked && !missingTool && (prod.secret || prod.lvl <= shop.lvl) && !missingOne.length;
+    const prodIcon = (Object.keys(reqMap)[0] && biz.materials.find(m => m.id === Object.keys(reqMap)[0])?.icon) || shop.biz;
     makeVeil('confirmVeil', `
-      <div class="mini-card" style="text-align:left">
-        <div class="item-l" style="margin-bottom:6px">${AtriaArt.icon(shop.biz)}<div><h3 style="margin:0">${c.esc(prod.name)} <span class="qty-b">Lv.${prod.lvl}</span></h3><small>${c.esc(prod.desc)}</small></div></div>
-        <small class="muted" style="display:block;margin-bottom:6px">Materials needed: <b>${prod.matCost}</b> (In stock: ${totalStock}) · Base sale: ${c.fmtAtlo(prod.rev)} ATLO</small>
-        <div class="fridge-sec" style="margin:4px 0">Machine Pipeline</div>
-        <div style="display:grid;gap:5px;margin-bottom:8px">${stepsHtml}</div>
-        <small class="muted" style="display:block;margin-bottom:3px">Quality Odds (Grade D-S) · Est. ${c.fmtAtlo(minRev)}-${c.fmtAtlo(maxRev)} ATLO:</small>
-        <div class="grade-bar" style="margin:3px 0 10px">
+      <div class="mini-card" style="text-align:left;max-height:84vh;overflow:auto">
+        <div class="item-l" style="margin-bottom:6px">${AtriaArt.icon(prodIcon)}<div><h3 style="margin:0">${c.esc(prod.name)} ${prod.secret ? '<span class="qty-b" style="background:#fef3c7;color:#92400e">SECRET</span>' : `<span class="qty-b">Lv.${prod.lvl}</span>`}</h3><small>${c.esc(prod.desc)}</small></div></div>
+        ${!unlocked ? `<div class="fin-box neg" style="margin-bottom:6px"><small>Secret Milestone Locked</small><b style="font-size:12px">${c.esc(prod.unlock?.label || 'Upgrade shop')}</b></div>` : ''}
+        <div class="fridge-sec" style="margin:4px 0">Exact Seeds &amp; Materials</div>
+        <div style="display:grid;gap:4px;margin-bottom:6px">${matRows}</div>
+        <div class="fridge-sec" style="margin:4px 0">Machine Pipeline (${prod.steps.length} steps)</div>
+        <div style="display:grid;gap:4px;margin-bottom:6px">${stepsHtml}</div>
+        <small class="muted" style="display:block;margin-bottom:3px">Grade D-S Odds · Est. ${c.fmtAtlo(minRev)}-${c.fmtAtlo(maxRev)} ATLO:</small>
+        <div class="grade-bar" style="margin:3px 0 8px">
           ${dist.filter(d => d.pct > 0.5).map(d => `<div class="grade-seg" style="width:${d.pct.toFixed(1)}%;background:${d.color}">${d.pct >= 12 ? d.g + ' ' + Math.round(d.pct) + '%' : ''}</div>`).join('')}
         </div>
+        ${unlocked && !missingTool ? `
+          <div class="fridge-sec" style="margin:4px 0">Daily Staff Restock Target</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px">
+            <input id="tgtQtyInp" type="number" min="1" max="99" value="${tgt ? tgt.qty : 5}" style="width:72px;padding:6px;border-radius:7px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)">
+            <button class="chip-btn" style="flex:1" id="spcTarget">Assign Target</button>
+            ${tgt ? `<button class="chip-btn" onclick="AtriaUI.clearTarget('${prod.id}')">Clear</button>` : ''}
+          </div>` : ''}
         <div class="confirm-acts confirm-stack">
           ${missingTool
             ? `<button class="btn-solid" onclick="AtriaUI.closeTop();AtriaUI.openAtloSupply('Shop')">Buy ${c.esc(biz.tools.find(t => t.id === missingTool)?.name || missingTool)} in Supply</button>`
-            : `<button class="btn-solid" id="spcStart" ${canCraft ? '' : 'disabled'}>${totalStock < prod.matCost ? `Need ${prod.matCost} Materials` : 'Start Craft'}</button>`}
+            : missingOne.length && unlocked
+              ? `<button class="btn-solid" onclick="AtriaUI.buyMissing('${prod.id}')">Add Missing to Atlo Supply Cart</button>`
+              : `<button class="btn-solid" id="spcStart" ${canCraft ? '' : 'disabled'}>Start 1x Craft</button>`}
           <button class="chip-btn" id="spcClose">Close</button>
         </div>
       </div>`);
@@ -534,6 +568,11 @@ const AtriaUI = (() => {
     const stBtn = document.getElementById('spcStart');
     if (stBtn) stBtn.onclick = () => {
       if (c.startShopCraft(prod.id)) { closeId('confirmVeil'); openShopMgmt('Craft'); }
+    };
+    const tBtn = document.getElementById('spcTarget');
+    if (tBtn) tBtn.onclick = () => {
+      const q = document.getElementById('tgtQtyInp')?.value || 5;
+      if (c.setShopTarget(prod.id, q)) { closeId('confirmVeil'); openShopMgmt('Craft'); }
     };
   }
 
@@ -547,56 +586,100 @@ const AtriaUI = (() => {
     c.migrateShop(shop);
     const biz = AtriaData.SHOP_BIZ[shop.biz];
     const now = Date.now();
+    const whUsed = c.shopWarehouseUsed(shop);
+    const whCap = c.shopWarehouseCap(shop);
+    const shCap = c.shopShelfCap(shop);
     let body = '';
     if (smTab === 'Craft') {
-      const totalStock = Object.values(shop.stock || {}).reduce((s, n) => s + (n || 0), 0);
+      const machineChips = biz.tools.map(t => {
+        const owned = !!shop.tools?.[t.id];
+        if (!owned) return `<span class="qty-b" style="opacity:.5">${t.id.toUpperCase()}: Locked</span>`;
+        const act = c.shopMachineActiveCount(shop, t.id);
+        const cap = c.shopMachineCap(shop, t.id);
+        return `<span class="qty-b">${t.id.toUpperCase()} ${act}/${cap}</span>`;
+      }).join(' ');
+
+      const tgtEntries = Object.entries(shop.targets || {});
+      const tgtHtml = tgtEntries.length ? `<div class="fridge-sec">Staff Daily Targets (${tgtEntries.length})</div>` + tgtEntries.map(([pid, t]) => {
+        const p = biz.products.find(x => x.id === pid);
+        if (!p) return '';
+        const rem = Math.max(0, t.qty - (t.done || 0));
+        const miss = c.checkShopMissingMats(shop, p, rem);
+        return `<div class="fridge-row">
+          <div><b>${c.esc(p.name)}</b> <span class="qty-b">${t.done || 0}/${t.qty}</span><small>${miss.length ? `Short: ${miss.map(m => `${m.name} (-${m.short})`).join(', ')}` : 'Staff auto-crafting while on shift'}</small></div>
+          <div class="job-acts">
+            ${miss.length ? `<button class="btn-solid" onclick="AtriaUI.buyMissing('${pid}')">Buy Short</button>` : ''}
+            <button class="chip-btn" onclick="AtriaUI.clearTarget('${pid}')">x</button>
+          </div>
+        </div>`;
+      }).join('') : '';
+
       const qHtml = (shop.crafting || []).length
         ? (shop.crafting || []).map(job => {
             const p = biz.products.find(x => x.id === job.prodId);
             const st = p?.steps?.[job.stepIdx] || { tool: 't1' };
             const tName = biz.tools.find(t => t.id === st.tool)?.name || st.tool;
+            const badge = job.status === 'shelf_wait'
+              ? '<span class="qty-b" style="background:#fee2e2;color:#991b1b">SHELF FULL</span>'
+              : job.status === 'waiting'
+                ? '<span class="qty-b" style="background:#fef3c7;color:#92400e">QUEUED</span>'
+                : `<span class="qty-b" data-end="${job.stageEnd}">${c.fmtTime(job.stageEnd - now)}</span>`;
             return `<div class="fridge-row">
               <div class="item-l">${AtriaArt.icon('shop_' + st.tool)}<div><b>${c.esc(p?.name || job.prodId)}</b><small>${c.esc(tName)} (Step ${job.stepIdx + 1}/${p?.steps?.length || 1})</small></div></div>
-              <span class="qty-b" data-end="${job.stageEnd}">${c.fmtTime(job.stageEnd - now)}</span>
+              ${badge}
             </div>`;
           }).join('')
-        : '<p class="muted" style="font-size:12px;margin:2px 0">No active jobs on machines. Pick a product below for staff to craft!</p>';
+        : '<p class="muted" style="font-size:12px;margin:2px 0">No active jobs on machines. Tap any product to craft or assign a daily target!</p>';
 
-      const unlocked = biz.products.filter(p => p.lvl <= shop.lvl);
-      const prodHtml = unlocked.map(p => {
-        const missing = p.tools.some(tid => !shop.tools?.[tid]);
-        const stepTxt = p.steps.map(st => `${st.tool.toUpperCase()}:${st.min}Mnt`).join(' · ');
-        return `<div class="fridge-row" onclick="AtriaUI.openShopProductCard('${p.id}')" style="cursor:pointer">
-          <div class="item-l">${AtriaArt.icon(shop.biz)}<div><b>${c.esc(p.name)}</b> <span class="qty-b">L${p.lvl}</span><small>${stepTxt} · Mat x${p.matCost} · Base ${c.fmtAtlo(p.rev)}</small></div></div>
-          <button class="${missing ? 'chip-btn' : 'btn-solid'}" onclick="event.stopPropagation();${missing ? `AtriaUI.openShopProductCard('${p.id}')` : `AtriaUI.shopCraft('${p.id}')`}">${missing ? 'Info' : 'Craft'}</button>
+      const visibleProds = biz.products.filter(p => p.secret ? true : p.lvl <= shop.lvl);
+      const prodHtml = visibleProds.map(p => {
+        const unlocked = c.isShopItemUnlocked(shop, p);
+        const missingTool = p.tools.some(tid => !shop.tools?.[tid]);
+        const missingMat = unlocked ? c.checkShopMissingMats(shop, p, 1).length > 0 : false;
+        const stepTxt = p.steps.map(st => `${st.tool.toUpperCase()}:${st.min}Mnt`).join(' > ');
+        const reqFirst = Object.keys(c.getShopReqMats(biz, p))[0];
+        const pIcon = (reqFirst && biz.materials.find(m => m.id === reqFirst)?.icon) || shop.biz;
+        return `<div class="fridge-row" onclick="AtriaUI.openShopProductCard('${p.id}')" style="cursor:pointer;opacity:${unlocked ? 1 : 0.62}">
+          <div class="item-l">${AtriaArt.icon(pIcon)}<div><b>${c.esc(p.name)}</b> ${p.secret ? '<span class="qty-b" style="background:#fef3c7;color:#92400e">SECRET</span>' : `<span class="qty-b">L${p.lvl}</span>`}<small>${unlocked ? `${stepTxt} · Base ${c.fmtAtlo(p.rev)}` : `Unlock: ${c.esc(p.unlock?.label || 'Upgrade')}`}</small></div></div>
+          <button class="${!unlocked || missingTool || missingMat ? 'chip-btn' : 'btn-solid'}" onclick="event.stopPropagation();${!unlocked || missingTool || missingMat ? `AtriaUI.openShopProductCard('${p.id}')` : `AtriaUI.shopCraft('${p.id}')`}">${!unlocked ? 'Lock' : missingTool || missingMat ? 'Info' : 'Craft'}</button>
         </div>`;
       }).join('');
 
-      body = `<div class="fridge-row" style="padding:7px 9px">
-          <div><b>Material Stock: ${totalStock}</b><small>${biz.materials.map(m => `${m.name}: ${shop.stock?.[m.id] || 0}`).join(' · ')}</small></div>
+      body = `<div class="fridge-row" style="padding:7px 9px;flex-wrap:wrap;gap:6px">
+          <div><b>Warehouse ${whUsed}/${whCap}</b> · <b>Shelf ${shop.display.length}/${shCap}</b><small style="display:block;margin-top:2px">${machineChips}</small></div>
           <button class="chip-btn" onclick="AtriaUI.openAtloSupply('Shop')">Supply</button>
         </div>
+        ${tgtHtml}
         <div class="fridge-sec">Active Machine Queue (${(shop.crafting || []).length})</div>
         ${qHtml}
-        <div class="fridge-sec">Products (tap card for odds &amp; times)</div>
+        <div class="fridge-sec">Products &amp; Secret Seeds (tap for recipe &amp; target)</div>
         ${prodHtml}`;
     } else if (smTab === 'Display') {
       const disp = shop.display || [];
-      body = `<small class="atlo-note">Finished goods appear here after staff complete all machine steps. Online sells +5% more often with a 3% admin fee logged to Atlo Finance.</small>` +
+      body = `<div class="fridge-row" style="padding:7px 9px">
+          <div><b>Display Shelf Lv.${shop.shelfLvl || 1}/5</b><small>Slots: ${disp.length}/${shCap} · Online sells +5% more often (-3% fee)</small></div>
+          <button class="chip-btn" onclick="AtriaUI.openShopMgmt('Upgrades')">Upgrade</button>
+        </div>` +
         (disp.length ? disp.map(it => {
           const isOnline = it.channel === 'online';
           return `<div class="fridge-row">
             <div class="item-l">${AtriaArt.icon(shop.biz)}<div><b>${c.esc(it.name)}</b> <span class="qty-b">Grade ${it.grade}</span><small>Price: ${c.fmtAtlo(it.price)} ATLO · ${isOnline ? 'Online (+5% / -3% fee)' : 'Walk-in (0% fee)'}</small></div></div>
             <button class="${isOnline ? 'btn-solid' : 'chip-btn'}" onclick="AtriaUI.shopToggleCh('${it.id}')">${isOnline ? 'Online' : 'Offline'}</button>
           </div>`;
-        }).join('') : '<p class="muted" style="text-align:center;padding:18px 8px">Display shelf is empty. Craft items in the Craft tab!</p>');
+        }).join('') : '<p class="muted" style="text-align:center;padding:18px 8px">Display shelf is empty. Craft items or assign a staff target!</p>');
     } else if (smTab === 'Upgrades') {
       const nextLvl = shop.lvl < 5 ? AtriaData.SHOP_LEVEL_COSTS[shop.lvl + 1] : 0;
+      const shLvl = shop.shelfLvl || 1;
+      const shCost = shLvl < 5 ? AtriaData.SHOP_SHELF_UPGRADE_COSTS[shLvl + 1] : 0;
       body = `<div class="fridge-row">
-          <div class="item-l">${AtriaArt.icon('shopfront')}<div><b>Shopfront Lv.${shop.lvl}/5</b><small>${nextLvl ? `Next: unlock 5 products, +1 staff cap &amp; new room look` : 'Max level reached'}</small></div></div>
+          <div class="item-l">${AtriaArt.icon('warehouse')}<div><b>Shopfront &amp; Warehouse Lv.${shop.lvl}/5</b><small>Warehouse: ${whCap} units · Staff cap: ${shop.lvl}${nextLvl ? ` · Next: ${AtriaData.SHOP_WAREHOUSE_CAP[shop.lvl + 1]} units` : ''}</small></div></div>
           ${nextLvl ? `<button class="btn-solid" onclick="AtriaUI.upShopLvl()">${c.fmtAtlo(nextLvl)}</button>` : '<small>MAX</small>'}
         </div>
-        <div class="fridge-sec">Production Machines (buy new in Atlo Supply)</div>` +
+        <div class="fridge-row">
+          <div class="item-l">${AtriaArt.icon('shelf')}<div><b>Display Shelf Lv.${shLvl}/5</b><small>Slots: ${shCap}${shCost ? ` -> ${AtriaData.SHOP_SHELF_CAP[shLvl + 1]}` : ''} · Unlocks secret seeds at Lv.3 &amp; Lv.5!</small></div></div>
+          ${shCost ? `<button class="btn-solid" onclick="AtriaUI.upShopShelf()">${c.fmtAtlo(shCost)}</button>` : '<small>MAX</small>'}
+        </div>
+        <div class="fridge-sec">Production Machines (slots grow with level)</div>` +
         biz.tools.map(t => {
           const lvl = shop.tools?.[t.id] || 0;
           if (!lvl) {
@@ -607,7 +690,7 @@ const AtriaUI = (() => {
           }
           const cost = lvl < 5 ? AtriaData.SHOP_TOOL_UPGRADE_COSTS[lvl + 1] : 0;
           return `<div class="fridge-row">
-            <div class="item-l">${AtriaArt.icon('shop_' + t.id)}<div><b>${c.esc(t.name)} (Lv.${lvl}/5)</b><small>${c.esc(t.desc)}</small></div></div>
+            <div class="item-l">${AtriaArt.icon('shop_' + t.id)}<div><b>${c.esc(t.name)} (Lv.${lvl}/5)</b><small>Parallel slots: ${c.shopMachineCap(shop, t.id)}${cost ? ` -> ${AtriaData.SHOP_MACHINE_SLOT_CAP[lvl + 1]}` : ''} · Lv.2 unlocks secret seed!</small></div></div>
             ${cost ? `<button class="btn-solid" onclick="AtriaUI.upShopTool('${t.id}')">${c.fmtAtlo(cost)}</button>` : '<small>MAX</small>'}
           </div>`;
         }).join('');
@@ -617,15 +700,18 @@ const AtriaUI = (() => {
       const isFree = staff.length === 0;
       const hireCost = isFree ? 0 : AtriaData.SHOP_STAFF_HIRE_BASE + (staff.length - 1) * 140;
       body = `<div class="fridge-row">
-          <div class="item-l">${AtriaArt.icon('register')}<div><b>Hire Employee (${staff.length}/${shop.lvl})</b><small>${isFree ? 'First starter employee is FREE!' : `Wage: ${AtriaData.SHOP_STAFF_WAGE_BASE} ATLO/day`}</small></div></div>
+          <div class="item-l">${AtriaArt.icon('register')}<div><b>Hire Employee (${staff.length}/${shop.lvl})</b><small>${isFree ? 'First starter employee is FREE!' : 'More staff = dedicated machine stations!'}</small></div></div>
           <button class="btn-solid" onclick="AtriaUI.hireShopStaff()" ${canHire ? '' : 'disabled'}>${canHire ? (isFree ? 'FREE' : c.fmtAtlo(hireCost)) : 'Cap'}</button>
         </div>` +
         staff.map(s => {
           const cost = s.lvl < 5 ? AtriaData.SHOP_STAFF_UPGRADE_COSTS[s.lvl + 1] : 0;
           const onNow = c.shopStaffOnShift(shop).some(x => x.id === s.id);
           const shTxt = `${String(s.shiftStart ?? 8).padStart(2, '0')}:00-${String(s.shiftEnd ?? 20).padStart(2, '0')}:00`;
+          const stLabel = s.station && s.station !== 'roam'
+            ? (biz.tools.find(t => t.id === s.station)?.name || s.station)
+            : 'Roaming all stations';
           return `<div class="fridge-row">
-            <div class="item-l"><span class="uni-swatch" style="background:${biz.uniform?.apron || '#555'};width:18px;height:18px"></span><div><b>${c.esc(s.name)} (Lv.${s.lvl}/5)</b> <span class="qty-b">${onNow ? 'ON SHIFT' : 'OFF'}</span><small>Shift: ${shTxt} · Wage: ${AtriaData.SHOP_STAFF_WAGE_BASE * s.lvl}/day</small></div></div>
+            <div class="item-l"><span class="uni-swatch" style="background:${biz.uniform?.apron || '#555'};width:18px;height:18px"></span><div><b>${c.esc(s.name)} (Lv.${s.lvl}/5)</b> <span class="qty-b">${onNow ? 'ON SHIFT' : 'OFF'}</span><small>${c.esc(stLabel)} · Shift: ${shTxt} · ${AtriaData.SHOP_STAFF_WAGE_BASE * s.lvl}/day</small></div></div>
             <div class="job-acts">
               <button class="chip-btn" onclick="AtriaUI.openAtloFinance()">Shift</button>
               ${cost ? `<button class="btn-solid" onclick="AtriaUI.upShopStaff('${s.id}')">${c.fmtAtlo(cost)}</button>` : '<small>MAX</small>'}
@@ -653,7 +739,7 @@ const AtriaUI = (() => {
     makeVeil('shopMgmtVeil', `
       <div class="fridge-card">
         <div class="ship-top">
-          <div class="fridge-title">${AtriaArt.icon(shop.biz)}<div><h3>${c.esc(shop.name)}</h3><small>${c.esc(biz.name)} · Lv.${shop.lvl}/5 · +${c.shopDecorBonusPct(shop)}% bonus</small></div></div>
+          <div class="fridge-title">${AtriaArt.icon(shop.biz)}<div><h3>${c.esc(shop.name)}</h3><small>${c.esc(biz.name)} · Lv.${shop.lvl}/5 · Shelf Lv.${shop.shelfLvl || 1} · WH ${whUsed}/${whCap}</small></div></div>
           <button class="ship-x" id="smClose">x</button>
         </div>
         <div class="chips fridge-tabs" style="margin:0">
@@ -1654,6 +1740,13 @@ const AtriaUI = (() => {
     let inner = '';
 
     if (!bookClientId) {
+      const shop = c.A.shop;
+      const staffBanner = (shop && (shop.staffMsgs || []).length) ? `
+        <div class="fb-sec">Shop Staff Alerts ${shop.staffUnread ? `<i class="pc-badge inline">${shop.staffUnread}</i>` : ''}</div>
+        <button class="fb-order" onclick="AtriaUI.openAtlobook('__staff__')">
+          ${AtriaArt.icon(shop.biz)}
+          <div><b>${c.esc(shop.name)} Staff</b> <span class="fb-tag accepted">SHOP</span><small>${c.esc(shop.staffMsgs[shop.staffMsgs.length - 1].text)}</small></div>
+        </button>` : '';
       const pending = c.A.orders.filter(o => o.status === 'pending' || o.status === 'accepted');
       const ordBanner = `<div class="fb-sec">Project Requests (${pending.length}/3 active)</div>` +
         (pending.length ? pending.map(o => {
@@ -1678,7 +1771,22 @@ const AtriaUI = (() => {
         </button>`;
       }).join('');
 
-      inner = ordBanner + `<div class="fb-sec">Contacts (10 Clients)</div>` + list;
+      inner = staffBanner + ordBanner + `<div class="fb-sec">Contacts (10 Clients)</div>` + list;
+    } else if (bookClientId === '__staff__' && c.A.shop) {
+      const shop = c.A.shop;
+      shop.staffUnread = 0; c.keep();
+      const msgs = (shop.staffMsgs || []).slice(-16);
+      const lastWithProd = [...msgs].reverse().find(m => m.prodId);
+      inner = `
+        <div class="fb-profile">
+          ${AtriaArt.icon(shop.biz)}
+          <div><b>${c.esc(shop.name)} Staff</b><small>Stock shortage reports &amp; secret seed unlocks</small></div>
+        </div>
+        <div class="fb-chat">${msgs.map(m => `<div class="fb-msg them"><b>${c.esc(m.from)}:</b> ${c.esc(m.text)}</div>`).join('') || '<p class="muted" style="font-size:12px;text-align:center">No staff alerts yet.</p>'}</div>
+        <div class="confirm-acts" style="margin-top:6px">
+          <button class="chip-btn" onclick="AtriaUI.openAtlobook(null)">← Contacts</button>
+          ${lastWithProd ? `<button class="btn-solid" style="background:#ea580c;color:#fff" onclick="AtriaUI.buyMissing('${lastWithProd.prodId}')">Buy Short Items</button>` : `<button class="btn-solid" style="background:#ea580c;color:#fff" onclick="AtriaUI.openAtloSupply('Shop')">Open Supply</button>`}
+        </div>`;
     } else {
       const cli = AtriaData.CLIENTS.find(x => x.id === bookClientId);
       const cs = c.clientState(cli.id);
@@ -1765,8 +1873,12 @@ const AtriaUI = (() => {
     shopCraft: pid => { ctx().startShopCraft(pid); openShopMgmt('Craft'); },
     shopToggleCh: id => { ctx().toggleShopDisplayChannel(id); openShopMgmt('Display'); },
     shopStyle: (kind, id) => { ctx().buyShopStyle(kind, id); openShopMgmt('Style'); },
+    setTarget: (pid, qty) => { ctx().setShopTarget(pid, qty); openShopMgmt('Craft'); },
+    clearTarget: pid => { ctx().clearShopTarget(pid); if (document.getElementById('confirmVeil')) closeId('confirmVeil'); openShopMgmt('Craft'); },
+    buyMissing: pid => { if (ctx().buyMissingForTarget(pid) > 0) openAtloSupply('Cart'); },
     toggleShopProd: pid => { ctx().toggleShopProduct(pid); openShopMgmt('Craft'); },
     upShopLvl: () => { ctx().upgradeShopLevel(); openShopMgmt('Upgrades'); },
+    upShopShelf: () => { ctx().upgradeShopShelf(); openShopMgmt('Upgrades'); },
     upShopTool: tid => { ctx().upgradeShopTool(tid); openShopMgmt('Upgrades'); },
     hireShopStaff: () => { ctx().hireShopStaff(); openShopMgmt('Staff'); },
     upShopStaff: sid => { ctx().upgradeShopStaff(sid); openShopMgmt('Staff'); },

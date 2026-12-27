@@ -1692,7 +1692,8 @@
   function pcNotifCount() {
     const pending = A.orders.filter(o => o.status === 'pending').length;
     const unread = Object.values(A.clients).reduce((s, c) => s + (c.unread || 0), 0);
-    return pending + unread;
+    const staffUnread = A.shop ? (A.shop.staffUnread || 0) : 0;
+    return pending + unread + staffUnread;
   }
   function maybeSpawnClientOrder(now = Date.now()) {
     // Hard limit: max 3 active/pending client orders at once!
@@ -2651,17 +2652,151 @@
 
   // --- Shopfront / Commercial Business Actions (Home-Quality Interior, Full Pipeline, Grade D-S, Online/Offline!) ---
   const STAFF_NAMES = ['Bimo', 'Sari', 'Dian', 'Kevin', 'Nadia'];
+  const MACHINE_X = { t1: 89, t2: 125, t3: 161 };
+  let shopStaffWalker = { x: 89, y: 94, targetX: 125, targetIdx: 0, pause: 6 };
+  let shopCustList = [];
+  let shopCustTimer = 0;
+  let atriaShopSit = false;
+  let atriaShopSitTimer = 0;
+
+  function shopWarehouseUsed(shop) {
+    if (!shop) return 0;
+    return Object.values(shop.stock || {}).reduce((s, n) => s + (n || 0), 0);
+  }
+  function shopPendingUnits(shop) {
+    if (!shop) return 0;
+    return (shop.supplyOrders || []).reduce((s, o) => s + (o.items || []).filter(i => i.kind !== 'tool').reduce((a, b) => a + (b.qty || 1), 0), 0);
+  }
+  function shopCartUnits(shop) {
+    if (!shop) return 0;
+    return (shop.supplyCart || []).filter(i => i.kind !== 'tool').reduce((s, b) => s + (b.qty || 1), 0);
+  }
+  function shopWarehouseCap(shop) {
+    return (AtriaData.SHOP_WAREHOUSE_CAP && AtriaData.SHOP_WAREHOUSE_CAP[shop?.lvl || 1]) || 40;
+  }
+  function shopShelfCap(shop) {
+    return (AtriaData.SHOP_SHELF_CAP && AtriaData.SHOP_SHELF_CAP[shop?.shelfLvl || 1]) || 4;
+  }
+  function shopMachineCap(shop, tid) {
+    const lvl = shop?.tools?.[tid] || 0;
+    return lvl ? ((AtriaData.SHOP_MACHINE_SLOT_CAP && AtriaData.SHOP_MACHINE_SLOT_CAP[lvl]) || 1) : 0;
+  }
+  function shopMachineActiveCount(shop, tid, excludeJobId) {
+    const biz = AtriaData.SHOP_BIZ[shop?.biz];
+    if (!biz) return 0;
+    return (shop.crafting || []).filter(j => {
+      if (j.id === excludeJobId || j.status !== 'active') return false;
+      const p = biz.products.find(x => x.id === j.prodId);
+      return p?.steps?.[j.stepIdx]?.tool === tid;
+    }).length;
+  }
+  function isShopItemUnlocked(shop, item) {
+    if (!item) return false;
+    if (!item.secret || !item.unlock) return true;
+    if (shop?.unlockedSecrets?.[item.id]) return true;
+    const u = item.unlock;
+    if (u.kind === 'tool') return (shop?.tools?.[u.id] || 0) >= u.lvl;
+    if (u.kind === 'shelf') return (shop?.shelfLvl || 1) >= u.lvl;
+    return false;
+  }
+  function getShopReqMats(biz, prod) {
+    if (prod?.reqMats && Object.keys(prod.reqMats).length) return prod.reqMats;
+    const map = {};
+    let rem = prod?.matCost || 1;
+    const mats = biz?.materials || [];
+    for (let i = 0; i < mats.length && rem > 0; i++) {
+      map[mats[i].id] = (map[mats[i].id] || 0) + 1;
+      rem--;
+    }
+    return map;
+  }
+  function checkShopMissingMats(shop, prod, batchQty = 1) {
+    const biz = AtriaData.SHOP_BIZ[shop?.biz];
+    if (!biz || !prod) return [];
+    const req = getShopReqMats(biz, prod);
+    const out = [];
+    for (const [mid, per] of Object.entries(req)) {
+      const m = biz.materials.find(x => x.id === mid);
+      const need = per * batchQty;
+      const have = shop.stock?.[mid] || 0;
+      if (have < need) {
+        out.push({ id: mid, name: m?.name || mid, icon: m?.icon || shop.biz, price: m?.price || 12, need, have, short: need - have });
+      }
+    }
+    return out;
+  }
+  function addShopStaffMsg(text, opts = {}) {
+    if (!A.shop) return;
+    A.shop.staffMsgs = A.shop.staffMsgs || [];
+    A.shop.staffMsgs.push({
+      id: 'sm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4),
+      from: opts.from || (A.shop.staff?.[0]?.name || 'Shop Staff'),
+      text,
+      prodId: opts.prodId || null,
+      at: Date.now()
+    });
+    if (A.shop.staffMsgs.length > 30) A.shop.staffMsgs = A.shop.staffMsgs.slice(-30);
+    A.shop.staffUnread = (A.shop.staffUnread || 0) + 1;
+    sfx('tap');
+    showToast(text);
+  }
+  function assignShopStations(shop) {
+    if (!shop || !Array.isArray(shop.staff)) return;
+    const owned = ['t1', 't2', 't3'].filter(tid => !!shop.tools?.[tid]);
+    shop.staff.forEach((s, i) => {
+      if (shop.staff.length >= 2) s.station = owned[i % Math.max(1, owned.length)] || 't1';
+      else s.station = 'roam';
+    });
+  }
+  function checkShopSecretUnlocks(shop) {
+    if (!shop) return;
+    const biz = AtriaData.SHOP_BIZ[shop.biz];
+    if (!biz) return;
+    shop.unlockedSecrets = shop.unlockedSecrets || {};
+    const newly = [];
+    biz.products.filter(p => p.secret).forEach(p => {
+      if (!shop.unlockedSecrets[p.id] && isShopItemUnlocked(shop, p)) {
+        shop.unlockedSecrets[p.id] = 1;
+        newly.push(p.name);
+      }
+    });
+    biz.materials.filter(m => m.secret).forEach(m => {
+      if (!shop.unlockedSecrets[m.id] && isShopItemUnlocked(shop, m)) {
+        shop.unlockedSecrets[m.id] = 1;
+      }
+    });
+    if (newly.length) {
+      sfx('donePrint');
+      addShopStaffMsg(`Boss! New secret seed unlocked: ${newly.join(', ')}! Check Atlo Supply & Craft.`);
+    }
+  }
+
   function migrateShop(shop) {
     if (!shop) return;
     const biz = AtriaData.SHOP_BIZ[shop.biz];
     if (!biz) return;
-    shop.tools = shop.tools || { t1: 1 };
+    shop.tools = shop.tools || { t1: 1, t2: 1 };
     if (!shop.tools.t1) shop.tools.t1 = 1;
+    if (!shop.tools.t2) shop.tools.t2 = 1; // Guarantee 2-step Lv.1 items are never deadlocked!
+    if (!shop.shelfLvl) shop.shelfLvl = 1;
     shop.stock = shop.stock || {};
+    // Migrate legacy generic 'seeds' stock into starter Aloe/Fern/Pothos seeds
+    if (shop.biz === 'plants' && shop.stock.seeds > 0) {
+      const n = shop.stock.seeds;
+      delete shop.stock.seeds;
+      shop.stock.seed_aloe = (shop.stock.seed_aloe || 0) + Math.ceil(n / 3);
+      shop.stock.seed_fern = (shop.stock.seed_fern || 0) + Math.ceil(n / 3);
+      shop.stock.seed_pothos = (shop.stock.seed_pothos || 0) + Math.floor(n / 3);
+    }
     shop.supplyOrders = shop.supplyOrders || [];
     shop.supplyCart = shop.supplyCart || [];
     shop.crafting = shop.crafting || [];
+    shop.crafting.forEach(j => { if (!j.status) j.status = 'active'; });
     shop.display = shop.display || [];
+    shop.targets = shop.targets || {};
+    shop.staffMsgs = shop.staffMsgs || [];
+    if (typeof shop.staffUnread !== 'number') shop.staffUnread = 0;
+    shop.unlockedSecrets = shop.unlockedSecrets || {};
     shop.finance = shop.finance || { revenue: 0, expenses: 0, payroll: 0, invCost: 0, reports: [] };
     shop.own = shop.own || { walls: { sw_cream: 1 }, floors: { sf_oak: 1 }, decors: {} };
     shop.cfg = shop.cfg || { wall: 'sw_cream', floor: 'sf_oak' };
@@ -2670,6 +2805,7 @@
       if (typeof s.shiftStart !== 'number') s.shiftStart = 8;
       if (typeof s.shiftEnd !== 'number') s.shiftEnd = 20;
     });
+    assignShopStations(shop);
     if (typeof shop.lastSaleCheck !== 'number') shop.lastSaleCheck = Date.now();
   }
 
@@ -2697,7 +2833,7 @@
   function shopGradeDist(shop, prod) {
     const toolAvg = prod.tools.reduce((s, tid) => s + (shop.tools?.[tid] || 1), 0) / Math.max(1, prod.tools.length);
     const staffBonus = (shop.staff || []).reduce((s, st) => s + st.lvl * 3, 0);
-    const score = clamp(toolAvg * 12 + (shop.lvl || 1) * 5 + staffBonus - (prod.diff || 0), 0, 100);
+    const score = clamp(toolAvg * 12 + (shop.lvl || 1) * 5 + (shop.shelfLvl || 1) * 2 + staffBonus - (prod.diff || 0), 0, 100);
     const wD = Math.max(2, 30 - score * 0.5);
     const wC = Math.max(8, 34 - score * 0.3);
     const wB = Math.max(12, 26 - Math.abs(score - 42) * 0.18);
@@ -2725,47 +2861,108 @@
     return Math.max(15000, Math.round(st.min * 60000 * toolMult * staffMult));
   }
 
-  function startShopCraft(prodId) {
+  function startShopCraft(prodId, opts = {}) {
     if (!A.shop) return false;
     migrateShop(A.shop);
     const biz = AtriaData.SHOP_BIZ[A.shop.biz];
     const prod = biz?.products.find(p => p.id === prodId);
     if (!prod) return false;
-    if (prod.lvl > A.shop.lvl) { showToast(`Requires Shop Lv.${prod.lvl}!`); return false; }
+    if (!isShopItemUnlocked(A.shop, prod)) {
+      if (!opts.silent) showToast(`Locked secret! ${prod.unlock?.label || 'Upgrade shop'}`);
+      return false;
+    }
+    if (!prod.secret && prod.lvl > A.shop.lvl) {
+      if (!opts.silent) showToast(`Requires Shop Lv.${prod.lvl}!`);
+      return false;
+    }
     // Verify required machines are owned
     for (const tid of prod.tools) {
       if (!A.shop.tools[tid]) {
         const tName = biz.tools.find(t => t.id === tid)?.name || tid;
-        showToast(`Buy ${tName} in Atlo Supply first!`);
+        if (!opts.silent) showToast(`Buy ${tName} in Atlo Supply first!`);
         return false;
       }
     }
-    // Deduct materials across shop stock
-    const totalStock = Object.values(A.shop.stock || {}).reduce((s, n) => s + (n || 0), 0);
-    if (totalStock < prod.matCost) {
-      showToast(`Need ${prod.matCost} materials in stock — order via Atlo Supply!`);
+    // Verify exact required named seeds / raw materials
+    const missing = checkShopMissingMats(A.shop, prod, 1);
+    if (missing.length) {
+      if (!opts.silent) showToast(`Missing: ${missing.map(m => `${m.name} (-${m.short})`).join(', ')}`);
       return false;
     }
-    let rem = prod.matCost;
-    for (const m of biz.materials) {
-      if (rem <= 0) break;
-      const take = Math.min(A.shop.stock[m.id] || 0, rem);
-      A.shop.stock[m.id] = (A.shop.stock[m.id] || 0) - take;
-      rem -= take;
+    // Deduct exact required materials
+    const req = getShopReqMats(biz, prod);
+    for (const [mid, qty] of Object.entries(req)) {
+      A.shop.stock[mid] = Math.max(0, (A.shop.stock[mid] || 0) - qty);
     }
     const now = Date.now();
+    const firstTool = prod.steps[0].tool;
+    const cap = shopMachineCap(A.shop, firstTool);
+    const activeCnt = shopMachineActiveCount(A.shop, firstTool);
+    const canStartNow = activeCnt < cap;
     const dur = shopStepDurMs(A.shop, prod, 0);
     A.shop.crafting.push({
-      id: 'sc_' + now.toString(36) + Math.random().toString(36).slice(2, 4),
+      id: 'sc_' + now.toString(36) + Math.random().toString(36).slice(2, 5),
       prodId: prod.id,
       stepIdx: 0,
-      stageStart: now,
-      stageEnd: now + dur
+      status: canStartNow ? 'active' : 'waiting',
+      stageStart: canStartNow ? now : 0,
+      stageEnd: canStartNow ? now + dur : 0,
+      fromTarget: !!opts.fromTarget
     });
-    keep(); sfx('startPrint');
-    showToast(`Staff started ${prod.name} (${biz.tools.find(t => t.id === prod.steps[0].tool)?.name})!`);
+    keep();
+    if (!opts.silent) {
+      sfx('startPrint');
+      showToast(canStartNow
+        ? `Staff started ${prod.name} (${biz.tools.find(t => t.id === firstTool)?.name})!`
+        : `${prod.name} queued for ${biz.tools.find(t => t.id === firstTool)?.name} (${activeCnt}/${cap} busy).`);
+      studioPage();
+    }
+    return true;
+  }
+
+  function setShopTarget(prodId, qty) {
+    if (!A.shop) return false;
+    migrateShop(A.shop);
+    const biz = AtriaData.SHOP_BIZ[A.shop.biz];
+    const prod = biz?.products.find(p => p.id === prodId);
+    if (!prod) return false;
+    if (!isShopItemUnlocked(A.shop, prod)) return showToast(`Unlock ${prod.name} first (${prod.unlock?.label})!`), false;
+    const n = clamp(parseInt(qty, 10) || 0, 0, 99);
+    if (n <= 0) {
+      delete A.shop.targets[prodId];
+      keep(); showToast(`Cleared daily target for ${prod.name}.`); return true;
+    }
+    A.shop.targets[prodId] = { qty: n, done: 0, alertedAt: 0 };
+    keep(); sfx('tap');
+    showToast(`Assigned staff target: craft ${n}x ${prod.name}!`);
+    tickShop(Date.now());
     studioPage();
     return true;
+  }
+
+  function clearShopTarget(prodId) {
+    if (!A.shop?.targets?.[prodId]) return;
+    delete A.shop.targets[prodId];
+    keep(); sfx('tap');
+  }
+
+  function buyMissingForTarget(prodId) {
+    if (!A.shop) return 0;
+    migrateShop(A.shop);
+    const biz = AtriaData.SHOP_BIZ[A.shop.biz];
+    const prod = biz?.products.find(p => p.id === prodId);
+    if (!prod) return 0;
+    const tgt = A.shop.targets?.[prodId];
+    const inFlight = (A.shop.crafting || []).filter(j => j.prodId === prodId).length;
+    const needQty = tgt ? Math.max(1, tgt.qty - (tgt.done || 0) - inFlight) : 1;
+    const missing = checkShopMissingMats(A.shop, prod, needQty);
+    if (!missing.length) { showToast(`All materials ready for ${needQty}x ${prod.name}!`); return 0; }
+    let added = 0;
+    missing.forEach(m => {
+      addSupplyCart('mat', m.id, m.short);
+      added++;
+    });
+    return added;
   }
 
   function toggleShopDisplayChannel(itemId) {
@@ -2781,42 +2978,126 @@
     if (!shop) return;
     const biz = AtriaData.SHOP_BIZ[shop.biz];
     if (!biz) return;
+    const shelfCap = shopShelfCap(shop);
 
-    // 1. Advance crafting jobs across machines (t1 -> t2 -> t3 -> Display Shelf!)
+    // 1. Advance active crafting jobs across machines (t1 <-> t2 <-> t3 respecting slot caps & shelf cap!)
     const keepJobs = [];
     for (const job of (shop.crafting || [])) {
       const prod = biz.products.find(p => p.id === job.prodId);
       if (!prod) continue;
-      if (job.stageEnd <= now) {
+      if (job.status === 'active' && job.stageEnd <= now) {
         if (job.stepIdx + 1 < prod.steps.length) {
           job.stepIdx += 1;
-          const dur = shopStepDurMs(shop, prod, job.stepIdx);
-          job.stageStart = now;
-          job.stageEnd = now + dur;
+          const nextTool = prod.steps[job.stepIdx].tool;
+          const free = shopMachineActiveCount(shop, nextTool, job.id) < shopMachineCap(shop, nextTool);
+          if (free && shop.tools?.[nextTool]) {
+            job.status = 'active';
+            job.stageStart = now;
+            job.stageEnd = now + shopStepDurMs(shop, prod, job.stepIdx);
+          } else {
+            job.status = 'waiting';
+            job.stageStart = 0;
+            job.stageEnd = 0;
+          }
           keepJobs.push(job);
         } else {
-          const grade = rollShopGrade(job.id + ':' + now, shop, prod);
-          const gMult = GRADES[GRADE_RANK[grade] ?? 1].mult;
-          const price = Math.round(prod.rev * gMult * (1 + shopDecorBonusPct(shop) / 100));
-          shop.display.push({
-            id: 'sd_' + job.id,
-            prodId: prod.id,
-            name: prod.name,
-            grade,
-            price,
-            channel: 'offline',
-            at: now
-          });
-          sfx('doneModel');
-          showToast(`${prod.name} (Grade ${grade}) placed on display shelf!`);
+          // Final step finished -> put onto Display Shelf if space available!
+          if (shop.display.length < shelfCap) {
+            const grade = rollShopGrade(job.id + ':' + now, shop, prod);
+            const gMult = GRADES[GRADE_RANK[grade] ?? 1].mult;
+            const price = Math.round(prod.rev * gMult * (1 + shopDecorBonusPct(shop) / 100));
+            shop.display.push({
+              id: 'sd_' + job.id,
+              prodId: prod.id,
+              name: prod.name,
+              grade,
+              price,
+              channel: 'offline',
+              at: now
+            });
+            if (shop.targets?.[prod.id]) {
+              shop.targets[prod.id].done = (shop.targets[prod.id].done || 0) + 1;
+              if (shop.targets[prod.id].done >= shop.targets[prod.id].qty) {
+                addShopStaffMsg(`Boss! Target done: ${shop.targets[prod.id].qty}x ${prod.name} placed on shelf.`, { prodId: prod.id });
+                delete shop.targets[prod.id];
+              }
+            }
+            sfx('doneModel');
+            showToast(`${prod.name} (Grade ${grade}) placed on display shelf!`);
+          } else {
+            job.status = 'shelf_wait';
+            keepJobs.push(job);
+            if (!shop.shelfAlertedAt || now - shop.shelfAlertedAt > 180000) {
+              shop.shelfAlertedAt = now;
+              addShopStaffMsg(`Boss, Display Shelf is full (${shop.display.length}/${shelfCap})! Upgrade the shelf or wait for sales.`);
+            }
+          }
         }
+      } else if (job.status === 'shelf_wait' && shop.display.length < shelfCap) {
+        const grade = rollShopGrade(job.id + ':' + now, shop, prod);
+        const gMult = GRADES[GRADE_RANK[grade] ?? 1].mult;
+        const price = Math.round(prod.rev * gMult * (1 + shopDecorBonusPct(shop) / 100));
+        shop.display.push({
+          id: 'sd_' + job.id, prodId: prod.id, name: prod.name, grade, price, channel: 'offline', at: now
+        });
+        if (shop.targets?.[prod.id]) {
+          shop.targets[prod.id].done = (shop.targets[prod.id].done || 0) + 1;
+          if (shop.targets[prod.id].done >= shop.targets[prod.id].qty) {
+            addShopStaffMsg(`Boss! Target done: ${shop.targets[prod.id].qty}x ${prod.name} placed on shelf.`, { prodId: prod.id });
+            delete shop.targets[prod.id];
+          }
+        }
+        sfx('doneModel');
       } else {
         keepJobs.push(job);
       }
     }
     shop.crafting = keepJobs;
 
-    // 2. Automatic customer sales from Display Shelf (Online sells +5% more often, -3% admin fee!)
+    // 2. Promote any 'waiting' jobs when a machine slot opens up!
+    for (const job of shop.crafting) {
+      if (job.status !== 'waiting') continue;
+      const prod = biz.products.find(p => p.id === job.prodId);
+      const tid = prod?.steps?.[job.stepIdx]?.tool;
+      if (!tid || !shop.tools?.[tid]) continue;
+      if (shopMachineActiveCount(shop, tid, job.id) < shopMachineCap(shop, tid)) {
+        job.status = 'active';
+        job.stageStart = now;
+        job.stageEnd = now + shopStepDurMs(shop, prod, job.stepIdx);
+      }
+    }
+
+    // 3. Staff Daily Restock Targets: auto-start next item if staff on shift, alert Boss on Atlobook if short!
+    const onShift = shopStaffOnShift(shop, new Date(now).getHours());
+    if (onShift.length && shop.targets) {
+      for (const [prodId, tgt] of Object.entries(shop.targets)) {
+        if (!tgt || tgt.done >= tgt.qty) continue;
+        const prod = biz.products.find(p => p.id === prodId);
+        if (!prod || !isShopItemUnlocked(shop, prod)) continue;
+        const inFlight = shop.crafting.filter(j => j.prodId === prodId).length;
+        const remaining = tgt.qty - (tgt.done || 0) - inFlight;
+        if (remaining <= 0) continue;
+        // Don't flood waiting queue: keep at most 1 waiting job per target beyond machine cap
+        const firstTool = prod.steps[0].tool;
+        if (shop.tools?.[firstTool]) {
+          const cap = shopMachineCap(shop, firstTool);
+          const busy = shopMachineActiveCount(shop, firstTool);
+          const missing = checkShopMissingMats(shop, prod, remaining);
+          const missingOne = checkShopMissingMats(shop, prod, 1);
+          if (missing.length && (!tgt.alertedAt || now - tgt.alertedAt > 300000)) {
+            tgt.alertedAt = now;
+            const desc = missing.map(m => `${m.name} short by ${m.short}`).join(', ');
+            addShopStaffMsg(`Boss, to finish ${remaining}x ${prod.name}: ${desc}!`, { prodId, from: onShift[0].name });
+          }
+          if (!missingOne.length && busy < cap) {
+            startShopCraft(prodId, { silent: true, fromTarget: true });
+          }
+        }
+      }
+    }
+
+    // 4. Automatic customer sales from Display Shelf (Online sells +5% more often, -3% admin fee!)
+    const shelfBoost = 1 + ((shop.shelfLvl || 1) - 1) * 0.05;
     const intervalMs = 120000; // check every 2 min
     if ((shop.display || []).length > 0 && now - (shop.lastSaleCheck || now) >= intervalMs) {
       shop.lastSaleCheck = now;
@@ -2831,7 +3112,7 @@
       const idx = Math.floor(Math.random() * shop.display.length);
       const it = shop.display[idx];
       const onlineBoost = it.channel === 'online' ? 1.05 : 1.0;
-      const chance = Math.min(0.92, 0.34 * demand * onlineBoost * decorBoost);
+      const chance = Math.min(0.92, 0.34 * demand * onlineBoost * decorBoost * shelfBoost);
       if (Math.random() < chance) {
         shop.display.splice(idx, 1);
         const gross = it.price;
@@ -2852,22 +3133,118 @@
     }
   }
 
+  // Live animated entities inside Shop Interior (moving staff, distinct customers, bench sitting!)
+  function stepShopEntities() {
+    if (!A.shop || A.location !== 'shop') return;
+    const hr = new Date().getHours();
+    const onShift = shopStaffOnShift(A.shop, hr);
+    const biz = AtriaData.SHOP_BIZ[A.shop.biz];
+
+    // 1. Staff roaming when only 1 employee on shift (visits active machine, warehouse & shelf!)
+    if (onShift.length === 1) {
+      if (shopStaffWalker.pause > 0) {
+        shopStaffWalker.pause--;
+      } else {
+        const activeTools = (A.shop.crafting || []).filter(j => j.status === 'active').map(j => {
+          const p = biz?.products.find(x => x.id === j.prodId);
+          return p?.steps?.[j.stepIdx]?.tool;
+        }).filter(Boolean);
+        const stops = activeTools.length
+          ? [32, ...new Set(activeTools.map(tid => MACHINE_X[tid] || 89)), 184]
+          : [34, 89, 125, 184];
+        const tgt = stops[shopStaffWalker.targetIdx % stops.length];
+        const dx = tgt - shopStaffWalker.x;
+        if (Math.abs(dx) <= 2) {
+          shopStaffWalker.x = tgt;
+          shopStaffWalker.pause = 8;
+          shopStaffWalker.targetIdx = (shopStaffWalker.targetIdx + 1) % stops.length;
+        } else {
+          shopStaffWalker.x += Math.sign(dx) * 2;
+        }
+      }
+    }
+
+    // 2. Customers with distinct archetypes walking in, browsing shelf, sitting on bench, leaving!
+    const archs = AtriaData.SHOP_CUSTOMER_ARCHETYPES || [];
+    shopCustTimer++;
+    const wantMax = (A.shop.display.length > 0 || (hr >= 8 && hr < 21)) ? Math.min(3, 1 + Math.floor(A.shop.display.length / 4)) : 0;
+    if (shopCustList.length < wantMax && shopCustTimer % 18 === 1 && archs.length) {
+      const arch = archs[Math.floor(Math.random() * archs.length)];
+      const seatBusy = shopCustList.some(c => c.sitting || c.state === 'to_seat');
+      const willSit = !seatBusy && !atriaShopSit && Math.random() < 0.45;
+      shopCustList.push({
+        id: 'cust_' + Date.now() + '_' + Math.random().toString(36).slice(2, 4),
+        arch, x: 112, y: 132, state: 'to_shelf', pause: 0, willSit,
+        targetX: 162 + Math.floor(Math.random() * 26), targetY: 88 + Math.floor(Math.random() * 10),
+        sitting: false, moving: true, bubble: ''
+      });
+    }
+    shopCustList = shopCustList.filter(c => {
+      if (c.pause > 0) {
+        c.pause--;
+        c.moving = false;
+        if (c.pause === 0) {
+          if (c.state === 'browse') {
+            c.bubble = '';
+            if (c.willSit && !atriaShopSit) { c.state = 'to_seat'; c.targetX = 188 + (Math.random() < 0.5 ? -10 : 12); c.targetY = 120; }
+            else { c.state = 'leave'; c.targetX = 112; c.targetY = 134; }
+          } else if (c.state === 'sit') {
+            c.sitting = false; c.bubble = '';
+            c.state = 'leave'; c.targetX = 112; c.targetY = 134;
+          }
+        }
+        return true;
+      }
+      const dx = c.targetX - c.x, dy = c.targetY - c.y;
+      if (Math.abs(dx) <= 2 && Math.abs(dy) <= 2) {
+        c.x = c.targetX; c.y = c.targetY; c.moving = false;
+        if (c.state === 'to_shelf') { c.state = 'browse'; c.pause = 18; c.bubble = '...'; }
+        else if (c.state === 'to_seat') { c.state = 'sit'; c.sitting = true; c.pause = 22; c.bubble = '♪'; }
+        else if (c.state === 'leave') { return false; }
+      } else {
+        c.moving = true;
+        c.x += Math.sign(dx) * Math.min(2, Math.abs(dx));
+        c.y += Math.sign(dy) * Math.min(2, Math.abs(dy));
+      }
+      return true;
+    });
+
+    // 3. Varied Atria idle inside shop (alternates strolling & sitting on bench!)
+    atriaShopSitTimer++;
+    if (!atriaShopSit && atriaShopSitTimer > 90 && !shopCustList.some(c => c.sitting)) {
+      atriaShopSit = true; atriaShopSitTimer = 0;
+    } else if (atriaShopSit && atriaShopSitTimer > 45) {
+      atriaShopSit = false; atriaShopSitTimer = 0;
+    }
+  }
+
   async function buyShopfront(bizId, storeName) {
     if (A.shop) { showToast('You already own a Shopfront! Demolish it in Atlo Finance to switch.'); return false; }
     const biz = AtriaData.SHOP_BIZ[bizId];
     if (!biz) return false;
     const r = await Atlo.spend(AtriaData.SHOP_PRICE, 'buyshop:' + Date.now(), `Purchased Shopfront: ${storeName} (${biz.name})`);
     if (!r.ok) { showToast(`Need ${fmtAtlo(AtriaData.SHOP_PRICE)} ATLO (have ${fmtAtlo(r.balance)}).`); return false; }
+    const starterStock = {};
+    if (bizId === 'plants') {
+      Object.assign(starterStock, { pots: 6, soil: 4, fert: 2, seed_aloe: 3, seed_fern: 3, seed_pothos: 2 });
+    } else {
+      biz.materials.forEach(m => { starterStock[m.id] = 4; });
+    }
     const starterProd = biz.products.find(p => p.lvl === 1);
     A.shop = {
       biz: bizId,
       name: (storeName || biz.name).trim().slice(0, 20),
       lvl: 1,
-      tools: { t1: 1 }, // Start with machine t1; t2 unlocks at Lv.2, t3 at Lv.3 in Atlo Supply!
-      stock: Object.fromEntries(biz.materials.map(m => [m.id, 4])),
+      shelfLvl: 1,
+      tools: { t1: 1, t2: 1 }, // Start with 2 machines so 2-step pipelines work from Day 1; t3 unlocks at Lv.2!
+      stock: starterStock,
       selling: starterProd ? { [starterProd.id]: 1 } : {},
       // 1 FREE starter employee with default shift 08:00-20:00!
-      staff: [{ id: 'st_free', name: STAFF_NAMES[0], lvl: 1, shiftStart: 8, shiftEnd: 20 }],
+      staff: [{ id: 'st_free', name: STAFF_NAMES[0], lvl: 1, shiftStart: 8, shiftEnd: 20, station: 'roam' }],
+      targets: {},
+      staffMsgs: [],
+      staffUnread: 0,
+      unlockedSecrets: {},
       layout: { reg: [0, 0], t1: [2, 0], t2: [4, 0], t3: [2, 2] },
       cfg: { wall: 'sw_cream', floor: 'sf_oak' },
       own: { walls: { sw_cream: 1 }, floors: { sf_oak: 1 }, decors: {} },
@@ -2880,7 +3257,7 @@
       lastSettleDay: day()
     };
     keep(); updateHud(); sfx('donePrint');
-    showToast(`Opened ${A.shop.name} with 1 FREE employee & starter stock!`);
+    showToast(`Opened ${A.shop.name} with 1 FREE employee, 2 machines & starter stock!`);
     studioPage();
     return true;
   }
@@ -2932,7 +3309,12 @@
     let spec = null;
     if (kind === 'mat') {
       const m = biz.materials.find(x => x.id === id);
-      if (m) spec = { kind, id: m.id, name: m.name, icon: m.icon, price: m.price, once: false };
+      if (!m) return;
+      if (!isShopItemUnlocked(A.shop, m)) return showToast(`Secret seed locked! ${m.unlock?.label || ''}`);
+      const usedAfter = shopWarehouseUsed(A.shop) + shopPendingUnits(A.shop) + shopCartUnits(A.shop) + qty;
+      const cap = shopWarehouseCap(A.shop);
+      if (usedAfter > cap) return showToast(`Warehouse full (${shopWarehouseUsed(A.shop)}/${cap})! Upgrade Shopfront Lv. for more space.`);
+      spec = { kind, id: m.id, name: m.name, icon: m.icon, price: m.price, once: false };
     } else if (kind === 'tool') {
       const t = biz.tools.find(x => x.id === id);
       if (!t || A.shop.tools[id]) return showToast('Machine already installed!');
@@ -3034,8 +3416,25 @@
     const r = await Atlo.spend(cost, 'shoptool:' + tid + ':' + (cur + 1) + ':' + Date.now(), `Shop tool ${tid} upgraded to Lv.${cur + 1}`);
     if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
     A.shop.tools[tid] = cur + 1;
+    checkShopSecretUnlocks(A.shop);
     keep(); updateHud(); sfx('donePrint');
-    showToast(`Machine upgraded to Lv.${cur + 1}!`);
+    showToast(`Machine upgraded to Lv.${cur + 1} (Slots: ${shopMachineCap(A.shop, tid)})!`);
+    studioPage();
+  }
+
+  async function upgradeShopShelf() {
+    if (!A.shop) return;
+    migrateShop(A.shop);
+    const cur = A.shop.shelfLvl || 1;
+    if (cur >= 5) return;
+    const cost = AtriaData.SHOP_SHELF_UPGRADE_COSTS[cur + 1];
+    const r = await Atlo.spend(cost, 'shopshelf:' + (cur + 1) + ':' + Date.now(), `Display Shelf upgraded to Lv.${cur + 1}`);
+    if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
+    A.shop.shelfLvl = cur + 1;
+    A.shop.shelfAlertedAt = 0;
+    checkShopSecretUnlocks(A.shop);
+    keep(); updateHud(); sfx('donePrint');
+    showToast(`Display Shelf upgraded to Lv.${cur + 1} (${shopShelfCap(A.shop)} slots)!`);
     studioPage();
   }
 
@@ -3050,9 +3449,10 @@
       if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
     }
     const name = STAFF_NAMES[A.shop.staff.length % STAFF_NAMES.length];
-    A.shop.staff.push({ id: 'st_' + Date.now().toString(36), name, lvl: 1, shiftStart: 8, shiftEnd: 20 });
+    A.shop.staff.push({ id: 'st_' + Date.now().toString(36), name, lvl: 1, shiftStart: 8, shiftEnd: 20, station: 'roam' });
+    assignShopStations(A.shop);
     keep(); updateHud(); sfx('donePrint');
-    showToast(`Hired ${name}${isFree ? ' (FREE starter employee!)' : ''}!`);
+    showToast(`Hired ${name}${isFree ? ' (FREE starter employee!)' : ' — stationed at dedicated machine'}!`);
     studioPage();
   }
 
@@ -3302,12 +3702,31 @@
         sfx('tap');
         return AtriaUI.openShopMgmt('Craft');
       }
-      // 5. Visiting Customer -> cute greeting dialogue!
-      if (x >= 140 && x <= 174 && y >= 86 && y <= 122) {
+      // 4b. Backroom Warehouse Crates (bottom-left) -> Atlo Supply
+      if (x >= 6 && x <= 44 && y >= 104 && y <= 134) {
+        sfx('tap');
+        return AtriaUI.openAtloSupply('Shop');
+      }
+      // 4c. Wooden Bench (bottom-right) -> let Atria sit / stand up!
+      if (x >= 164 && x <= 216 && y >= 106 && y <= 132) {
+        const custSitting = shopCustList.some(c => c.sitting);
+        if (!custSitting) {
+          atriaShopSit = !atriaShopSit;
+          atriaShopSitTimer = 0;
+          quoteOverride = atriaShopSit ? 'Taking a quick seat on the bench while watching customers browse!' : 'Back on my feet to greet customers!';
+          tapEmote = '♪'; emoteUntil = Date.now() + 3000; sfx('tap');
+          paintLive();
+          const q = document.querySelector('.atria-quote');
+          if (q) q.textContent = `“${quoteOverride}”`;
+          return;
+        }
+      }
+      // 5. Any animated Visiting Customer -> cute greeting dialogue!
+      const hitCust = shopCustList.find(c => Math.abs(x - c.x) <= 14 && y >= c.y - 28 && y <= c.y + 4);
+      if (hitCust) {
         const lines = AtriaData.SHOP_CUSTOMER_LINES[A.shop.biz] || AtriaData.SHOP_CUSTOMER_LINES.plants;
         quoteOverride = pickLine(lines);
-        tapEmote = Math.random() < 0.5 ? '♥' : '♪';
-        emoteUntil = Date.now() + 3800;
+        hitCust.bubble = Math.random() < 0.5 ? '♥' : '♪';
         sfx('tap');
         paintLive();
         const q = document.querySelector('.atria-quote');
@@ -3625,16 +4044,25 @@
       migrateShop(A.shop);
       const supplyReady = (A.shop.supplyOrders || []).filter(o => o.end <= Date.now()).length;
       const biz = AtriaData.SHOP_BIZ[A.shop.biz];
-      const activeTools = (A.shop.crafting || []).map(j => {
+      const activeTools = (A.shop.crafting || []).filter(j => j.status === 'active').map(j => {
         const p = biz?.products.find(x => x.id === j.prodId);
         return p?.steps?.[j.stepIdx]?.tool;
       }).filter(Boolean);
-      const cust = (A.shop.display.length > 0 || (new Date().getHours() >= 8 && new Date().getHours() < 20))
-        ? { x: 156, tint: ['#7aa2c4', '#c4837a', '#7da883'][Math.floor(Date.now() / 60000) % 3] }
-        : null;
+      const onShift = shopStaffOnShift(A.shop);
+      const staffPos = onShift.map((s, idx) => {
+        if (onShift.length === 1) {
+          return { x: shopStaffWalker.x, y: 94, moving: shopStaffWalker.pause <= 0, station: activeTools[0] || '' };
+        }
+        const stId = s.station && MACHINE_X[s.station] ? s.station : ['t1', 't2', 't3'][idx % 3];
+        const wobble = (frame % 8 < 4 ? -3 : 3) * (idx % 2 ? -1 : 1);
+        return { x: MACHINE_X[stId] + wobble, y: 90, moving: activeTools.includes(stId) && frame % 2 === 0, station: stId };
+      });
       return AtriaArt.paintShopInterior(cv, A, {
         frame, walkX, walkDir: walkPause <= 0 ? walkDir : 0, emote,
-        activeTools, supplyReady, customer: cust, inSalon: !!A.salon
+        activeTools, supplyReady, staffPos, customers: shopCustList,
+        atriaSit: atriaShopSit, atriaSitX: 186,
+        regNotif: A.shop.staffUnread || 0,
+        inSalon: !!A.salon
       });
     }
     const sc = sceneState();
@@ -4017,6 +4445,7 @@
         }
       }
       paintLive();
+      if (A.location === 'shop') stepShopEntities();
       const now = Date.now();
       let completed = false;
       document.querySelectorAll('[data-end]').forEach(el => {
@@ -4169,6 +4598,8 @@
     addSupplyCart, updateSupplyCartQty, checkoutSupplyCart, claimShopDelivery,
     orderShopSupply, claimShopTruck, migrateShop, startShopCraft, toggleShopDisplayChannel,
     shopGradeDist, shopDecorBonusPct, shopStaffOnShift, setStaffShift, buyShopStyle,
+    shopWarehouseUsed, shopWarehouseCap, shopPendingUnits, shopCartUnits, shopShelfCap, shopMachineCap, shopMachineActiveCount,
+    isShopItemUnlocked, getShopReqMats, checkShopMissingMats, setShopTarget, clearShopTarget, buyMissingForTarget, upgradeShopShelf,
     toggleShopProduct, upgradeShopLevel, upgradeShopTool, hireShopStaff, upgradeShopStaff, settleShopDay
   };
 

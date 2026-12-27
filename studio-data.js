@@ -277,9 +277,22 @@ const AtriaData = (() => {
   const SUPPLY_DELIV_MS = 10 * 60000; // 10 minutes
   const SHOP_LEVEL_COSTS = [0, 0, 800, 1600, 2800, 4500]; // Upgrade to Lv.2..5
   const SHOP_TOOL_UPGRADE_COSTS = [0, 0, 180, 360, 620, 980];
+  const SHOP_SHELF_UPGRADE_COSTS = [0, 0, 160, 340, 620, 1000];
+  const SHOP_WAREHOUSE_CAP = [0, 40, 80, 130, 200, 300]; // Total raw units per shop level
+  const SHOP_SHELF_CAP = [0, 4, 8, 12, 18, 25]; // Display shelf slots per shelf level
+  const SHOP_MACHINE_SLOT_CAP = [0, 1, 2, 3, 4, 5]; // Parallel items per machine level
   const SHOP_STAFF_HIRE_BASE = 220; // 1st starter employee is FREE!
   const SHOP_STAFF_UPGRADE_COSTS = [0, 0, 160, 320, 560, 900];
   const SHOP_STAFF_WAGE_BASE = 22;
+
+  const SHOP_CUSTOMER_ARCHETYPES = [
+    { id: 'c_cap',    hair: '#3b2c25', style: 'cap',   cap: '#d95b5b', skin: '#f5d0b5', top: '#4a6fa5', pants: '#2d3748', bag: '#d4a373' },
+    { id: 'c_bob',    hair: '#241c24', style: 'bob',   cap: '',        skin: '#f7d9c4', top: '#e08b67', pants: '#4a5568', bag: '#e8c499' },
+    { id: 'c_glass',  hair: '#5c4033', style: 'short', cap: '',        skin: '#e8be9e', top: '#5c8c75', pants: '#2b303a', bag: '', acc: 'glasses' },
+    { id: 'c_pony',   hair: '#8c4b32', style: 'pony',  cap: '',        skin: '#f7d9c4', top: '#b87ba8', pants: '#3b4252', bag: '#fff3e0' },
+    { id: 'c_hood',   hair: '#1e293b', style: 'hood',  cap: '#64748b', skin: '#f0c4a2', top: '#64748b', pants: '#1e293b', bag: '' },
+    { id: 'c_dress',  hair: '#b88446', style: 'long',  cap: '',        skin: '#f9e1d2', top: '#d49aa8', pants: '#d49aa8', bag: '#f5ebd6' }
+  ];
 
   const SHOP_DECOR_STYLES = {
     walls: [
@@ -309,16 +322,20 @@ const AtriaData = (() => {
     electronics: ['Always glad you stock clean parts!', 'Perfect bench gear for my weekend build.', 'Reliable components, fair prices!']
   };
 
-  // Helper: rows = [lvl, name, rev, diff, desc, matsObj, stepsArr ([toolId, minutes])]
-  const buildShopProds = (prefix, rows) => rows.map(([lvl, name, rev, matCost, tools, extra]) => {
-    const stepMinBase = Math.max(2, Math.round(rev / (tools.length * 14)));
-    const steps = tools.map((tid, idx) => ({ tool: tid, min: stepMinBase + idx }));
+  // Helper: rows = [lvl, name, rev, matCost, tools, extra]
+  // Enforce MINIMUM 2 steps for every single product (no 1-step items!)
+  const buildShopProds = (prefix, rows) => rows.map(([lvl, name, rev, matCost, rawTools, extra]) => {
+    const tools = rawTools.length >= 2 ? rawTools : [rawTools[0], rawTools[0] === 't1' ? 't2' : 't1'];
+    const stepMinBase = Math.max(1, Math.round(rev / (tools.length * 18)));
+    const steps = tools.map((tid, idx) => ({ tool: tid, min: stepMinBase + (idx % 2) }));
     return {
       id: `${prefix}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
       lvl, name, rev, matCost, tools, steps,
       diff: extra?.diff ?? (lvl * 4 + tools.length * 2),
       desc: extra?.desc || `Crafted Lv.${lvl} ${name} processed step-by-step by your staff.`,
-      reqMats: extra?.reqMats || null
+      reqMats: extra?.reqMats || null,
+      unlock: extra?.unlock || null,
+      secret: !!extra?.secret
     };
   });
 
@@ -333,8 +350,8 @@ const AtriaData = (() => {
       colors: { awning: '#d96b6b', awning2: '#fff5eb', wall: '#f5e4cc', trim: '#8c553b' },
       tools: [
         { id: 't1', name: 'Deck Oven',     unlockLvl: 1, buyPrice: 0,   desc: 'Bakes loaves, pastries & cakes.' },
-        { id: 't2', name: 'Stand Mixer',   unlockLvl: 2, buyPrice: 140, desc: 'Whips dough, buttercream & batter.' },
-        { id: 't3', name: 'Proofing Rack', unlockLvl: 3, buyPrice: 240, desc: 'Ferments & cools specialty bakes.' }
+        { id: 't2', name: 'Stand Mixer',   unlockLvl: 1, buyPrice: 0,   desc: 'Whips dough, buttercream & batter.' },
+        { id: 't3', name: 'Proofing Rack', unlockLvl: 2, buyPrice: 240, desc: 'Ferments & cools specialty bakes.' }
       ],
       materials: [
         { id: 'flour',     name: 'Bread Flour',      icon: 'flour_sack',  price: 14, unit: 'sack', desc: 'High-protein milled bread flour.' },
@@ -358,22 +375,52 @@ const AtriaData = (() => {
       uniform: { shirt: '#e6f5e6', apron: '#3f7d47', hat: '' },
       colors: { awning: '#4e8f57', awning2: '#e6f5e6', wall: '#d9ebd8', trim: '#5e4632' },
       tools: [
-        { id: 't1', name: 'Grow Light',  unlockLvl: 1, buyPrice: 0,   desc: 'LED nursery hood for sprouting seeds.' },
-        { id: 't2', name: 'Mist System', unlockLvl: 2, buyPrice: 140, desc: 'Glass humidity dome for tropical leaves.' },
-        { id: 't3', name: 'Soil Bench',  unlockLvl: 3, buyPrice: 240, desc: 'Potting table for finishing mature plants.' }
+        { id: 't1', name: 'Grow Light',  unlockLvl: 1, buyPrice: 0,   desc: 'LED nursery hood for light-curing sprouts.' },
+        { id: 't2', name: 'Mist System', unlockLvl: 1, buyPrice: 0,   desc: 'Glass humidity dome for misting leaves.' },
+        { id: 't3', name: 'Soil Bench',  unlockLvl: 2, buyPrice: 240, desc: 'Potting table for root & soil finishing.' }
       ],
       materials: [
-        { id: 'seeds', name: 'Plant Seeds',     icon: 'seed_pack',   price: 12, unit: 'pack',   desc: 'Assorted starter nursery seeds.' },
-        { id: 'soil',  name: 'Organic Soil Mix',icon: 'soil_sack',   price: 14, unit: 'sack',   desc: 'Rich nutrient-blended potting soil.' },
-        { id: 'pots',  name: 'Ceramic Pots',    icon: 'pot_empty',   price: 18, unit: 'pot',    desc: 'Plain terracotta pots (no plant inside).' },
-        { id: 'fert',  name: 'Plant Nutrients', icon: 'fert_bottle', price: 16, unit: 'bottle', desc: 'Liquid botanical growth fertilizer.' }
+        { id: 'soil',  name: 'Organic Soil Mix', icon: 'soil_sack',   price: 14, unit: 'sack',   desc: 'Rich nutrient-blended potting soil.' },
+        { id: 'pots',  name: 'Ceramic Pots',     icon: 'pot_empty',   price: 18, unit: 'pot',    desc: 'Plain terracotta pots (no plant inside).' },
+        { id: 'fert',  name: 'Plant Nutrients',  icon: 'fert_bottle', price: 16, unit: 'bottle', desc: 'Liquid botanical growth fertilizer.' },
+        // 10 distinct named ornamental plant seeds!
+        { id: 'seed_aloe',     name: 'Aloe Vera Seed',          icon: 'seed_aloe',     price: 10, unit: 'seed', desc: 'Hardy succulent sprout seed.' },
+        { id: 'seed_fern',     name: 'Boston Fern Spore',       icon: 'seed_fern',     price: 12, unit: 'seed', desc: 'Humidity-loving lacy fern spores.' },
+        { id: 'seed_pothos',   name: 'Pothos Vine Cutting',     icon: 'seed_pothos',   price: 11, unit: 'seed', desc: 'Trailing golden pothos node.' },
+        { id: 'seed_snake',    name: 'Snake Plant Rhizome',     icon: 'seed_snake',    price: 14, unit: 'seed', desc: 'Tough upright Sansevieria rhizome.' },
+        { id: 'seed_lily',     name: 'Peace Lily Bulb',         icon: 'seed_lily',     price: 16, unit: 'seed', desc: 'White-blooming shade lily bulb.' },
+        { id: 'seed_calathea', name: 'Calathea Medallion Seed', icon: 'seed_calathea', price: 18, unit: 'seed', desc: 'Patterned tropical leaf seed.' },
+        { id: 'seed_monstera', name: 'Monstera Deliciosa Seed', icon: 'seed_monstera', price: 22, unit: 'seed', desc: 'Iconic split-leaf climber seed.' },
+        { id: 'seed_jade',     name: 'Jade Bonsai Cutting',     icon: 'seed_jade',     price: 20, unit: 'seed', desc: 'Thick-trunk miniature jade cutting.' },
+        { id: 'seed_orchid',   name: 'Moon Orchid Pod',         icon: 'seed_orchid',   price: 26, unit: 'seed', desc: 'Delicate nocturnal white orchid pod.' },
+        { id: 'seed_fiddle',   name: 'Fiddle Leaf Fig Seed',    icon: 'seed_fiddle',   price: 24, unit: 'seed', desc: 'Broad-leaf statement indoor fig seed.' },
+        // 5 secret milestone seeds (unlock by upgrading machines or Display Shelf!)
+        { id: 'seed_albo',     name: 'Albo Monstera Node',      icon: 'seed_albo',     price: 38, unit: 'seed', secret: true, unlock: { kind: 'tool', id: 't1', lvl: 2, label: 'Upgrade Grow Light to Lv.2' }, desc: 'Rare white-variegated Monstera node.' },
+        { id: 'seed_spiritus', name: 'Spiritus Sancti Seed',    icon: 'seed_spiritus', price: 46, unit: 'seed', secret: true, unlock: { kind: 'tool', id: 't2', lvl: 2, label: 'Upgrade Mist System to Lv.2' }, desc: 'Ultra-rare collector philodendron seed.' },
+        { id: 'seed_royal',    name: 'Royal Orchid Pod',        icon: 'seed_royal',    price: 42, unit: 'seed', secret: true, unlock: { kind: 'tool', id: 't3', lvl: 2, label: 'Upgrade Soil Bench to Lv.2' }, desc: 'Prized magenta royal orchid pod.' },
+        { id: 'seed_crystal',  name: 'Crystal Bonsai Cutting',  icon: 'seed_crystal',  price: 55, unit: 'seed', secret: true, unlock: { kind: 'shelf', id: 'shelf', lvl: 3, label: 'Upgrade Display Shelf to Lv.3' }, desc: 'Luminous pale-leaf bonsai cutting.' },
+        { id: 'seed_lotus',    name: 'Golden Lotus Seed',       icon: 'seed_lotus',    price: 68, unit: 'seed', secret: true, unlock: { kind: 'shelf', id: 'shelf', lvl: 5, label: 'Upgrade Display Shelf to Lv.5' }, desc: 'Mythic golden lotus nursery seed.' }
       ],
       products: buildShopProds('pl', [
-        [1,'Aloe Vera',38,1,['t1']], [1,'Succulent Pot',34,1,['t1']], [1,'Herb Trio',36,1,['t1']], [1,'Pothos Vine',42,1,['t1']], [1,'Fern Basket',58,2,['t1','t2']],
-        [2,'Monstera Mini',76,2,['t1','t2']], [2,'Snake Plant',60,1,['t1']], [2,'Calathea Leaf',78,2,['t1','t2']], [2,'Jade Bonsai',96,2,['t1','t2','t3']], [2,'Peace Lily',70,2,['t1','t2']],
-        [3,'Fiddle Fig',102,2,['t1','t3']], [3,'Orchid Bloom',118,3,['t1','t2','t3']], [3,'ZZ Raven',88,2,['t1','t3']], [3,'Moss Terrarium',108,2,['t2','t3']], [3,'String Pearls',94,2,['t1','t2']],
-        [4,'Albo Monstera',165,3,['t1','t2','t3']], [4,'Anthurium Rare',152,3,['t1','t2','t3']], [4,'Cactus Trio',104,2,['t1','t3']], [4,'Hanging Garden',134,2,['t2','t3']], [4,'Bonsai Maple',148,3,['t1','t2','t3']],
-        [5,'Spiritus Rare',245,4,['t1','t2','t3']], [5,'Glasshouse Kit',215,4,['t1','t2','t3']], [5,'Royal Orchid',188,3,['t1','t2','t3']], [5,'Zen Courtyard',205,4,['t1','t2','t3']], [5,'Collector Pack',230,4,['t1','t2','t3']]
+        // Lv.1 (uses starter t1 + t2 — varied orders!)
+        [1,'Aloe Vera',     42,2,['t1','t2'],       { reqMats:{ seed_aloe:1, pots:1 },             desc:'Light-cured then lightly misted desert aloe in terracotta.' }],
+        [1,'Boston Fern',   48,2,['t2','t1'],       { reqMats:{ seed_fern:1, pots:1 },             desc:'Mist-sprouted spores first, then brightened under Grow Light.' }],
+        [1,'Pothos Vine',   46,2,['t1','t2'],       { reqMats:{ seed_pothos:1, pots:1 },           desc:'Golden vine node awakened under LED light, finished in mist dome.' }],
+        // Lv.2 (Soil Bench t3 unlocked — mixed 2-step & 3-step pipelines!)
+        [2,'Snake Plant',   64,3,['t3','t1'],       { reqMats:{ seed_snake:1, soil:1, pots:1 },    desc:'Potted into dry soil mix first, then hardened under Grow Light.' }],
+        [2,'Peace Lily',    72,3,['t2','t3'],       { reqMats:{ seed_lily:1, soil:1, pots:1 },     desc:'Hydrated in Mist System first, then planted on Soil Bench.' }],
+        [2,'Calathea Leaf', 88,3,['t2','t1','t3'],  { reqMats:{ seed_calathea:1, soil:1, pots:1 }, desc:'Mist-awakened, light-patterned, then carefully potted.' }],
+        [2,'Monstera Mini', 98,3,['t1','t2','t3'],  { reqMats:{ seed_monstera:1, soil:1, pots:1 }, desc:'Light-sprouted, misted for fenestration, then potted in soil.' }],
+        // Lv.3+
+        [3,'Jade Bonsai',   118,4,['t3','t1','t2'], { reqMats:{ seed_jade:1, soil:1, pots:1, fert:1 },   desc:'Shaped on Soil Bench, sun-cured, then mist-balanced.' }],
+        [3,'Moon Orchid',   138,4,['t2','t3','t1'], { reqMats:{ seed_orchid:1, soil:1, pots:1, fert:1 }, desc:'Misted orchid pod, mounted on bark soil, bloomed under LED.' }],
+        [3,'Fiddle Leaf Fig',132,4,['t3','t2','t1'],{ reqMats:{ seed_fiddle:1, soil:1, pots:1, fert:1 }, desc:'Rooted in soil, humidity-primed, then canopy-lit.' }],
+        // 5 Secret Milestone Plants (unlock via Machine / Display Shelf upgrades!)
+        [1,'Albo Monstera', 175,3,['t1','t2','t1'], { secret:true, unlock:{ kind:'tool', id:'t1', lvl:2, label:'Grow Light Lv.2' }, reqMats:{ seed_albo:1, soil:1, pots:1 }, desc:'Secret variegated Monstera re-cured twice under Grow Light.' }],
+        [1,'Spiritus Sancti',215,4,['t2','t1','t2'],{ secret:true, unlock:{ kind:'tool', id:'t2', lvl:2, label:'Mist System Lv.2' }, reqMats:{ seed_spiritus:1, soil:1, pots:1, fert:1 }, desc:'Secret tropical rarity double-misted to perfection.' }],
+        [1,'Royal Orchid',  198,4,['t3','t2','t1'], { secret:true, unlock:{ kind:'tool', id:'t3', lvl:2, label:'Soil Bench Lv.2' }, reqMats:{ seed_royal:1, soil:1, pots:1, fert:1 }, desc:'Secret royal orchid prized for velvety magenta petals.' }],
+        [1,'Crystal Bonsai',245,4,['t1','t3','t2'], { secret:true, unlock:{ kind:'shelf', id:'shelf', lvl:3, label:'Display Shelf Lv.3' }, reqMats:{ seed_crystal:1, soil:1, pots:1, fert:1 }, desc:'Secret translucent-leaf bonsai unlocked with Shelf Lv.3.' }],
+        [1,'Golden Lotus',  295,4,['t2','t3','t1'], { secret:true, unlock:{ kind:'shelf', id:'shelf', lvl:5, label:'Display Shelf Lv.5' }, reqMats:{ seed_lotus:1, soil:1, pots:1, fert:1 }, desc:'Legendary golden lotus unlocked at Display Shelf Lv.5.' }]
       ])
     },
     copyshop: {
@@ -386,8 +433,8 @@ const AtriaData = (() => {
       colors: { awning: '#2a7eb8', awning2: '#e8f5ff', wall: '#dce4eb', trim: '#344154' },
       tools: [
         { id: 't1', name: 'Laser Copier', unlockLvl: 1, buyPrice: 0,   desc: 'High-speed B&W and color prints.' },
-        { id: 't2', name: 'Binder Press', unlockLvl: 2, buyPrice: 140, desc: 'Thermal & spiral book binding.' },
-        { id: 't3', name: 'Paper Cutter', unlockLvl: 3, buyPrice: 240, desc: 'Precision trimming & cards.' }
+        { id: 't2', name: 'Binder Press', unlockLvl: 1, buyPrice: 0,   desc: 'Thermal & spiral book binding.' },
+        { id: 't3', name: 'Paper Cutter', unlockLvl: 2, buyPrice: 240, desc: 'Precision trimming & cards.' }
       ],
       materials: [
         { id: 'paper', name: 'A4 Paper Ream', icon: 'paper_ream', price: 12, unit: 'ream', desc: 'Crisp bright white paper sheets.' },
@@ -412,8 +459,8 @@ const AtriaData = (() => {
       colors: { awning: '#26344d', awning2: '#4cc9f0', wall: '#cfd6de', trim: '#1e2633' },
       tools: [
         { id: 't1', name: 'Solder Station', unlockLvl: 1, buyPrice: 0,   desc: 'Assembles & repairs circuits.' },
-        { id: 't2', name: 'Test Bench',     unlockLvl: 2, buyPrice: 140, desc: 'QA diagnostics & calibration.' },
-        { id: 't3', name: 'Part Sorter',    unlockLvl: 3, buyPrice: 240, desc: 'Packages cables, kits & sensors.' }
+        { id: 't2', name: 'Test Bench',     unlockLvl: 1, buyPrice: 0,   desc: 'QA diagnostics & calibration.' },
+        { id: 't3', name: 'Part Sorter',    unlockLvl: 2, buyPrice: 240, desc: 'Packages cables, kits & sensors.' }
       ],
       materials: [
         { id: 'pcb',    name: 'PCB Boards',    icon: 'pcb_board',  price: 18, unit: 'pack', desc: 'Clean multi-layer circuit boards.' },
@@ -1018,8 +1065,9 @@ const AtriaData = (() => {
     HEART_SIZE, MAX_HEARTS, BOND_MAX, BOND_STAGES, BOND_REWARDS, CLIENT_PERKS, ENGAGEMENT_RING,
     DATE_SPOTS, REST_MENU, SCENE_TALKS,
     SHOP_PRICE, SHOP_RENAME_TAX, SHOP_DEMOLISH_PRICE, SHOP_TRAVEL_SEC, SUPPLY_DELIV_MS,
-    SHOP_LEVEL_COSTS, SHOP_TOOL_UPGRADE_COSTS, SHOP_STAFF_HIRE_BASE, SHOP_STAFF_UPGRADE_COSTS, SHOP_STAFF_WAGE_BASE,
-    SHOP_DECOR_STYLES, SHOP_CUSTOMER_LINES, SHOP_BIZ,
+    SHOP_LEVEL_COSTS, SHOP_TOOL_UPGRADE_COSTS, SHOP_SHELF_UPGRADE_COSTS, SHOP_WAREHOUSE_CAP, SHOP_SHELF_CAP, SHOP_MACHINE_SLOT_CAP,
+    SHOP_STAFF_HIRE_BASE, SHOP_STAFF_UPGRADE_COSTS, SHOP_STAFF_WAGE_BASE,
+    SHOP_CUSTOMER_ARCHETYPES, SHOP_DECOR_STYLES, SHOP_CUSTOMER_LINES, SHOP_BIZ,
     FRIDGE_TIERS, KITCHEN_TIERS, INTERACTIVES,
     ROOM_LVL, ROOM_THEMES, RESINS, METALS, METAL_PRODUCTS, OUTFIT_BUFFS, MOVE_CONGRATS, moveTravelMin,
     HAIR, PRODUCTS, COOKWARE, INGREDIENTS, SEASONINGS, RECIPES, CLIENTS, clientAvatar
