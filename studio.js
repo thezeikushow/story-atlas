@@ -3036,9 +3036,11 @@
     const perkSpd = staffPerkBonus(shop, 'speed');
     const staffMult = onShift.length ? Math.max(0.65, 1 - onShift.reduce((s, x) => s + (x.lvl - 1) * 0.04, 0) - bondSpd - perkSpd) : 1.25;
     const toolMult = Math.max(0.70, 1 - (tLvl - 1) * 0.06);
-    // Enforce meaningful production times (never instant; minimum 45 min for 1-2h stages, 15s min for custom short tests)
-    const minFloorMs = st.min >= 30 ? 45 * 60000 : 15000;
-    return Math.max(minFloorMs, Math.round(st.min * 60000 * toolMult * staffMult));
+    // Enforce 30-60 min bounds per machine stage for Botanique plants (even off-shift / upgraded)
+    const minFloorMs = st.min >= 30 ? 30 * 60000 : 15000;
+    const rawMs = Math.round(st.min * 60000 * toolMult * staffMult);
+    const maxCapMs = shop.biz === 'plants' ? 60 * 60000 : Infinity;
+    return Math.min(maxCapMs, Math.max(minFloorMs, rawMs));
   }
 
   function startShopCraft(prodId, opts = {}) {

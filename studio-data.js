@@ -376,7 +376,7 @@ const AtriaData = (() => {
     const distinct = new Set(tools).size;
     const steps = tools.map((tid, idx) => ({
       tool: tid,
-      min: extra?.stepMins?.[idx] ?? Math.max(60, Math.min(120, 60 + idx * 15 + (lvl - 1) * 10))
+      min: extra?.stepMins?.[idx] ?? Math.max(30, Math.min(60, 30 + idx * 5 + (lvl - 1) * 5))
     }));
     const potTier = SHOP_POT_TIERS[Math.min(3, Math.max(1, distinct))];
     return {
@@ -462,28 +462,28 @@ const AtriaData = (() => {
         { id: 'seed_lotus',    name: 'Golden Lotus Seed',       icon: 'seed_lotus',    cat: 'Seeds', price: 68, unit: 'seed', secret: true, unlock: { kind: 'shelf', id: 'shelf', lvl: 5, label: 'Upgrade Showcase to Lv.5' }, desc: 'Mythic golden lotus nursery seed.' }
       ],
       products: buildShopProds('pl', [
-        // BASIC (1 machine -> Clay Pot, ~60-75 min per stage)
-        [1,'Aloe Vera',      58,2,['t1'],            { sprite:'plant_aloe',      stepMins:[65],          reqMats:{ seed_aloe:1, soil:1, pot_clay:1 },      desc:'Thick pointed succulent leaves sun-cured under Grow Light.' }],
-        [1,'Cactus',         62,2,['t1'],            { sprite:'plant_cactus',    stepMins:[70],          reqMats:{ seed_cactus:1, soil:1, pot_clay:1 },    desc:'Classic ribbed desert cactus raised purely under Grow Light.' }],
-        // INTERMEDIATE (2 distinct machines -> Natural Stone Pot, ~60-90 min per stage)
-        [1,'Boston Fern',    92,3,['t2','t1'],       { sprite:'plant_fern',      stepMins:[65,60],       reqMats:{ seed_fern:1, soil:1, pot_stone:1 },     desc:'Mist-sprouted lacy fern brightened under Grow Light.' }],
-        [1,'Pothos Vine',    90,3,['t1','t2'],       { sprite:'plant_pothos',    stepMins:[60,70],       reqMats:{ seed_pothos:1, soil:1, pot_stone:1 },   desc:'Trailing golden vine awakened by light, finished in Mist System.' }],
-        [1,'Rose',          112,3,['t2','t1'],       { sprite:'plant_rose',      stepMins:[75,70],       reqMats:{ seed_rose:1, soil:1, pot_stone:1 },     desc:'Velvety red rose petals nourished in Mist System & Grow Light.' }],
-        [2,'Sunflower',     108,3,['t3','t1'],       { sprite:'plant_sunflower', stepMins:[65,80],       reqMats:{ seed_sunflower:1, soil:1, pot_stone:1 },desc:'Bright golden sunflower potted on Soil Bench then grown under LED.' }],
-        [2,'Snake Plant',   102,3,['t3','t1'],       { sprite:'plant_snake',     stepMins:[60,75],       reqMats:{ seed_snake:1, soil:1, pot_stone:1 },    desc:'Upright patterned leaf blades hardened under Grow Light.' }],
-        [2,'Peace Lily',    114,3,['t2','t3'],       { sprite:'plant_lily',      stepMins:[75,65],       reqMats:{ seed_lily:1, soil:1, pot_stone:1 },     desc:'Hydrated white-blooming lily potted gently on Soil Bench.' }],
-        // ADVANCED (3 distinct machines -> Granite Pot, ~70-115 min per stage)
-        [2,'Calathea Leaf', 165,4,['t2','t1','t3'],  { sprite:'plant_calathea',  stepMins:[75,70,70],    reqMats:{ seed_calathea:1, soil:1, pot_granite:1 }, desc:'Mist-awakened, light-patterned, then potted in Granite.' }],
-        [2,'Monstera Mini', 178,4,['t1','t2','t3'],  { sprite:'plant_monstera',  stepMins:[80,75,70],    reqMats:{ seed_monstera:1, soil:1, pot_granite:1 }, desc:'Iconic split-leaf climber shaped across all three stations.' }],
-        [3,'Jade Bonsai',   196,4,['t3','t1','t2'],  { sprite:'plant_jade',      stepMins:[90,75,75],    reqMats:{ seed_jade:1, soil:1, pot_granite:1 },     desc:'Sculpted miniature bonsai finished in Mist System.' }],
-        [3,'Orchid',        220,4,['t2','t3','t1'],  { sprite:'plant_orchid',    stepMins:[95,85,90],    reqMats:{ seed_orchid:1, soil:1, pot_granite:1 },   desc:'Graceful blooming orchid requiring full 3-machine care.' }],
-        [3,'Fiddle Leaf Fig',210,4,['t3','t2','t1'], { sprite:'plant_fiddle',    stepMins:[85,80,90],    reqMats:{ seed_fiddle:1, soil:1, pot_granite:1 },   desc:'Broad-leaf statement indoor fig raised across all 3 stations.' }],
-        // 5 Secret Milestone Plants (unlock via Machine / Showcase upgrades!)
-        [1,'Albo Monstera', 240,3,['t1','t2','t1'],  { sprite:'plant_albo',     secret:true, unlock:{ kind:'tool', id:'t1', lvl:2, label:'Grow Light Lv.2' }, stepMins:[85,75,80], reqMats:{ seed_albo:1, soil:1, pot_stone:1 },     desc:'Secret variegated Monstera (2 distinct machines -> Stone Pot).' }],
-        [1,'Spiritus Sancti',268,3,['t2','t1','t2'], { sprite:'plant_spiritus', secret:true, unlock:{ kind:'tool', id:'t2', lvl:2, label:'Mist System Lv.2' },stepMins:[85,80,90], reqMats:{ seed_spiritus:1, soil:1, pot_stone:1 }, desc:'Secret tropical rarity (2 distinct machines -> Stone Pot).' }],
-        [1,'Royal Orchid',  310,4,['t3','t2','t1'],  { sprite:'plant_royal',    secret:true, unlock:{ kind:'tool', id:'t3', lvl:2, label:'Soil Bench Lv.2' }, stepMins:[100,95,95],reqMats:{ seed_royal:1, soil:1, pot_granite:1 },  desc:'Secret royal orchid prized for magenta petals.' }],
-        [1,'Crystal Bonsai',355,4,['t1','t3','t2'],  { sprite:'plant_crystal',  secret:true, unlock:{ kind:'shelf', id:'shelf', lvl:3, label:'Showcase Lv.3' },stepMins:[105,100,95],reqMats:{ seed_crystal:1, soil:1, pot_granite:1 },desc:'Secret luminous bonsai unlocked with Showcase Lv.3.' }],
-        [1,'Golden Lotus',  420,4,['t2','t3','t1'],  { sprite:'plant_lotus',    secret:true, unlock:{ kind:'shelf', id:'shelf', lvl:5, label:'Showcase Lv.5' },stepMins:[115,105,120],reqMats:{ seed_lotus:1, soil:1, pot_granite:1 },  desc:'Legendary golden lotus unlocked at Showcase Lv.5.' }]
+        // BASIC (1 machine -> Clay Pot, 30-31 min per machine)
+        [1,'Aloe Vera',      58,2,['t1'],            { sprite:'plant_aloe',      stepMins:[30],          reqMats:{ seed_aloe:1, soil:1, pot_clay:1 },      desc:'Thick pointed succulent leaves sun-cured under Grow Light.' }],
+        [1,'Cactus',         62,2,['t1'],            { sprite:'plant_cactus',    stepMins:[31],          reqMats:{ seed_cactus:1, soil:1, pot_clay:1 },    desc:'Classic ribbed desert cactus raised purely under Grow Light.' }],
+        // INTERMEDIATE (2 distinct machines -> Natural Stone Pot, 30-35 min per machine)
+        [1,'Boston Fern',    92,3,['t2','t1'],       { sprite:'plant_fern',      stepMins:[32,30],       reqMats:{ seed_fern:1, soil:1, pot_stone:1 },     desc:'Mist-sprouted lacy fern brightened under Grow Light.' }],
+        [1,'Pothos Vine',    90,3,['t1','t2'],       { sprite:'plant_pothos',    stepMins:[30,32],       reqMats:{ seed_pothos:1, soil:1, pot_stone:1 },   desc:'Trailing golden vine awakened by light, finished in Mist System.' }],
+        [1,'Rose',          112,3,['t2','t1'],       { sprite:'plant_rose',      stepMins:[34,32],       reqMats:{ seed_rose:1, soil:1, pot_stone:1 },     desc:'Velvety red rose petals nourished in Mist System & Grow Light.' }],
+        [2,'Sunflower',     108,3,['t3','t1'],       { sprite:'plant_sunflower', stepMins:[32,34],       reqMats:{ seed_sunflower:1, soil:1, pot_stone:1 },desc:'Bright golden sunflower potted on Soil Bench then grown under LED.' }],
+        [2,'Snake Plant',   102,3,['t3','t1'],       { sprite:'plant_snake',     stepMins:[30,33],       reqMats:{ seed_snake:1, soil:1, pot_stone:1 },    desc:'Upright patterned leaf blades hardened under Grow Light.' }],
+        [2,'Peace Lily',    114,3,['t2','t3'],       { sprite:'plant_lily',      stepMins:[33,35],       reqMats:{ seed_lily:1, soil:1, pot_stone:1 },     desc:'Hydrated white-blooming lily potted gently on Soil Bench.' }],
+        // ADVANCED (3 distinct machines -> Granite Pot, 34-40 min per machine)
+        [2,'Calathea Leaf', 165,4,['t2','t1','t3'],  { sprite:'plant_calathea',  stepMins:[35,34,34],    reqMats:{ seed_calathea:1, soil:1, pot_granite:1 }, desc:'Mist-awakened, light-patterned, then potted in Granite.' }],
+        [2,'Monstera Mini', 178,4,['t1','t2','t3'],  { sprite:'plant_monstera',  stepMins:[38,36,36],    reqMats:{ seed_monstera:1, soil:1, pot_granite:1 }, desc:'Iconic split-leaf climber shaped across all three stations.' }],
+        [3,'Jade Bonsai',   196,4,['t3','t1','t2'],  { sprite:'plant_jade',      stepMins:[37,35,36],    reqMats:{ seed_jade:1, soil:1, pot_granite:1 },     desc:'Sculpted miniature bonsai finished in Mist System.' }],
+        [3,'Orchid',        220,4,['t2','t3','t1'],  { sprite:'plant_orchid',    stepMins:[40,38,39],    reqMats:{ seed_orchid:1, soil:1, pot_granite:1 },   desc:'Graceful blooming orchid requiring full 3-machine care.' }],
+        [3,'Fiddle Leaf Fig',210,4,['t3','t2','t1'], { sprite:'plant_fiddle',    stepMins:[38,37,39],    reqMats:{ seed_fiddle:1, soil:1, pot_granite:1 },   desc:'Broad-leaf statement indoor fig raised across all 3 stations.' }],
+        // 5 Secret Milestone Plants (unlock via Machine / Showcase upgrades, 44-60 min per machine)
+        [1,'Albo Monstera', 240,3,['t1','t2','t1'],  { sprite:'plant_albo',     secret:true, unlock:{ kind:'tool', id:'t1', lvl:2, label:'Grow Light Lv.2' }, stepMins:[46,44,45], reqMats:{ seed_albo:1, soil:1, pot_stone:1 },     desc:'Secret variegated Monstera (2 distinct machines -> Stone Pot).' }],
+        [1,'Spiritus Sancti',268,3,['t2','t1','t2'], { sprite:'plant_spiritus', secret:true, unlock:{ kind:'tool', id:'t2', lvl:2, label:'Mist System Lv.2' },stepMins:[50,48,49], reqMats:{ seed_spiritus:1, soil:1, pot_stone:1 }, desc:'Secret tropical rarity (2 distinct machines -> Stone Pot).' }],
+        [1,'Royal Orchid',  310,4,['t3','t2','t1'],  { sprite:'plant_royal',    secret:true, unlock:{ kind:'tool', id:'t3', lvl:2, label:'Soil Bench Lv.2' }, stepMins:[48,46,47], reqMats:{ seed_royal:1, soil:1, pot_granite:1 },  desc:'Secret royal orchid prized for magenta petals.' }],
+        [1,'Crystal Bonsai',355,4,['t1','t3','t2'],  { sprite:'plant_crystal',  secret:true, unlock:{ kind:'shelf', id:'shelf', lvl:3, label:'Showcase Lv.3' },stepMins:[55,53,54], reqMats:{ seed_crystal:1, soil:1, pot_granite:1 },desc:'Secret luminous bonsai unlocked with Showcase Lv.3.' }],
+        [1,'Golden Lotus',  420,4,['t2','t3','t1'],  { sprite:'plant_lotus',    secret:true, unlock:{ kind:'shelf', id:'shelf', lvl:5, label:'Showcase Lv.5' },stepMins:[60,58,60], reqMats:{ seed_lotus:1, soil:1, pot_granite:1 },  desc:'Legendary golden lotus unlocked at Showcase Lv.5.' }]
       ])
     },
     copyshop: {
