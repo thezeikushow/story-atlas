@@ -1152,6 +1152,11 @@
     }
   }
 
+  // Chance dasar Grade S per level material (urutan di daftar = level). Lv 1-2 = mustahil.
+  const S_BASE = { 3: 3, 4: 4, 5: 5 };
+  // Bonus tempelan mesin ditambahkan DI ATAS angka ini (lv 5 + 2% = 7%).
+  const SHOP_S_MAX = 5;
+
   function gradeDistribution(prodId, matId) {
     const p = ALL_PROD_MAP[prodId] || PRODUCTS[0];
     const m = MAT_MAP[matId] || FILAMENTS[0];
@@ -1173,17 +1178,13 @@
     let wC = Math.max(6, (isPrem ? 28 : 36) - score * 0.35 - (isPrem ? qualDA * 1.2 : qualDA * 0.6));
     let wB = Math.max(12, 26 - Math.abs(score - 40) * 0.18 + qualDA * 0.4);
     let wA = Math.max(4, 6 + score * 0.38 + qualDA * 1.6);
-    let wS = Math.max(2, Math.pow(score / 100, 1.45) * (isPrem ? 52 : 44));
-    const arr = [wD, wC, wB, wA, wS];
-    const sum = arr.reduce((a, b) => a + b, 0);
-    const pcts = arr.map(v => (v / sum) * 100);
-    if (gradeSBonus > 0) {
-      // Shift +gradeSBonus% directly into Grade S from the lowest active tier (D or C)!
-      const donorIdx = pcts[0] > gradeSBonus ? 0 : 1;
-      const take = Math.min(gradeSBonus, Math.max(0, pcts[donorIdx] - 1));
-      pcts[donorIdx] -= take;
-      pcts[4] += take;
-    }
+    // S tidak dipengaruhi score/PC/printer/bond: cuma material + tempelan mesin.
+    const matLv = Object.keys(isMetal ? METAL_MAP : isResin ? RESIN_MAP : FIL_MAP).indexOf(m.id) + 1;
+    const base = S_BASE[matLv] || 0;
+    const sPct = base ? base + gradeSBonus : 0;
+    const arr = [wD, wC, wB, wA];
+    const sum = arr.reduce((x, y) => x + y, 0);
+    const pcts = arr.map(v => (v / sum) * (100 - sPct)).concat(sPct);
     return pcts.map((pct, i) => ({ ...GRADES[i], pct }));
   }
 
@@ -3294,8 +3295,10 @@
     // Never guarantee S grade — cap max S weight cleanly
     const wS = Math.min(48, Math.max(2, Math.pow(score / 100, 1.4) * 44 + (nutActive ? nutCfg.bonusS : 0)));
     const arr = [wD, wC, wB, wA, wS];
-    const sum = arr.reduce((a, b) => a + b, 0);
-    return arr.map((v, i) => ({ ...GRADES[i], pct: (v / sum) * 100 }));
+    const sum = arr.reduce((x, y) => x + y, 0);
+    const sPct = Math.min(SHOP_S_MAX, (wS / sum) * 100);
+    const rest = sum - wS;
+    return arr.map((v, i) => ({ ...GRADES[i], pct: i === 4 ? sPct : (v / rest) * (100 - sPct) }));
   }
 
   function rollShopGrade(seedStr, shop, prod, useNutrient = false) {

@@ -771,6 +771,7 @@ const AtriaUI = (() => {
         <div class="grade-bar" style="margin:4px 0 8px">
           ${dist.filter(d => d.pct > 0.5).map(d => `<div class="grade-seg" style="width:${d.pct.toFixed(1)}%;background:${d.color}">${d.pct >= 12 ? d.g + ' ' + Math.round(d.pct) + '%' : ''}</div>`).join('')}
         </div>
+        <small class="muted">Chance S: ${+dist[4].pct.toFixed(1)}%</small>
         ${missTool ? `<p class="sub" style="color:#dc2626">Missing machine: <b>${c.esc(toolDef(biz, missTool).name)}</b>. Buy in Atlo Supply.</p>` : ''}
         ${!missTool && missOne.length ? `<p class="sub" style="color:#b45309">Warehouse is currently short — you can still assign this task! Staff will DM you on Atlobook to confirm restocking from Register Cash.</p>` : ''}
         <div class="confirm-acts confirm-stack">
@@ -836,6 +837,7 @@ const AtriaUI = (() => {
         <div class="grade-bar" style="margin:3px 0 8px">
           ${dist.filter(d => d.pct > 0.5).map(d => `<div class="grade-seg" style="width:${d.pct.toFixed(1)}%;background:${d.color}">${d.pct >= 12 ? d.g + ' ' + Math.round(d.pct) + '%' : ''}</div>`).join('')}
         </div>
+        <small class="muted">Chance S: ${+dist[4].pct.toFixed(1)}%</small>
         <div class="confirm-acts confirm-stack">
           ${unlocked && shop.staff.length ? `<button class="btn-solid" id="spcAssign">Assign to Staff</button>` : ''}
           <button class="chip-btn" id="spcClose">Close</button>
@@ -1646,6 +1648,7 @@ const AtriaUI = (() => {
         <div class="grade-bar" style="margin:4px 0 2px">
           ${dist.filter(d => d.pct > 0.5).map(d => `<div class="grade-seg" style="width:${d.pct.toFixed(1)}%;background:${d.color}">${d.pct >= 12 ? d.g + ' ' + Math.round(d.pct) + '%' : ''}</div>`).join('')}
         </div>
+        <small class="muted">Chance S: ${+dist[4].pct.toFixed(1)}%</small>
         <small class="muted">Est. (${c.esc(refP.name)}): ~${estPrint} Mnt · Uses <b>${refP.matPct || 25}%</b> · Atlopedia: Material+Quality · Missions add random <b>5–15%</b> tip</small>
         <div class="fridge-sec">Ready Blueprints (${c.A.blueprints.length})</div>
         ${readyHtml}
