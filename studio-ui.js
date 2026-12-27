@@ -72,17 +72,24 @@ const AtriaUI = (() => {
       </button>`;
     }).join('');
 
-    const shopRow = c.A.shop
-      ? `<button class="door-row" onclick="AtriaUI.closeTop();window.__atriaCtx.goToShopfront()">
-          ${AtriaArt.icon(c.A.shop.biz)}
-          <div><b>${c.esc(c.A.shop.name)}</b><small>${AtriaData.SHOP_BIZ[c.A.shop.biz]?.name} · Lv.${c.A.shop.lvl} · Trip: 20s</small></div>
-          <span class="qty-b">Visit</span>
+    const inShopNow = c.A.location === 'shop';
+    const shopRow = inShopNow
+      ? `<button class="door-row" onclick="AtriaUI.closeTop();window.__atriaCtx.returnHome()">
+          ${AtriaArt.icon(c.A.room || 'bedroom')}
+          <div><b>Return Home</b><small>Go back to ${(c.ROOMS.find(r => r.id === c.A.room) || {}).name || 'Studio'}</small></div>
+          <span class="qty-b">Home</span>
         </button>`
-      : `<button class="door-row" onclick="AtriaUI.openShopBizPicker()">
-          ${AtriaArt.icon('shopfront')}
-          <div><b>Buy Shopfront</b><small>Open 1 passive-income store (Lv.1-5) · ${c.fmtAtlo(AtriaData.SHOP_PRICE)} ATLO</small></div>
-          <span class="qty-b">${c.fmtAtlo(AtriaData.SHOP_PRICE)}</span>
-        </button>`;
+      : c.A.shop
+        ? `<button class="door-row" onclick="AtriaUI.closeTop();window.__atriaCtx.goToShopfront()">
+            ${AtriaArt.icon(c.A.shop.biz)}
+            <div><b>${c.esc(c.A.shop.name)}</b><small>${AtriaData.SHOP_BIZ[c.A.shop.biz]?.name} · Lv.${c.A.shop.lvl} · Trip: 20s</small></div>
+            <span class="qty-b">Visit</span>
+          </button>`
+        : `<button class="door-row" onclick="AtriaUI.openShopBizPicker()">
+            ${AtriaArt.icon('shopfront')}
+            <div><b>Buy Shopfront</b><small>Open 1 passive-income store (Lv.1-5) · ${c.fmtAtlo(AtriaData.SHOP_PRICE)} ATLO</small></div>
+            <span class="qty-b">${c.fmtAtlo(AtriaData.SHOP_PRICE)}</span>
+          </button>`;
 
     const roomRows = otherRooms.map(r => {
       const mins = AtriaData.moveTravelMin(c.A.room, r.id);
@@ -183,7 +190,7 @@ const AtriaUI = (() => {
     makeVeil('posVeil', `
       <div class="mini-card">
         <h3>${c.esc(c.A.shop.name)} — Register</h3>
-        <p class="sub">Select a store terminal app:</p>
+        <p class="sub">Register Cash: <b>${c.fmtAtlo(c.A.shop.cash || 0)} ATLO</b> (pays out at 00:00)</p>
         <div class="pc-desk" style="grid-template-columns:1fr 1fr;padding:10px 6px">
           <button class="pc-app" style="background:var(--bg);border-color:var(--line);color:var(--ink)" onclick="AtriaUI.closeTop();AtriaUI.openAtloFinance()">${AtriaArt.icon('atlofinance')}<span>Atlo Finance</span></button>
           <button class="pc-app" style="background:var(--bg);border-color:var(--line);color:var(--ink)" onclick="AtriaUI.closeTop();AtriaUI.openAtloSupply()">${AtriaArt.icon('atlosupply')}<span>Atlo Supply</span></button>
@@ -415,7 +422,7 @@ const AtriaUI = (() => {
             <div class="fin-box neg"><small>Inventory Cost</small><b>${c.fmtAtlo(f.invCost || 0)}</b></div>
           </div>
           <div class="fin-box ${net >= 0 ? 'pos' : 'neg'}" style="text-align:center">
-            <small>Net Profit</small>
+            <small>Net Profit · Register Cash: ${c.fmtAtlo(shop?.cash || 0)} ATLO</small>
             <b>${net >= 0 ? '+' : ''}${c.fmtAtlo(net)} ATLO</b>
           </div>
           ${shiftHtml}
@@ -729,9 +736,9 @@ const AtriaUI = (() => {
           ${dist.filter(d => d.pct > 0.5).map(d => `<div class="grade-seg" style="width:${d.pct.toFixed(1)}%;background:${d.color}">${d.pct >= 12 ? d.g + ' ' + Math.round(d.pct) + '%' : ''}</div>`).join('')}
         </div>
         ${missTool ? `<p class="sub" style="color:#dc2626">Missing machine: <b>${c.esc(toolDef(biz, missTool).name)}</b>. Buy in Atlo Supply.</p>` : ''}
-        ${!missTool && missOne.length ? `<p class="sub" style="color:#dc2626">Insufficient stock in Warehouse — order missing items in Atlo Supply.</p>` : ''}
+        ${!missTool && missOne.length ? `<p class="sub" style="color:#b45309">Warehouse is currently short — you can still assign this task! Staff will DM you on Atlobook to confirm restocking from Register Cash.</p>` : ''}
         <div class="confirm-acts confirm-stack">
-          <button class="btn-solid" id="atAssignYes" ${missTool || missOne.length ? 'disabled' : ''}>Assign Task to ${c.esc(st.name)}</button>
+          <button class="btn-solid" id="atAssignYes" ${missTool ? 'disabled' : ''}>Assign Task to ${c.esc(st.name)}</button>
           <button class="chip-btn" id="atAssignNo">Cancel</button>
         </div>
       </div>`);
@@ -1362,6 +1369,7 @@ const AtriaUI = (() => {
   // --- PC Monitor OS (frame upgrades with PC_TIERS!) ---
   function openPC() {
     const c = ctx();
+    if (c.A.location === 'shop') return c.showToast('Go home through the front door to use your PC desktop.');
     c.tick();
     const lvl = c.A.pcLvl || 1;
     const pc = c.PC_TIERS[lvl] || c.PC_TIERS[1];
@@ -1602,9 +1610,10 @@ const AtriaUI = (() => {
   let shopTab = 'Shop', shopCat = 'Food', shopQuery = '';
   const SHOP_CATS = ['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Cookware', 'Recipes', 'Filaments', 'Resins', 'Metals', 'Upgrades', 'Style', 'Room'];
   function openAtlopedia(cat, tabName) {
+    const c = ctx();
+    if (c.A.location === 'shop') return c.showToast('Go home through the front door to access Atlopedia. Use Supply for the shop.');
     if (cat) shopCat = cat;
     if (tabName) shopTab = tabName;
-    const c = ctx();
     c.tick();
     const now = Date.now();
     const q = shopQuery.trim().toLowerCase();
@@ -1974,16 +1983,21 @@ const AtriaUI = (() => {
       const shop = c.A.shop;
       shop.staffUnread = 0; c.keep();
       const msgs = (shop.staffMsgs || []).slice(-16);
+      const pendingRestock = [...msgs].reverse().find(m => m.restockReq && !m.restocked);
       const lastWithProd = [...msgs].reverse().find(m => m.prodId);
       inner = `
         <div class="fb-profile">
           ${AtriaArt.icon(shop.biz)}
-          <div><b>${c.esc(shop.name)} Staff</b><small>Stock shortage reports &amp; secret seed unlocks</small></div>
+          <div><b>${c.esc(shop.name)} Staff</b><small>Register Cash: <b>${c.fmtAtlo(shop.cash || 0)} ATLO</b> · Stock requests</small></div>
         </div>
-        <div class="fb-chat">${msgs.map(m => `<div class="fb-msg them"><b>${c.esc(m.from)}:</b> ${c.esc(m.text)}</div>`).join('') || '<p class="muted" style="font-size:12px;text-align:center">No staff alerts yet.</p>'}</div>
+        <div class="fb-chat">${msgs.map(m => `<div class="fb-msg them"><b>${c.esc(m.from)}:</b> ${c.esc(m.text)}${m.restockReq ? (m.restocked ? '<br><small style="color:#15803d">Restocked from Register Cash.</small>' : `<div style="margin-top:6px"><button class="btn-solid" style="background:#ea580c;color:#fff;padding:4px 9px;font-size:11px" onclick="AtriaUI.confirmRestock('${m.id}')">Restock (${c.fmtAtlo(m.restockReq.totalCost)} ATLO)</button></div>`) : ''}</div>`).join('') || '<p class="muted" style="font-size:12px;text-align:center">No staff alerts yet.</p>'}</div>
         <div class="confirm-acts" style="margin-top:6px">
           <button class="chip-btn" onclick="AtriaUI.openAtlobook(null)">← Contacts</button>
-          ${lastWithProd ? `<button class="btn-solid" style="background:#ea580c;color:#fff" onclick="AtriaUI.buyMissing('${lastWithProd.prodId}')">Buy Short Items</button>` : `<button class="btn-solid" style="background:#ea580c;color:#fff" onclick="AtriaUI.openAtloSupply('Shop')">Open Supply</button>`}
+          ${pendingRestock
+            ? `<button class="btn-solid" style="background:#ea580c;color:#fff" onclick="AtriaUI.confirmRestock('${pendingRestock.id}')">Approve Restock</button>`
+            : lastWithProd
+              ? `<button class="btn-solid" style="background:#ea580c;color:#fff" onclick="AtriaUI.buyMissing('${lastWithProd.prodId}')">Buy Short Items</button>`
+              : `<button class="btn-solid" style="background:#ea580c;color:#fff" onclick="AtriaUI.openAtloSupply('Shop')">Open Supply</button>`}
         </div>`;
     } else {
       const cli = AtriaData.CLIENTS.find(x => x.id === bookClientId);
@@ -2058,6 +2072,30 @@ const AtriaUI = (() => {
     openDoor, confirmDate, openRestMenu, playMealCutscene, playProposalCutscene,
     openShopBizPicker, openBizProspect, openRegisterApps, openAtloSupply, openShopDelivery, openAtloFinance, openShopMgmt, openShopProductCard,
     openMachineMonitor, openWarehouse, whDetail: openWarehouseItemDetail, openAssignTask: openAssignTaskModal,
+    confirmRestock: msgId => {
+      const c = ctx();
+      const msg = (c.A.shop?.staffMsgs || []).find(m => m.id === msgId);
+      if (!msg || !msg.restockReq || msg.restocked) return;
+      const req = msg.restockReq;
+      const cash = c.A.shop.cash || 0;
+      const enough = cash >= req.totalCost;
+      makeVeil('confirmVeil', `
+        <div class="mini-card">
+          <h3>Approve Restock?</h3>
+          <p class="sub">Use <b>${c.fmtAtlo(req.totalCost)} ATLO</b> from <b>Register Cash</b> (${c.fmtAtlo(cash)} ATLO available) to buy:<br><b>${req.items.map(i => `${c.esc(i.name)} x${i.qty}`).join(', ')}</b>?<br><br>${enough ? 'Staff will immediately resume the assigned task.' : 'Register Cash is not enough yet — open Atlo Supply to purchase manually.'}</p>
+          <div class="confirm-acts confirm-stack">
+            ${enough ? `<button class="btn-solid" id="rstYes">Yes, Restock (${c.fmtAtlo(req.totalCost)})</button>` : `<button class="btn-solid" onclick="AtriaUI.closeTop();AtriaUI.openAtloSupply('Shop')">Open Atlo Supply</button>`}
+            <button class="chip-btn" id="rstNo">Cancel</button>
+          </div>
+        </div>`);
+      document.getElementById('rstNo').onclick = () => closeId('confirmVeil');
+      const y = document.getElementById('rstYes');
+      if (y) y.onclick = () => {
+        c.approveStaffRestock(msgId);
+        closeId('confirmVeil');
+        if (document.getElementById('bookVeil')) openAtlobook('__staff__');
+      };
+    },
     whToShelf: id => { ctx().movePlantToShowcase(id); if (document.getElementById('warehouseVeil')) openWarehouse(); },
     shelfToWh: id => { ctx().removePlantFromShowcase(id); openShopMgmt('Showcase'); },
     cancelTask: id => { ctx().cancelStaffTask(id); openShopMgmt('Staff'); },
