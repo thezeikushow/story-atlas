@@ -1197,12 +1197,14 @@
       if (tr.to && tr.to !== 'home') {
         const sp = AtriaData.DATE_SPOTS.find(x => x.id === tr.to);
         if (sp) {
+          const eCost = typeof tr.energyCost === 'number' ? tr.energyCost : sp.energyCost;
+          A.energy = clamp(A.energy - eCost);
           A.bond = clamp(A.bond + sp.bondGain, 20, BOND_MAX);
           checkBondRewards();
           quoteOverride = `We made it to ${sp.name}! (+${sp.bondGain} Bond)`;
           emoteUntil = now + 5000;
           tapEmote = '♥';
-          showToast(`Arrived at ${sp.name}! (+${sp.bondGain} Bond)`);
+          showToast(`Arrived at ${sp.name}! (-${eCost} Energy, +${sp.bondGain} Bond)`);
         }
       } else {
         quoteOverride = 'Home sweet studio! Thanks for taking me out today.';
@@ -1292,15 +1294,17 @@
     }
     if (A.w.week !== week()) A.w = { week: week(), words: 0, pages: 0, days: [] };
 
-    // Complete finished 3D modeling jobs → blueprints
+    // Complete finished 3D modeling jobs → blueprints (Energy deducted AFTER work finishes!)
     const doneModels = A.modelJobs.filter(j => j.end <= now);
     if (doneModels.length) {
       A.modelJobs = A.modelJobs.filter(j => j.end > now);
+      let usedE = 0;
       doneModels.forEach(j => {
+        if (j.eCost) { A.energy = clamp(A.energy - j.eCost); usedE += j.eCost; }
         A.blueprints.push({ id: 'bp_' + j.id, pid: j.pid, at: now });
       });
       sfx('doneModel');
-      showToast(`3D model ready: ${doneModels.map(j => PROD_MAP[j.pid]?.name).join(', ')}`);
+      showToast(`3D model ready: ${doneModels.map(j => PROD_MAP[j.pid]?.name).join(', ')}${usedE ? ` (-${usedE} Energy)` : ''}`);
     }
 
     // Complete finished 3D printing jobs → finished inventory with locked grade (max 4 in storage)
@@ -1838,14 +1842,13 @@
     }
     const dur = modelDurMs(p);
     const now = Date.now();
-    A.energy = clamp(A.energy - eCost);
     A.lounging = false;
-    A.modelJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, start: now, dur, end: now + dur });
+    A.modelJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, start: now, dur, end: now + dur, eCost });
     markWorked();
     keep();
     updateHud();
     sfx('startModel');
-    showToast(`Atria started modeling ${p.name}! (-${eCost} Energy)`);
+    showToast(`Atria started modeling ${p.name}! (Uses ${eCost} Energy when done)`);
     studioPage();
   }
 
@@ -2855,11 +2858,10 @@
     if (!tc.ok) return showToast(`${sp.name}: ${tc.reason}`);
     if (A.energy < sp.energyCost) return showToast(`Need ${sp.energyCost} Energy for a date at ${sp.name}!`);
     const now = Date.now();
-    A.energy = clamp(A.energy - sp.energyCost);
     A.lastDateDay = day();
-    A.trip = { to: spotId, label: `TO ${sp.name.toUpperCase()}...`, start: now, dur: sp.travelSec * 1000, end: now + sp.travelSec * 1000 };
+    A.trip = { to: spotId, label: `TO ${sp.name.toUpperCase()}...`, start: now, dur: sp.travelSec * 1000, end: now + sp.travelSec * 1000, energyCost: sp.energyCost };
     keep(); updateHud(); sfx('whoosh');
-    showToast(`Heading to ${sp.name}! (${sp.travelSec}s travel)`);
+    showToast(`Heading to ${sp.name}! (${sp.travelSec}s travel · uses ${sp.energyCost} Energy on arrival)`);
     studioPage();
   }
 
@@ -2888,11 +2890,11 @@
   }
 
   async function orderRestMeal(mealId) {
-    if (A.location !== 'restaurant') return showToast('Only available at Restoran Mewah!');
+    if (A.location !== 'restaurant') return showToast('Only available at Fine Dining!');
     if (A.lastRestMealDay === day()) return showToast('Already ordered a restaurant dish today (1x/day).');
     const m = AtriaData.REST_MENU.find(x => x.id === mealId);
     if (!m) return;
-    const r = await Atlo.spend(m.price, 'restmeal:' + day() + ':' + m.id, `Restoran Mewah: ${m.name}`);
+    const r = await Atlo.spend(m.price, 'restmeal:' + day() + ':' + m.id, `Fine Dining: ${m.name}`);
     if (!r.ok) return showToast(`Need ${m.price} ATLO (have ${r.balance}).`);
     A.lastRestMealDay = day();
     A.bond = clamp(A.bond + m.bond, 20, BOND_MAX);
@@ -3286,8 +3288,8 @@
       return `Zzz… deep nap (2x regen, ${Math.round(A.energy)}/25 Energy · wakes ~${wakeAt}).`;
     }
     if (sc.pose === 'lounge') return 'Doom-scrolling in bed (1.5x regen)… tap me to chat!';
-    if (A.energy < 25 && !isNightSleepHour()) return 'Tired… tap the bed to nap (2x regen until 25 Energy) or doom-scroll (1.5x)!';
     if (sc.modeling) return `Modeling ${PROD_MAP[A.modelJobs[0].pid]?.name} right now…`;
+    if (A.energy < 5 && !isNightSleepHour()) return 'Exhausted… tap the bed so I can sleep.';
     if (sc.printing) return `Printer is humming! ${sc.readyCount ? sc.readyCount + ' finished on shelf.' : 'Watching the first layer.'}`;
     if (sc.pose === 'sleep') return bondTier() === 'high' ? 'Zzz… sweet dreams, love.' : 'Zzz… recharging for tomorrow.';
     if (sc.pose === 'sweep') return 'Sweeping up the filament dust! Keeping the studio tidy.';
