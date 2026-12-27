@@ -183,19 +183,32 @@ const AtriaUI = (() => {
     };
   }
 
-  // --- Cash Register Popup (ONLY 2 apps: Atlo Finance & Atlo Supply!) ---
+  // --- Cash Register PC (Retro beige CRT frame + Windows 7 Aero theme — 3 apps: Finance, Supply, Atlobook!) ---
   function openRegisterApps() {
     const c = ctx();
     if (!c.A.shop) return;
+    const notif = c.pcNotifCount();
     makeVeil('posVeil', `
-      <div class="mini-card">
-        <h3>${c.esc(c.A.shop.name)} — Register</h3>
-        <p class="sub">Register Cash: <b>${c.fmtAtlo(c.A.shop.cash || 0)} ATLO</b> (pays out at 00:00)</p>
-        <div class="pc-desk" style="grid-template-columns:1fr 1fr;padding:10px 6px">
-          <button class="pc-app" style="background:var(--bg);border-color:var(--line);color:var(--ink)" onclick="AtriaUI.closeTop();AtriaUI.openAtloFinance()">${AtriaArt.icon('atlofinance')}<span>Atlo Finance</span></button>
-          <button class="pc-app" style="background:var(--bg);border-color:var(--line);color:var(--ink)" onclick="AtriaUI.closeTop();AtriaUI.openAtloSupply()">${AtriaArt.icon('atlosupply')}<span>Atlo Supply</span></button>
+      <div class="pc-monitor pos-crt">
+        <div class="pc-bezel">
+          <div class="pc-screen">
+            <div class="pc-topbar">
+              <span><b>${c.esc(c.A.shop.name)} POS</b> · Windows 7</span>
+              <button class="pc-x" id="posClose">x</button>
+            </div>
+            <div class="pc-desk">
+              <button class="pc-app" onclick="AtriaUI.closeTop();AtriaUI.openAtloFinance()">${AtriaArt.icon('atlofinance')}<span>Atlo Finance</span></button>
+              <button class="pc-app" onclick="AtriaUI.closeTop();AtriaUI.openAtloSupply()">${AtriaArt.icon('atlosupply')}<span>Atlo Supply</span></button>
+              <button class="pc-app" onclick="AtriaUI.closeTop();AtriaUI.openAtlobook()">${AtriaArt.icon('atlobook')}${notif ? `<i class="pc-badge">${notif}</i>` : ''}<span>Atlobook</span></button>
+            </div>
+            <div class="pc-taskbar">
+              <span>Start · Cash: ${c.fmtAtlo(c.A.shop.cash || 0)}</span>
+              <span>${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+            </div>
+          </div>
+          <div class="pc-brand">ATLO-POS 2009 CRT</div>
         </div>
-        <button class="chip-btn" style="width:100%" id="posClose">Close</button>
+        <div class="pc-stand"></div>
       </div>`);
     document.getElementById('posClose').onclick = () => closeId('posVeil');
   }
@@ -1294,27 +1307,37 @@ const AtriaUI = (() => {
       : '';
 
     const curType = c.A.printerType || 'fdm';
+    const hostLvl = curType === 'metal' ? (c.A.metalLvl || 1) : curType === 'resin' ? (c.A.resinLvl || 1) : (c.A.printerLvl || 1);
+    const curAddons = (AtriaData.PRINTER_ATTACHMENTS || []).filter(a => a.host === curType && c.A.ownAddons?.[a.id]);
+    const equippedAddon = c.A.printerAddon?.[curType] || null;
+    const addonHtml = curAddons.length ? `
+      <div class="fridge-sec">Top Attachment (max 1 active on ${curType.toUpperCase()})</div>
+      <div class="chips" style="margin:2px 0 6px">
+        <button class="chip-btn${!equippedAddon ? ' on' : ''}" onclick="AtriaUI.eqAddon('${curType}','')">None</button>
+        ${curAddons.map(a => `<button class="chip-btn${equippedAddon === a.id ? ' on' : ''}" onclick="AtriaUI.eqAddon('${curType}','${a.id}')">${c.esc(a.name)} (${c.esc(a.desc)})</button>`).join('')}
+      </div>` : `<div class="fridge-sec">Top Attachment</div><p class="muted" style="font-size:11.5px;margin:2px 0 6px">Empty slot — buy attachments in Atlopedia → Upgrades (200–380 ATLO).</p>`;
     const switcherHtml = `
       <div class="s3d-mode" style="margin-bottom:2px">
         <button class="${curType === 'fdm' ? 'on' : ''}" onclick="AtriaUI.setRoomPrinter('fdm')">Slot: FDM</button>
-        <button class="${curType === 'resin' ? 'on' : ''}" onclick="AtriaUI.setRoomPrinter('resin')" ${c.A.own.resinPrinter ? '' : 'disabled'}>Resin${c.A.own.resinPrinter ? '' : ' (Locked)'}</button>
-        <button class="${curType === 'metal' ? 'on' : ''}" onclick="AtriaUI.setRoomPrinter('metal')" ${c.A.own.metalPrinter ? '' : 'disabled'}>Metal${c.A.own.metalPrinter ? '' : ' (Locked)'}</button>
+        <button class="${curType === 'resin' ? 'on' : ''}" onclick="AtriaUI.setRoomPrinter('resin')" ${c.A.own.resinPrinter ? '' : 'disabled'}>Resin${c.A.own.resinPrinter ? '' : ` (Locked ${AtriaArt.ICONS.house} 2)`}</button>
+        <button class="${curType === 'metal' ? 'on' : ''}" onclick="AtriaUI.setRoomPrinter('metal')" ${c.A.own.metalPrinter ? '' : 'disabled'}>Metal${c.A.own.metalPrinter ? '' : ` (Locked ${AtriaArt.ICONS.house} 4)`}</button>
       </div>
-      <small class="muted" style="font-size:10.5px;display:block;margin-bottom:4px">1 printer per room — switch which machine is placed in your studio slot.</small>`;
+      <small class="muted" style="font-size:10.5px;display:block;margin-bottom:4px">1 printer per property — Lv.${hostLvl}/10 · switch which machine is placed in your studio slot.</small>`;
 
     makeVeil('printerVeil', `
       <div class="fridge-card">
         <div class="ship-top">
-          <div class="fridge-title">${AtriaArt.icon(curType === 'metal' ? 'metalPrinter' : curType === 'resin' ? 'resinPrinter' : 'printer')}<div><h3>3D Printer (${curType.toUpperCase()})</h3><small>${c.PRINTER_TIERS[c.A.printerLvl].name}${c.A.own.resinPrinter ? ' · UV owned' : ''}${c.A.own.metalPrinter ? ' · Metal owned' : ''}</small></div></div>
+          <div class="fridge-title">${AtriaArt.icon(curType === 'metal' ? 'metalPrinter' : curType === 'resin' ? 'resinPrinter' : 'printer')}<div><h3>3D Printer (${curType.toUpperCase()} Lv.${hostLvl}/10)</h3><small>${c.PRINTER_TIERS[hostLvl]?.name || 'Basic'}${c.A.own.resinPrinter ? ' · UV owned' : ''}${c.A.own.metalPrinter ? ' · Metal owned' : ''}</small></div></div>
           <button class="ship-x" id="prClose">x</button>
         </div>
         <div class="fridge-list">
           ${switcherHtml}
+          ${addonHtml}
           <div class="fridge-sec">Filament Spools (max 5 · % durability)</div>
           <div class="spool-grid">${spoolHtml}</div>
           ${c.A.own.resinPrinter ? `<div class="fridge-sec">UV Resin Bottles (max 5 · % durability)</div><div class="spool-grid">${resinHtml}</div>` : ''}
           ${c.A.own.metalPrinter ? `<div class="fridge-sec">Metal Powders (max 5 · % durability)</div><div class="spool-grid">${metalHtml}</div>` : ''}
-          ${washHtml ? `<div class="fridge-sec">Ultrasound Cleaning ${c.A.own.ultraclean ? 'OK' : '(Buy in Upgrades!)'}</div>${washHtml}` : ''}
+          ${washHtml ? `<div class="fridge-sec">Ultrasound Cleaning ${(c.A.own.ultraclean || c.A.ownAddons?.res_ultra) ? 'OK' : '(Buy attachment in Upgrades!)'}</div>${washHtml}` : ''}
           <div class="fridge-sec">Now Printing (FDM)</div>
           ${activeHtml}
           ${resinActiveHtml ? `<div class="fridge-sec">Now Printing (Resin UV)</div>${resinActiveHtml}` : ''}
@@ -1393,52 +1416,63 @@ const AtriaUI = (() => {
     };
   }
 
-  // --- PC Monitor OS (frame upgrades with PC_TIERS!) ---
+  // --- PC Monitor OS (frame upgrades with PC_TIERS Lv.1-10 + 5 themes!) ---
+  let pcSettingsOpen = false;
   function openPC() {
     const c = ctx();
     if (c.A.location === 'shop') return c.showToast('Go home through the front door to use your PC desktop.');
     c.tick();
     const lvl = c.A.pcLvl || 1;
     const pc = c.PC_TIERS[lvl] || c.PC_TIERS[1];
+    const theme = (AtriaData.PC_THEMES || []).find(t => t.id === c.A.pcTheme) || AtriaData.PC_THEMES[0];
     const notif = c.pcNotifCount();
     const modelActive = c.A.modelJobs.length;
     const qUsed = c.A.printQueue.length;
     const apps = [
       { id: 'shop', name: 'Atlopedia', icon: 'atlopedia', badge: '', fn: "AtriaUI.openAtlopedia('Food')" },
       { id: 'bank', name: 'Atlo Bank', icon: 'atlobank', badge: '', fn: 'AtriaUI.openAtloBank()' },
-      { id: '3d',   name: '3D Studio', icon: 'studio3d', badge: modelActive ? '1' : qUsed ? String(qUsed) : '', fn: 'AtriaUI.openStudio3D()' },
+      { id: '3d',   name: '3D Studio', icon: 'studio3d', badge: modelActive ? String(modelActive) : qUsed ? String(qUsed) : '', fn: 'AtriaUI.openStudio3D()' },
       { id: 'book', name: 'Atlobook',  icon: 'atlobook', badge: notif ? String(notif) : '', fn: 'AtriaUI.openAtlobook()' },
       { id: 'sup',  name: 'Atlo Supply', icon: 'atlosupply', badge: '', fn: 'AtriaUI.openAtloSupply()' },
       { id: 'fin',  name: 'Atlo Finance', icon: 'atlofinance', badge: '', fn: 'AtriaUI.openAtloFinance()' }
     ];
+    const themeBar = pcSettingsOpen ? `
+      <div class="pc-themes">
+        ${(AtriaData.PC_THEMES || []).map(t => `<button class="pc-theme-dot${t.id === theme.id ? ' on' : ''}" title="${c.esc(t.name)}" style="background:${t.bg};border-color:${t.id === theme.id ? '#fff' : t.accent}" onclick="AtriaUI.pcTheme('${t.id}')"></button>`).join('')}
+      </div>` : '';
     makeVeil('pcVeil', `
-      <div class="pc-monitor pc-lv${lvl}">
+      <div class="pc-monitor pc-lv${Math.min(3, lvl)}">
         <div class="pc-bezel">
           <div class="pc-cam"></div>
-          <div class="pc-screen">
-            <div class="pc-topbar">
-              <span><b>AtriaOS</b> · ${pc.name}</span>
-              <button class="pc-x" id="pcClose">x</button>
+          <div class="pc-screen" style="background:${theme.bg};color:${theme.text}">
+            <div class="pc-topbar" style="background:${theme.bar}">
+              <span><b>AtriaOS</b> · ${pc.name} (Lv.${lvl}/10)</span>
+              <span style="display:flex;align-items:center;gap:2px">
+                <button class="pc-gear" id="pcGear" title="Themes">${AtriaArt.ICONS.gear}</button>
+                <button class="pc-x" id="pcClose">x</button>
+              </span>
             </div>
+            ${themeBar}
             <div class="pc-desk">
               ${apps.map(a => `
-                <button class="pc-app" onclick="${a.fn}">
+                <button class="pc-app" style="border-color:${theme.accent}66" onclick="${a.fn}">
                   ${AtriaArt.icon(a.icon)}
                   ${a.badge ? `<i class="pc-badge">${a.badge}</i>` : ''}
                   <span>${a.name}</span>
                 </button>`).join('')}
             </div>
-            <div class="pc-taskbar">
+            <div class="pc-taskbar" style="background:${theme.bar}">
               <span>${AtriaArt.ICONS.coin} ${Atlo.balance()} ATLO</span>
-              <span>Queue cap: ${c.maxQueueLen()}</span>
+              <span>Model/Q: ${c.maxModelSlots()}/${c.maxQueueLen()}</span>
               <span>${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
             </div>
           </div>
-          <div class="pc-brand">ATRIA ${lvl === 3 ? 'PRO WORKSTATION' : lvl === 2 ? 'DUAL RIG' : 'BASIC'}</div>
+          <div class="pc-brand">ATRIA ${lvl >= 7 ? 'QUANTUM' : lvl >= 3 ? 'PRO WORKSTATION' : lvl >= 2 ? 'DUAL RIG' : 'BASIC'}</div>
         </div>
         <div class="pc-stand"></div>
       </div>`);
-    document.getElementById('pcClose').onclick = () => closeId('pcVeil');
+    document.getElementById('pcClose').onclick = () => { pcSettingsOpen = false; closeId('pcVeil'); };
+    document.getElementById('pcGear').onclick = () => { pcSettingsOpen = !pcSettingsOpen; openPC(); };
   }
 
   // --- Atlo Bank (Wallet balance + Ledger log inside PC!) ---
@@ -1602,8 +1636,8 @@ const AtriaUI = (() => {
         ${c.A.metalJobs.length ? `<div class="fridge-sec">Sintering Now</div>` + c.A.metalJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">METAL</span></div>`).join('') : ''}` : `
         <div class="s3d-mode">
           <button class="${!useResin ? 'on' : ''}" onclick="AtriaUI.s3dSetMode('fdm')">FDM</button>
-          <button class="${useResin ? 'on' : ''}" onclick="AtriaUI.s3dSetMode('resin')" ${c.A.own.resinPrinter ? '' : 'disabled'}>Resin${c.A.own.resinPrinter ? '' : ' (Lv.2+ (Locked))'}</button>
-          <button onclick="AtriaUI.s3dSetMode('metal')" ${c.A.own.metalPrinter ? '' : 'disabled'}>Metal${c.A.own.metalPrinter ? '' : ' (Lv.4+ (Locked))'}</button>
+          <button class="${useResin ? 'on' : ''}" onclick="AtriaUI.s3dSetMode('resin')" ${c.A.own.resinPrinter ? '' : 'disabled'}>Resin${c.A.own.resinPrinter ? '' : ` (Locked ${AtriaArt.ICONS.house} 2)`}</button>
+          <button onclick="AtriaUI.s3dSetMode('metal')" ${c.A.own.metalPrinter ? '' : 'disabled'}>Metal${c.A.own.metalPrinter ? '' : ` (Locked ${AtriaArt.ICONS.house} 4)`}</button>
         </div>
         <div class="fridge-sec">Select ${useResin ? 'UV Resin (min Grade C)' : 'Filament Material'}</div>
         <div class="s3d-fils">${matBtns}</div>
@@ -1637,7 +1671,7 @@ const AtriaUI = (() => {
 
   // --- Atlopedia (Tokopedia-inspired Pixel Online Shop!) ---
   let shopTab = 'Shop', shopCat = 'Food', shopQuery = '';
-  const SHOP_CATS = ['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Cookware', 'Recipes', 'Filaments', 'Resins', 'Metals', 'Upgrades', 'Style', 'Room'];
+  const SHOP_CATS = ['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Cookware', 'Recipes', 'Filaments', 'Resins', 'Metals', 'Upgrades', 'Style', 'Property'];
   function openAtlopedia(cat, tabName) {
     const c = ctx();
     if (c.A.location === 'shop') return c.showToast('Go home through the front door to access Atlopedia. Use Supply for the shop.');
@@ -1717,7 +1751,7 @@ const AtriaUI = (() => {
             return card(x.id, x.name, `${c.esc(x.desc)} · ${arr.length}/${AtriaData.SPOOL_STACK_MAX}${arr.length ? ` (${arr.map(v => v + '%').join(', ')})` : ''}`, x.price, 'MAX 5', `AtriaUI.shopAdd('Resins','${x.id}')`, arr.length >= AtriaData.SPOOL_STACK_MAX, 'Resins', x.id);
           }).join('');
       } else if (shopCat === 'Metals') {
-        body = `<small class="atlo-note">Delivery: 10s · Metal powders (Room Lv.4+ Metal 3D Printer) · Max ${AtriaData.SPOOL_STACK_MAX}</small>` +
+        body = `<small class="atlo-note">Delivery: 10s · Metal powders (Locked ${AtriaArt.ICONS.house} 4 Metal 3D Printer) · Max ${AtriaData.SPOOL_STACK_MAX}</small>` +
           AtriaData.METALS.filter(x => match(x.name)).map(x => {
             const arr = c.A.metalInv[x.id] || [];
             return card(x.id, x.name, `${c.esc(x.desc)} · ${arr.length}/${AtriaData.SPOOL_STACK_MAX}${arr.length ? ` (${arr.map(v => v + '%').join(', ')})` : ''}`, x.price, 'MAX 5', `AtriaUI.shopAdd('Metals','${x.id}')`, arr.length >= AtriaData.SPOOL_STACK_MAX, 'Metals', x.id);
@@ -1726,19 +1760,29 @@ const AtriaUI = (() => {
         const nextPc = c.PC_TIERS[c.A.pcLvl + 1];
         const nextCh = c.CHAIR_TIERS[(c.A.chairLvl || 1) + 1];
         const nextPr = c.PRINTER_TIERS[c.A.printerLvl + 1];
+        const nextRs = c.A.own.resinPrinter ? c.PRINTER_TIERS[(c.A.resinLvl || 1) + 1] : null;
+        const nextMt = c.A.own.metalPrinter ? c.PRINTER_TIERS[(c.A.metalLvl || 1) + 1] : null;
         const nextFr = AtriaData.FRIDGE_TIERS[(c.A.fridgeLvl || 1) + 1];
         const nextKt = AtriaData.KITCHEN_TIERS[(c.A.kitchenLvl || 1) + 1];
         const rLvl = c.roomLevel();
-        body = `<small class="atlo-note">Delivery: 3 Mnt · Big studio upgrades!</small>` +
-          card('pc', 'PC Upgrade', nextPc ? `Next: ${nextPc.name} (more queue & faster)` : `Max (${c.PC_TIERS[c.A.pcLvl].name})`, nextPc?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','pc')`, !nextPc, 'Upgrades', 'pc') +
+        const hIco = AtriaArt.ICONS.house;
+        const addonCards = (AtriaData.PRINTER_ATTACHMENTS || [])
+          .filter(a => (a.host === 'fdm') || (a.host === 'resin' && c.A.own.resinPrinter) || (a.host === 'metal' && c.A.own.metalPrinter))
+          .map(a => card(a.id, a.name, `[${a.host.toUpperCase()} Top] ${a.desc}`, a.price, 'Owned OK', `AtriaUI.shopAdd('Addon','${a.id}')`, !!c.A.ownAddons?.[a.id], 'Addon', a.id))
+          .join('');
+        body = `<small class="atlo-note">Delivery: 3 Mnt · PC &amp; Printers upgrade up to Lv.10!</small>` +
+          card('pc', `PC Upgrade (Lv.${c.A.pcLvl}/10)`, nextPc ? `Next: ${nextPc.name} (Model &amp; Queue ${nextPc.lvl})` : `Max (${c.PC_TIERS[c.A.pcLvl].name})`, nextPc?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','pc')`, !nextPc, 'Upgrades', 'pc') +
           card('chair', 'Chair Upgrade', nextCh ? `Next: ${nextCh.name}` : `Max (${c.CHAIR_TIERS[c.A.chairLvl || 1].name})`, nextCh?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','chair')`, !nextCh, 'Upgrades', 'chair') +
           card('fridge', 'Fridge Upgrade', nextFr ? `Next: ${nextFr.name} (${nextFr.slots} item slots)` : `Max (${AtriaData.FRIDGE_TIERS[3].slots} slots)`, nextFr?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','fridge')`, !nextFr, 'Upgrades', 'fridge') +
           card('kitchen', 'Kitchen Counter', nextKt ? `Next: ${nextKt.name} (-${Math.round((1 - nextKt.cookMult) * 100)}% cook time)` : 'Max (White Granite · -10%)', nextKt?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','kitchen')`, !nextKt, 'Upgrades', 'kitchen') +
-          card('printer', '3D Printer Upgrade', nextPr ? `Next: ${nextPr.name}` : `Max (${c.PRINTER_TIERS[c.A.printerLvl].name})`, nextPr?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','printer')`, !nextPr, 'Upgrades', 'printer') +
+          card('printer', `FDM Printer (Lv.${c.A.printerLvl}/10)`, nextPr ? `Next: ${nextPr.name}` : `Max (${c.PRINTER_TIERS[c.A.printerLvl].name})`, nextPr?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','printer')`, !nextPr, 'Upgrades', 'printer') +
           card('slot2', '2nd Printer Slot', 'Print two FDM jobs simultaneously', 180, 'Owned OK', `AtriaUI.shopAdd('Upgrades','slot2')`, !!c.A.own.slot2, 'Upgrades', 'slot2') +
-          card('resinPrinter', 'Resin UV Printer', rLvl >= 2 ? 'Sits left of FDM printer · min Grade C!' : `Requires Room Lv.2+ (you are Lv.${rLvl})`, 240, c.A.own.resinPrinter ? 'Owned OK' : 'Lv.2+ (Locked)', `AtriaUI.shopAdd('Upgrades','resinPrinter')`, !!c.A.own.resinPrinter || rLvl < 2, 'Upgrades', 'resinPrinter') +
-          card('ultraclean', 'Ultrasound Cleaner', rLvl >= 2 ? 'Required to wash finished UV resin prints' : `Paired with Resin Printer · Requires Room Lv.2+ (you are Lv.${rLvl})`, 95, c.A.own.ultraclean ? 'Owned OK' : 'Lv.2+ (Locked)', `AtriaUI.shopAdd('Upgrades','ultraclean')`, !!c.A.own.ultraclean || rLvl < 2, 'Upgrades', 'ultraclean') +
-          card('metalPrinter', 'Metal 3D Printer', rLvl >= 4 ? 'Prints separate metal recipes · min Grade C!' : `Requires Room Lv.4+ (you are Lv.${rLvl})`, 380, c.A.own.metalPrinter ? 'Owned OK' : 'Lv.4+ (Locked)', `AtriaUI.shopAdd('Upgrades','metalPrinter')`, !!c.A.own.metalPrinter || rLvl < 4, 'Upgrades', 'metalPrinter');
+          card('resinPrinter', 'Resin UV Printer', rLvl >= 2 ? 'Replaces studio slot · min Grade C!' : `Locked ${hIco} 2 (you are ${hIco} ${rLvl})`, 240, c.A.own.resinPrinter ? 'Owned OK' : `Locked ${hIco} 2`, `AtriaUI.shopAdd('Upgrades','resinPrinter')`, !!c.A.own.resinPrinter || rLvl < 2, 'Upgrades', 'resinPrinter') +
+          (c.A.own.resinPrinter ? card('resinLvl', `Resin Printer Lv.${c.A.resinLvl || 1}/10`, nextRs ? `Next: ${nextRs.name}` : 'Max level', nextRs?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','resinLvl')`, !nextRs, 'Upgrades', 'resinLvl') : '') +
+          card('metalPrinter', 'Metal 3D Printer', rLvl >= 4 ? 'Prints metal recipes · min Grade C!' : `Locked ${hIco} 4 (you are ${hIco} ${rLvl})`, 380, c.A.own.metalPrinter ? 'Owned OK' : `Locked ${hIco} 4`, `AtriaUI.shopAdd('Upgrades','metalPrinter')`, !!c.A.own.metalPrinter || rLvl < 4, 'Upgrades', 'metalPrinter') +
+          (c.A.own.metalPrinter ? card('metalLvl', `Metal Printer Lv.${c.A.metalLvl || 1}/10`, nextMt ? `Next: ${nextMt.name}` : 'Max level', nextMt?.price, 'MAX', `AtriaUI.shopAdd('Upgrades','metalLvl')`, !nextMt, 'Upgrades', 'metalLvl') : '') +
+          `<div class="fridge-sec">Printer Attachments (Max 1 mounted on top)</div>` +
+          addonCards;
       } else if (shopCat === 'Style') {
         const ringEligible = Math.round(c.A.bond) >= AtriaData.BOND_MAX && !c.A.own.engagementRing && !c.A.married;
         body = `<small class="atlo-note">Delivery: 1 Mnt · Salon applies new hairstyles!</small>` +
@@ -1750,13 +1794,13 @@ const AtriaUI = (() => {
           c.TOPS.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, `Studio outfit · ${c.buffTextPct(AtriaData.OUTFIT_BUFFS[x.id])}`, x.price, 'Owned OK', `AtriaUI.shopAdd('Tops','${x.id}')`, !!c.A.own[x.id], 'Tops', x.id)).join('') +
           `<div class="fridge-sec">Accessories</div>` +
           c.ACCS.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, 'Studio accessory', x.price, 'Owned OK', `AtriaUI.shopAdd('Acc','${x.id}')`, !!c.A.own[x.id], 'Acc', x.id)).join('');
-      } else if (shopCat === 'Room') {
+      } else if (shopCat === 'Property' || shopCat === 'Room') {
         const rk = c.A.room || 'bedroom';
         const th = AtriaData.ROOM_THEMES[rk] || AtriaData.ROOM_THEMES.bedroom;
         const rOwn = c.A.roomOwn[rk];
         body = `<small class="atlo-note">Delivery: 3 Mnt · Decor, wallpaper & floor stay in <b>${th.name}</b> only!</small>` +
-          `<div class="fridge-sec">Room Upgrades</div>` +
-          c.ROOMS.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, `Room Lv.${AtriaData.ROOM_LVL[x.id] || 1} (separate decor!)`, x.price, 'Owned OK', `AtriaUI.shopAdd('Rooms','${x.id}')`, !!c.A.own[x.id], 'Rooms', x.id)).join('') +
+          `<div class="fridge-sec">Properties</div>` +
+          c.ROOMS.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, `${AtriaArt.ICONS.house} ${AtriaData.ROOM_LVL[x.id] || 1} (separate decor!)`, x.price, 'Owned OK', `AtriaUI.shopAdd('Rooms','${x.id}')`, !!c.A.own[x.id], 'Rooms', x.id)).join('') +
           `<div class="fridge-sec">${th.name} — Wallpapers (5)</div>` +
           th.walls.filter(w => w.price > 0 && match(w.name)).map(w => card(null, w.name, `${c.buffTextPct(w.buff)} · ${th.name}`, w.price, 'Owned OK', `AtriaUI.shopAdd('RoomWall','${w.id}')`, !!rOwn.walls[w.id], 'RoomWall', w.id, AtriaArt.wallIcon(w))).join('') +
           `<div class="fridge-sec">${th.name} — Floors (5)</div>` +
@@ -2128,6 +2172,8 @@ const AtriaUI = (() => {
     anyOpen, closeTop, closeAll,
     openDoor, confirmDate, openRestMenu, playMealCutscene, playProposalCutscene,
     openShopBizPicker, openBizProspect, openRegisterApps, openAtloSupply, openShopDelivery, openAtloFinance, openShopMgmt, openShopProductCard,
+    pcTheme: id => { ctx().setPcTheme(id); openPC(); },
+    eqAddon: (host, id) => { ctx().equipPrinterAddon(host, id || null); openPrinter(); },
     openMachineMonitor, openWarehouse, whDetail: openWarehouseItemDetail, openAssignTask: openAssignTaskModal,
     openDailyReport: reportId => {
       const c = ctx();

@@ -140,6 +140,20 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .pc-badge{position:absolute;top:6px;right:12px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#e03e4d;color:#fff;font:700 10.5px/19px system-ui,sans-serif;font-style:normal;text-align:center}
 .pc-badge.inline{position:static;display:inline-block;margin-left:4px;vertical-align:1px}
 .pc-taskbar{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#0f172acc;font-size:11px;color:#cbd5e1}.pc-taskbar .atria-ico{vertical-align:-2px}
+.pc-gear{background:transparent;border:0;color:#fff;padding:2px 5px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center}
+.pc-themes{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:6px 10px 8px;background:rgba(0,0,0,.35)}
+.pc-theme-dot{height:24px;border-radius:5px;border:2px solid rgba(255,255,255,.35);cursor:pointer}
+.pc-theme-dot.on{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.4)}
+/* Retro CRT beige monitor + Windows 7 Aero theme for Shop Cash Register! */
+.pos-crt .pc-bezel{background:linear-gradient(180deg,#dfd7c3,#bfb499);border-color:#786f5b;border-radius:10px;padding:12px 12px 10px;box-shadow:inset 0 2px 0 #f5f0e1,0 18px 46px #000c}
+.pos-crt .pc-screen{background:linear-gradient(180deg,#3d91d4 0%,#72b9ed 42%,#3c8a57 78%,#245e3b 100%);border:3px solid #595243;border-radius:4px;color:#fff}
+.pos-crt .pc-topbar{background:linear-gradient(180deg,rgba(255,255,255,.48),rgba(130,190,235,.42));border-bottom:1px solid rgba(255,255,255,.55);color:#0f2840;text-shadow:0 1px 0 rgba(255,255,255,.7)}
+.pos-crt .pc-x{background:linear-gradient(180deg,#e77a6e,#c43b2f);border:1px solid #7f1d1d;border-radius:3px;color:#fff;padding:1px 7px;font-weight:700}
+.pos-crt .pc-app{background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.42);backdrop-filter:blur(4px);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.65);border-radius:5px}
+.pos-crt .pc-taskbar{background:linear-gradient(180deg,rgba(18,52,86,.82),rgba(10,30,52,.92));border-top:1px solid rgba(255,255,255,.35);color:#e0f2fe}
+.pos-crt .pc-brand{color:#4a4335;font-size:10px;letter-spacing:.12em}
+.pos-crt .pc-stand{background:linear-gradient(180deg,#b5aa90,#8c826b);border-color:#5f5747}
+.house-ico{width:13px;height:13px;vertical-align:-2px;display:inline-block}
 .pc-brand{text-align:center;font-size:9.5px;font-weight:800;letter-spacing:1.4px;color:#cbd5e199;margin-top:6px}
 .pc-stand{width:76px;height:16px;background:#3a414f;border-radius:0 0 8px 8px;border:2px solid #1e232b;border-top:0}
 /* Atlopedia (Tokopedia-inspired Pixel Online Shop!) */

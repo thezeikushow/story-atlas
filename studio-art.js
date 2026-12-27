@@ -570,20 +570,83 @@ const AtriaArt = (() => {
     return 'fdm';
   }
 
+  // Top-mounted Printer Attachment (design scales to host printer level, empty when unequipped!)
+  function drawPrinterAddon(g, host, addonId, lvl, frame) {
+    if (!addonId) return;
+    const x = 104, y = 40; // sits flush ON TOP of printer box (y=40)
+    const accent = host === 'metal'
+      ? (lvl >= 7 ? '#fbbf24' : lvl >= 4 ? '#f59e0b' : '#cbd5e1')
+      : host === 'resin'
+        ? (lvl >= 7 ? '#74e8ff' : lvl >= 4 ? '#a78bfa' : '#38bdf8')
+        : (lvl >= 7 ? '#f2c14e' : lvl >= 4 ? '#6ee6a4' : '#59c7de');
+    const body = lvl >= 7 ? '#1f232b' : lvl >= 4 ? '#334155' : '#4b5563';
+    if (addonId === 'fdm_dryer') {
+      box(g, x + 5, y - 10, 26, 10, body, OUT);
+      px(g, x + 8, y - 7, 12, 5, '#0f172a');
+      px(g, x + 9, y - 6, 10, 3, frame % 2 ? '#fb923c' : '#f97316');
+      px(g, x + 23, y - 7, 5, 4, accent);
+    } else if (addonId === 'fdm_storage') {
+      box(g, x + 3, y - 11, 30, 11, body, OUT);
+      px(g, x + 6, y - 8, 24, 5, '#dbeafe');
+      px(g, x + 8, y - 7, 5, 3, '#69b5db');
+      px(g, x + 15, y - 7, 5, 3, '#de8759');
+      px(g, x + 22, y - 7, 5, 3, '#7ac998');
+      px(g, x + 3, y - 11, 30, 2, accent);
+    } else if (addonId === 'fdm_abl') {
+      box(g, x + 9, y - 9, 18, 9, body, OUT);
+      px(g, x + 11, y - 7, 14, 4, '#0f172a');
+      px(g, x + 12 + (frame % 10), y - 6, 2, 2, '#4ade80');
+      px(g, x + 17, y - 12, 2, 3, accent);
+      dot(g, x + 17, y - 13, frame % 2 ? '#4ade80' : accent);
+    } else if (addonId === 'res_ultra') {
+      box(g, x + 5, y - 10, 26, 10, '#cbd5e1', OUT);
+      px(g, x + 7, y - 7, 22, 5, frame % 2 ? '#74e8ff' : '#38bdf8');
+      px(g, x + 5, y - 10, 26, 2, accent);
+    } else if (addonId === 'res_uvcure') {
+      box(g, x + 6, y - 11, 24, 11, body, OUT);
+      px(g, x + 9, y - 8, 18, 6, frame % 2 ? '#a855f7' : '#7e22ce');
+      px(g, x + 12, y - 6, 12, 2, '#e9d5ff');
+      px(g, x + 6, y - 11, 24, 2, accent);
+    } else if (addonId === 'res_mixer') {
+      box(g, x + 6, y - 10, 24, 10, body, OUT);
+      px(g, x + 10, y - 8, 6, 6, '#38bdf8');
+      px(g, x + 20, y - 8, 6, 6, '#a78bfa');
+      px(g, x + 16, y - 12, 4, 2, frame % 2 ? '#facc15' : accent);
+    } else if (addonId === 'met_depowder') {
+      box(g, x + 4, y - 10, 28, 10, body, OUT);
+      px(g, x + 7, y - 7, 14, 5, '#0f172a');
+      px(g, x + 9, y - 5, 10, 2, '#94a3b8');
+      px(g, x + 24, y - 8, 5, 6, accent);
+    } else if (addonId === 'met_sinter') {
+      box(g, x + 4, y - 12, 28, 12, '#292524', OUT);
+      px(g, x + 7, y - 9, 22, 6, frame % 2 ? '#f59e0b' : '#dc2626');
+      px(g, x + 10, y - 7, 16, 2, '#fde68a');
+      px(g, x + 4, y - 12, 28, 2, accent);
+    } else if (addonId === 'met_heat') {
+      box(g, x + 5, y - 11, 26, 11, body, OUT);
+      px(g, x + 8, y - 8, 20, 5, '#7c2d12');
+      px(g, x + 10, y - 6, 16, 2, frame % 2 ? '#fb923c' : '#fbbf24');
+      px(g, x + 26, y - 13, 3, 2, '#94a3b8');
+    }
+  }
+
   // Unified Single 3D Printer Slot (x=104..140, y=44..82 — between PC Desk and Kitchen Counter!)
   function drawMetalPrinter(g, st, printing, frame) {
     const x = 104, y = 44;
     shd(g, x, y + 36, 36, 5);
     box(g, x, y + 22, 36, 16, '#262c36', OUT);
-    // 3 metal powder canisters with LIVE visual fill levels (no numbers!)
+    // 5 metal powder canisters with LIVE visual fill levels (no numbers!)
     const mi = st.metalInv || {};
-    drawFillRoll(g, x + 3,  y + 26, 9, 10, matFillRatio(mi.mtl_alu),   '#cbd5e1');
-    drawFillRoll(g, x + 13, y + 26, 9, 10, matFillRatio(mi.mtl_steel), '#64748b');
-    drawFillRoll(g, x + 23, y + 26, 9, 10, matFillRatio(mi.mtl_ti),    '#f5cf78');
+    drawFillRoll(g, x + 2,  y + 26, 5, 10, matFillRatio(mi.mtl_alu),    '#cbd5e1');
+    drawFillRoll(g, x + 8,  y + 26, 5, 10, matFillRatio(mi.mtl_bronze), '#c27b48');
+    drawFillRoll(g, x + 14, y + 26, 5, 10, matFillRatio(mi.mtl_steel),  '#64748b');
+    drawFillRoll(g, x + 20, y + 26, 5, 10, matFillRatio(mi.mtl_cobalt), '#38bdf8');
+    drawFillRoll(g, x + 26, y + 26, 5, 10, matFillRatio(mi.mtl_ti),     '#f5cf78');
     // Heavy steel sintering chamber
+    const lvl = st.metalLvl || 1;
     box(g, x + 1, y - 4, 34, 28, '#334155', OUT);
     box(g, x + 4, y - 1, 28, 19, '#0f172a', OUT);
-    px(g, x + 2, y - 3, 32, 2, '#f59e0b');
+    px(g, x + 2, y - 3, 32, 2, lvl >= 7 ? '#fde047' : '#f59e0b');
     if (printing) {
       const lx = x + 8 + (frame * 3) % 18;
       px(g, lx, y, 1, 14, frame % 2 ? '#fde68a' : '#f59e0b');
@@ -592,25 +655,22 @@ const AtriaArt = (() => {
       px(g, x + 9, y + 13, 18, 3, '#475569');
     }
     px(g, x + 8, y + 19, 20, 2, printing ? '#fbbf24' : '#64748b');
+    drawPrinterAddon(g, 'metal', st.printerAddon?.metal, lvl, frame);
   }
 
   function drawResinPrinter(g, st, printing, washCount, frame) {
     const x = 104, y = 44;
     shd(g, x, y + 36, 36, 5);
     box(g, x, y + 22, 36, 16, st.room === 'penthouse' ? '#242933' : '#5e4b45', OUT);
-    // Live visual resin bottle fill levels (no numbers!)
+    // 5 live visual resin bottle fill levels (no numbers!)
     const ri = st.resinInv || {};
-    drawFillRoll(g, x + 2,  y + 26, 7, 10, matFillRatio(ri.resin_std),   '#8b5cf6');
-    drawFillRoll(g, x + 10, y + 26, 7, 10, matFillRatio(ri.resin_tough), '#38bdf8');
-    drawFillRoll(g, x + 18, y + 26, 7, 10, matFillRatio(ri.resin_abs),   '#34d399');
-    if (st.own?.ultraclean) {
-      // Mini ultrasound wash tank indicator on bottom-right!
-      box(g, x + 26, y + 26, 8, 10, '#cfe8f2', OUT);
-      px(g, x + 27, y + 29, 6, 5, frame % 2 ? '#74e8ff' : '#4aa6d8');
-    } else {
-      drawFillRoll(g, x + 26, y + 26, 7, 10, matFillRatio(ri.resin_cast), '#fde68a');
-    }
+    drawFillRoll(g, x + 2,  y + 26, 5, 10, matFillRatio(ri.resin_std),   '#8b5cf6');
+    drawFillRoll(g, x + 8,  y + 26, 5, 10, matFillRatio(ri.resin_flex),  '#ec4899');
+    drawFillRoll(g, x + 14, y + 26, 5, 10, matFillRatio(ri.resin_tough), '#38bdf8');
+    drawFillRoll(g, x + 20, y + 26, 5, 10, matFillRatio(ri.resin_abs),   '#34d399');
+    drawFillRoll(g, x + 26, y + 26, 5, 10, matFillRatio(ri.resin_cast),  '#fde68a');
     // UV Acrylic Hood (iconic purple/cyan glow!)
+    const lvl = st.resinLvl || 1;
     box(g, x + 1, y - 4, 34, 28, '#2d2642', OUT);
     box(g, x + 4, y - 1, 28, 18, printing ? (frame % 2 ? '#7b4be8' : '#5c34b8') : '#3d2f63', OUT);
     px(g, x + 6, y + 1, 2, 12, 'rgba(200,220,255,0.4)');
@@ -620,6 +680,7 @@ const AtriaArt = (() => {
     px(g, x + 6, y + 13, 24, 2, printing ? '#90e0ff' : '#4c3e73');
     box(g, x + 11, y + 17, 14, 5, '#151822', OUT);
     px(g, x + 13, y + 19, 10, 1, printing ? '#74e8ff' : washCount > 0 ? '#f7c84d' : '#64748b');
+    drawPrinterAddon(g, 'resin', st.printerAddon?.resin, lvl, frame);
   }
 
   function drawPrinter(g, st, printing, readyCount, frame) {
@@ -627,14 +688,15 @@ const AtriaArt = (() => {
     const x = 104, y = 44;
     shd(g, x, y + 36, 36, 5);
     box(g, x, y + 22, 36, 16, st.room === 'penthouse' ? '#2c303a' : '#73543d', OUT);
-    // 4 FDM filament spool rolls with LIVE visual fill level (no numbers!)
+    // 5 FDM filament spool rolls with LIVE visual fill level (no numbers!)
     const si = st.spoolInv || {};
-    drawFillRoll(g, x + 2,  y + 26, 7, 10, matFillRatio(si.pla),     '#69b5db');
-    drawFillRoll(g, x + 10, y + 26, 7, 10, matFillRatio(si.plaplus), '#de8759');
-    drawFillRoll(g, x + 18, y + 26, 7, 10, matFillRatio(si.petg),    '#7ac998');
-    drawFillRoll(g, x + 26, y + 26, 7, 10, matFillRatio(si.carbon),  '#70798c');
-    const body = lvl === 1 ? '#575e6b' : lvl === 2 ? '#3a4e66' : lvl === 3 ? '#29313d' : '#1f232b';
-    const accent = lvl === 1 ? '#de8c52' : lvl === 2 ? '#59c7de' : lvl === 3 ? '#6ee6a4' : '#f2c14e';
+    drawFillRoll(g, x + 2,  y + 26, 5, 10, matFillRatio(si.pla),     '#69b5db');
+    drawFillRoll(g, x + 8,  y + 26, 5, 10, matFillRatio(si.plaplus), '#de8759');
+    drawFillRoll(g, x + 14, y + 26, 5, 10, matFillRatio(si.petg),    '#7ac998');
+    drawFillRoll(g, x + 20, y + 26, 5, 10, matFillRatio(si.silk),    '#e879f9');
+    drawFillRoll(g, x + 26, y + 26, 5, 10, matFillRatio(si.carbon),  '#70798c');
+    const body = lvl <= 2 ? '#575e6b' : lvl <= 5 ? '#3a4e66' : lvl <= 8 ? '#29313d' : '#1f232b';
+    const accent = lvl <= 2 ? '#de8c52' : lvl <= 5 ? '#59c7de' : lvl <= 8 ? '#6ee6a4' : '#f2c14e';
     box(g, x + 1, y - 4, 34, 28, body, OUT);
     box(g, x + 4, y, 28, 19, '#151a24', OUT);
     px(g, x + 2, y - 3, 32, 2, accent);
@@ -651,6 +713,7 @@ const AtriaArt = (() => {
       px(g, x + 5, y + 6, 26, 1, '#697282');
       box(g, x + 15, y + 4, 6, 6, '#8b95a6', OUT);
     }
+    drawPrinterAddon(g, 'fdm', st.printerAddon?.fdm, lvl, frame);
   }
 
   // Upgradable Studio Fridge (Lv.1 retro mint -> Lv.2 steel dual-door -> Lv.3 smart glass fridge!)
@@ -2023,6 +2086,19 @@ const AtriaArt = (() => {
       fridge: R(3,1,10,14,'#d8ebe5')+R(3,6,10,1,OUT)+R(5,3,1,2,'#697585')+R(5,8,1,4,'#697585')+R(9,9,3,3,'#fff8db')+R(10,3,1,1,'#e86f6f'),
       // Metal 3D Printer, Powders & Metal Products
       metalPrinter: R(2,2,12,12,'#334155')+R(4,4,8,7,'#0f172a')+R(5,6,6,3,'#f59e0b')+R(6,9,4,1,'#cbd5e1')+R(3,12,10,1,'#94a3b8'),
+      silk: R(3,3,10,10,'#e879f9')+R(4,4,8,8,'#f5d0fe')+R(6,6,4,4,bg),
+      resin_flex: R(5,2,6,2,'#be185d')+R(4,4,8,10,'#ec4899')+R(5,7,6,3,'#fbcfe8'),
+      mtl_cobalt: R(4,3,8,10,'#38bdf8')+R(3,5,10,6,'#0284c7')+R(5,6,6,2,'#bae6fd'),
+      mtl_bronze: R(4,3,8,10,'#d97706')+R(3,5,10,6,'#b45309')+R(5,6,6,2,'#fde68a'),
+      fdm_dryer: R(2,4,12,9,'#334155')+R(4,6,6,5,'#f97316')+R(11,6,2,4,'#59c7de'),
+      fdm_storage: R(2,4,12,9,'#475569')+R(3,6,10,4,'#dbeafe')+R(4,7,2,2,'#69b5db')+R(7,7,2,2,'#de8759')+R(10,7,2,2,'#7ac998'),
+      fdm_abl: R(3,5,10,8,'#334155')+R(5,7,6,3,'#4ade80')+R(7,2,2,3,'#59c7de'),
+      res_ultra: R(2,5,12,9,'#cbd5e1')+R(3,6,10,6,'#74e8ff')+R(4,7,8,2,'#bae6fd')+R(5,3,6,2,'#475569')+R(6,12,4,1,'#1e293b'),
+      res_uvcure: R(2,4,12,10,'#2d2642')+R(4,6,8,6,'#a855f7')+R(5,7,6,3,'#e9d5ff'),
+      res_mixer: R(3,5,10,8,'#334155')+R(4,7,3,4,'#38bdf8')+R(9,7,3,4,'#a78bfa'),
+      met_depowder: R(2,4,12,9,'#334155')+R(4,6,6,5,'#0f172a')+R(11,6,2,5,'#f59e0b'),
+      met_sinter: R(2,3,12,11,'#292524')+R(4,6,8,5,'#dc2626')+R(5,7,6,3,'#fde68a'),
+      met_heat: R(2,4,12,9,'#451a03')+R(4,6,8,5,'#f97316')+R(5,7,6,2,'#fbbf24'),
       mtl_alu: R(4,3,8,10,'#94a3b8')+R(5,2,6,2,'#cbd5e1')+R(5,6,6,4,'#e2e8f0'),
       mtl_steel: R(4,3,8,10,'#475569')+R(5,2,6,2,'#94a3b8')+R(5,6,6,4,'#cbd5e1'),
       mtl_ti: R(4,3,8,10,'#64748b')+R(5,2,6,2,'#f5cf78')+R(5,6,6,4,'#fde68a'),
@@ -2279,6 +2355,7 @@ const AtriaArt = (() => {
   const ICONS = {
     coin: `<svg class="atria-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="1" width="8" height="14" fill="#d99f2b"/><rect x="2" y="3" width="12" height="10" fill="#d99f2b"/><rect x="4" y="2" width="8" height="12" fill="#f7c84d"/><rect x="3" y="4" width="10" height="8" fill="#f7c84d"/><rect x="5" y="4" width="2" height="8" fill="#fff0a6"/><rect x="7" y="5" width="3" height="6" fill="#c9881a"/><rect x="8" y="6" width="1" height="4" fill="#f7c84d"/></svg>`,
     energy: `<svg class="atria-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1L3 9h4l-1 6 7-8H9z" fill="#e8a735" stroke="#8a5612" stroke-width=".9" stroke-linejoin="round"/></svg>`,
+    house: `<svg class="atria-ico house-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="7" y="1" width="2" height="2" fill="#c25e42"/><rect x="5" y="3" width="6" height="2" fill="#c25e42"/><rect x="3" y="5" width="10" height="2" fill="#a84931"/><rect x="2" y="6" width="12" height="1" fill="#8f3b26"/><rect x="3" y="7" width="10" height="7" fill="#f5e6cc"/><rect x="6" y="10" width="4" height="4" fill="#6b442a"/><rect x="4" y="8" width="2" height="2" fill="#7dd3fc"/><rect x="10" y="8" width="2" height="2" fill="#7dd3fc"/></svg>`,
     gear: `<svg class="atria-ico gear-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="6" y="1" width="4" height="2" fill="#8e9aa8"/><rect x="6" y="13" width="4" height="2" fill="#8e9aa8"/><rect x="1" y="6" width="2" height="4" fill="#8e9aa8"/><rect x="13" y="6" width="2" height="4" fill="#8e9aa8"/><rect x="3" y="3" width="2" height="2" fill="#6f7b8a"/><rect x="11" y="3" width="2" height="2" fill="#6f7b8a"/><rect x="3" y="11" width="2" height="2" fill="#6f7b8a"/><rect x="11" y="11" width="2" height="2" fill="#6f7b8a"/><rect x="4" y="3" width="8" height="10" fill="#b3bec9"/><rect x="3" y="4" width="10" height="8" fill="#b3bec9"/><rect x="5" y="4" width="6" height="2" fill="#dfe6ed"/><rect x="6" y="6" width="4" height="4" fill="#464f5c"/><rect x="7" y="7" width="2" height="2" fill="#232830"/></svg>`,
     market: `<svg class="atria-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9v2a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-4-2z"/><path d="M5 12v8h14v-8M9 20v-5h6v5"/></svg>`
   };

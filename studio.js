@@ -41,24 +41,39 @@
     { id: 'pla', name: 'Standard PLA', price: 10, score: 0, mult: 1.0, desc: 'Easy prototyping spool.' },
     { id: 'plaplus', name: 'Tough PLA+', price: 20, score: 12, mult: 1.35, desc: 'Higher strength & cleaner finish.' },
     { id: 'petg', name: 'Pro PETG', price: 35, score: 24, mult: 1.75, desc: 'Heat-resistant functional grade.' },
+    { id: 'silk', name: 'Silk PLA', price: 44, score: 31, mult: 2.0, desc: 'Glossy satin display sheen.' },
     { id: 'carbon', name: 'Carbon Fiber', price: 55, score: 38, mult: 2.3, desc: 'Ultra-rigid engineering spool.' }
   ];
   const FIL_MAP = Object.fromEntries(FILAMENTS.map(f => [f.id, f]));
 
   const PC_TIERS = [
     null,
-    { lvl: 1, name: 'Basic Laptop', price: 0, mult: 1.0, score: 0 },
-    { lvl: 2, name: 'Dual Monitor Rig', price: 110, mult: 0.65, score: 8 },
-    { lvl: 3, name: 'CAD Workstation PC', price: 260, mult: 0.4, score: 16 }
+    { lvl: 1,  name: 'Basic Laptop',       price: 0,    mult: 1.00, score: 0  },
+    { lvl: 2,  name: 'Dual Monitor Rig',   price: 110,  mult: 0.80, score: 6  },
+    { lvl: 3,  name: 'CAD Workstation PC', price: 260,  mult: 0.65, score: 12 },
+    { lvl: 4,  name: 'Studio Tower Mk.I',  price: 420,  mult: 0.56, score: 16 },
+    { lvl: 5,  name: 'Render Rig Mk.II',   price: 620,  mult: 0.49, score: 20 },
+    { lvl: 6,  name: 'Dual-GPU Array',     price: 880,  mult: 0.43, score: 24 },
+    { lvl: 7,  name: 'Thread Cluster PC',  price: 1180, mult: 0.38, score: 28 },
+    { lvl: 8,  name: 'Studio Rack Pro',    price: 1550, mult: 0.34, score: 32 },
+    { lvl: 9,  name: 'Neural CAD Engine',  price: 2000, mult: 0.30, score: 36 },
+    { lvl: 10, name: 'Atria Quantum Desk', price: 2600, mult: 0.25, score: 40 }
   ];
 
   const PRINTER_TIERS = [
     null,
-    { lvl: 1, name: 'Open-Frame Basic', price: 0, mult: 1.0, score: 0 },
-    { lvl: 2, name: 'Enclosed Advanced', price: 95, mult: 0.65, score: 14 },
-    { lvl: 3, name: 'Pro CoreXY', price: 220, mult: 0.42, score: 28 },
-    { lvl: 4, name: 'Industrial Precision', price: 420, mult: 0.28, score: 42 }
+    { lvl: 1,  name: 'Open-Frame Basic',     price: 0,    mult: 1.00, score: 0  },
+    { lvl: 2,  name: 'Enclosed Advanced',    price: 95,   mult: 0.80, score: 10 },
+    { lvl: 3,  name: 'Pro CoreXY',           price: 220,  mult: 0.66, score: 18 },
+    { lvl: 4,  name: 'Industrial Precision', price: 420,  mult: 0.56, score: 25 },
+    { lvl: 5,  name: 'High-Flow CoreXY',     price: 640,  mult: 0.49, score: 31 },
+    { lvl: 6,  name: 'Carbon Chamber Pro',   price: 900,  mult: 0.43, score: 37 },
+    { lvl: 7,  name: 'Dual-Extrusion Rig',   price: 1200, mult: 0.38, score: 42 },
+    { lvl: 8,  name: 'Factory Cell Mk.I',    price: 1600, mult: 0.34, score: 47 },
+    { lvl: 9,  name: 'Factory Cell Mk.II',   price: 2100, mult: 0.30, score: 52 },
+    { lvl: 10, name: 'Apex Laser Printer',   price: 2700, mult: 0.25, score: 58 }
   ];
+  const printerUpgradeCost = lvl => lvl >= 10 ? 0 : (PRINTER_TIERS[lvl + 1]?.price || 0);
 
   const CHAIR_TIERS = [
     null,
@@ -337,6 +352,8 @@
       base.roomsData[curRk] = {
         pcLvl: base.pcLvl || 1,
         printerLvl: base.printerLvl || 1,
+        resinLvl: base.resinLvl || 1,
+        metalLvl: base.metalLvl || 1,
         printerType: base.printerType || 'fdm',
         chairLvl: base.chairLvl || 1,
         slot2: base.own?.slot2 ? 1 : 0,
@@ -356,6 +373,15 @@
       };
     }
     base.selectedResin = base.selectedResin || 'resin_std';
+    base.pcTheme = base.pcTheme || 'ocean';
+    base.resinLvl = base.resinLvl || 1;
+    base.metalLvl = base.metalLvl || 1;
+    base.ownAddons = base.ownAddons || {};
+    base.printerAddon = base.printerAddon || { fdm: null, resin: null, metal: null };
+    if (base.own?.ultraclean && !base.ownAddons.res_ultra) {
+      base.ownAddons.res_ultra = 1;
+      if (!base.printerAddon.resin) base.printerAddon.resin = 'res_ultra';
+    }
     base.deliveries = base.deliveries || [];
     base.cart = base.cart || [];
     base.cookware = base.cookware || {};
@@ -964,7 +990,44 @@
     const ch = CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1];
     return Math.max(60000, Math.round(prod.modelMin * 60000 * pc.mult * ch.speedMult * buffMult('model')));
   };
-  const printDurMs = prod => Math.max(120000, Math.round(prod.printMin * 60000 * (PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1]).mult * buffMult('print')));
+  const printDurMs = prod => Math.max(120000, Math.round(prod.printMin * 60000 * (PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1]).mult * buffMult('print') * addonSpeedMult('fdm')));
+  const addonById = id => (AtriaData.PRINTER_ATTACHMENTS || []).find(a => a.id === id) || null;
+  const activeAddon = host => {
+    const id = A.printerAddon?.[host];
+    return id && A.ownAddons?.[id] ? addonById(id) : null;
+  };
+  const addonSpeedMult = host => {
+    const ad = activeAddon(host);
+    return ad?.buff?.kind === 'speed' ? (1 - ad.buff.pct / 100) : 1;
+  };
+  const addonMatPct = (host, basePct) => {
+    const ad = activeAddon(host);
+    const mult = ad?.buff?.kind === 'matEff' ? (1 - ad.buff.pct / 100) : 1;
+    return Math.max(1, Math.round(basePct * mult));
+  };
+  function equipPrinterAddon(host, addonId) {
+    if (!['fdm', 'resin', 'metal'].includes(host)) return false;
+    A.printerAddon = A.printerAddon || { fdm: null, resin: null, metal: null };
+    if (!addonId) {
+      A.printerAddon[host] = null;
+      keep(); sfx('tap');
+      showToast(`Removed attachment from ${host.toUpperCase()} printer.`);
+      return true;
+    }
+    const ad = addonById(addonId);
+    if (!ad || ad.host !== host || !A.ownAddons?.[addonId]) return false;
+    A.printerAddon[host] = addonId;
+    if (addonId === 'res_ultra') A.own.ultraclean = 1;
+    keep(); sfx('tap');
+    showToast(`Mounted ${ad.name} on ${host.toUpperCase()} printer (${ad.desc})!`);
+    return true;
+  }
+  function setPcTheme(id) {
+    const found = (AtriaData.PC_THEMES || []).find(t => t.id === id);
+    if (!found) return;
+    A.pcTheme = found.id;
+    keep(); sfx('tap');
+  }
 
   const keep = () => {
     try { localStorage.setItem('atria', JSON.stringify(A)); } catch (e) {}
@@ -999,16 +1062,17 @@
   const syncSpoolCount = id => { if (FIL_MAP[id]) A.spools[id] = (A.spoolInv[id] || []).length; };
   const roomLevel = () => AtriaData.ROOM_LVL[A.room] || 1;
   const freshRoomData = () => ({
-    pcLvl: 1, printerLvl: 1, printerType: 'fdm', chairLvl: 1, slot2: 0, fridgeLvl: 1, kitchenLvl: 1,
+    pcLvl: 1, printerLvl: 1, resinLvl: 1, metalLvl: 1, printerType: 'fdm', chairLvl: 1, slot2: 0, fridgeLvl: 1, kitchenLvl: 1,
     resinPrinter: 0, ultraclean: 0, metalPrinter: 0,
-    cookware: { panci: 1, wajan: 1 }, // 2 basic kitchen tools on new room!
+    cookware: { panci: 1, wajan: 1 }, // 2 basic kitchen tools on new property!
     modelJobs: [], blueprints: [], printJobs: [], printQueue: [],
     resinJobs: [], resinWash: [], metalJobs: []
   });
   function saveActiveRoom() {
     const rk = A.room || 'bedroom';
     A.roomsData[rk] = {
-      pcLvl: A.pcLvl, printerLvl: A.printerLvl, printerType: A.printerType || 'fdm', chairLvl: A.chairLvl || 1,
+      pcLvl: A.pcLvl, printerLvl: A.printerLvl, resinLvl: A.resinLvl || 1, metalLvl: A.metalLvl || 1,
+      printerType: A.printerType || 'fdm', chairLvl: A.chairLvl || 1,
       slot2: A.own.slot2 ? 1 : 0, fridgeLvl: A.fridgeLvl || 1, kitchenLvl: A.kitchenLvl || 1,
       resinPrinter: A.own.resinPrinter ? 1 : 0,
       ultraclean: A.own.ultraclean ? 1 : 0,
@@ -1025,6 +1089,8 @@
     A.room = rk;
     A.pcLvl = rd.pcLvl || 1;
     A.printerLvl = rd.printerLvl || 1;
+    A.resinLvl = rd.resinLvl || 1;
+    A.metalLvl = rd.metalLvl || 1;
     A.printerType = rd.printerType || 'fdm';
     A.chairLvl = rd.chairLvl || 1;
     A.fridgeLvl = rd.fridgeLvl || 1;
@@ -1046,8 +1112,8 @@
   }
 
   function setPrinterType(type) {
-    if (type === 'resin' && !A.own.resinPrinter) return showToast('Buy the Resin UV Printer first (Room Lv.2+).');
-    if (type === 'metal' && !A.own.metalPrinter) return showToast('Buy the Metal 3D Printer first (Room Lv.4+).');
+    if (type === 'resin' && !A.own.resinPrinter) return showToast('Buy the Resin UV Printer first (Property Lv.2+).');
+    if (type === 'metal' && !A.own.metalPrinter) return showToast('Buy the Metal 3D Printer first (Property Lv.4+).');
     if (!['fdm', 'resin', 'metal'].includes(type)) return;
     A.printerType = type;
     saveActiveRoom();
@@ -1092,17 +1158,33 @@
     const pc = PC_TIERS[A.pcLvl] || PC_TIERS[1];
     const pr = PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1];
     const bondBonus = A.bond >= 280 ? 5 : A.bond >= 210 ? 3 : A.bond >= 140 ? 2 : 0;
-    const isPrem = isResinMat(matId) || isMetalMat(matId);
-    const score = clamp((isPrem ? (isMetalMat(matId) ? 30 : 24) : pr.score) + m.score + pc.score + bondBonus - p.diff, 0, 100);
+    const isMetal = isMetalMat(matId);
+    const isResin = isResinMat(matId);
+    const isPrem = isResin || isMetal;
+    const host = isMetal ? 'metal' : isResin ? 'resin' : 'fdm';
+    const hostLvl = isMetal ? (A.metalLvl || 1) : isResin ? (A.resinLvl || 1) : (A.printerLvl || 1);
+    const hostScore = isMetal ? (24 + hostLvl * 5) : isResin ? (18 + hostLvl * 5) : pr.score;
+    const ad = activeAddon(host);
+    const qualDA = ad?.buff?.kind === 'qualDA' ? ad.buff.pct : 0;
+    const gradeSBonus = ad?.buff?.kind === 'gradeS' ? ad.buff.pct : 0;
+    const score = clamp(hostScore + m.score + pc.score + bondBonus - p.diff, 0, 100);
     // Resin & Metal guarantee NO Grade D (minimum Grade C)!
-    const wD = isPrem ? 0 : Math.max(2, 32 - score * 0.55);
-    const wC = Math.max(6, (isPrem ? 28 : 36) - score * 0.35);
-    const wB = Math.max(12, 26 - Math.abs(score - 40) * 0.18);
-    const wA = Math.max(4, 6 + score * 0.38);
-    const wS = Math.max(2, Math.pow(score / 100, 1.45) * (isPrem ? 52 : 44));
+    let wD = isPrem ? 0 : Math.max(2, 32 - score * 0.55 - qualDA * 1.4);
+    let wC = Math.max(6, (isPrem ? 28 : 36) - score * 0.35 - (isPrem ? qualDA * 1.2 : qualDA * 0.6));
+    let wB = Math.max(12, 26 - Math.abs(score - 40) * 0.18 + qualDA * 0.4);
+    let wA = Math.max(4, 6 + score * 0.38 + qualDA * 1.6);
+    let wS = Math.max(2, Math.pow(score / 100, 1.45) * (isPrem ? 52 : 44));
     const arr = [wD, wC, wB, wA, wS];
     const sum = arr.reduce((a, b) => a + b, 0);
-    return arr.map((v, i) => ({ ...GRADES[i], pct: (v / sum) * 100 }));
+    const pcts = arr.map(v => (v / sum) * 100);
+    if (gradeSBonus > 0) {
+      // Shift +gradeSBonus% directly into Grade S from the lowest active tier (D or C)!
+      const donorIdx = pcts[0] > gradeSBonus ? 0 : 1;
+      const take = Math.min(gradeSBonus, Math.max(0, pcts[donorIdx] - 1));
+      pcts[donorIdx] -= take;
+      pcts[4] += take;
+    }
+    return pcts.map((pct, i) => ({ ...GRADES[i], pct }));
   }
 
   function rollGrade(seedStr, prodId, filId) {
@@ -1655,9 +1737,10 @@
     studioPage();
   }
 
-  // --- Helpers for Unlocks, Print Queue, Kitchen, Deliveries, Salon & Atlobook Clients ---
+  // --- Helpers for Unlocks, Print Queue, Multi-Modeling, Kitchen, Deliveries, Salon & Atlobook Clients ---
   const isModelUnlocked = pid => !!A.unlockedModels[pid];
-  const maxQueueLen = () => A.pcLvl >= 3 ? 4 : A.pcLvl === 2 ? 2 : 1;
+  const maxQueueLen = () => clamp(A.pcLvl || 1, 1, 10);
+  const maxModelSlots = () => clamp(A.pcLvl || 1, 1, 10);
   // --- AT-GO Courier Package Types (grouped by type; takes longest duration per group!) ---
   const PKG_META = {
     food:    { icon: 'pkg_food',    label: 'Food & Drinks',    otw: 'AT-GO is delivering your food' },
@@ -1704,48 +1787,54 @@
     const realEv = todayRealEvent(dObj);
     const isEv = !!realEv;
     const evName = realEv?.name || '';
-    const cash = isEv ? Math.round(50 * 1.5) : 50;
+    const cash = isEv ? Math.round(30 * 1.5) : 30;
     const qtyCap = isEv ? 4 : 3;
     const items = [];
+    let foodCount = 0;
 
     const addGiftItem = (cat, id, name, qty) => {
+      if (cat === 'Food' && foodCount >= 1) return false;
       const existing = items.find(x => x.cat === cat && x.id === id);
       if (existing) existing.qty = Math.min(qtyCap, existing.qty + qty);
-      else items.push({ cat, id, name, qty, price: 0 });
+      else {
+        items.push({ cat, id, name, qty: cat === 'Food' ? 1 : qty, price: 0 });
+        if (cat === 'Food') foodCount++;
+      }
+      return true;
     };
 
     if (isEv) {
       const evLow = evName.toLowerCase();
       if (evLow.includes('thanksgiving')) {
-        addGiftItem('Food', 'ayam_panggang', 'Ayam Panggang', 2);
+        addGiftItem('Food', 'ayam_panggang', 'Ayam Panggang', 1);
       } else if (evLow.includes('christmas') || evLow.includes('natal') || evLow.includes('valentine')) {
-        addGiftItem('Drinks', 'chocolate', 'Hot Chocolate', 2);
-        addGiftItem('Food', 'cake', 'Matcha Cake', 1);
+        addGiftItem('Drinks', 'chocolate', 'Hot Chocolate', 1);
       } else if (evLow.includes('new year') || evLow.includes('tahun baru') || evLow.includes('eid') || evLow.includes('lebaran')) {
-        addGiftItem('Food', 'nasi_liwet', 'Nasi Liwet', 2);
+        addGiftItem('Food', 'nasi_liwet', 'Nasi Liwet', 1);
       } else {
-        addGiftItem('Food', 'bento', 'Deluxe Bento', 1);
         addGiftItem('Drinks', 'coffee', 'Black Coffee', 1);
       }
     }
 
-    const pools = ['food', 'drink', 'ing', 'mat'];
-    if (A.shop && A.shop.biz === 'plants') pools.push('seed');
+    // Max 1 food item/day; fill remaining slots with ingredients, materials, seeds, or drinks!
+    const nonFoodPools = ['ing', 'mat', 'drink'];
+    if (A.shop && A.shop.biz === 'plants') nonFoodPools.push('seed');
+    if (foodCount < 1 && Math.random() < 0.5) {
+      const fx = FOODS[Math.floor(Math.random() * FOODS.length)];
+      addGiftItem('Food', fx.id, fx.name, 1);
+    }
     const picks = isEv ? 3 : 2;
     for (let i = 0; i < picks; i++) {
-      const pType = pools[Math.floor(Math.random() * pools.length)];
+      const pType = nonFoodPools[Math.floor(Math.random() * nonFoodPools.length)];
       const q = 1 + Math.floor(Math.random() * 3); // 1..3
-      if (pType === 'food') {
-        const x = FOODS[Math.floor(Math.random() * FOODS.length)];
-        addGiftItem('Food', x.id, x.name, q);
-      } else if (pType === 'drink') {
+      if (pType === 'drink') {
         const x = DRINKS[Math.floor(Math.random() * DRINKS.length)];
-        addGiftItem('Drinks', x.id, x.name, q);
+        addGiftItem('Drinks', x.id, x.name, Math.min(2, q));
       } else if (pType === 'ing') {
         const x = AtriaData.INGREDIENTS[Math.floor(Math.random() * AtriaData.INGREDIENTS.length)];
         addGiftItem('Ingredients', x.id, x.name, q);
       } else if (pType === 'mat') {
-        const maxFil = A.printerLvl >= 3 ? 4 : A.printerLvl >= 2 ? 3 : 2;
+        const maxFil = A.printerLvl >= 4 ? 5 : A.printerLvl >= 3 ? 4 : A.printerLvl >= 2 ? 3 : 2;
         const x = FILAMENTS[Math.floor(Math.random() * maxFil)];
         addGiftItem('Filaments', x.id, x.name, Math.min(2, q));
       } else if (pType === 'seed' && A.shop) {
@@ -1836,10 +1925,17 @@
     const pool = AtriaData.CLIENTS.filter(c => !busy.has(c.id));
     if (!pool.length) return;
     const cli = pool[Math.floor(Math.random() * pool.length)];
-    const validPids = cli.prefers.filter(pid => PROD_MAP[pid] && isModelUnlocked(pid));
-    const pid = validPids.length ? validPids[Math.floor(Math.random() * validPids.length)] : 'stand';
+    // Include ALL unlocked models so clients don't get stuck on just the 3 starters!
+    const allUnlocked = PRODUCTS.filter(p => isModelUnlocked(p.id)).map(p => p.id);
+    const prefUnlocked = (cli.prefers || []).filter(pid => PROD_MAP[pid] && isModelUnlocked(pid));
+    const usePool = allUnlocked.length ? allUnlocked : ['stand'];
+    // 45% chance client picks from their favorites (if unlocked), 55% from ANY unlocked recipe
+    const pid = (prefUnlocked.length && Math.random() < 0.45)
+      ? prefUnlocked[Math.floor(Math.random() * prefUnlocked.length)]
+      : usePool[Math.floor(Math.random() * usePool.length)];
     const prod = PROD_MAP[pid] || PRODUCTS[0];
-    const fil = FILAMENTS[Math.floor(Math.random() * (A.printerLvl >= 3 ? 4 : A.printerLvl >= 2 ? 3 : 2))];
+    const maxFil = A.printerLvl >= 4 ? 5 : A.printerLvl >= 3 ? 4 : A.printerLvl >= 2 ? 3 : 2;
+    const fil = FILAMENTS[Math.floor(Math.random() * Math.min(FILAMENTS.length, maxFil))];
     const reason = (cli.reasons && cli.reasons[pid]) || `Need a custom ${prod.name} for my work.`;
     const basePay = Math.round(prod.base * fil.mult * 1.15);
     const deadlineMs = (6 + Math.floor(Math.random() * 12)) * 36e5;
@@ -1996,7 +2092,7 @@
     if (isNightSleeping()) return showToast('Atria is sleeping — wake her up first before modeling!');
     const p = PROD_MAP[prodId];
     if (!p || !isModelUnlocked(prodId)) return showToast('Unlock this model recipe first!');
-    if (A.modelJobs.length >= 1) return showToast('PC is busy modeling another design.');
+    if (A.modelJobs.length >= maxModelSlots()) return showToast(`PC busy (${A.modelJobs.length}/${maxModelSlots()} modeling slots). Upgrade PC for more!`);
     const eCost = modelCost(p);
     if (A.energy < eCost) {
       return showToast(`Need ${eCost} Energy! Eat from the Fridge or buy Food in Atlopedia.`);
@@ -2056,9 +2152,10 @@
     if (!m) return;
     const isResin = isResinMat(matId);
     const p = PROD_MAP[bp.pid];
-    const pctNeed = p.matPct || 25;
+    const host = isResin ? 'resin' : 'fdm';
+    const pctNeed = addonMatPct(host, p.matPct || 25);
     if (isResin && !A.own.resinPrinter) {
-      return showToast('Buy the Resin UV Printer first (requires Room Lv.2+).');
+      return showToast('Buy the Resin UV Printer first (requires Property Lv.2+).');
     }
     const totalPct = (matPool(matId) || []).reduce((s, v) => s + v, 0);
     if (totalPct < pctNeed) {
@@ -2070,7 +2167,8 @@
       if (A.resinJobs.length >= 1) return showToast('Resin UV Printer is busy!');
       takeMaterialPct(matId, pctNeed);
       A.blueprints = A.blueprints.filter(b => b.id !== bpId);
-      const dur = Math.max(120000, Math.round(p.printMin * 60000 * 0.72 * buffMult('print')));
+      const rMult = (PRINTER_TIERS[A.resinLvl || 1] || PRINTER_TIERS[1]).mult;
+      const dur = Math.max(120000, Math.round(p.printMin * 60000 * 0.72 * rMult * buffMult('print') * addonSpeedMult('resin')));
       A.resinJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, start: now, dur, end: now + dur });
       sfx('startPrint');
       showToast(`UV printing ${p.name} (-${pctNeed}% ${m.name})!`);
@@ -2110,20 +2208,22 @@
   // --- Metal 3D Print Action (Room Lv.4+ separate recipes & powders!) ---
   function startMetalPrint(metalProdId, metalMatId) {
     tick();
-    if (!A.own.metalPrinter) return showToast('Buy the Metal 3D Printer first (requires Room Lv.4+).');
+    if (!A.own.metalPrinter) return showToast('Buy the Metal 3D Printer first (requires Property Lv.4+).');
     if (A.metalJobs.length >= 1) return showToast('Metal 3D Printer is busy!');
     const p = METAL_PROD_MAP[metalProdId];
     const m = METAL_MAP[metalMatId];
     if (!p || !m) return;
+    const pctNeed = addonMatPct('metal', p.matPct || 25);
     const totalPct = (A.metalInv[m.id] || []).reduce((s, v) => s + v, 0);
-    if (totalPct < p.matPct) return showToast(`Need ${p.matPct}% ${m.name} (have ${totalPct}%).`);
-    takeMaterialPct(m.id, p.matPct);
+    if (totalPct < pctNeed) return showToast(`Need ${pctNeed}% ${m.name} (have ${totalPct}%).`);
+    takeMaterialPct(m.id, pctNeed);
     const now = Date.now();
-    const dur = Math.max(120000, Math.round(p.printMin * 60000 * buffMult('print')));
-    A.metalJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, fil: m.id, pctUsed: p.matPct, start: now, dur, end: now + dur });
+    const mMult = (PRINTER_TIERS[A.metalLvl || 1] || PRINTER_TIERS[1]).mult;
+    const dur = Math.max(120000, Math.round(p.printMin * 60000 * mMult * buffMult('print') * addonSpeedMult('metal')));
+    A.metalJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, fil: m.id, pctUsed: pctNeed, start: now, dur, end: now + dur });
     keep();
     sfx('startPrint');
-    showToast(`Metal printing ${p.name} (-${p.matPct}% ${m.name})!`);
+    showToast(`Metal printing ${p.name} (-${pctNeed}% ${m.name})!`);
     studioPage();
   }
 
@@ -2143,7 +2243,7 @@
 
   function washResinItem(washId) {
     tick();
-    if (!A.own.ultraclean) return showToast('Buy the Ultrasound Cleaner in Atlopedia → Upgrades first!');
+    if (!A.own.ultraclean && !A.ownAddons?.res_ultra) return showToast('Buy the Ultrasonic Cleaner attachment in Atlopedia → Upgrades first!');
     const w = A.resinWash.find(x => x.id === washId);
     if (!w || w.washingEnd > 0) return;
     if (A.inventory.length >= STORAGE_MAX) return showToast(`Storage full (${STORAGE_MAX}/${STORAGE_MAX})!`);
@@ -2235,6 +2335,13 @@
       const x = AtriaData.METALS.find(i => i.id === id);
       return x ? { cat, id: x.id, name: x.name, price: x.price, once: false } : null;
     }
+    if (cat === 'Addon') {
+      const ad = addonById(id);
+      if (!ad || A.ownAddons?.[id]) return null;
+      if (ad.host === 'resin' && !A.own.resinPrinter) return null;
+      if (ad.host === 'metal' && !A.own.metalPrinter) return null;
+      return { cat: 'Addon', id: ad.id, name: ad.name, price: ad.price, once: true };
+    }
     if (cat === 'Upgrades') {
       if (id === 'pc') {
         const next = PC_TIERS[A.pcLvl + 1];
@@ -2255,9 +2362,19 @@
         if (roomLevel() < 2) return null; // Requires Room Lv.2+!
         return !A.own.resinPrinter ? { cat, id, name: 'Resin UV Printer', price: 240, once: true } : null;
       }
-      if (id === 'ultraclean') {
-        if (roomLevel() < 2) return null; // Paired with Resin UV Printer (Room Lv.2+)!
-        return !A.own.ultraclean ? { cat, id, name: 'Ultrasound Cleaner', price: 95, once: true } : null;
+      if (id === 'ultraclean' || id === 'res_ultra') {
+        if (roomLevel() < 2 || !A.own.resinPrinter) return null;
+        return (!A.own.ultraclean && !A.ownAddons?.res_ultra) ? { cat: 'Addon', id: 'res_ultra', name: 'Ultrasonic Cleaner', price: 240, once: true } : null;
+      }
+      if (id === 'resinLvl') {
+        if (!A.own.resinPrinter) return null;
+        const next = PRINTER_TIERS[(A.resinLvl || 1) + 1];
+        return next ? { cat, id, name: 'Resin Printer: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
+      }
+      if (id === 'metalLvl') {
+        if (!A.own.metalPrinter) return null;
+        const next = PRINTER_TIERS[(A.metalLvl || 1) + 1];
+        return next ? { cat, id, name: 'Metal Printer: ' + next.name, price: next.price, once: true, lvl: next.lvl } : null;
       }
       if (id === 'metalPrinter') {
         if (roomLevel() < 4) return null; // Requires Room Lv.4+!
@@ -2305,7 +2422,7 @@
     tick();
     const spec = resolveShopItem(cat, id);
     if (!spec) {
-      if (cat === 'Upgrades' && id === 'resinPrinter' && roomLevel() < 2) return showToast('Upgrade to Room Lv.2 (Maker Workshop) first!');
+      if (cat === 'Upgrades' && id === 'resinPrinter' && roomLevel() < 2) return showToast('Upgrade to Property Lv.2 (Maker Workshop) first!');
       if (cat === 'Seasonings' && (A.seasDur[id] || 0) > 0) return showToast(`Still have ${A.seasDur[id]}% left — buy again when empty!`);
       return showToast('Item unavailable or already owned.');
     }
@@ -2444,9 +2561,20 @@
         A.unlockedModels[it.id] = 1;
       } else if (it.cat === 'CookRecipe') {
         A.unlockedRecipes[it.id] = 1;
+      } else if (it.cat === 'Addon') {
+        const ad = addonById(it.id);
+        if (ad) {
+          A.ownAddons = A.ownAddons || {};
+          A.ownAddons[ad.id] = 1;
+          A.printerAddon = A.printerAddon || { fdm: null, resin: null, metal: null };
+          A.printerAddon[ad.host] = ad.id;
+          if (ad.id === 'res_ultra') A.own.ultraclean = 1;
+        }
       } else if (it.cat === 'Upgrades') {
         if (it.id === 'pc') A.pcLvl = Math.max(A.pcLvl, it.lvl || A.pcLvl + 1);
         else if (it.id === 'printer') A.printerLvl = Math.max(A.printerLvl, it.lvl || A.printerLvl + 1);
+        else if (it.id === 'resinLvl') A.resinLvl = Math.max(A.resinLvl || 1, it.lvl || (A.resinLvl || 1) + 1);
+        else if (it.id === 'metalLvl') A.metalLvl = Math.max(A.metalLvl || 1, it.lvl || (A.metalLvl || 1) + 1);
         else if (it.id === 'chair') A.chairLvl = Math.max(A.chairLvl || 1, it.lvl || (A.chairLvl || 1) + 1);
         else if (it.id === 'fridge') A.fridgeLvl = Math.max(A.fridgeLvl || 1, it.lvl || (A.fridgeLvl || 1) + 1);
         else if (it.id === 'kitchen') A.kitchenLvl = Math.max(A.kitchenLvl || 1, it.lvl || (A.kitchenLvl || 1) + 1);
@@ -3857,10 +3985,12 @@
       }
     }
 
-    // 4. Automatic customer sales from Display Shelf (Online sells +5% more often, -3% admin fee!)
+    // 4. Automatic customer sales from Display Shelf (Online sells +5% more often, -3% admin fee! Closed = NO walk-in sales!)
     const shelfBoost = 1 + ((shop.shelfLvl || 1) - 1) * 0.05;
     const intervalMs = 120000; // check every 2 min
-    if ((shop.display || []).length > 0 && now - (shop.lastSaleCheck || now) >= intervalMs) {
+    const isShopOpen = shopStaffOnShift(shop, new Date(now).getHours()).length > 0;
+    const sellPool = isShopOpen ? shop.display : shop.display.filter(x => x.channel === 'online');
+    if (sellPool.length > 0 && now - (shop.lastSaleCheck || now) >= intervalMs) {
       shop.lastSaleCheck = now;
       const dow = new Date(now).getDay();
       const isWknd = dow === 0 || dow === 6 || !!todayRealEvent(new Date(now));
@@ -3871,8 +4001,9 @@
       else demand = 1.05;
       const decorBoost = 1 + shopDecorBonusPct(shop) / 100;
       const trafficBoost = 1 + staffPerkBonus(shop, 'traffic');
-      const idx = Math.floor(Math.random() * shop.display.length);
-      const it = shop.display[idx];
+      const pickItem = sellPool[Math.floor(Math.random() * sellPool.length)];
+      const idx = shop.display.indexOf(pickItem);
+      const it = pickItem;
       const onlineBoost = it.channel === 'online' ? 1.05 : 1.0;
       const chance = Math.min(0.92, 0.34 * demand * onlineBoost * decorBoost * shelfBoost * trafficBoost);
       if (Math.random() < chance) {
@@ -3973,10 +4104,21 @@
     }
 
     // 2. Customers walk door -> y=100 aisle -> shelf -> RIGHT bench seat (x=200) -> exit!
+    // When shop is CLOSED (no staff on shift), NO new customers enter & any inside head straight out!
+    const isOpen = onShift.length > 0;
     const archs = AtriaData.SHOP_CUSTOMER_ARCHETYPES || [];
     shopCustTimer++;
-    const wantMax = (A.shop.display.length > 0 || (hr >= 8 && hr < 21)) ? Math.min(2, 1 + Math.floor(A.shop.display.length / 5)) : 0;
-    if (shopCustList.length < wantMax && shopCustTimer % 20 === 1 && archs.length) {
+    const wantMax = isOpen ? Math.min(2, 1 + Math.floor(A.shop.display.length / 5)) : 0;
+    if (!isOpen) {
+      shopCustList.forEach(c => {
+        if (c.state !== 'leave' && c.state !== 'leave_mid') {
+          c.sitting = false; c.pause = 0; c.bubble = '';
+          c.state = c.x > 120 ? 'leave_mid' : 'leave';
+          c.targetX = 112; c.targetY = c.state === 'leave_mid' ? 100 : 134;
+        }
+      });
+    }
+    if (isOpen && shopCustList.length < wantMax && shopCustTimer % 20 === 1 && archs.length) {
       const arch = archs[Math.floor(Math.random() * archs.length)];
       const seatBusy = shopCustList.some(c => c.sitting || c.state === 'to_seat');
       const willSit = !seatBusy && Math.random() < 0.45;
@@ -5086,8 +5228,8 @@
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>${pc.name}</b> (Lv.${A.pcLvl}/3)<br><small>Model speed ${Math.round(pc.mult * 100)}% · +${pc.score} quality · Queue cap ${maxQueueLen()}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>${pr.name}</b> (Lv.${A.printerLvl}/4)<br><small>Print speed ${Math.round(pr.mult * 100)}% · +${pr.score} quality · ${maxSlots} slot${maxSlots > 1 ? 's' : ''}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>Active Printer Slot</b> (${(A.printerType || 'fdm').toUpperCase()})<br><small>1 printer per room — switch owned machine anytime</small></span></div><div class="job-acts"><button class="${(A.printerType || 'fdm') === 'fdm' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('fdm')">FDM</button><button class="${A.printerType === 'resin' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('resin')" ${A.own.resinPrinter ? '' : 'disabled'}>UV</button><button class="${A.printerType === 'metal' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('metal')" ${A.own.metalPrinter ? '' : 'disabled'}>Metal</button></div></div>
-      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('resinPrinter')}<span><b>Resin UV Printer</b><br><small>${A.own.resinPrinter ? (A.own.ultraclean ? 'Ready + Ultrasound Cleaner ✓' : 'Owned · buy Ultrasound Cleaner!') : (th.lvl >= 2 ? 'Available in Atlopedia!' : 'Requires Room Lv.2+')}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
-      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('metalPrinter')}<span><b>Metal 3D Printer</b><br><small>${A.own.metalPrinter ? 'Ready (separate metal recipes!)' : (th.lvl >= 4 ? 'Available in Atlopedia!' : 'Requires Room Lv.4+')}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('resinPrinter')}<span><b>Resin UV Printer</b><br><small>${A.own.resinPrinter ? (A.own.ultraclean || A.ownAddons?.res_ultra ? 'Ready + Ultrasonic Cleaner ✓' : 'Owned · buy Ultrasonic Cleaner!') : (th.lvl >= 2 ? 'Available in Atlopedia!' : `Requires ${AtriaArt.ICONS.house} 2+`)}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('metalPrinter')}<span><b>Metal 3D Printer</b><br><small>${A.own.metalPrinter ? 'Ready (separate metal recipes!)' : (th.lvl >= 4 ? 'Available in Atlopedia!' : `Requires ${AtriaArt.ICONS.house} 4+`)}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>${ch.name}</b> (Lv.${A.chairLvl || 1}/4)<br><small>Energy ${Math.round(ch.energyMult * 100)}% · Speed ${Math.round(ch.speedMult * 100)}%</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('fridge')}<span><b>${(AtriaData.FRIDGE_TIERS[A.fridgeLvl || 1] || AtriaData.FRIDGE_TIERS[1]).name}</b> (Lv.${A.fridgeLvl || 1}/3)<br><small>Slots: ${fridgeSlotCount()}/${fridgeSlotMax()} distinct items (stack 64)</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('kitchen')}<span><b>${(AtriaData.KITCHEN_TIERS[A.kitchenLvl || 1] || AtriaData.KITCHEN_TIERS[1]).name}</b> (Lv.${A.kitchenLvl || 1}/3)<br><small>Cook speed: -${Math.round((1 - kitchenCookMult()) * 100)}% (max 10%)</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
@@ -5587,7 +5729,8 @@
     FOOD_BUFF_MS, DRINK_BUFF_MS, STORAGE_MAX,
     tick, keep, esc, fmtTime, fmtAtlo, day, hashStr, buffText, sfx, showToast,
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
-    isModelUnlocked, maxQueueLen, startModel, queueOrPrint, cancelQueue,
+    isModelUnlocked, maxQueueLen, maxModelSlots, startModel, queueOrPrint, cancelQueue,
+    equipPrinterAddon, setPcTheme, addonById, activeAddon, addonSpeedMult, addonMatPct, printerUpgradeCost,
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, pkgTypeOf, PKG_META, claimDelivery, applyHairDye,
     RESIN_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle, setPrinterType, syncScrollLock,
     isSpiceIng, ingStock, fridgeSlotCount, fridgeSlotMax, kitchenCookMult,

@@ -203,11 +203,13 @@ const AtriaData = (() => {
     ink:     { stat: 'print',  pct: 5 }
   };
 
-  // --- Metal 3D Printer (Room Lv.4+ — separate powders & recipes from plastic!) ---
+  // --- Metal 3D Printer (Room Lv.4+ — separate powders & recipes from plastic! 5 materials!) ---
   const METALS = [
-    { id: 'mtl_alu',   name: 'Aluminum Powder', price: 48, score: 22, mult: 2.1, desc: 'Lightweight machined metal.' },
-    { id: 'mtl_steel', name: 'Stainless Steel', price: 68, score: 34, mult: 2.6, desc: 'Heavy-duty corrosion proof.' },
-    { id: 'mtl_ti',    name: 'Titanium Alloy',  price: 98, score: 48, mult: 3.3, desc: 'Aerospace-grade strength.' }
+    { id: 'mtl_alu',    name: 'Aluminum Powder', price: 48,  score: 22, mult: 2.1, desc: 'Lightweight machined metal.' },
+    { id: 'mtl_bronze', name: 'Bronze Powder',   price: 58,  score: 28, mult: 2.35,desc: 'Warm dense casting bronze.' },
+    { id: 'mtl_steel',  name: 'Stainless Steel', price: 68,  score: 34, mult: 2.6, desc: 'Heavy-duty corrosion proof.' },
+    { id: 'mtl_cobalt', name: 'Cobalt Chrome',   price: 84,  score: 41, mult: 2.95,desc: 'Medical-grade wear-resistant alloy.' },
+    { id: 'mtl_ti',     name: 'Titanium Alloy',  price: 98,  score: 48, mult: 3.3, desc: 'Aerospace-grade strength.' }
   ];
   const METAL_PRODUCTS = [
     { id: 'm_bracket', name: 'Titanium Bracket',    cat: 'Metal', energy: 30, modelMin: 18, printMin: 120, matPct: 25, base: 145, diff: 18, desc: 'Sintered structural load bracket.' },
@@ -230,12 +232,38 @@ const AtriaData = (() => {
     ardi:   'Good move settling into {room}. Solid base for bigger work ahead.'
   };
 
-  // --- UV Resin Bottles (for Resin UV Printer — minimum Grade C, NO Grade D!) ---
+  // --- UV Resin Bottles (for Resin UV Printer — minimum Grade C, NO Grade D! 5 materials!) ---
   const RESINS = [
     { id: 'resin_std',  name: 'Standard Resin', price: 24, score: 10, mult: 1.45, desc: 'Crisp smooth UV detail.' },
+    { id: 'resin_flex', name: 'Flexible Resin', price: 32, score: 16, mult: 1.65, desc: 'Bendable rubber-like UV finish.' },
     { id: 'resin_tough',name: 'Tough Resin',    price: 38, score: 22, mult: 1.85, desc: 'Impact-resistant resin.' },
     { id: 'resin_abs',  name: 'ABS-Like Resin', price: 52, score: 34, mult: 2.25, desc: 'Engineering-grade strength.' },
     { id: 'resin_cast', name: 'Castable Resin', price: 72, score: 46, mult: 2.8,  desc: 'Ultra-fine luxury finish.' }
+  ];
+
+  // --- Printer Top Attachments (3 per machine, equip MAX 1 at a time, 200-400 ATLO, visual matches host level!) ---
+  const PRINTER_ATTACHMENTS = [
+    // FDM 3D Printer
+    { id: 'fdm_dryer',   host: 'fdm',   name: 'Filament Dryer',            price: 220, buff: { kind: 'speed', pct: 3 },    desc: 'Printing Speed +3%' },
+    { id: 'fdm_storage', host: 'fdm',   name: 'Filament Storage',          price: 260, buff: { kind: 'matEff', pct: 2 },   desc: 'Material Efficiency +2%' },
+    { id: 'fdm_abl',     host: 'fdm',   name: 'Auto Bed Leveling System',  price: 340, buff: { kind: 'gradeS', pct: 2 },   desc: 'Grade S Chance +2%' },
+    // Resin Printer
+    { id: 'res_ultra',   host: 'resin', name: 'Ultrasonic Cleaner',        price: 240, buff: { kind: 'qualDA', pct: 3 },   desc: 'Product Quality (D-A) +3% · Washes resin' },
+    { id: 'res_uvcure',  host: 'resin', name: 'UV Curing Station',         price: 360, buff: { kind: 'gradeS', pct: 2 },   desc: 'Grade S Chance +2%' },
+    { id: 'res_mixer',   host: 'resin', name: 'Resin Mixer',               price: 260, buff: { kind: 'speed', pct: 2 },    desc: 'Printing Speed +2%' },
+    // Metal Printer
+    { id: 'met_depowder',host: 'metal', name: 'Depowdering Station',       price: 280, buff: { kind: 'matEff', pct: 3 },   desc: 'Material Efficiency +3%' },
+    { id: 'met_sinter',  host: 'metal', name: 'Sintering Furnace',         price: 380, buff: { kind: 'gradeS', pct: 2 },   desc: 'Grade S Chance +2%' },
+    { id: 'met_heat',    host: 'metal', name: 'Heat Treatment Oven',       price: 340, buff: { kind: 'qualDA', pct: 3 },   desc: 'Product Quality (D-A) +3%' }
+  ];
+
+  // --- Home PC Themes (5 options: accent color + wallpaper gradient) ---
+  const PC_THEMES = [
+    { id: 'ocean',  name: 'Ocean Slate',   bg: 'linear-gradient(145deg,#2a4a6e,#1d2e4a)', bar: 'rgba(15,23,42,0.72)', accent: '#63c5e8', text: '#f5f0e6' },
+    { id: 'sunset', name: 'Warm Sunset',   bg: 'linear-gradient(145deg,#8c3b4a,#3b2042)', bar: 'rgba(42,18,34,0.76)', accent: '#f6ad55', text: '#fff7ed' },
+    { id: 'forest', name: 'Pine Studio',   bg: 'linear-gradient(145deg,#1e4d3b,#122922)', bar: 'rgba(12,30,24,0.76)', accent: '#6ee7b7', text: '#ecfdf5' },
+    { id: 'sakura', name: 'Sakura Pastel', bg: 'linear-gradient(145deg,#c06c84,#6c5b7b)', bar: 'rgba(58,36,64,0.72)', accent: '#fbcfe8', text: '#fdf2f8' },
+    { id: 'amber',  name: 'Retro Amber',   bg: 'linear-gradient(145deg,#4f3b26,#241b12)', bar: 'rgba(28,20,12,0.82)', accent: '#facc15', text: '#fefce8' }
   ];
 
   // --- 5-Heart Bond System (Atria & Clients: 5 hearts × 70 = 350 max!) ---
@@ -1231,7 +1259,7 @@ const AtriaData = (() => {
     SHOP_STAFF_BOND_L1, SHOP_STAFF_TREAT_PRICE, SHOP_STAFF_PERKS, SHOP_STAFF_POOL, SHOP_STAFF_LINES,
     SHOP_CUSTOMER_ARCHETYPES, SHOP_DECOR_STYLES, SHOP_CUSTOMER_LINES, SHOP_BIZ,
     FRIDGE_TIERS, KITCHEN_TIERS, INTERACTIVES,
-    ROOM_LVL, ROOM_THEMES, RESINS, METALS, METAL_PRODUCTS, OUTFIT_BUFFS, MOVE_CONGRATS, moveTravelMin,
+    ROOM_LVL, ROOM_THEMES, RESINS, METALS, METAL_PRODUCTS, PRINTER_ATTACHMENTS, PC_THEMES, OUTFIT_BUFFS, MOVE_CONGRATS, moveTravelMin,
     HAIR, PRODUCTS, COOKWARE, INGREDIENTS, SEASONINGS, RECIPES, CLIENTS, clientAvatar
   };
 })();
