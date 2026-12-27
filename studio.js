@@ -3266,9 +3266,11 @@
       : renderWardrobeTab();
 
     const bar = (lbl, v, col, max = 100) => `<div class="bar2"><span>${lbl}</span><i><b style="width:${Math.min(100, Math.round((v / max) * 100))}%;background:${col}"></b></i><small>${Math.round(v)}</small></div>`;
+    const curHeartProg = Math.round(A.bond) >= BOND_MAX ? HEART_SIZE : Math.min(HEART_SIZE - 1, Math.round(Math.max(0, A.bond) % HEART_SIZE));
+    const curHeartPct = Math.min(100, Math.round((curHeartProg / HEART_SIZE) * 100));
     const bondBar = A.married
       ? `<div class="bar2 married"><span>Bond</span><i><b></b></i><small>♥</small></div>`
-      : `<div class="bar2"><span>Bond</span><i><b style="width:${Math.min(100, Math.round((A.bond / BOND_MAX) * 100))}%;background:#c4627a"></b></i><small>${bondLevel()}/5</small></div>`;
+      : `<div class="bar2"><span>Bond</span><i><b style="width:${curHeartPct}%;background:#c4627a"></b></i><small>${curHeartProg}/${HEART_SIZE}</small></div>`;
     const heartsTop = AtriaArt.heartsHtml(A.bond, AtriaData.MAX_HEARTS, A.married, 'hdr');
     const buffBar = activeBuff ? `<div class="buff-bar">${AtriaArt.icon(activeBuff.id)}<span><b>${esc(activeBuff.name)}</b> · ${BUFF_LABEL[activeBuff.stat]} -${Math.round((1 - activeBuff.mult) * 100)}%</span><small data-end="${activeBuff.until}">${fmtTime(activeBuff.until - now.getTime())}</small></div>` : '';
 
