@@ -722,6 +722,28 @@
     ]
   };
 
+  // Distinct doom-scrolling dialogue while lounging on bed (rebahan)
+  const LOUNGE_LINES = {
+    low: [
+      'Oh, just scrolling a bit to rest… please don’t mind me.',
+      'Um, my legs felt tired so I’m lying down for a little while.'
+    ],
+    mid: [
+      'Help, I fell into a 3D printing timelapse rabbit hole!',
+      'Just doom-scrolling memes… energy recharges 1.5× faster horizontally!',
+      'One more cat video, I promise I’ll get up after that… maybe.'
+    ],
+    high: [
+      'Come lie down with me and doom-scroll together, love!',
+      'Saved ten cute recipes to show you later while scrolling here~',
+      '1.5× energy recharge, 100% cozy vibes. Want half the blanket?'
+    ],
+    married: [
+      'Best part of marriage is doom-scrolling side by side in silence, darling.',
+      'Found a hilarious video — look at my phone, love!'
+    ]
+  };
+
   const FEED_LINES = {
     food: {
       low: [
@@ -908,7 +930,24 @@
     return null;
   };
 
-  const modelCost = prod => Math.max(5, Math.round(prod.energy * (CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1]).energyMult * buffMult('energy')));
+  // Night sleep schedule: 22:00 (10 PM) – 06:00 (6 AM), late-night activities cost +10% Energy!
+  const BASE_REGEN_PER_HR = 20; // 3 minutes per 1 Energy
+  const isNightSleepHour = (h = new Date().getHours()) => h >= 22 || h < 6;
+  const isNightSleeping = (now = Date.now()) =>
+    A.location === 'home' && !A.modelJobs.length && !A.sleepLock && isNightSleepHour(new Date(now).getHours()) && now >= (A.awakeUntil || 0);
+  const regenPerHr = (mode = 'awake') => {
+    const bondMult = 1 + (clamp(A.bond, 0, BOND_MAX) / BOND_MAX) * 0.25;
+    const mult = mode === 'sleep' ? 2.0 : mode === 'lounge' ? 1.5 : 1.0;
+    return BASE_REGEN_PER_HR * mult * bondMult;
+  };
+  const sleepEtaMs = (targetEnergy = 25) => {
+    const need = Math.max(0, targetEnergy - A.energy);
+    return Math.ceil((need / regenPerHr('sleep')) * 36e5);
+  };
+  const modelCost = prod => {
+    const nightMult = isNightSleepHour() ? 1.1 : 1.0;
+    return Math.max(5, Math.round(prod.energy * (CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1]).energyMult * buffMult('energy') * nightMult));
+  };
   const modelDurMs = prod => {
     const pc = PC_TIERS[A.pcLvl] || PC_TIERS[1];
     const ch = CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1];
@@ -1183,20 +1222,21 @@
         : `Finished cooking ${ck.name}! Stored in the Fridge.`);
     }
 
-    // Energy drain while awake, gentle sleep recharge — SLIGHTLY faster based on Bond (max +25% at 5 hearts)!
+    // Energy regeneration: 3 min per 1 Energy base (20/hr), 1.5× lounging, 2× sleeping, slight Bond bonus (max +25%)
     const hr = new Date(now).getHours();
-    const bondRegenMult = 1 + (clamp(A.bond, 0, BOND_MAX) / BOND_MAX) * 0.25;
-    const asleep = (A.location === 'home') && (((hr >= 23 || hr < 7) && now >= (A.awakeUntil || 0)) || A.sleepLock);
+    const asleep = (A.location === 'home') && (((isNightSleepHour(hr)) && now >= (A.awakeUntil || 0)) || A.sleepLock);
     if (A.sleepLock) {
-      A.energy = clamp(A.energy + hrs * 12 * bondRegenMult, 0, 100);
-      if (A.energy >= 20) {
+      A.energy = clamp(A.energy + hrs * regenPerHr('sleep'), 0, 100);
+      if (A.energy >= 25) {
         A.sleepLock = false;
-        showToast('Atria rested up! Back to minimum energy (20+).');
+        showToast('Atria woke up refreshed! Energy reached 25.');
       }
-    } else if (asleep && A.energy < 65) {
-      A.energy = clamp(A.energy + hrs * 6 * bondRegenMult, 0, 65);
-    } else if (!asleep) {
-      A.energy = clamp(A.energy - hrs * 1.0);
+    } else if (asleep) {
+      A.energy = clamp(A.energy + hrs * regenPerHr('sleep'), 0, 100);
+    } else if (A.lounging) {
+      A.energy = clamp(A.energy + hrs * regenPerHr('lounge'), 0, 100);
+    } else {
+      A.energy = clamp(A.energy + hrs * regenPerHr('awake'), 0, 100);
     }
     // Auto-lounge on bed if idle for 30+ minutes with enough energy
     if (!A.modelJobs.length && !A.sleepLock && !A.lounging && A.energy > 30 && (now - (A.idleSince || now)) >= 18e5) {
@@ -1761,7 +1801,8 @@
     tick();
     if (A.moving) return showToast(`On the way to a new room (${fmtTime(A.moving.end - Date.now())} left)!`);
     if (A.salon) return showToast(`Atria is at the salon (${fmtTime(A.salon.end - Date.now())} left) — cannot model right now!`);
-    if (A.sleepLock && A.energy < 20) return showToast('Atria is resting! She needs at least 20 Energy first.');
+    if (A.sleepLock) return showToast(`Atria is napping deeply — cannot disturb until 25 Energy (${fmtTime(sleepEtaMs(25))} left)!`);
+    if (isNightSleeping()) return showToast('Atria is sleeping — wake her up first before modeling!');
     const p = PROD_MAP[prodId];
     if (!p || !isModelUnlocked(prodId)) return showToast('Unlock this model recipe first!');
     if (A.modelJobs.length >= 1) return showToast('PC is busy modeling another design.');
@@ -2833,53 +2874,51 @@
       return studioPage();
     }
 
-    // 3. Bed tapped (wake sleeping Atria or nap/lounge!)
-    if (x >= 4 && x <= 44 && y >= 46 && y <= 108 && !A.modelJobs.length) {
-      if (sc.pose === 'sleep' && !A.sleepLock) {
+    // Bed actions: daytime nap (Energy < 25, undisturbed until 25) & lounging toggle (1.5× regen)
+    // 3. Bed tapped (night: wake up for 1m; day: open Tidur/Rebahan popup; deep nap: undisturbed!)
+    // When lounging (rebahan), let taps directly on Atria fall through to #4 for doom-scroll dialogue!
+    const tapOnLoungingAtria = sc.pose === 'lounge' && x >= 10 && x <= 34 && y >= 54 && y <= 82;
+    if (x >= 4 && x <= 44 && y >= 46 && y <= 108 && !A.modelJobs.length && !tapOnLoungingAtria) {
+      if (A.sleepLock) {
+        const rem = sleepEtaMs(25);
+        const wakeAt = new Date(Date.now() + rem).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        quoteOverride = `Zzz… deep nap (${Math.round(A.energy)}/25 Energy · wakes ~${wakeAt}).`;
+        showToast(`Sleeping deeply — wakes automatically at 25 Energy (~${fmtTime(rem)} left).`);
+        return studioPage();
+      }
+      if (sc.pose === 'sleep') {
         A.awakeUntil = Date.now() + 60000;
-        quoteOverride = bondTier() === 'high' ? 'Mm… awake for you, love. Going back to sleep in a minute…' : 'Yawn… did you wake me up?';
+        quoteOverride = bondTier() === 'high' ? 'Mm… awake for you, love. Late-night work uses +10% Energy…' : 'Yawn… did you wake me up? (Late-night work uses +10% Energy)';
         emoteUntil = Date.now() + 3500;
         tapEmote = '?';
         keep();
         sfx('tap');
         return studioPage();
       }
-      if (A.sleepLock) {
-        quoteOverride = `Still recharging… (${Math.round(A.energy)}/20 Energy)`;
-        showToast('Sleeping deeply — won’t wake up until 20 Energy.');
-        return studioPage();
+      if (!isNightSleepHour()) {
+        sfx('tap');
+        return AtriaUI.openBedMenu();
       }
-      if (A.energy < 10) {
-        A.sleepLock = true;
-        A.lounging = false;
-        keep();
-        quoteOverride = 'Too tired… taking a real nap! (2× recharge)';
-        showToast('Atria fell asleep! 2× recharge until 20 Energy.');
-        return studioPage();
-      }
-      if (A.energy > 30) {
-        A.lounging = !A.lounging;
-        A.idleSince = Date.now();
-        keep();
-        quoteOverride = A.lounging ? 'Just scrolling my phone for a bit…' : 'Okay, up and stretching!';
-        return studioPage();
-      }
-      showToast('A little drowsy — grab a snack or rest below 10 Energy.');
-      return;
+      // At night while temporarily awake, tapping bed lets her go back to sleep immediately
+      A.awakeUntil = 0;
+      keep();
+      quoteOverride = 'Good night again… back to sleep.';
+      sfx('tap');
+      return studioPage();
     }
 
-    // 4. Atria tapped (if sleeping, wake her up for 1 minute! If idle, show Event/Time/Bond line!)
+    // 4. Atria tapped (if sleeping, wake her up for 1 minute! If lounging, special doom-scroll line!)
     if (A.salon) {
       return showToast(`Going to the salon… (${fmtTime(A.salon.end - Date.now())} left)`);
     }
     const isIdleLike = ['idle', 'sweep', 'stretch', 'read', 'winddown'].includes(sc.pose);
     const hitIdle = isIdleLike && Math.abs(x - walkX) <= 18 && y >= 76 && y <= 118;
-    const hitLounge = sc.pose === 'lounge' && x >= 14 && x <= 46 && y >= 52 && y <= 96;
+    const hitLounge = sc.pose === 'lounge' && x >= 8 && x <= 46 && y >= 50 && y <= 96;
     const hitSofa = sc.pose === 'sofa' && x >= 20 && x <= 46 && y >= 96 && y <= 128;
     if (hitIdle || hitLounge || hitSofa) {
       const now = Date.now();
       const hr = new Date(now).getHours();
-      if (hr >= 23 || hr < 7) A.awakeUntil = now + 60000; // reset 1-min night idle return to bed!
+      if (isNightSleepHour(hr)) A.awakeUntil = now + 60000; // reset 1-min night idle return to bed!
       tapCount = (now - lastTapAt < 2500) ? tapCount + 1 : 1;
       lastTapAt = now;
       walkPause = 10; // stop and look at us!
@@ -2891,6 +2930,10 @@
         quoteOverride = pickLine(POKE_LINES[tier]);
         A.bond = clamp(A.bond - 0.5, 20, BOND_MAX);
         keep();
+      } else if (hitLounge) {
+        sfx('tap');
+        quoteOverride = pickLine(LOUNGE_LINES[talkTier()] || LOUNGE_LINES[tier]);
+        tapEmote = (A.married || tier === 'high') ? '♥' : '♪';
       } else {
         sfx('tap');
         const realEv = todayRealEvent(new Date(now));
@@ -2921,15 +2964,41 @@
     download('atria-atlo-backup.json', new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
   }
 
-  // --- Scene / Pose / Dialogue (clock-based idle animations!) ---
+  function startNap() {
+    tick();
+    if (A.modelJobs.length) return showToast('Finish modeling first before taking a nap.');
+    if (A.energy >= 25) return showToast('Daytime nap is only available when Energy is below 25.');
+    A.sleepLock = true;
+    A.lounging = false;
+    keep();
+    const rem = sleepEtaMs(25);
+    const wakeAt = new Date(Date.now() + rem).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    quoteOverride = `Taking a deep nap… wakes automatically at ${wakeAt} (25 Energy).`;
+    showToast(`Napping (2× regen) — wakes automatically at ~${wakeAt} (${fmtTime(rem)}).`);
+    sfx('tap');
+    studioPage();
+  }
+
+  function toggleLounge() {
+    if (A.sleepLock) return showToast('Sleeping deeply — cannot wake until 25 Energy!');
+    if (A.modelJobs.length) return showToast('Finish modeling first before lying down.');
+    A.lounging = !A.lounging;
+    A.idleSince = Date.now();
+    keep();
+    quoteOverride = A.lounging ? 'Doom-scrolling time! (1.5× energy recharge)' : 'Okay, up and stretching!';
+    sfx('tap');
+    studioPage();
+  }
+
+  // --- Scene / Pose / Dialogue (clock-based idle animations; night sleep 22:00–06:00!) ---
   function idlePoseByHour(h) {
-    if (h >= 7 && h < 10) return 'sweep';      // Morning sweeping (nyapu)
+    if (h >= 6 && h < 10) return 'sweep';      // Morning sweeping (nyapu)
     if (h >= 10 && h < 13) return 'idle';      // Mid-morning walk
     if (h >= 13 && h < 15) return 'stretch';   // Afternoon stretch
     if (h >= 15 && h < 17) return 'read';      // Afternoon reading
     if (h >= 17 && h < 20) return 'sweep';     // Evening tidy-up sweep
-    if (h >= 20 && h < 23) return 'winddown';  // Cozy evening unwind
-    return 'sleep';
+    if (h >= 20 && h < 22) return 'winddown';  // Cozy evening unwind
+    return 'sleep';                            // 22:00–05:59 night sleep
   }
 
   function sceneState() {
@@ -2939,7 +3008,7 @@
     const printing = A.printJobs.length > 0;
     const eating = now < eatUntil;
     const nightAwake = now < (A.awakeUntil || 0);
-    const sleeping = !eating && !modeling && (A.sleepLock || ((h >= 23 || h < 7) && !nightAwake));
+    const sleeping = !eating && !modeling && (A.sleepLock || (isNightSleepHour(h) && !nightAwake));
     const sofaRest = !eating && !modeling && !sleeping && now < (A.sofaUntil || 0);
     const lounging = !eating && !modeling && !sleeping && !sofaRest && !!A.lounging;
     const pose = eating ? 'eat' : sleeping ? 'sleep' : sofaRest ? 'sofa' : lounging ? 'lounge' : modeling ? 'desk' : nightAwake ? 'idle' : idlePoseByHour(h);
@@ -2955,10 +3024,13 @@
     if (A.salon) return `Going to the salon for ${A.salon.hairName}… (${fmtTime(A.salon.end - Date.now())})`;
     if (Date.now() < emoteUntil && quoteOverride) return quoteOverride;
     if (Date.now() < eatUntil) return quoteOverride || 'Mmm, that hits the spot! Thanks!';
-    if (A.sleepLock) return `Zzz… deep nap (2× recharge, ${Math.round(A.energy)}/20 Energy).`;
-    if (sc.pose === 'lounge') return 'Relaxing on bed scrolling my phone… tap me or click the PC!';
-    if (A.energy < 10) return 'Exhausted… tap the bed so I can sleep (2× recharge).';
-    if (A.energy < 20) return 'Running low on energy… grab a snack from the fridge or Atlopedia.';
+    if (A.sleepLock) {
+      const rem = sleepEtaMs(25);
+      const wakeAt = new Date(Date.now() + rem).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return `Zzz… deep nap (2× regen, ${Math.round(A.energy)}/25 Energy · wakes ~${wakeAt}).`;
+    }
+    if (sc.pose === 'lounge') return 'Doom-scrolling in bed (1.5× regen)… tap me to chat!';
+    if (A.energy < 25 && !isNightSleepHour()) return 'Tired… tap the bed to nap (2× regen until 25 Energy) or doom-scroll (1.5×)!';
     if (sc.modeling) return `Modeling ${PROD_MAP[A.modelJobs[0].pid]?.name} right now…`;
     if (sc.printing) return `Printer is humming! ${sc.readyCount ? sc.readyCount + ' finished on shelf.' : 'Watching the first layer.'}`;
     if (sc.pose === 'sleep') return bondTier() === 'high' ? 'Zzz… sweet dreams, love.' : 'Zzz… recharging for tomorrow.';
@@ -3489,7 +3561,8 @@
     findMatchingRecipe, startCooking,
     clientState, clientPerk, chatClient, giftFoodToClient, acceptOrder, declineOrder, deliverOrder, pcNotifCount,
     checkSpotTime, startDateTrip, returnHome, talkAtScene, orderRestMeal, startProposal, completeProposal,
-    bondLevel, bondStageName, BOND_MAX
+    bondLevel, bondStageName, BOND_MAX,
+    isNightSleepHour, isNightSleeping, regenPerHr, sleepEtaMs, startNap, toggleLounge
   };
 
   Object.assign(window, {

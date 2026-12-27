@@ -233,20 +233,62 @@ const AtriaUI = (() => {
     document.getElementById('confYes').onclick = () => { closeId('confirmVeil'); c.applyHairDye(colorId); };
   }
 
+  // --- Bed Menu Modal (outside night hours: choose Tidur or Rebahan + estimated wake time!) ---
+  function openBedMenu() {
+    const c = ctx();
+    c.tick();
+    const e = c.A.energy;
+    const canNap = e < 25;
+    const napMs = canNap ? c.sleepEtaMs(25) : 0;
+    const wakeAt = canNap ? new Date(Date.now() + napMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+    const sleepRate = c.regenPerHr('sleep');
+    const loungeRate = c.regenPerHr('lounge');
+    const minPerESleep = (60 / sleepRate).toFixed(1);
+    const minPerELounge = (60 / loungeRate).toFixed(1);
+    const isLounging = !!c.A.lounging;
+    makeVeil('confirmVeil', `
+      <div class="mini-card">
+        <h3>Cozy Bed</h3>
+        <p class="sub">Current Energy: <b>${Math.round(e)}/100</b><br>Normal regen: ~${(60 / c.regenPerHr('awake')).toFixed(1)}m / 1 Energy</p>
+        <div class="confirm-acts confirm-stack" style="gap:8px">
+          <button class="btn-solid" id="bedNapBtn" ${canNap ? '' : 'disabled'}>
+            ${canNap ? `😴 Tidur (2× · ~${minPerESleep}m/E)<br><small style="font-weight:400;opacity:.9">Wakes at ${wakeAt} (${c.fmtTime(napMs)}) · Energy 25</small>` : `😴 Tidur (Available when Energy &lt; 25)`}
+          </button>
+          <button class="chip-btn" id="bedLoungeBtn">
+            ${isLounging ? 'Get Up from Bed' : `📱 Rebahan / Doom-scroll (1.5× · ~${minPerELounge}m/E)`}
+          </button>
+          <button class="chip-btn" id="bedCancelBtn">Cancel</button>
+        </div>
+      </div>`);
+    document.getElementById('bedNapBtn').onclick = () => {
+      if (!canNap) return;
+      closeId('confirmVeil');
+      c.startNap();
+    };
+    document.getElementById('bedLoungeBtn').onclick = () => {
+      closeId('confirmVeil');
+      c.toggleLounge();
+    };
+    document.getElementById('bedCancelBtn').onclick = () => closeId('confirmVeil');
+  }
+
   // --- 3D Modeling Confirmation Modal ---
   function confirmModel(prodId) {
     const c = ctx();
     const p = c.PROD_MAP[prodId];
     if (!p || !c.isModelUnlocked(prodId)) return c.showToast('Unlock this blueprint first!');
     if (c.A.salon) return c.showToast(`Atria is at the salon (${c.fmtTime(c.A.salon.end - Date.now())} left) — cannot model right now!`);
+    if (c.A.sleepLock) return c.showToast(`Atria is napping deeply — cannot disturb until 25 Energy (${c.fmtTime(c.sleepEtaMs(25))} left)!`);
+    if (c.isNightSleeping()) return c.showToast('Atria is sleeping — wake her up first before modeling!');
     if (c.A.modelJobs.length) return c.showToast('PC is already busy modeling another design.');
     const eCost = c.modelCost(p);
     const estModel = Math.round(c.modelDurMs(p) / 60000);
+    const nightNote = c.isNightSleepHour() ? '<br><small style="color:#d97706">Late night (22:00–06:00): +10% Energy cost</small>' : '';
     makeVeil('confirmVeil', `
       <div class="mini-card">
         <h3>Model item?</h3>
         <div class="dye-prev">${AtriaArt.icon(p.id)}<div style="text-align:left"><b>${c.esc(p.name)}</b><small style="display:block">${c.esc(p.cat)} · ~${estModel}m</small></div></div>
-        <p class="sub">Model <b>${c.esc(p.name)}</b> for <b>${eCost} Energy</b>?</p>
+        <p class="sub">Model <b>${c.esc(p.name)}</b> for <b>${eCost} Energy</b>?${nightNote}</p>
         <div class="confirm-acts confirm-stack">
           <button class="btn-solid" id="confModelYes">Yes</button>
           <button class="chip-btn" id="confModelNo">Cancel</button>
@@ -547,10 +589,16 @@ const AtriaUI = (() => {
     const maxQ = c.maxQueueLen();
     const modelBusy = c.A.modelJobs.length > 0;
     const inSalon = !!c.A.salon;
+    const isAsleep = !!c.A.sleepLock || c.isNightSleeping();
     const bpBadge = c.A.blueprints.length ? ` (${c.A.blueprints.length})` : '';
 
     let body = '';
     if (s3dTab === 'blueprint') {
+      const sleepNote = isAsleep ? `
+        <div class="fridge-row s3d-busy">
+          <div class="item-l">${AtriaArt.icon('bedroom')}<div><b>Atria is sleeping…</b><small>${c.A.sleepLock ? `Deep nap until 25 Energy (~${c.fmtTime(c.sleepEtaMs(25))} left) — cannot model right now.` : 'Wake her up first before modeling (late night costs +10% Energy).'}</small></div></div>
+          <span class="qty-b">ZZZ</span>
+        </div>` : '';
       const salonNote = inSalon ? `
         <div class="fridge-row s3d-busy">
           <div class="item-l">${AtriaArt.icon(c.A.salon.hairId)}<div><b>Going to the salon…</b><small>Atria is out (<span data-end="${c.A.salon.end}">${c.fmtTime(c.A.salon.end - now)}</span> left) — cannot model right now.</small></div></div>
@@ -573,7 +621,7 @@ const AtriaUI = (() => {
               <b>${c.esc(p.name)}</b>${ord ? ' <span class="qty-b">ORDER</span>' : ''}${readyCnt ? ` <span class="qty-b">×${readyCnt} ready</span>` : ''}
               <small>${c.esc(p.desc)}<br>Cost: ${eCost}E · ~${estModel}m · Uses <b>${p.matPct || 25}%</b> mat · Base ${p.base} ATLO</small>
             </div></div>
-            <button class="btn-solid" onclick="AtriaUI.confirmModel('${p.id}')" ${(modelBusy || inSalon) ? 'disabled' : ''}>${inSalon ? 'Away' : 'Model'}</button>
+            <button class="btn-solid" onclick="AtriaUI.confirmModel('${p.id}')" ${(modelBusy || inSalon || isAsleep) ? 'disabled' : ''}>${inSalon ? 'Away' : isAsleep ? 'Sleep' : 'Model'}</button>
           </div>`;
       }).join('');
 
@@ -586,6 +634,7 @@ const AtriaUI = (() => {
         </div>`).join('');
 
       body = `
+        ${sleepNote}
         ${salonNote}
         ${busyHtml}
         <div class="fridge-sec">Owned Blueprints (${unlocked.length}/${c.PRODUCTS.length})</div>
@@ -1109,6 +1158,7 @@ const AtriaUI = (() => {
     openDoor, confirmDate, openRestMenu, playMealCutscene, playProposalCutscene,
     orderMeal: id => ctx().orderRestMeal(id),
     confirmEatNoBuff,
+    openBedMenu,
     confirmHairDye,
     confirmModel,
     confirmMoveRoom,
