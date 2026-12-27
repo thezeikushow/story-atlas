@@ -2650,6 +2650,21 @@
     return true;
   }
 
+  async function renameShopfront(newName) {
+    if (!A.shop) return false;
+    const clean = (newName || '').trim().slice(0, 20);
+    if (!clean) return false;
+    const tax = AtriaData.SHOP_RENAME_TAX;
+    const r = await Atlo.spend(tax, 'renameshop:' + Date.now(), `Business rename tax: ${clean}`);
+    if (!r.ok) { showToast(`Need ${fmtAtlo(tax)} ATLO for rename tax.`); return false; }
+    A.shop.name = clean;
+    A.shop.finance.expenses = (A.shop.finance.expenses || 0) + tax;
+    keep(); updateHud(); sfx('coin');
+    showToast(`Renamed store to ${clean}! (-${fmtAtlo(tax)} ATLO tax)`);
+    studioPage();
+    return true;
+  }
+
   async function demolishShopfront() {
     if (!A.shop) return false;
     const r = await Atlo.spend(AtriaData.SHOP_DEMOLISH_PRICE, 'demolish:' + Date.now(), `Demolished Shopfront: ${A.shop.name}`);
@@ -3822,7 +3837,7 @@
     checkSpotTime, startDateTrip, returnHome, talkAtScene, orderRestMeal, startProposal, completeProposal,
     bondLevel, bondStageName, BOND_MAX,
     isNightSleepHour, isNightSleeping, regenPerHr, sleepEtaMs, startNap, toggleLounge,
-    buyShopfront, demolishShopfront, goToShopfront, orderShopSupply, claimShopTruck,
+    buyShopfront, renameShopfront, demolishShopfront, goToShopfront, orderShopSupply, claimShopTruck,
     toggleShopProduct, upgradeShopLevel, upgradeShopTool, hireShopStaff, upgradeShopStaff, settleShopDay
   };
 

@@ -184,7 +184,7 @@ const AtriaUI = (() => {
       <div class="mini-card">
         <h3>${c.esc(c.A.shop.name)} — Register</h3>
         <p class="sub">Select a store terminal app:</p>
-        <div class="pc-desk" style="padding:10px 6px">
+        <div class="pc-desk" style="grid-template-columns:1fr 1fr;padding:10px 6px">
           <button class="pc-app" style="background:var(--bg);border-color:var(--line);color:var(--ink)" onclick="AtriaUI.closeTop();AtriaUI.openAtloFinance()">${AtriaArt.icon('atlofinance')}<span>Atlo Finance</span></button>
           <button class="pc-app" style="background:var(--bg);border-color:var(--line);color:var(--ink)" onclick="AtriaUI.closeTop();AtriaUI.openAtloSupply()">${AtriaArt.icon('atlosupply')}<span>Atlo Supply</span></button>
         </div>
@@ -220,12 +220,12 @@ const AtriaUI = (() => {
       </div>`).join('');
 
     makeVeil('supplyVeil', `
-      <div class="fridge-card">
-        <div class="ship-top">
-          <div class="fridge-title">${AtriaArt.icon('atlosupply')}<div><h3>Atlo Supply</h3><small>${c.esc(shop.name)} · Delivery: 10 Mnt</small></div></div>
-          <button class="ship-x" id="supCloseBtn">x</button>
+      <div class="sup-card">
+        <div class="sup-head">
+          <div class="atlo-logo">${AtriaArt.icon('atlosupply')}<span><b>Atlo Supply</b><small style="color:#fff7ed">${c.esc(shop.name)} · Delivery: 10 Mnt</small></span></div>
+          <button class="ship-x" style="color:#fff" id="supCloseBtn">x</button>
         </div>
-        <div class="fridge-list">
+        <div class="sup-body">
           <div class="fridge-sec">Order Raw Materials (10 Mnt truck delivery)</div>
           ${rows}
           <div class="fridge-sec">Active Deliveries</div>
@@ -235,40 +235,118 @@ const AtriaUI = (() => {
     document.getElementById('supCloseBtn').onclick = () => closeId('supplyVeil');
   }
 
-  // --- Atlo Finance App (Revenue, Expenses, Payroll, Inventory Cost, Net Profit, Reports!) ---
+  // --- Atlo Finance App (White + Red Strip: Revenue, Expenses, Payroll, Inv Cost, Reports, Rename & Demolish!) ---
   function openAtloFinance() {
     const c = ctx();
     c.tick();
-    const f = c.A.shop?.finance || { revenue: 0, expenses: 0, payroll: 0, invCost: 0, reports: [] };
+    const shop = c.A.shop;
+    const f = shop?.finance || { revenue: 0, expenses: 0, payroll: 0, invCost: 0, reports: [] };
     const net = (f.revenue || 0) - (f.expenses || 0) - (f.payroll || 0) - (f.invCost || 0);
     const repHtml = (f.reports || []).slice(0, 14).map(r => `
       <div class="row2" style="padding:6px 0">
         <span><b>${c.esc(r.date)}</b><br><small>Rev ${c.fmtAtlo(r.rev)} · Exp ${c.fmtAtlo(r.exp)} · Pay ${c.fmtAtlo(r.pay)}${r.note ? ' · ' + c.esc(r.note) : ''}</small></span>
-        <b style="color:${r.net >= 0 ? '#2b9348' : '#c93848'}">${r.net >= 0 ? '+' : ''}${c.fmtAtlo(r.net)}</b>
+        <b style="color:${r.net >= 0 ? '#15803d' : '#c93848'}">${r.net >= 0 ? '+' : ''}${c.fmtAtlo(r.net)}</b>
       </div>`).join('') || '<p class="muted" style="font-size:12px">No daily financial reports yet. Reports post after midnight (00:00).</p>';
 
+    const mgmtHtml = shop ? `
+      <div class="fridge-sec">Business Registration</div>
+      <div class="fin-rename">
+        <input id="finRenameInp" maxlength="20" value="${c.esc(shop.name)}" placeholder="New store name">
+        <button class="btn-solid" id="finRenameBtn">Rename (${c.fmtAtlo(AtriaData.SHOP_RENAME_TAX)})</button>
+      </div>
+      <div class="fin-demolish">
+        <div><b>Demolish Shopfront</b><br><small>Reset ${c.esc(shop.name)} to Level 0 to switch business.</small></div>
+        <button class="btn-solid" onclick="AtriaUI.confirmDemolish()">${c.fmtAtlo(AtriaData.SHOP_DEMOLISH_PRICE)} ATLO</button>
+      </div>` : '';
+
     makeVeil('financeVeil', `
-      <div class="fridge-card">
-        <div class="ship-top">
-          <div class="fridge-title">${AtriaArt.icon('atlofinance')}<div><h3>Atlo Finance</h3><small>${c.A.shop ? c.esc(c.A.shop.name) : 'No Shopfront Yet'}</small></div></div>
-          <button class="ship-x" id="finClose">x</button>
+      <div class="fin-card">
+        <div class="fin-head">
+          <div class="atlo-logo">${AtriaArt.icon('atlofinance')}<span><b>Atlo Finance</b><small style="color:#ffe4e6">${shop ? c.esc(shop.name) : 'No Shopfront Yet'}</small></span></div>
+          <button class="ship-x" style="color:#fff" id="finClose">x</button>
         </div>
-        <div class="fin-grid">
-          <div class="fin-box pos"><small>Revenue</small><b>${c.fmtAtlo(f.revenue || 0)}</b></div>
-          <div class="fin-box neg"><small>Expenses</small><b>${c.fmtAtlo(f.expenses || 0)}</b></div>
-          <div class="fin-box neg"><small>Payroll</small><b>${c.fmtAtlo(f.payroll || 0)}</b></div>
-          <div class="fin-box neg"><small>Inventory Cost</small><b>${c.fmtAtlo(f.invCost || 0)}</b></div>
-        </div>
-        <div class="fin-box ${net >= 0 ? 'pos' : 'neg'}" style="text-align:center">
-          <small>Net Profit</small>
-          <b>${net >= 0 ? '+' : ''}${c.fmtAtlo(net)} ATLO</b>
-        </div>
-        <div class="fridge-list">
+        <div class="fin-body">
+          <div class="fin-grid">
+            <div class="fin-box pos"><small>Revenue</small><b>${c.fmtAtlo(f.revenue || 0)}</b></div>
+            <div class="fin-box neg"><small>Expenses</small><b>${c.fmtAtlo(f.expenses || 0)}</b></div>
+            <div class="fin-box neg"><small>Payroll</small><b>${c.fmtAtlo(f.payroll || 0)}</b></div>
+            <div class="fin-box neg"><small>Inventory Cost</small><b>${c.fmtAtlo(f.invCost || 0)}</b></div>
+          </div>
+          <div class="fin-box ${net >= 0 ? 'pos' : 'neg'}" style="text-align:center">
+            <small>Net Profit</small>
+            <b>${net >= 0 ? '+' : ''}${c.fmtAtlo(net)} ATLO</b>
+          </div>
+          ${mgmtHtml}
           <div class="fridge-sec">Financial Reports</div>
           ${repHtml}
         </div>
       </div>`);
     document.getElementById('finClose').onclick = () => closeId('financeVeil');
+    const rBtn = document.getElementById('finRenameBtn');
+    if (rBtn) rBtn.onclick = () => {
+      const next = (document.getElementById('finRenameInp')?.value || '').trim();
+      if (!next) return c.showToast('Enter a new store name.');
+      if (next === shop.name) return c.showToast('That is already your store name.');
+      confirmRenameShop(next);
+    };
+  }
+
+  function confirmRenameShop(newName) {
+    const c = ctx();
+    const tax = AtriaData.SHOP_RENAME_TAX;
+    makeVeil('confirmVeil', `
+      <div class="mini-card">
+        <h3>Rename Business?</h3>
+        <p class="sub">Change store name to <b>${c.esc(newName)}</b>?<br>Business registration tax: <b>${c.fmtAtlo(tax)} ATLO</b>.<br>A signed certificate is required to complete the change.</p>
+        <div class="confirm-acts confirm-stack">
+          <button class="btn-solid" id="rnYes">Continue to Certificate</button>
+          <button class="chip-btn" id="rnNo">Cancel</button>
+        </div>
+      </div>`);
+    document.getElementById('rnNo').onclick = () => closeId('confirmVeil');
+    document.getElementById('rnYes').onclick = () => openRenameCertificate(newName);
+  }
+
+  function openRenameCertificate(newName) {
+    const c = ctx();
+    const oldName = c.A.shop?.name || 'Shop';
+    const tax = AtriaData.SHOP_RENAME_TAX;
+    makeVeil('confirmVeil', `
+      <div class="cert-card">
+        <div class="cert-head">
+          <b>NAME CHANGE CERTIFICATE</b>
+          <small>ATLO Chamber of Commerce · Fee ${c.fmtAtlo(tax)} ATLO</small>
+        </div>
+        <div class="cert-body">
+          <small>Former Name: <b>${c.esc(oldName)}</b></small>
+          <span class="cert-name">${c.esc(newName)}</span>
+          <small>Issued: ${new Date().toLocaleDateString()}</small>
+        </div>
+        <div class="sig-wrap">
+          <small>Tap below to sign and authorize tax payment:</small>
+          <button class="sig-pad" id="certSigPad" aria-label="Sign certificate">
+            <span id="certSigHint">Sign here</span>
+            <svg id="certSigSvg" viewBox="0 0 180 46" hidden><path d="M12 34 C22 10, 34 8, 30 32 C38 22, 48 16, 52 28 C58 18, 68 20, 74 28 C82 22, 92 26, 102 24 C118 22, 134 26, 162 20" fill="none" stroke="#b91c1c" stroke-width="2.5" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <button class="chip-btn" style="width:100%;margin-top:8px;color:#1e293b;border-color:#cbd5e1" id="certCancel">Cancel</button>
+      </div>`);
+    document.getElementById('certCancel').onclick = () => closeId('confirmVeil');
+    let signed = false;
+    document.getElementById('certSigPad').onclick = () => {
+      if (signed) return;
+      signed = true;
+      document.getElementById('certSigHint').hidden = true;
+      const svg = document.getElementById('certSigSvg');
+      svg.hidden = false;
+      svg.classList.add('sig-draw');
+      c.sfx('stamp');
+      setTimeout(async () => {
+        await c.renameShopfront(newName);
+        closeId('confirmVeil');
+        if (document.getElementById('financeVeil')) openAtloFinance();
+      }, 480);
+    };
   }
 
   // --- Shopfront Interior Management (Upgrades, Products, Staff, Grid Arrange!) ---
@@ -364,7 +442,7 @@ const AtriaUI = (() => {
         </div>
       </div>`);
     document.getElementById('demNo').onclick = () => closeId('confirmVeil');
-    document.getElementById('demYes').onclick = async () => { closeId('confirmVeil'); await c.demolishShopfront(); closeId('shopVeil'); };
+    document.getElementById('demYes').onclick = async () => { closeId('confirmVeil'); await c.demolishShopfront(); closeId('financeVeil'); closeId('shopVeil'); };
   }
 
   function confirmDate(spotId) {
@@ -1128,9 +1206,7 @@ const AtriaUI = (() => {
           `<div class="fridge-sec">${th.name} — Decor (5)</div>` +
           th.decors.filter(d => match(d.name)).map(d => card(null, d.name, `${c.buffTextPct(d.buff)} · Stays in ${th.name}`, d.price, 'Owned OK', `AtriaUI.shopAdd('RoomDecor','${d.id}')`, !!rOwn.decors[d.id], 'RoomDecor', d.id, AtriaArt.decorIcon(d))).join('') +
           `<div class="fridge-sec">${th.name} — Interactive Decor</div>` +
-          AtriaData.INTERACTIVES.filter(d => match(d.name + ' ' + d.desc)).map(d => card(d.id, d.name, `${c.esc(d.desc)} · Stays in ${th.name}`, d.price, 'Owned OK', `AtriaUI.shopAdd('RoomInteract','${d.id}')`, !!(rOwn.interact && rOwn.interact[d.id]), 'RoomInteract', d.id)).join('') +
-          (c.A.shop ? `<div class="fridge-sec">Business Demolition Service</div>` +
-            `<div class="atlo-item">${AtriaArt.icon('demolish')}<div class="atlo-info"><b>Demolish Shopfront</b><small>Reset ${c.esc(c.A.shop.name)} to Level 0 to choose a new business type.</small></div><button class="atlo-buy" style="background:#c93848" onclick="AtriaUI.confirmDemolish()">${c.fmtAtlo(AtriaData.SHOP_DEMOLISH_PRICE)} ATLO</button></div>` : '');
+          AtriaData.INTERACTIVES.filter(d => match(d.name + ' ' + d.desc)).map(d => card(d.id, d.name, `${c.esc(d.desc)} · Stays in ${th.name}`, d.price, 'Owned OK', `AtriaUI.shopAdd('RoomInteract','${d.id}')`, !!(rOwn.interact && rOwn.interact[d.id]), 'RoomInteract', d.id)).join('');
       }
     } else if (shopTab === 'Cart') {
       if (!c.A.cart.length) {
@@ -1432,7 +1508,7 @@ const AtriaUI = (() => {
   return {
     anyOpen, closeTop, closeAll,
     openDoor, confirmDate, openRestMenu, playMealCutscene, playProposalCutscene,
-    openShopBizPicker, openBizProspect, openRegisterApps, openAtloSupply, openAtloFinance, openShopMgmt, confirmDemolish,
+    openShopBizPicker, openBizProspect, openRegisterApps, openAtloSupply, openAtloFinance, openShopMgmt, confirmDemolish, confirmRenameShop, openRenameCertificate,
     orderSupply: (mid, qty) => { ctx().orderShopSupply(mid, qty); openAtloSupply(); },
     toggleShopProd: pid => { ctx().toggleShopProduct(pid); openShopMgmt('Products'); },
     upShopLvl: () => { ctx().upgradeShopLevel(); openShopMgmt('Upgrades'); },
