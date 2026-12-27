@@ -1257,6 +1257,10 @@ const AtriaArt = (() => {
     px(g, cx + 36, cy + 3, 8, 7, hair[1]);
     px(g, cx + 37, cy + 5, 6, 5, '#f7d9c4');
     dot(g, cx + 41, cy + 7, '#2b1e29');
+    if (opts.emote) {
+      const annoyed = opts.emote === '💢' || opts.emote === '?!';
+      drawBubble(g, cx + 40, cy - 10, opts.emote, annoyed ? '#c93848' : OUT, '#fffdf7', bounce);
+    }
     // Main car body
     box(g, cx, cy + 12, 74, 18, '#c94c3e', OUT);
     px(g, cx + 2, cy + 14, 70, 3, '#eb7a6b');
@@ -2196,6 +2200,7 @@ const AtriaArt = (() => {
       pkg_produce: R(2,3,12,10,'#fffdf7')+R(2,3,12,2,'#d9f7e1')+R(7,8,2,4,'#8bc34a')+R(5,5,6,4,'#2e7d32')+R(4,6,8,2,'#388e3c'),
       pkg_meat: R(2,3,12,10,'#fffdf7')+R(2,3,12,2,'#2563eb')+R(4,6,8,5,'#dc2626')+R(5,7,6,1,'#ef4444')+R(8,8,2,2,'#fffaf2'),
       pkg_cargo: R(2,3,12,10,'#94a3b8')+R(2,3,12,2,'#f59e0b')+R(2,7,12,1,'#64748b')+R(4,9,4,3,'#f8fafc'),
+      pkg_gift: R(2,5,12,9,'#e11d48')+R(1,3,14,3,'#f43f5e')+R(7,3,2,11,'#facc15')+R(2,8,12,2,'#facc15')+R(4,1,3,2,'#fde047')+R(9,1,3,2,'#fde047'),
       // Dedicated Shopfront Material Icons (exact representations!)
       pot_empty: R(3,5,10,2,'#c2714a')+R(4,7,8,6,'#a85c38')+R(5,7,2,5,'#d98d66'),
       soil_sack: R(3,4,10,10,'#6e4b32')+R(4,2,8,2,'#8f6544')+R(5,7,6,4,'#4a3222')+R(6,8,4,2,'#b8956a'),

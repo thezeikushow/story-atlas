@@ -1082,7 +1082,7 @@
     if (unlocked.length) {
       keep();
       sfx('donePrint');
-      showToast(`Secret milestone unlocked! ${unlocked.join(' · ')}`);
+      showToast(`Milestone unlocked! ${unlocked.join(' · ')}`);
     }
   }
 
@@ -1293,6 +1293,9 @@
       }
     }
 
+    // Daily 03:00 AM login gift box!
+    maybeSpawnLoginGift(now);
+
     // Rollover daily & weekly buckets on phone date + settle Shopfront midnight income!
     if (A.d.date !== day()) {
       settleShopDay(now);
@@ -1473,6 +1476,7 @@
           showToast(`${cli.name}'s order expired (-8 Bond).`);
         }
       });
+      if (A.orders.length < 3) A.nextOrderAt = Math.min(A.nextOrderAt || (now + 15000), now + 15000);
     }
     maybeSpawnClientOrder(now);
 
@@ -1659,8 +1663,124 @@
     food:    { icon: 'pkg_food',    label: 'Food & Drinks',    otw: 'AT-GO is delivering your food' },
     produce: { icon: 'pkg_produce', label: 'Produce & Spices', otw: 'AT-GO is delivering your groceries' },
     meat:    { icon: 'pkg_meat',    label: 'Meat & Protein',   otw: 'AT-GO is delivering your meat & protein' },
-    cargo:   { icon: 'pkg_cargo',   label: 'Hardware & Gear',  otw: 'AT-GO is delivering your package' }
+    cargo:   { icon: 'pkg_cargo',   label: 'Hardware & Gear',  otw: 'AT-GO is delivering your package' },
+    gift:    { icon: 'pkg_gift',    label: 'Daily Gift Box',   otw: 'A daily gift box arrived!' }
   };
+
+  // Weighted random client mission tip: 5% to 15% (higher Bond slightly boosts rare high tips!)
+  function rollClientTipPct(bond = 15, seedStr = '') {
+    const b = clamp(bond || 0, 0, BOND_MAX) / BOND_MAX; // 0..1
+    const baseWeights = [
+      { pct: 5,  w: 30 - b * 12 },
+      { pct: 6,  w: 22 - b * 7 },
+      { pct: 7,  w: 16 - b * 4 },
+      { pct: 8,  w: 11 - b * 1 },
+      { pct: 9,  w: 8 + b * 2 },
+      { pct: 10, w: 5.5 + b * 4 },
+      { pct: 11, w: 3.0 + b * 4 },
+      { pct: 12, w: 2.0 + b * 3.5 },
+      { pct: 13, w: 1.3 + b * 3 },
+      { pct: 14, w: 0.8 + b * 2.5 },
+      { pct: 15, w: 0.4 + b * 2.0 } // rare 15%!
+    ];
+    const totalW = baseWeights.reduce((s, x) => s + Math.max(0.1, x.w), 0);
+    const rnd = seedStr ? ((hashStr(seedStr) % 10000) / 10000) : Math.random();
+    let r = rnd * totalW;
+    for (const row of baseWeights) {
+      r -= Math.max(0.1, row.w);
+      if (r <= 0) return row.pct;
+    }
+    return 5;
+  }
+
+  // Daily 03:00 AM Login Gift Box (boosted +50% & themed on real-life calendar events!)
+  function maybeSpawnLoginGift(now = Date.now()) {
+    const dObj = new Date(now);
+    const today = day(dObj);
+    if (dObj.getHours() < 3) return false;
+    if (A.lastLoginGiftDay === today) return false;
+    A.lastLoginGiftDay = today;
+
+    const realEv = todayRealEvent(dObj);
+    const isEv = !!realEv;
+    const evName = realEv?.name || '';
+    const cash = isEv ? Math.round(50 * 1.5) : 50;
+    const qtyCap = isEv ? 4 : 3;
+    const items = [];
+
+    const addGiftItem = (cat, id, name, qty) => {
+      const existing = items.find(x => x.cat === cat && x.id === id);
+      if (existing) existing.qty = Math.min(qtyCap, existing.qty + qty);
+      else items.push({ cat, id, name, qty, price: 0 });
+    };
+
+    if (isEv) {
+      const evLow = evName.toLowerCase();
+      if (evLow.includes('thanksgiving')) {
+        addGiftItem('Food', 'ayam_panggang', 'Ayam Panggang', 2);
+      } else if (evLow.includes('christmas') || evLow.includes('natal') || evLow.includes('valentine')) {
+        addGiftItem('Drinks', 'chocolate', 'Hot Chocolate', 2);
+        addGiftItem('Food', 'cake', 'Matcha Cake', 1);
+      } else if (evLow.includes('new year') || evLow.includes('tahun baru') || evLow.includes('eid') || evLow.includes('lebaran')) {
+        addGiftItem('Food', 'nasi_liwet', 'Nasi Liwet', 2);
+      } else {
+        addGiftItem('Food', 'bento', 'Deluxe Bento', 1);
+        addGiftItem('Drinks', 'coffee', 'Black Coffee', 1);
+      }
+    }
+
+    const pools = ['food', 'drink', 'ing', 'mat'];
+    if (A.shop && A.shop.biz === 'plants') pools.push('seed');
+    const picks = isEv ? 3 : 2;
+    for (let i = 0; i < picks; i++) {
+      const pType = pools[Math.floor(Math.random() * pools.length)];
+      const q = 1 + Math.floor(Math.random() * 3); // 1..3
+      if (pType === 'food') {
+        const x = FOODS[Math.floor(Math.random() * FOODS.length)];
+        addGiftItem('Food', x.id, x.name, q);
+      } else if (pType === 'drink') {
+        const x = DRINKS[Math.floor(Math.random() * DRINKS.length)];
+        addGiftItem('Drinks', x.id, x.name, q);
+      } else if (pType === 'ing') {
+        const x = AtriaData.INGREDIENTS[Math.floor(Math.random() * AtriaData.INGREDIENTS.length)];
+        addGiftItem('Ingredients', x.id, x.name, q);
+      } else if (pType === 'mat') {
+        const maxFil = A.printerLvl >= 3 ? 4 : A.printerLvl >= 2 ? 3 : 2;
+        const x = FILAMENTS[Math.floor(Math.random() * maxFil)];
+        addGiftItem('Filaments', x.id, x.name, Math.min(2, q));
+      } else if (pType === 'seed' && A.shop) {
+        const biz = AtriaData.SHOP_BIZ[A.shop.biz];
+        const seeds = (biz?.materials || []).filter(m => m.cat === 'Seeds' && (!m.secret || isShopItemUnlocked(A.shop, m)));
+        if (seeds.length) {
+          const x = seeds[Math.floor(Math.random() * seeds.length)];
+          addGiftItem('ShopSeed', x.id, x.name, q);
+        }
+      }
+    }
+
+    A.deliveries.push({
+      id: 'gift_' + now.toString(36),
+      pkgType: 'gift',
+      isGift: true,
+      eventName: evName,
+      giftCash: cash,
+      giftCardTitle: isEv ? `Happy ${evName}!` : 'Good Morning, Atria!',
+      giftCardMsg: isEv
+        ? `A special ${evName} gift box just for you (+50% event bonus inside)!`
+        : 'Here is your daily 03:00 AM studio care package. Have a cozy & productive day!',
+      items,
+      durMs: 0,
+      start: now,
+      end: now,
+      notified: true
+    });
+    sfx('doorbell');
+    keep();
+    showToast(isEv
+      ? `${evName} Gift Box arrived at the door (+50% bonus)!`
+      : 'Daily 03:00 AM Gift Box arrived at the door!');
+    return true;
+  }
   const pkgTypeOf = (cat, id) => {
     if (cat === 'Food' || cat === 'Drinks') return 'food';
     if (cat === 'Ingredients') {
@@ -1743,8 +1863,10 @@
     if (!o || o.status !== 'pending') return;
     A.orders = A.orders.filter(x => x.id !== oid);
     addClientMsg(o.clientId, 'me', `Sorry, I can't take this project right now.`);
+    // Pull next client order forward so declining never empties Atlobook!
+    A.nextOrderAt = Math.min(A.nextOrderAt || (Date.now() + 15000), Date.now() + 15000);
     keep();
-    showToast('Declined politely (0 Bond lost).');
+    showToast('Declined politely (0 Bond lost). A new client request will arrive shortly.');
   }
   function deliverOrder(oid) {
     tick();
@@ -1752,24 +1874,26 @@
     if (!o) return;
     const item = A.inventory.find(it => it.pid === o.pid && it.fil === o.fil);
     if (!item) return showToast(`Need a finished ${PROD_MAP[o.pid]?.name} printed with ${FIL_MAP[o.fil]?.name}!`);
-    const tipMult = { D: 0, C: 0.05, B: 0.1, A: 0.18, S: 0.25 }[item.grade] || 0;
-    const tip = Math.round(o.basePay * tipMult);
-    const total = o.basePay + tip;
     const cli = AtriaData.CLIENTS.find(x => x.id === o.clientId);
     const cs = clientState(o.clientId);
+    const baseByQualityMat = salePrice(o.pid, o.fil, item.grade);
+    const tipPct = rollClientTipPct(cs.bond);
+    const tip = Math.max(1, Math.round(baseByQualityMat * (tipPct / 100)));
+    const total = baseByQualityMat + tip;
     const perk = clientPerk(cs.bond);
-    const perkBonus = Math.round(o.basePay * (perk.bonusPct / 100));
+    const perkBonus = Math.round(baseByQualityMat * (perk.bonusPct / 100));
     const totalWithPerk = total + perkBonus;
     A.inventory = A.inventory.filter(x => x.id !== item.id);
     A.orders = A.orders.filter(x => x.id !== oid);
+    if (A.orders.length < 3) A.nextOrderAt = Math.min(A.nextOrderAt || (Date.now() + 25000), Date.now() + 25000);
     A.total.sold += 1;
     cs.bond = clamp(cs.bond + 10 + (GRADE_RANK[item.grade] || 0), 1, BOND_MAX);
     const tier = clientBondTier(cs.bond);
     addClientMsg(o.clientId, 'them', cli.thanks[tier]);
     checkClientGift(o.clientId);
-    pay(totalWithPerk, 'client:' + o.id, `${cli.name}: ${PROD_MAP[o.pid]?.name} (${FIL_MAP[o.fil]?.name}, Grade ${item.grade}${tip ? ` +${tip} tip` : ''}${perkBonus ? ` +${perkBonus} ${perk.title}` : ''})`);
+    pay(totalWithPerk, 'client:' + o.id, `${cli.name}: ${PROD_MAP[o.pid]?.name} (${FIL_MAP[o.fil]?.name}, Grade ${item.grade}, +${tip} tip [${tipPct}%]${perkBonus ? ` +${perkBonus} ${perk.title}` : ''})`);
     sfx('coin');
-    showToast(`Delivered to ${cli.name}! +${totalWithPerk} ATLO${perkBonus ? ` (+${perk.bonusPct}% ${perk.title})` : ''}`);
+    showToast(`Delivered to ${cli.name}! +${totalWithPerk} ATLO (tip ${tipPct}%: +${tip})${perkBonus ? ` (+${perk.bonusPct}% ${perk.title})` : ''}`);
     checkMissions();
     keep();
     studioPage();
@@ -2132,6 +2256,7 @@
         return !A.own.resinPrinter ? { cat, id, name: 'Resin UV Printer', price: 240, once: true } : null;
       }
       if (id === 'ultraclean') {
+        if (roomLevel() < 2) return null; // Paired with Resin UV Printer (Room Lv.2+)!
         return !A.own.ultraclean ? { cat, id, name: 'Ultrasound Cleaner', price: 95, once: true } : null;
       }
       if (id === 'metalPrinter') {
@@ -2294,7 +2419,10 @@
     if (idx < 0) return;
     const d = A.deliveries.splice(idx, 1)[0];
     d.items.forEach(it => {
-      if (it.cat === 'Ingredients') {
+      if (it.cat === 'ShopSeed' && A.shop) {
+        A.shop.stock = A.shop.stock || {};
+        A.shop.stock[it.id] = (A.shop.stock[it.id] || 0) + (it.qty || 1);
+      } else if (it.cat === 'Ingredients') {
         if (isSpiceIng(it.id)) {
           A.kitchenSpices[it.id] = Math.min(AtriaData.ING_STACK_MAX, (A.kitchenSpices[it.id] || 0) + (it.qty || 1));
         } else {
@@ -2404,13 +2532,12 @@
     const p = ALL_PROD_MAP[it.pid];
     const f = MAT_MAP[it.fil];
     const gMeta = GRADES[GRADE_RANK[it.grade] ?? 1];
-    // Match accepted Atlobook project by product + REQUIRED MATERIAL (quality only adds bonus tips!)
+    // Match accepted Atlobook project by product + REQUIRED MATERIAL
+    // Atlopedia sale = material + quality (no tips). Mission = material + quality + random weighted tip (5-15%)!
     const matchOrd = A.orders.find(o => o.status === 'accepted' && o.pid === it.pid && o.fil === it.fil);
     const matchCli = matchOrd ? AtriaData.CLIENTS.find(c => c.id === matchOrd.clientId) : null;
     const basePay = salePrice(it.pid, it.fil, it.grade);
-    const tipMult = { D: 0, C: 0.05, B: 0.1, A: 0.18, S: 0.25 }[it.grade] || 0;
-    const tip = matchOrd ? Math.round(matchOrd.basePay * tipMult) : 0;
-    const totalPay = matchOrd ? (matchOrd.basePay + tip) : basePay;
+    const totalPay = basePay;
     const canShip = !!matchOrd || dailyDone();
 
     const veil = document.createElement('div');
@@ -2438,7 +2565,7 @@
           <b>+${totalPay} ATLO</b>
         </div>
         <div class="ship-info" id="shipInfo">
-          ${matchOrd && matchCli ? `Atlobook project: <b>${esc(matchCli.name)}</b> (required: ${esc(f.name)})${tip ? `<br>Grade ${it.grade} tip bonus: <b>+${tip} ATLO</b>!` : ''}` : 'Standard market sale'}
+          ${matchOrd && matchCli ? `Atlobook project: <b>${esc(matchCli.name)}</b> (required: ${esc(f.name)})<br>Bonus tip on delivery: random <b>5–15%</b> (higher Bond = better odds)!` : 'Atlopedia sale: Material + Quality (no tips)'}
           ${canShip ? '' : '<br><span style="color:#ffbe99">Complete today’s goal first (150w or 1p) to ship!</span>'}
         </div>
         <button class="ship-btn" id="shipBtn" ${canShip ? '' : 'disabled'}>${matchOrd ? `Deliver to ${esc(matchCli.name)}` : 'Send the Package'}</button>
@@ -2766,6 +2893,7 @@
       cancelled: false,
       idleSug: opts.idleSug || null,
       idleResolved: null,
+      reportId: opts.reportId || null,
       at: Date.now()
     });
     if (A.shop.staffMsgs.length > 30) A.shop.staffMsgs = A.shop.staffMsgs.slice(-30);
@@ -2800,7 +2928,7 @@
     });
     if (newly.length) {
       sfx('donePrint');
-      addShopStaffMsg(`Boss! New secret seed unlocked: ${newly.join(', ')}! Check Atlo Supply & Craft.`);
+      addShopStaffMsg(`Boss! New item unlocked: ${newly.join(', ')}! Check Atlo Supply & Craft.`);
     }
   }
 
@@ -2855,10 +2983,13 @@
     shop.finance = shop.finance || { revenue: 0, expenses: 0, payroll: 0, invCost: 0, reports: [] };
     shop.own = shop.own || { walls: { sw_cream: 1 }, floors: { sf_oak: 1 }, decors: {} };
     shop.cfg = shop.cfg || { wall: 'sw_cream', floor: 'sf_oak' };
+    shop.clockedOutDay = shop.clockedOutDay || {};
+    shop.pendingReports = shop.pendingReports || [];
     shop.staff = shop.staff || [];
     shop.staff.forEach(s => {
       if (typeof s.shiftStart !== 'number') s.shiftStart = 8;
       if (typeof s.shiftEnd !== 'number') s.shiftEnd = 20;
+      if (typeof s.wageHr !== 'number') s.wageHr = (AtriaData.SHOP_STAFF_WAGE_HR_BASE || 2) * (s.lvl || 1);
       if (!s.status) s.status = 'Idle';
       if (typeof s.bond !== 'number') s.bond = 0;
       if (!s.perk) s.perk = 'none'; // Free starter gets no perk until Bond Lv.1 (35)!
@@ -3040,13 +3171,93 @@
     return dist[dist.length - 1].g;
   }
 
+  function staffShiftHours(s) {
+    const a = typeof s?.shiftStart === 'number' ? s.shiftStart : 8;
+    const b = typeof s?.shiftEnd === 'number' ? s.shiftEnd : 20;
+    const hrs = b >= a ? (b - a) : (24 - a + b);
+    return Math.max(1, hrs || 12);
+  }
+  function staffAvgWageHr(s) {
+    return (AtriaData.SHOP_STAFF_WAGE_HR_BASE || 2) * (s?.lvl || 1);
+  }
+  function staffWagePaceMult(s) {
+    const avg = staffAvgWageHr(s);
+    const cur = typeof s?.wageHr === 'number' ? s.wageHr : avg;
+    const ratio = cur / Math.max(1, avg);
+    if (ratio >= 1) return Math.max(0.80, 1 - Math.min(0.20, (ratio - 1) * 0.14));
+    return Math.min(1.25, 1 + Math.min(0.25, (1 - ratio) * 0.5));
+  }
+  function shopCloseHour(shop) {
+    const list = shop?.staff || [];
+    if (!list.length) return 20;
+    return Math.max(...list.map(s => (typeof s.shiftEnd === 'number' ? s.shiftEnd : 20)));
+  }
+  function shopAvgBondTier(shop) {
+    const list = shop?.staff || [];
+    if (!list.length) return 'low';
+    const avg = list.reduce((s, x) => s + (x.bond || 0), 0) / list.length;
+    return avg >= 70 ? 'high' : avg >= 35 ? 'mid' : 'low';
+  }
+  function setStaffWage(sid, hrWage) {
+    if (!A.shop) return false;
+    const s = (A.shop.staff || []).find(x => x.id === sid);
+    if (!s) return false;
+    const minW = 1;
+    const maxW = 8 * (s.lvl || 1);
+    s.wageHr = clamp(Math.round(Number(hrWage) || staffAvgWageHr(s)), minW, maxW);
+    keep(); sfx('tap');
+    const pace = staffWagePaceMult(s);
+    const paceLbl = pace < 0.99 ? `Faster (${Math.round((1 - pace) * 100)}%)` : pace > 1.01 ? `Slower (+${Math.round((pace - 1) * 100)}% time)` : 'Normal pace';
+    showToast(`${s.name} wage set to ${s.wageHr} ATLO/hr · ${paceLbl}`);
+    return true;
+  }
+  function stampDailyReport(reportId) {
+    if (!A.shop) return false;
+    migrateShop(A.shop);
+    const rep = (A.shop.pendingReports || []).find(r => r.id === reportId);
+    if (!rep || rep.stamped) return false;
+    rep.stamped = true;
+    rep.stampedAt = Date.now();
+    A.shop.lastReportStampedDay = rep.date;
+    const avgTier = shopAvgBondTier(A.shop);
+    const closer = (A.shop.staff || []).find(s => s.id === rep.closerId) || highestBondStaff(A.shop);
+
+    A.shop.finance.expenses = (A.shop.finance.expenses || 0) + rep.rent;
+    A.shop.finance.payroll = (A.shop.finance.payroll || 0) + rep.payroll;
+    A.shop.finance.reports.unshift({
+      date: rep.date + ' · Daily Close',
+      rev: rep.rev, exp: rep.rent, pay: rep.payroll, net: rep.net,
+      note: rep.net > 0 ? 'Stamped & banked profit' : 'Stamped (loss — nothing banked)'
+    });
+    A.shop.finance.reports = A.shop.finance.reports.slice(0, 30);
+
+    if (rep.net > 0) {
+      A.shop.cash = Math.max(0, (A.shop.cash || 0) - rep.rev);
+      pay(rep.net, 'shoprep:' + rep.id, `${A.shop.name} Daily Report profit (${rep.date})`);
+      const thanks = AtriaData.SHOP_STAFF_LINES.bossThanks?.[avgTier] || AtriaData.SHOP_STAFF_LINES.bossThanks.low;
+      A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: 'Boss (You)', text: thanks, me: true, at: Date.now() });
+      showToast(`Report stamped! +${fmtAtlo(rep.net)} ATLO profit banked!`);
+    } else {
+      const apol = AtriaData.SHOP_STAFF_LINES.closeLossApology?.[avgTier] || AtriaData.SHOP_STAFF_LINES.closeLossApology.low;
+      if (closer) {
+        A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: closer.name, text: apol, at: Date.now() });
+      }
+      showToast(`Report stamped (${fmtAtlo(rep.net)} ATLO). Nothing transferred to Bank.`);
+    }
+    if (A.shop.staffMsgs.length > 40) A.shop.staffMsgs = A.shop.staffMsgs.slice(-40);
+    keep(); updateHud(); sfx('stamp');
+    studioPage();
+    return true;
+  }
+
   function shopStepDurMs(shop, prod, stepIdx) {
     const st = prod.steps[stepIdx] || { tool: 't1', min: 60 };
     const tLvl = shop.tools?.[st.tool] || 1;
     const onShift = shopStaffOnShift(shop);
     const bondSpd = onShift.length ? Math.min(0.08, (onShift.reduce((s, x) => s + (x.bond || 0), 0) / onShift.length) / 100 * 0.08) : 0;
     const perkSpd = staffPerkBonus(shop, 'speed');
-    const staffMult = onShift.length ? Math.max(0.65, 1 - onShift.reduce((s, x) => s + (x.lvl - 1) * 0.04, 0) - bondSpd - perkSpd) : 1.25;
+    const wageMult = onShift.length ? (onShift.reduce((s, x) => s + staffWagePaceMult(x), 0) / onShift.length) : 1;
+    const staffMult = onShift.length ? Math.max(0.60, (1 - onShift.reduce((s, x) => s + (x.lvl - 1) * 0.04, 0) - bondSpd - perkSpd) * wageMult) : 1.25;
     const toolMult = Math.max(0.70, 1 - (tLvl - 1) * 0.06);
     // Enforce 30-60 min bounds per machine stage for Botanique plants (even off-shift / upgraded)
     const minFloorMs = st.min >= 30 ? 30 * 60000 : 15000;
@@ -3067,7 +3278,7 @@
     const prod = biz?.products.find(p => p.id === prodId);
     if (!prod) return false;
     if (!isShopItemUnlocked(A.shop, prod)) {
-      if (!opts.silent) showToast(`Locked secret! ${prod.unlock?.label || 'Upgrade shop'}`);
+      if (!opts.silent) showToast(`Locked! ${prod.unlock?.label || 'Upgrade shop'}`);
       return false;
     }
     if (!prod.secret && prod.lvl > A.shop.lvl) {
@@ -3684,6 +3895,45 @@
         showToast(`${it.channel === 'online' ? 'Online' : 'Walk-in'} sale: ${it.name} (${it.grade}) +${fmtAtlo(net)} ATLO → Register Cash`);
       }
     }
+
+    // 5. Staff Clock-out chats & Closing Daily Report (follows last staff member's shiftEnd!)
+    const curHr = new Date(now).getHours();
+    const today = day(new Date(now));
+    const closeHr = shopCloseHour(shop);
+    shop.clockedOutDay = shop.clockedOutDay || {};
+    shop.pendingReports = shop.pendingReports || [];
+    for (const s of (shop.staff || [])) {
+      const sEnd = typeof s.shiftEnd === 'number' ? s.shiftEnd : 20;
+      const sStart = typeof s.shiftStart === 'number' ? s.shiftStart : 8;
+      const passedEnd = sStart <= sEnd ? curHr >= sEnd : (curHr >= sEnd && curHr < sStart);
+      if (passedEnd && shop.clockedOutDay[s.id] !== today) {
+        shop.clockedOutDay[s.id] = today;
+        const tier = staffBondTier(s);
+        const pk = activeStaffPerkKey(s);
+        const lines = AtriaData.SHOP_STAFF_LINES.clockOut?.[tier]?.[pk] || AtriaData.SHOP_STAFF_LINES.clockOut.low.none;
+        const isCloser = sEnd === closeHr && shop.lastCloseReportDay !== today;
+        let msgTxt = pickLine(lines);
+        let reportId = null;
+        if (isCloser) {
+          shop.lastCloseReportDay = today;
+          const rent = biz.rentBase + (shop.lvl - 1) * 14;
+          const payrollItems = (shop.staff || []).map(st => {
+            const hrs = staffShiftHours(st);
+            const wageHr = typeof st.wageHr === 'number' ? st.wageHr : staffAvgWageHr(st);
+            return { id: st.id, name: st.name, hrs, wageHr, pay: hrs * wageHr };
+          });
+          const payroll = payrollItems.reduce((sum, x) => sum + x.pay, 0);
+          const rev = shop.cash || 0;
+          const net = rev - rent - payroll;
+          reportId = 'drep_' + today.replace(/\W/g, '');
+          const repObj = { id: reportId, date: today, rev, rent, payroll, payrollItems, net, closerId: s.id, closerName: s.name, stamped: false };
+          shop.pendingReports.unshift(repObj);
+          shop.pendingReports = shop.pendingReports.slice(0, 14);
+          msgTxt += ' ' + (AtriaData.SHOP_STAFF_LINES.closeShopLine?.[tier] || AtriaData.SHOP_STAFF_LINES.closeShopLine.low);
+        }
+        addShopStaffMsg(msgTxt, { from: s.name, reportId });
+      }
+    }
   }
 
   // Live animated entities inside Shop Interior — CLEAR NON-BLOCKING LANES!
@@ -3882,7 +4132,7 @@
     if (kind === 'mat') {
       const m = biz.materials.find(x => x.id === id);
       if (!m) return;
-      if (!isShopItemUnlocked(A.shop, m)) return showToast(`Secret seed locked! ${m.unlock?.label || ''}`);
+      if (!isShopItemUnlocked(A.shop, m)) return showToast(`Locked! ${m.unlock?.label || ''}`);
       const usedAfter = shopWarehouseUsed(A.shop) + shopPendingUnits(A.shop) + shopCartUnits(A.shop) + qty;
       const cap = shopWarehouseCap(A.shop);
       if (usedAfter > cap) return showToast(`Warehouse full (${shopWarehouseUsed(A.shop)}/${cap})! Upgrade Shopfront Lv. for more space.`);
@@ -4035,6 +4285,7 @@
       status: 'Idle',
       shiftStart: 8,
       shiftEnd: 20,
+      wageHr: AtriaData.SHOP_STAFF_WAGE_HR_BASE || 2,
       station: 'roam'
     });
     assignShopStations(A.shop);
@@ -4089,25 +4340,30 @@
 
   function settleShopDay(now = Date.now()) {
     if (!A.shop) return;
+    migrateShop(A.shop);
     const today = day();
     if (A.shop.lastSettleDay === today) return;
     const prevDate = new Date(now - 86400000);
     const prevStr = prevDate.toLocaleDateString('en-CA');
+    A.shop.lastSettleDay = today;
+    if (A.shop.lastReportStampedDay === prevStr) return;
+    const hasPendingPrev = (A.shop.pendingReports || []).some(r => r.date === prevStr && !r.stamped);
+    if (hasPendingPrev) return;
     const biz = AtriaData.SHOP_BIZ[A.shop.biz];
     if (!biz) return;
     const exp = biz.rentBase + (A.shop.lvl - 1) * 14;
-    const payroll = (A.shop.staff || []).reduce((s, st) => s + AtriaData.SHOP_STAFF_WAGE_BASE * st.lvl, 0);
+    const payroll = (A.shop.staff || []).reduce((s, st) => s + staffShiftHours(st) * (typeof st.wageHr === 'number' ? st.wageHr : staffAvgWageHr(st)), 0);
     const regCash = A.shop.cash || 0;
-    if (regCash > 0) {
-      pay(regCash, 'shopcash:' + prevStr, `${A.shop.name} midnight register payout`);
+    const net = regCash - (exp + payroll);
+    if (net > 0) {
+      pay(net, 'shopcash:' + prevStr, `${A.shop.name} midnight net payout`);
+      A.shop.cash = 0;
     }
-    A.shop.cash = 0;
     A.shop.finance.expenses = (A.shop.finance.expenses || 0) + exp;
     A.shop.finance.payroll = (A.shop.finance.payroll || 0) + payroll;
-    A.shop.finance.reports.unshift({ date: prevStr, rev: regCash, exp, pay: payroll, net: regCash - (exp + payroll), note: 'Midnight payout, rent & payroll' });
+    A.shop.finance.reports.unshift({ date: prevStr, rev: regCash, exp, pay: payroll, net, note: net > 0 ? 'Midnight payout, rent & payroll' : 'Midnight close (loss — no payout)' });
     A.shop.finance.reports = A.shop.finance.reports.slice(0, 30);
-    A.shop.lastSettleDay = today;
-    showToast(`${A.shop.name} midnight close: +${fmtAtlo(regCash)} ATLO payout, -${fmtAtlo(exp + payroll)} rent/payroll.`);
+    showToast(`${A.shop.name} midnight close: net ${net >= 0 ? '+' : ''}${fmtAtlo(net)} ATLO.`);
   }
 
   // --- Date Spot Time Rules, Trips, Talks, Exclusive Restaurant Menu & Proposal ---
@@ -4209,7 +4465,23 @@
 
   // --- Interactive Canvas Taps (Date Spots / Door / Fridge / Printer / PC / Bed / Atria) ---
   function onRoomTap(ev) {
-    if (A.moving || A.trip) return showToast(`On the way… (${fmtTime((A.trip || A.moving).end - Date.now())} left)!`);
+    if (A.moving || A.trip) {
+      const now = Date.now();
+      tapCount = (now - lastTapAt < 2500) ? tapCount + 1 : 1;
+      lastTapAt = now;
+      emoteUntil = now + 3200;
+      const tier = bondTier();
+      if (tapCount >= 3) {
+        sfx('annoyed');
+        tapEmote = Math.random() < 0.5 ? '💢' : '?!';
+        quoteOverride = pickLine(AtriaData.DRIVE_POKE_LINES?.[tier] || AtriaData.DRIVE_POKE_LINES.low);
+      } else {
+        sfx('tap');
+        tapEmote = tier === 'high' ? '♥' : '♪';
+        quoteOverride = pickLine(AtriaData.TRAVEL_LINES?.[tier] || AtriaData.TRAVEL_LINES.low);
+      }
+      return studioPage();
+    }
     const cv = document.getElementById('room');
     if (!cv) return;
     const rect = cv.getBoundingClientRect();
@@ -4626,9 +4898,14 @@
   }
 
   function dialogueLine(sc) {
-    if (A.moving) {
-      const rName = (ROOMS.find(r => r.id === A.moving.to) || {}).name || 'new room';
-      return `On the way to ${rName}… (${fmtTime(A.moving.end - Date.now())} left)`;
+    if (A.moving || A.trip) {
+      if (Date.now() < emoteUntil && quoteOverride) return quoteOverride;
+      const tier = bondTier();
+      const lines = AtriaData.TRAVEL_LINES?.[tier] || AtriaData.TRAVEL_LINES.low;
+      const label = A.moving
+        ? `On the way to ${(ROOMS.find(r => r.id === A.moving.to) || {}).name || 'new room'}…`
+        : `${A.trip.label || 'On the way…'}`;
+      return `${lines[0]} (${label})`;
     }
     if (A.salon) return `Going to the salon for ${A.salon.hairName}… (${fmtTime(A.salon.end - Date.now())})`;
     if (A.location === 'shop' && A.shop) return shopDialogueLine();
@@ -4657,8 +4934,8 @@
   function paintLive() {
     const cv = document.getElementById('room');
     if (!cv) return;
-    if (A.moving) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: 'ON THE WAY...' });
-    if (A.trip) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: A.trip.label || 'ON THE WAY...' });
+    if (A.moving) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: 'ON THE WAY...', emote: Date.now() < emoteUntil ? tapEmote : '' });
+    if (A.trip) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: A.trip.label || 'ON THE WAY...', emote: Date.now() < emoteUntil ? tapEmote : '' });
     const emote = Date.now() < emoteUntil ? tapEmote : '';
     if (A.location === 'park') return AtriaArt.paintPark(cv, A, { frame, emote });
     if (A.location === 'restaurant') return AtriaArt.paintRestaurant(cv, A, { frame, emote });
@@ -5020,7 +5297,7 @@
         ${shopRow}
         <h3>Shop Equipment &amp; Upgrades</h3>
         <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('warehouse')}<span><b>Shopfront &amp; Warehouse</b> (Lv.${A.shop.lvl}/5)<br><small>Storage ${shopWarehouseUsed(A.shop)}/${shopWarehouseCap(A.shop)} · Staff cap ${A.shop.lvl}</small></span></div>${nextLvl ? `<button class="btn-solid" onclick="AtriaUI.upShopLvl()">${fmtAtlo(nextLvl)}</button>` : '<small>MAX</small>'}</div>
-        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('shelf')}<span><b>Showcase Shelf</b> (Lv.${shLvl}/5)<br><small>${A.shop.display.length}/${shCap} slots · Unlocks secret seeds at Lv.3 &amp; Lv.5</small></span></div>${shCost ? `<button class="btn-solid" onclick="AtriaUI.upShopShelf()">${fmtAtlo(shCost)}</button>` : '<small>MAX</small>'}</div>
+        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('shelf')}<span><b>Showcase Shelf</b> (Lv.${shLvl}/5)<br><small>${A.shop.display.length}/${shCap} slots · Unlocks new items at Lv.3 &amp; Lv.5</small></span></div>${shCost ? `<button class="btn-solid" onclick="AtriaUI.upShopShelf()">${fmtAtlo(shCost)}</button>` : '<small>MAX</small>'}</div>
         ${biz.tools.map(t => {
           const lvl = A.shop.tools?.[t.id] || 0;
           const cost = lvl && lvl < 5 ? AtriaData.SHOP_TOOL_UPGRADE_COSTS[lvl + 1] : 0;
@@ -5327,6 +5604,7 @@
     shopWarehouseUsed, shopWarehouseCap, shopPendingUnits, shopCartUnits, shopShelfCap, shopMachineCap, shopMachineActiveCount,
     isShopItemUnlocked, getShopReqMats, checkShopMissingMats, setShopTarget, clearShopTarget, buyMissingForTarget, upgradeShopShelf,
     assignStaffTask, cancelStaffTask, cancelStaffTaskFromMsg, approveStaffRestock, bossPayRestock, resolveIdleSuggestion, highestBondStaff, greetStaffGroup, giftStaffGroup, getHireCandidates, movePlantToShowcase, removePlantFromShowcase, fmtDurHM,
+    setStaffWage, staffShiftHours, staffAvgWageHr, staffWagePaceMult, shopCloseHour, stampDailyReport, rollClientTipPct, maybeSpawnLoginGift,
     toggleShopProduct, upgradeShopLevel, upgradeShopTool, hireShopStaff, upgradeShopStaff, settleShopDay
   };
 

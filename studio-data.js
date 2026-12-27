@@ -292,6 +292,7 @@ const AtriaData = (() => {
   const SHOP_STAFF_HIRE_BASE = 220; // 1st starter employee is FREE!
   const SHOP_STAFF_UPGRADE_COSTS = [0, 0, 160, 320, 560, 900];
   const SHOP_STAFF_WAGE_BASE = 22;
+  const SHOP_STAFF_WAGE_HR_BASE = 2; // Avg hourly wage per staff level (ATLO/hr)
   const SHOP_STAFF_BOND_L1 = 35; // Starter employee unlocks perk after Bond Lv.1 (35)!
   const SHOP_STAFF_TREAT_PRICE = 25; // Group snack/coffee box gift (1x/day)
   const SHOP_STAFF_PERKS = {
@@ -372,7 +373,52 @@ const AtriaData = (() => {
       low:  ['Thank you, Boss! Starting {plant} now.', 'Got it! I will get {plant} going on {machine}.'],
       mid:  ['Awesome! Starting {plant} right away.', 'On it, Boss! {machine} is humming with {plant}.'],
       high: ['Yes Boss! Putting {plant} on {machine} — will put it straight on Showcase!', 'Love the hustle! Starting {plant} right now!']
+    },
+    clockOut: {
+      low: {
+        none:    ['Boss, my shift is done for today.', 'Clocking out now, Boss.'],
+        speed:   ['Wrapped up today’s run, Boss. Heading out.', 'Done for the shift — pace stayed steady.'],
+        quality: ['Finished inspecting my batch, Boss. Clocking out.', 'Today’s work is complete, Boss.'],
+        traffic: ['Tidied the counter before leaving, Boss.', 'Shift finished! Heading home now.']
+      },
+      mid: {
+        none:    ['Boss, today’s work is all wrapped up! See you tomorrow!', 'Done for the day! Everything looks tidy.'],
+        speed:   ['Cleared every tray fast today, Boss! Clocking out.', 'All done ahead of schedule — good shift!'],
+        quality: ['Every plant looks crisp and healthy today. Signing off!', 'Quality check passed for today! Heading home.'],
+        traffic: ['Guests were lovely today! Counter is clean, clocking out.', 'Great energy with shoppers today! See you tomorrow!']
+      },
+      high: {
+        none:    ['All wrapped up, Boss! Thanks for leading the team today!', 'Done for today! Get some rest too, Boss!'],
+        speed:   ['Smashed today’s pace, Boss! Rest easy — machines are shut down.', 'Best shift ever — everything spotless and ready for tomorrow!'],
+        quality: ['Super proud of today’s Grade A/S care, Boss! See you bright and early!', 'Leaving the Showcase gleaming for you, Boss!'],
+        traffic: ['Shop felt like home today! Thanks for everything, Boss!', 'Closed with smiles all around! Have a cozy night, Boss!']
+      }
+    },
+    closeShopLine: {
+      low:  'I locked up the shop. Here is today’s daily report.',
+      mid:  'Shop is locked up safely, Boss! Here is the daily report for your stamp.',
+      high: 'Double-checked the locks and lights, Boss! Here is today’s report — tap to stamp!'
+    },
+    bossThanks: {
+      low:  'Thank you for today’s report.',
+      mid:  'Thanks everyone for the hard work today! Profit is banked.',
+      high: 'You team is amazing! Thank you so much for today — proud of all of you!'
+    },
+    closeLossApology: {
+      low:  'Sorry Boss, today was slow and we ended in the red. Nothing went to the Bank.',
+      mid:  'Sorry Boss, slow day today so we took a loss. No transfer to the Bank — we will bounce back tomorrow!',
+      high: 'Really sorry Boss, foot traffic was quiet today so we ended short. We will work extra hard tomorrow to make it up to you!'
     }
+  };
+  const TRAVEL_LINES = {
+    low:  ['Just heading to our destination.', 'Watch the road… almost there.'],
+    mid:  ['Nice breeze outside! Almost at our stop.', 'Road trip vibes! Should be there soon.'],
+    high: ['Driving with you makes every trip feel short.', 'Hold tight, love — almost there!']
+  };
+  const DRIVE_POKE_LINES = {
+    low:  ['Please don’t distract me while driving.', 'I am driving right now, I need to focus.'],
+    mid:  ['Heyy, I am driving! Eyes on the road — wait till we park!', 'Stop poking! Need to focus on steering!'],
+    high: ['Hey sweetheart, stop poking while I drive! Save the cuddles for when we arrive!', 'I am trying to focus on the road here — you are distracting me!']
   };
 
   const SHOP_CUSTOMER_ARCHETYPES = [
@@ -1180,7 +1226,8 @@ const AtriaData = (() => {
     SHOP_PRICE, SHOP_RENAME_TAX, SHOP_DEMOLISH_PRICE, SHOP_TRAVEL_SEC, SUPPLY_DELIV_MS,
     SHOP_LEVEL_COSTS, SHOP_TOOL_UPGRADE_COSTS, SHOP_SHELF_UPGRADE_COSTS, SHOP_WAREHOUSE_CAP, SHOP_SHELF_CAP, SHOP_MACHINE_SLOT_CAP,
     SHOP_NUTRIENT_BUFF, SHOP_POT_TIERS, distinctMachineCount, requiredPotId,
-    SHOP_STAFF_HIRE_BASE, SHOP_STAFF_UPGRADE_COSTS, SHOP_STAFF_WAGE_BASE,
+    SHOP_STAFF_HIRE_BASE, SHOP_STAFF_UPGRADE_COSTS, SHOP_STAFF_WAGE_BASE, SHOP_STAFF_WAGE_HR_BASE,
+    TRAVEL_LINES, DRIVE_POKE_LINES,
     SHOP_STAFF_BOND_L1, SHOP_STAFF_TREAT_PRICE, SHOP_STAFF_PERKS, SHOP_STAFF_POOL, SHOP_STAFF_LINES,
     SHOP_CUSTOMER_ARCHETYPES, SHOP_DECOR_STYLES, SHOP_CUSTOMER_LINES, SHOP_BIZ,
     FRIDGE_TIERS, KITCHEN_TIERS, INTERACTIVES,
