@@ -1771,9 +1771,25 @@ const AtriaArt = (() => {
       for (let c = 0; c < 4; c++) {
         if (r * 4 + c < dispCnt) {
           const item = shop.display[r * 4 + c];
-          const itemCol = item?.grade === 'S' ? '#c45274' : item?.grade === 'A' ? '#d48d3b' : shop.biz === 'plants' ? '#58a85c' : shop.biz === 'bakery' ? '#e3b46b' : shop.biz === 'copyshop' ? '#60a5fa' : '#38bdf8';
-          box(g, sx + 3 + c * 6, sy + 5 + r * rowH, 5, Math.max(4, rowH - 5), itemCol, OUT);
-          if (shop.biz === 'plants') px(g, sx + 4 + c * 6, sy + 4 + r * rowH, 3, 2, '#6bbd6f');
+          const sxp = sx + 3 + c * 6, syp = sy + 5 + r * rowH;
+          const potH = Math.max(3, Math.floor((rowH - 5) / 2));
+          if (shop.biz === 'plants') {
+            const sp = item?.sprite || item?.prodId || '';
+            const potC = sp.includes('lotus') || sp.includes('crystal') || sp.includes('royal') || sp.includes('orchid') || sp.includes('monstera') || sp.includes('calathea') || sp.includes('jade') || sp.includes('fiddle')
+              ? '#475569' : sp.includes('aloe') || sp.includes('cactus') ? '#bf6f4a' : '#8b8f94';
+            const leafC = sp.includes('sunflower') ? '#facc15' : sp.includes('rose') ? '#e11d48'
+              : sp.includes('orchid') || sp.includes('royal') ? '#d946ef'
+              : sp.includes('lotus') ? '#fde047' : sp.includes('crystal') ? '#7dd3fc'
+              : sp.includes('lily') ? '#f8fafc' : sp.includes('albo') ? '#e2f5e6'
+              : sp.includes('snake') ? '#2f6b47' : '#58a85c';
+            px(g, sxp + 1, syp + potH - 1, 3, 2, potC);
+            px(g, sxp, syp - 1, 5, Math.max(2, potH), leafC);
+            if (sp.includes('sunflower')) dot(g, sxp + 2, syp, '#78350f');
+            if (sp.includes('albo')) px(g, sxp + 2, syp - 1, 2, 2, '#4ade80');
+          } else {
+            const itemCol = item?.grade === 'S' ? '#c45274' : item?.grade === 'A' ? '#d48d3b' : shop.biz === 'bakery' ? '#e3b46b' : shop.biz === 'copyshop' ? '#60a5fa' : '#38bdf8';
+            box(g, sxp, syp, 5, Math.max(4, rowH - 5), itemCol, OUT);
+          }
         }
       }
     }
@@ -2180,24 +2196,54 @@ const AtriaArt = (() => {
       shop_t1: R(2,4,12,9,'#64748b')+R(4,6,8,5,'#f5cf78')+R(3,12,10,2,'#334155'),
       shop_t2: R(2,3,12,10,'#2a7eb8')+R(4,5,8,6,'#bae6fd')+R(6,7,4,2,'#38bdf8'),
       shop_t3: R(2,3,12,10,'#3f8f4b')+R(4,5,8,6,'#d9f7e1')+R(5,6,6,4,'#6bbd6f'),
+      // Machine Identity Icons (Light Bulb, Water Droplet, Small Sprout)
+      mach_light: R(6,2,4,1,'#facc15')+R(4,3,8,5,'#fef08a')+R(5,8,6,2,'#facc15')+R(6,10,4,2,'#94a3b8')+R(7,12,2,2,'#64748b')+R(2,5,1,2,'#fde047')+R(13,5,1,2,'#fde047'),
+      mach_mist:  R(7,2,2,2,'#7dd3fc')+R(6,4,4,2,'#38bdf8')+R(5,6,6,3,'#0ea5e9')+R(4,9,8,3,'#0284c7')+R(5,12,6,2,'#0369a1')+R(6,8,2,2,'#bae6fd'),
+      mach_soil:  R(3,11,10,3,'#6e4b32')+R(4,10,8,1,'#8f6544')+R(7,6,2,4,'#4e8f57')+R(4,5,3,2,'#6bbd6f')+R(9,4,3,2,'#4ade80')+R(5,6,2,1,'#4e8f57')+R(9,5,2,1,'#4e8f57'),
+      // 3 Distinct Pot Tier Icons
+      pot_clay:    R(3,6,10,2,'#c2714a')+R(4,8,8,6,'#a85c38')+R(5,8,2,5,'#d98d66'),
+      pot_stone:   R(3,6,10,2,'#94a3b8')+R(4,8,8,6,'#64748b')+R(5,9,2,1,'#cbd5e1')+R(8,11,2,1,'#475569')+R(5,12,1,1,'#334155'),
+      pot_granite: R(3,6,10,2,'#334155')+R(4,8,8,6,'#1e293b')+R(4,6,8,1,'#e2e8f0')+R(5,9,1,1,'#94a3b8')+R(9,10,1,1,'#f5cf78')+R(7,12,2,1,'#64748b'),
       warehouse: R(2,3,12,11,'#6e4e3a')+R(3,5,4,4,'#d4a373')+R(9,5,4,4,'#c79972')+R(3,10,10,3,'#b88d63'),
       shelf: R(2,2,12,12,'#694a36')+R(3,4,10,3,'#3d2a1e')+R(3,9,10,3,'#3d2a1e')+R(4,4,3,3,'#58a85c')+R(9,9,3,3,'#e3b46b'),
-      // 10 distinct named plant seed packets + 5 secret milestone seeds!
-      seed_aloe:     R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#63a668')+R(7,8,2,3,'#63a668')+R(6,10,1,2,'#4f8a54')+R(9,10,1,2,'#4f8a54'),
-      seed_fern:     R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#3b8c52')+R(5,8,6,1,'#3b8c52')+R(6,9,4,2,'#58a85c'),
-      seed_pothos:   R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#92b84a')+R(6,8,3,3,'#92b84a')+R(8,9,2,2,'#58a85c'),
-      seed_snake:    R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#2f6b47')+R(6,8,1,4,'#2f6b47')+R(9,7,1,5,'#5c946e'),
-      seed_lily:     R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#3f8f4b')+R(7,7,2,3,'#ffffff')+R(6,10,4,2,'#3f8f4b'),
-      seed_calathea: R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#8a3d5a')+R(6,8,4,3,'#4e8f57')+R(7,9,2,1,'#e8b4c8'),
-      seed_monstera: R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#2d6e3f')+R(5,7,6,4,'#2d6e3f')+R(7,8,1,1,'#f5ebd6'),
-      seed_jade:     R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#4e8f57')+R(7,9,2,3,'#6e4e3a')+R(5,7,6,2,'#5ca864'),
-      seed_orchid:   R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#b8c7d9')+R(6,7,4,3,'#ffffff')+R(7,8,2,1,'#f5cf78'),
-      seed_fiddle:   R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#346b3b')+R(5,7,5,4,'#346b3b')+R(7,11,2,1,'#6e4e3a'),
-      seed_albo:     R(4,3,8,10,'#e8f5e9')+R(4,3,8,3,'#2e7d32')+R(5,7,3,4,'#2e7d32')+R(8,7,3,4,'#ffffff'),
-      seed_spiritus: R(4,3,8,10,'#e0f2fe')+R(4,3,8,3,'#0284c7')+R(6,7,4,4,'#15803d')+R(7,7,2,1,'#38bdf8'),
-      seed_royal:    R(4,3,8,10,'#fdf2f8')+R(4,3,8,3,'#be185d')+R(6,7,4,3,'#e0456f')+R(7,8,2,1,'#fde047'),
-      seed_crystal:  R(4,3,8,10,'#f0f9ff')+R(4,3,8,3,'#38bdf8')+R(6,7,4,4,'#7dd3fc')+R(7,8,2,2,'#ffffff'),
-      seed_lotus:    R(4,3,8,10,'#fefce8')+R(4,3,8,3,'#d4af37')+R(5,7,6,4,'#facc15')+R(7,8,2,2,'#fffaf2')
+      // Named Seed Packets (13 regular + 5 secret!)
+      seed_aloe:      R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#63a668')+R(7,8,2,3,'#63a668')+R(6,10,1,2,'#4f8a54')+R(9,10,1,2,'#4f8a54'),
+      seed_cactus:    R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#2f7d47')+R(7,7,2,5,'#2f7d47')+R(5,8,2,2,'#4e9e61')+R(9,9,2,1,'#4e9e61'),
+      seed_fern:      R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#3b8c52')+R(5,8,6,1,'#3b8c52')+R(6,9,4,2,'#58a85c'),
+      seed_pothos:    R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#92b84a')+R(6,8,3,3,'#92b84a')+R(8,9,2,2,'#58a85c'),
+      seed_sunflower: R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#eab308')+R(6,7,4,4,'#facc15')+R(7,8,2,2,'#78350f'),
+      seed_rose:      R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#be123c')+R(6,7,4,3,'#f43f5e')+R(7,10,2,2,'#16a34a'),
+      seed_snake:     R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#2f6b47')+R(6,8,1,4,'#2f6b47')+R(9,7,1,5,'#5c946e'),
+      seed_lily:      R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#3f8f4b')+R(7,7,2,3,'#ffffff')+R(6,10,4,2,'#3f8f4b'),
+      seed_calathea:  R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#8a3d5a')+R(6,8,4,3,'#4e8f57')+R(7,9,2,1,'#e8b4c8'),
+      seed_monstera:  R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#2d6e3f')+R(5,7,6,4,'#2d6e3f')+R(7,8,1,1,'#f5ebd6'),
+      seed_jade:      R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#4e8f57')+R(7,9,2,3,'#6e4e3a')+R(5,7,6,2,'#5ca864'),
+      seed_orchid:    R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#b8c7d9')+R(6,7,4,3,'#ffffff')+R(7,8,2,1,'#f5cf78'),
+      seed_fiddle:    R(4,3,8,10,'#f5ebd6')+R(4,3,8,3,'#346b3b')+R(5,7,5,4,'#346b3b')+R(7,11,2,1,'#6e4e3a'),
+      seed_albo:      R(4,3,8,10,'#e8f5e9')+R(4,3,8,3,'#2e7d32')+R(5,7,3,4,'#2e7d32')+R(8,7,3,4,'#ffffff'),
+      seed_spiritus:  R(4,3,8,10,'#e0f2fe')+R(4,3,8,3,'#0284c7')+R(6,7,4,4,'#15803d')+R(7,7,2,1,'#38bdf8'),
+      seed_royal:     R(4,3,8,10,'#fdf2f8')+R(4,3,8,3,'#be185d')+R(6,7,4,3,'#e0456f')+R(7,8,2,1,'#fde047'),
+      seed_crystal:   R(4,3,8,10,'#f0f9ff')+R(4,3,8,3,'#38bdf8')+R(6,7,4,4,'#7dd3fc')+R(7,8,2,2,'#ffffff'),
+      seed_lotus:     R(4,3,8,10,'#fefce8')+R(4,3,8,3,'#d4af37')+R(5,7,6,4,'#facc15')+R(7,8,2,2,'#fffaf2'),
+      // 18 UNIQUE RECOGNIZABLE PLANT SPECIES SPRITES (grown plants in pots!)
+      plant_aloe:      R(4,10,8,4,'#a85c38')+R(3,9,10,1,'#c2714a')+R(7,3,2,6,'#529e58')+R(4,5,2,4,'#6bbd6f')+R(10,5,2,4,'#6bbd6f')+R(6,4,1,5,'#3d7a42'),
+      plant_cactus:    R(4,10,8,4,'#a85c38')+R(3,9,10,1,'#c2714a')+R(6,3,4,6,'#2f7d47')+R(3,5,3,2,'#3d9458')+R(3,4,1,2,'#3d9458')+R(10,6,3,2,'#3d9458')+R(12,5,1,2,'#3d9458')+R(7,2,2,1,'#f472b6'),
+      plant_fern:      R(4,10,8,4,'#64748b')+R(3,9,10,1,'#94a3b8')+R(2,6,5,3,'#3b8c52')+R(9,6,5,3,'#3b8c52')+R(4,4,8,3,'#58a85c')+R(6,3,4,2,'#7ec482'),
+      plant_pothos:    R(4,10,8,4,'#64748b')+R(3,9,10,1,'#94a3b8')+R(4,5,8,4,'#79a844')+R(3,7,2,5,'#92b84a')+R(11,7,2,4,'#58a85c')+R(6,4,4,2,'#a8d15c'),
+      plant_sunflower: R(4,10,8,4,'#64748b')+R(3,9,10,1,'#94a3b8')+R(7,6,2,4,'#4e8f57')+R(5,2,6,5,'#facc15')+R(4,3,8,3,'#eab308')+R(6,3,4,3,'#78350f')+R(7,4,2,1,'#451a03'),
+      plant_rose:      R(4,10,8,4,'#64748b')+R(3,9,10,1,'#94a3b8')+R(7,6,2,4,'#15803d')+R(5,7,2,1,'#22c55e')+R(9,7,2,1,'#22c55e')+R(5,2,6,4,'#e11d48')+R(6,3,4,2,'#fb7185')+R(7,3,2,1,'#9f1239'),
+      plant_snake:     R(4,10,8,4,'#64748b')+R(3,9,10,1,'#94a3b8')+R(5,3,2,6,'#2f6b47')+R(7,2,2,7,'#5c946e')+R(9,4,2,5,'#2f6b47')+R(7,4,2,1,'#fde047')+R(5,6,2,1,'#fde047'),
+      plant_lily:      R(4,10,8,4,'#64748b')+R(3,9,10,1,'#94a3b8')+R(3,6,4,3,'#3f8f4b')+R(9,6,4,3,'#3f8f4b')+R(6,3,4,4,'#ffffff')+R(7,4,2,2,'#fde047')+R(7,7,2,2,'#2e7d32'),
+      plant_calathea:  R(4,10,8,4,'#1e293b')+R(3,9,10,1,'#e2e8f0')+R(3,4,4,5,'#3d7a42')+R(9,4,4,5,'#3d7a42')+R(6,3,4,5,'#8a3d5a')+R(4,5,2,2,'#e8b4c8')+R(10,5,2,2,'#e8b4c8'),
+      plant_monstera:  R(4,10,8,4,'#1e293b')+R(3,9,10,1,'#e2e8f0')+R(3,4,5,5,'#2d6e3f')+R(8,3,5,6,'#3f8f4b')+R(4,6,1,1,bg)+R(10,5,1,1,bg)+R(11,7,1,1,bg)+R(7,8,2,2,'#1e522d'),
+      plant_jade:      R(4,10,8,4,'#1e293b')+R(3,9,10,1,'#e2e8f0')+R(7,6,2,4,'#6e4e3a')+R(6,7,1,2,'#6e4e3a')+R(3,4,5,3,'#4e8f57')+R(8,3,5,3,'#6bbd6f')+R(5,2,5,2,'#5ca864'),
+      plant_orchid:    R(4,10,8,4,'#1e293b')+R(3,9,10,1,'#e2e8f0')+R(7,4,2,6,'#3f8f4b')+R(4,3,4,3,'#f5d0fe')+R(8,2,4,3,'#e879f9')+R(5,4,2,1,'#a21caf')+R(9,3,2,1,'#fde047')+R(6,6,3,2,'#f0abfc'),
+      plant_fiddle:    R(4,10,8,4,'#1e293b')+R(3,9,10,1,'#e2e8f0')+R(7,6,2,4,'#6e4e3a')+R(3,3,4,4,'#346b3b')+R(9,3,4,4,'#3f8f4b')+R(6,1,4,4,'#4e8f57'),
+      plant_albo:      R(4,10,8,4,'#64748b')+R(3,9,10,1,'#94a3b8')+R(3,4,5,5,'#2e7d32')+R(8,3,5,6,'#ffffff')+R(9,5,2,2,'#4ade80')+R(4,6,1,1,bg)+R(7,8,2,2,'#15803d'),
+      plant_spiritus:  R(4,10,8,4,'#64748b')+R(3,9,10,1,'#94a3b8')+R(6,2,4,7,'#15803d')+R(3,5,4,3,'#0284c7')+R(9,5,4,3,'#0284c7')+R(7,3,2,2,'#38bdf8'),
+      plant_royal:     R(4,10,8,4,'#1e293b')+R(3,9,10,1,'#f5cf78')+R(7,4,2,6,'#3f8f4b')+R(3,2,5,4,'#e0456f')+R(8,1,5,4,'#be185d')+R(5,3,2,2,'#fde047')+R(9,2,2,2,'#fde047'),
+      plant_crystal:   R(4,10,8,4,'#1e293b')+R(3,9,10,1,'#f5cf78')+R(7,6,2,4,'#64748b')+R(3,3,5,4,'#7dd3fc')+R(8,2,5,4,'#bae6fd')+R(5,2,6,2,'#ffffff'),
+      plant_lotus:     R(4,10,8,4,'#1e293b')+R(3,9,10,1,'#f5cf78')+R(3,6,10,3,'#facc15')+R(4,4,8,3,'#fde047')+R(6,2,4,3,'#fffaf2')+R(7,5,2,2,'#f59e0b')
     };
     return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="${bg}"/>${art[id] || R(4,4,8,8,'#b5a694')}</svg>`;
   }

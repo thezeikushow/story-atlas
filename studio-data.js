@@ -278,9 +278,17 @@ const AtriaData = (() => {
   const SHOP_LEVEL_COSTS = [0, 0, 800, 1600, 2800, 4500]; // Upgrade to Lv.2..5
   const SHOP_TOOL_UPGRADE_COSTS = [0, 0, 180, 360, 620, 980];
   const SHOP_SHELF_UPGRADE_COSTS = [0, 0, 160, 340, 620, 1000];
-  const SHOP_WAREHOUSE_CAP = [0, 40, 80, 130, 200, 300]; // Total raw units per shop level
+  const SHOP_WAREHOUSE_CAP = [0, 80, 140, 220, 320, 460]; // Total raw units per shop level
   const SHOP_SHELF_CAP = [0, 4, 8, 12, 18, 25]; // Display shelf slots per shelf level
-  const SHOP_MACHINE_SLOT_CAP = [0, 1, 2, 3, 4, 5]; // Parallel items per machine level
+  const SHOP_MACHINE_SLOT_CAP = [0, 2, 3, 4, 5, 6]; // Lv.1=2, Lv.2=3, Lv.3=4, Lv.4=5, Lv.5=6
+  const SHOP_NUTRIENT_BUFF = { shiftScore: 18, bonusA: 10, bonusS: 6 }; // Configurable Mist System buff
+  const SHOP_POT_TIERS = {
+    1: 'pot_clay',
+    2: 'pot_stone',
+    3: 'pot_granite'
+  };
+  const distinctMachineCount = prod => new Set(prod?.tools || []).size || 1;
+  const requiredPotId = prod => SHOP_POT_TIERS[Math.min(3, Math.max(1, distinctMachineCount(prod)))] || 'pot_clay';
   const SHOP_STAFF_HIRE_BASE = 220; // 1st starter employee is FREE!
   const SHOP_STAFF_UPGRADE_COSTS = [0, 0, 160, 320, 560, 900];
   const SHOP_STAFF_WAGE_BASE = 22;
@@ -323,17 +331,26 @@ const AtriaData = (() => {
   };
 
   // Helper: rows = [lvl, name, rev, matCost, tools, extra]
-  // Enforce MINIMUM 2 steps for every single product (no 1-step items!)
+  // Respects exact declared machine count (1, 2, or 3 distinct machines!).
+  // Default production durations can be overridden via extra.stepMins ([min1, min2, ...]).
   const buildShopProds = (prefix, rows) => rows.map(([lvl, name, rev, matCost, rawTools, extra]) => {
-    const tools = rawTools.length >= 2 ? rawTools : [rawTools[0], rawTools[0] === 't1' ? 't2' : 't1'];
-    const stepMinBase = Math.max(1, Math.round(rev / (tools.length * 18)));
-    const steps = tools.map((tid, idx) => ({ tool: tid, min: stepMinBase + (idx % 2) }));
+    const tools = Array.isArray(rawTools) && rawTools.length ? rawTools : ['t1'];
+    const distinct = new Set(tools).size;
+    const steps = tools.map((tid, idx) => ({
+      tool: tid,
+      min: extra?.stepMins?.[idx] ?? Math.max(60, Math.min(120, 60 + idx * 15 + (lvl - 1) * 10))
+    }));
+    const potTier = SHOP_POT_TIERS[Math.min(3, Math.max(1, distinct))];
     return {
       id: `${prefix}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
       lvl, name, rev, matCost, tools, steps,
-      diff: extra?.diff ?? (lvl * 4 + tools.length * 2),
-      desc: extra?.desc || `Crafted Lv.${lvl} ${name} processed step-by-step by your staff.`,
+      distinctMachines: distinct,
+      potTier,
+      sprite: extra?.sprite || `${prefix}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+      diff: extra?.diff ?? (lvl * 4 + distinct * 4),
+      desc: extra?.desc || `Crafted Lv.${lvl} ${name} processed step-by-step by assigned staff.`,
       reqMats: extra?.reqMats || null,
+      usesNutrient: extra?.usesNutrient ?? tools.includes('t2'),
       unlock: extra?.unlock || null,
       secret: !!extra?.secret
     };
@@ -375,52 +392,60 @@ const AtriaData = (() => {
       uniform: { shirt: '#e6f5e6', apron: '#3f7d47', hat: '' },
       colors: { awning: '#4e8f57', awning2: '#e6f5e6', wall: '#d9ebd8', trim: '#5e4632' },
       tools: [
-        { id: 't1', name: 'Grow Light',  unlockLvl: 1, buyPrice: 0,   desc: 'LED nursery hood for light-curing sprouts.' },
-        { id: 't2', name: 'Mist System', unlockLvl: 1, buyPrice: 0,   desc: 'Glass humidity dome for misting leaves.' },
-        { id: 't3', name: 'Soil Bench',  unlockLvl: 2, buyPrice: 240, desc: 'Potting table for root & soil finishing.' }
+        { id: 't1', name: 'Grow Light',  icon: 'mach_light', unlockLvl: 1, buyPrice: 0,   desc: 'Light source for sprouting & sun-curing plants.' },
+        { id: 't2', name: 'Mist System', icon: 'mach_mist',  unlockLvl: 1, buyPrice: 0,   desc: 'Water droplet dome for humidity & optional Nutrient.' },
+        { id: 't3', name: 'Soil Bench',  icon: 'mach_soil',  unlockLvl: 2, buyPrice: 240, desc: 'Soil preparation & potting bench.' }
       ],
       materials: [
-        { id: 'soil',  name: 'Organic Soil Mix', icon: 'soil_sack',   price: 14, unit: 'sack',   desc: 'Rich nutrient-blended potting soil.' },
-        { id: 'pots',  name: 'Ceramic Pots',     icon: 'pot_empty',   price: 18, unit: 'pot',    desc: 'Plain terracotta pots (no plant inside).' },
-        { id: 'fert',  name: 'Plant Nutrients',  icon: 'fert_bottle', price: 16, unit: 'bottle', desc: 'Liquid botanical growth fertilizer.' },
-        // 10 distinct named ornamental plant seeds!
-        { id: 'seed_aloe',     name: 'Aloe Vera Seed',          icon: 'seed_aloe',     price: 10, unit: 'seed', desc: 'Hardy succulent sprout seed.' },
-        { id: 'seed_fern',     name: 'Boston Fern Spore',       icon: 'seed_fern',     price: 12, unit: 'seed', desc: 'Humidity-loving lacy fern spores.' },
-        { id: 'seed_pothos',   name: 'Pothos Vine Cutting',     icon: 'seed_pothos',   price: 11, unit: 'seed', desc: 'Trailing golden pothos node.' },
-        { id: 'seed_snake',    name: 'Snake Plant Rhizome',     icon: 'seed_snake',    price: 14, unit: 'seed', desc: 'Tough upright Sansevieria rhizome.' },
-        { id: 'seed_lily',     name: 'Peace Lily Bulb',         icon: 'seed_lily',     price: 16, unit: 'seed', desc: 'White-blooming shade lily bulb.' },
-        { id: 'seed_calathea', name: 'Calathea Medallion Seed', icon: 'seed_calathea', price: 18, unit: 'seed', desc: 'Patterned tropical leaf seed.' },
-        { id: 'seed_monstera', name: 'Monstera Deliciosa Seed', icon: 'seed_monstera', price: 22, unit: 'seed', desc: 'Iconic split-leaf climber seed.' },
-        { id: 'seed_jade',     name: 'Jade Bonsai Cutting',     icon: 'seed_jade',     price: 20, unit: 'seed', desc: 'Thick-trunk miniature jade cutting.' },
-        { id: 'seed_orchid',   name: 'Moon Orchid Pod',         icon: 'seed_orchid',   price: 26, unit: 'seed', desc: 'Delicate nocturnal white orchid pod.' },
-        { id: 'seed_fiddle',   name: 'Fiddle Leaf Fig Seed',    icon: 'seed_fiddle',   price: 24, unit: 'seed', desc: 'Broad-leaf statement indoor fig seed.' },
+        { id: 'soil',        name: 'Organic Soil Mix',  icon: 'soil_sack',   cat: 'Materials', price: 14, unit: 'sack',   desc: 'Rich nutrient-blended potting soil.' },
+        { id: 'pot_clay',    name: 'Clay Pot',          icon: 'pot_clay',    cat: 'Pots',      price: 14, unit: 'pot',    desc: 'Basic terracotta pot (1-machine plants).' },
+        { id: 'pot_stone',   name: 'Natural Stone Pot', icon: 'pot_stone',   cat: 'Pots',      price: 26, unit: 'pot',    desc: 'Carved stone pot (2-machine plants).' },
+        { id: 'pot_granite', name: 'Granite Pot',       icon: 'pot_granite', cat: 'Pots',      price: 42, unit: 'pot',    desc: 'Premium granite pot (3-machine plants).' },
+        { id: 'nutrient',    name: 'Nutrient',          icon: 'fert_bottle', cat: 'Nutrient',  price: 22, unit: 'bottle', desc: 'Optional Mist System buff to boost plant Grade odds.' },
+        // Distinct named ornamental plant seeds!
+        { id: 'seed_aloe',      name: 'Aloe Vera Seed',          icon: 'seed_aloe',     cat: 'Seeds', price: 10, unit: 'seed', desc: 'Hardy succulent sprout seed.' },
+        { id: 'seed_cactus',    name: 'Cactus Seed',             icon: 'seed_cactus',   cat: 'Seeds', price: 11, unit: 'seed', desc: 'Desert ribbed cactus seed.' },
+        { id: 'seed_fern',      name: 'Boston Fern Spore',       icon: 'seed_fern',     cat: 'Seeds', price: 12, unit: 'seed', desc: 'Humidity-loving lacy fern spores.' },
+        { id: 'seed_pothos',    name: 'Pothos Vine Cutting',     icon: 'seed_pothos',   cat: 'Seeds', price: 12, unit: 'seed', desc: 'Trailing golden pothos node.' },
+        { id: 'seed_sunflower', name: 'Sunflower Seed',          icon: 'seed_sunflower',cat: 'Seeds', price: 14, unit: 'seed', desc: 'Tall bright yellow sunflower seed.' },
+        { id: 'seed_rose',      name: 'Rose Cutting',            icon: 'seed_rose',     cat: 'Seeds', price: 16, unit: 'seed', desc: 'Fragrant crimson rose stem cutting.' },
+        { id: 'seed_snake',     name: 'Snake Plant Rhizome',     icon: 'seed_snake',    cat: 'Seeds', price: 14, unit: 'seed', desc: 'Tough upright Sansevieria rhizome.' },
+        { id: 'seed_lily',      name: 'Peace Lily Bulb',         icon: 'seed_lily',     cat: 'Seeds', price: 16, unit: 'seed', desc: 'White-blooming shade lily bulb.' },
+        { id: 'seed_calathea',  name: 'Calathea Medallion Seed', icon: 'seed_calathea', cat: 'Seeds', price: 18, unit: 'seed', desc: 'Patterned tropical leaf seed.' },
+        { id: 'seed_monstera',  name: 'Monstera Deliciosa Seed', icon: 'seed_monstera', cat: 'Seeds', price: 22, unit: 'seed', desc: 'Iconic split-leaf climber seed.' },
+        { id: 'seed_jade',      name: 'Jade Bonsai Cutting',     icon: 'seed_jade',     cat: 'Seeds', price: 20, unit: 'seed', desc: 'Thick-trunk miniature jade cutting.' },
+        { id: 'seed_orchid',    name: 'Orchid Pod',              icon: 'seed_orchid',   cat: 'Seeds', price: 26, unit: 'seed', desc: 'Delicate nocturnal orchid pod.' },
+        { id: 'seed_fiddle',    name: 'Fiddle Leaf Fig Seed',    icon: 'seed_fiddle',   cat: 'Seeds', price: 24, unit: 'seed', desc: 'Broad-leaf statement indoor fig seed.' },
         // 5 secret milestone seeds (unlock by upgrading machines or Display Shelf!)
-        { id: 'seed_albo',     name: 'Albo Monstera Node',      icon: 'seed_albo',     price: 38, unit: 'seed', secret: true, unlock: { kind: 'tool', id: 't1', lvl: 2, label: 'Upgrade Grow Light to Lv.2' }, desc: 'Rare white-variegated Monstera node.' },
-        { id: 'seed_spiritus', name: 'Spiritus Sancti Seed',    icon: 'seed_spiritus', price: 46, unit: 'seed', secret: true, unlock: { kind: 'tool', id: 't2', lvl: 2, label: 'Upgrade Mist System to Lv.2' }, desc: 'Ultra-rare collector philodendron seed.' },
-        { id: 'seed_royal',    name: 'Royal Orchid Pod',        icon: 'seed_royal',    price: 42, unit: 'seed', secret: true, unlock: { kind: 'tool', id: 't3', lvl: 2, label: 'Upgrade Soil Bench to Lv.2' }, desc: 'Prized magenta royal orchid pod.' },
-        { id: 'seed_crystal',  name: 'Crystal Bonsai Cutting',  icon: 'seed_crystal',  price: 55, unit: 'seed', secret: true, unlock: { kind: 'shelf', id: 'shelf', lvl: 3, label: 'Upgrade Display Shelf to Lv.3' }, desc: 'Luminous pale-leaf bonsai cutting.' },
-        { id: 'seed_lotus',    name: 'Golden Lotus Seed',       icon: 'seed_lotus',    price: 68, unit: 'seed', secret: true, unlock: { kind: 'shelf', id: 'shelf', lvl: 5, label: 'Upgrade Display Shelf to Lv.5' }, desc: 'Mythic golden lotus nursery seed.' }
+        { id: 'seed_albo',     name: 'Albo Monstera Node',      icon: 'seed_albo',     cat: 'Seeds', price: 38, unit: 'seed', secret: true, unlock: { kind: 'tool', id: 't1', lvl: 2, label: 'Upgrade Grow Light to Lv.2' }, desc: 'Rare white-variegated Monstera node.' },
+        { id: 'seed_spiritus', name: 'Spiritus Sancti Seed',    icon: 'seed_spiritus', cat: 'Seeds', price: 46, unit: 'seed', secret: true, unlock: { kind: 'tool', id: 't2', lvl: 2, label: 'Upgrade Mist System to Lv.2' }, desc: 'Ultra-rare collector philodendron seed.' },
+        { id: 'seed_royal',    name: 'Royal Orchid Pod',        icon: 'seed_royal',    cat: 'Seeds', price: 42, unit: 'seed', secret: true, unlock: { kind: 'tool', id: 't3', lvl: 2, label: 'Upgrade Soil Bench to Lv.2' }, desc: 'Prized magenta royal orchid pod.' },
+        { id: 'seed_crystal',  name: 'Crystal Bonsai Cutting',  icon: 'seed_crystal',  cat: 'Seeds', price: 55, unit: 'seed', secret: true, unlock: { kind: 'shelf', id: 'shelf', lvl: 3, label: 'Upgrade Showcase to Lv.3' }, desc: 'Luminous pale-leaf bonsai cutting.' },
+        { id: 'seed_lotus',    name: 'Golden Lotus Seed',       icon: 'seed_lotus',    cat: 'Seeds', price: 68, unit: 'seed', secret: true, unlock: { kind: 'shelf', id: 'shelf', lvl: 5, label: 'Upgrade Showcase to Lv.5' }, desc: 'Mythic golden lotus nursery seed.' }
       ],
       products: buildShopProds('pl', [
-        // Lv.1 (uses starter t1 + t2 — varied orders!)
-        [1,'Aloe Vera',     42,2,['t1','t2'],       { reqMats:{ seed_aloe:1, pots:1 },             desc:'Light-cured then lightly misted desert aloe in terracotta.' }],
-        [1,'Boston Fern',   48,2,['t2','t1'],       { reqMats:{ seed_fern:1, pots:1 },             desc:'Mist-sprouted spores first, then brightened under Grow Light.' }],
-        [1,'Pothos Vine',   46,2,['t1','t2'],       { reqMats:{ seed_pothos:1, pots:1 },           desc:'Golden vine node awakened under LED light, finished in mist dome.' }],
-        // Lv.2 (Soil Bench t3 unlocked — mixed 2-step & 3-step pipelines!)
-        [2,'Snake Plant',   64,3,['t3','t1'],       { reqMats:{ seed_snake:1, soil:1, pots:1 },    desc:'Potted into dry soil mix first, then hardened under Grow Light.' }],
-        [2,'Peace Lily',    72,3,['t2','t3'],       { reqMats:{ seed_lily:1, soil:1, pots:1 },     desc:'Hydrated in Mist System first, then planted on Soil Bench.' }],
-        [2,'Calathea Leaf', 88,3,['t2','t1','t3'],  { reqMats:{ seed_calathea:1, soil:1, pots:1 }, desc:'Mist-awakened, light-patterned, then carefully potted.' }],
-        [2,'Monstera Mini', 98,3,['t1','t2','t3'],  { reqMats:{ seed_monstera:1, soil:1, pots:1 }, desc:'Light-sprouted, misted for fenestration, then potted in soil.' }],
-        // Lv.3+
-        [3,'Jade Bonsai',   118,4,['t3','t1','t2'], { reqMats:{ seed_jade:1, soil:1, pots:1, fert:1 },   desc:'Shaped on Soil Bench, sun-cured, then mist-balanced.' }],
-        [3,'Moon Orchid',   138,4,['t2','t3','t1'], { reqMats:{ seed_orchid:1, soil:1, pots:1, fert:1 }, desc:'Misted orchid pod, mounted on bark soil, bloomed under LED.' }],
-        [3,'Fiddle Leaf Fig',132,4,['t3','t2','t1'],{ reqMats:{ seed_fiddle:1, soil:1, pots:1, fert:1 }, desc:'Rooted in soil, humidity-primed, then canopy-lit.' }],
-        // 5 Secret Milestone Plants (unlock via Machine / Display Shelf upgrades!)
-        [1,'Albo Monstera', 175,3,['t1','t2','t1'], { secret:true, unlock:{ kind:'tool', id:'t1', lvl:2, label:'Grow Light Lv.2' }, reqMats:{ seed_albo:1, soil:1, pots:1 }, desc:'Secret variegated Monstera re-cured twice under Grow Light.' }],
-        [1,'Spiritus Sancti',215,4,['t2','t1','t2'],{ secret:true, unlock:{ kind:'tool', id:'t2', lvl:2, label:'Mist System Lv.2' }, reqMats:{ seed_spiritus:1, soil:1, pots:1, fert:1 }, desc:'Secret tropical rarity double-misted to perfection.' }],
-        [1,'Royal Orchid',  198,4,['t3','t2','t1'], { secret:true, unlock:{ kind:'tool', id:'t3', lvl:2, label:'Soil Bench Lv.2' }, reqMats:{ seed_royal:1, soil:1, pots:1, fert:1 }, desc:'Secret royal orchid prized for velvety magenta petals.' }],
-        [1,'Crystal Bonsai',245,4,['t1','t3','t2'], { secret:true, unlock:{ kind:'shelf', id:'shelf', lvl:3, label:'Display Shelf Lv.3' }, reqMats:{ seed_crystal:1, soil:1, pots:1, fert:1 }, desc:'Secret translucent-leaf bonsai unlocked with Shelf Lv.3.' }],
-        [1,'Golden Lotus',  295,4,['t2','t3','t1'], { secret:true, unlock:{ kind:'shelf', id:'shelf', lvl:5, label:'Display Shelf Lv.5' }, reqMats:{ seed_lotus:1, soil:1, pots:1, fert:1 }, desc:'Legendary golden lotus unlocked at Display Shelf Lv.5.' }]
+        // BASIC (1 machine -> Clay Pot, ~60-75 min per stage)
+        [1,'Aloe Vera',      58,2,['t1'],            { sprite:'plant_aloe',      stepMins:[65],          reqMats:{ seed_aloe:1, soil:1, pot_clay:1 },      desc:'Thick pointed succulent leaves sun-cured under Grow Light.' }],
+        [1,'Cactus',         62,2,['t1'],            { sprite:'plant_cactus',    stepMins:[70],          reqMats:{ seed_cactus:1, soil:1, pot_clay:1 },    desc:'Classic ribbed desert cactus raised purely under Grow Light.' }],
+        // INTERMEDIATE (2 distinct machines -> Natural Stone Pot, ~60-90 min per stage)
+        [1,'Boston Fern',    92,3,['t2','t1'],       { sprite:'plant_fern',      stepMins:[65,60],       reqMats:{ seed_fern:1, soil:1, pot_stone:1 },     desc:'Mist-sprouted lacy fern brightened under Grow Light.' }],
+        [1,'Pothos Vine',    90,3,['t1','t2'],       { sprite:'plant_pothos',    stepMins:[60,70],       reqMats:{ seed_pothos:1, soil:1, pot_stone:1 },   desc:'Trailing golden vine awakened by light, finished in Mist System.' }],
+        [1,'Rose',          112,3,['t2','t1'],       { sprite:'plant_rose',      stepMins:[75,70],       reqMats:{ seed_rose:1, soil:1, pot_stone:1 },     desc:'Velvety red rose petals nourished in Mist System & Grow Light.' }],
+        [2,'Sunflower',     108,3,['t3','t1'],       { sprite:'plant_sunflower', stepMins:[65,80],       reqMats:{ seed_sunflower:1, soil:1, pot_stone:1 },desc:'Bright golden sunflower potted on Soil Bench then grown under LED.' }],
+        [2,'Snake Plant',   102,3,['t3','t1'],       { sprite:'plant_snake',     stepMins:[60,75],       reqMats:{ seed_snake:1, soil:1, pot_stone:1 },    desc:'Upright patterned leaf blades hardened under Grow Light.' }],
+        [2,'Peace Lily',    114,3,['t2','t3'],       { sprite:'plant_lily',      stepMins:[75,65],       reqMats:{ seed_lily:1, soil:1, pot_stone:1 },     desc:'Hydrated white-blooming lily potted gently on Soil Bench.' }],
+        // ADVANCED (3 distinct machines -> Granite Pot, ~70-115 min per stage)
+        [2,'Calathea Leaf', 165,4,['t2','t1','t3'],  { sprite:'plant_calathea',  stepMins:[75,70,70],    reqMats:{ seed_calathea:1, soil:1, pot_granite:1 }, desc:'Mist-awakened, light-patterned, then potted in Granite.' }],
+        [2,'Monstera Mini', 178,4,['t1','t2','t3'],  { sprite:'plant_monstera',  stepMins:[80,75,70],    reqMats:{ seed_monstera:1, soil:1, pot_granite:1 }, desc:'Iconic split-leaf climber shaped across all three stations.' }],
+        [3,'Jade Bonsai',   196,4,['t3','t1','t2'],  { sprite:'plant_jade',      stepMins:[90,75,75],    reqMats:{ seed_jade:1, soil:1, pot_granite:1 },     desc:'Sculpted miniature bonsai finished in Mist System.' }],
+        [3,'Orchid',        220,4,['t2','t3','t1'],  { sprite:'plant_orchid',    stepMins:[95,85,90],    reqMats:{ seed_orchid:1, soil:1, pot_granite:1 },   desc:'Graceful blooming orchid requiring full 3-machine care.' }],
+        [3,'Fiddle Leaf Fig',210,4,['t3','t2','t1'], { sprite:'plant_fiddle',    stepMins:[85,80,90],    reqMats:{ seed_fiddle:1, soil:1, pot_granite:1 },   desc:'Broad-leaf statement indoor fig raised across all 3 stations.' }],
+        // 5 Secret Milestone Plants (unlock via Machine / Showcase upgrades!)
+        [1,'Albo Monstera', 240,3,['t1','t2','t1'],  { sprite:'plant_albo',     secret:true, unlock:{ kind:'tool', id:'t1', lvl:2, label:'Grow Light Lv.2' }, stepMins:[85,75,80], reqMats:{ seed_albo:1, soil:1, pot_stone:1 },     desc:'Secret variegated Monstera (2 distinct machines -> Stone Pot).' }],
+        [1,'Spiritus Sancti',268,3,['t2','t1','t2'], { sprite:'plant_spiritus', secret:true, unlock:{ kind:'tool', id:'t2', lvl:2, label:'Mist System Lv.2' },stepMins:[85,80,90], reqMats:{ seed_spiritus:1, soil:1, pot_stone:1 }, desc:'Secret tropical rarity (2 distinct machines -> Stone Pot).' }],
+        [1,'Royal Orchid',  310,4,['t3','t2','t1'],  { sprite:'plant_royal',    secret:true, unlock:{ kind:'tool', id:'t3', lvl:2, label:'Soil Bench Lv.2' }, stepMins:[100,95,95],reqMats:{ seed_royal:1, soil:1, pot_granite:1 },  desc:'Secret royal orchid prized for magenta petals.' }],
+        [1,'Crystal Bonsai',355,4,['t1','t3','t2'],  { sprite:'plant_crystal',  secret:true, unlock:{ kind:'shelf', id:'shelf', lvl:3, label:'Showcase Lv.3' },stepMins:[105,100,95],reqMats:{ seed_crystal:1, soil:1, pot_granite:1 },desc:'Secret luminous bonsai unlocked with Showcase Lv.3.' }],
+        [1,'Golden Lotus',  420,4,['t2','t3','t1'],  { sprite:'plant_lotus',    secret:true, unlock:{ kind:'shelf', id:'shelf', lvl:5, label:'Showcase Lv.5' },stepMins:[115,105,120],reqMats:{ seed_lotus:1, soil:1, pot_granite:1 },  desc:'Legendary golden lotus unlocked at Showcase Lv.5.' }]
       ])
     },
     copyshop: {
@@ -1066,6 +1091,7 @@ const AtriaData = (() => {
     DATE_SPOTS, REST_MENU, SCENE_TALKS,
     SHOP_PRICE, SHOP_RENAME_TAX, SHOP_DEMOLISH_PRICE, SHOP_TRAVEL_SEC, SUPPLY_DELIV_MS,
     SHOP_LEVEL_COSTS, SHOP_TOOL_UPGRADE_COSTS, SHOP_SHELF_UPGRADE_COSTS, SHOP_WAREHOUSE_CAP, SHOP_SHELF_CAP, SHOP_MACHINE_SLOT_CAP,
+    SHOP_NUTRIENT_BUFF, SHOP_POT_TIERS, distinctMachineCount, requiredPotId,
     SHOP_STAFF_HIRE_BASE, SHOP_STAFF_UPGRADE_COSTS, SHOP_STAFF_WAGE_BASE,
     SHOP_CUSTOMER_ARCHETYPES, SHOP_DECOR_STYLES, SHOP_CUSTOMER_LINES, SHOP_BIZ,
     FRIDGE_TIERS, KITCHEN_TIERS, INTERACTIVES,
