@@ -332,7 +332,7 @@ const AtriaArt = (() => {
     }
     const plant = byKind('plant');
     if (plant) {
-      const px0 = 180, py0 = 110;
+      const px0 = 36, py0 = 80;
       shd(g, px0 - 1, py0 + 18, 16, 4);
       box(g, px0 + 1, py0 + 8, 12, 11, lux ? '#e8e5df' : '#bf734e', OUT);
       disc(g, px0 + 4, py0 + 3, 4, OUT); disc(g, px0 + 10, py0 + 1, 5, OUT);
@@ -561,63 +561,69 @@ const AtriaArt = (() => {
     }
   }
 
-  // Metal 3D Printer (sits LEFT of Resin printer when owned; requires Room Lv.4+)
-  function drawMetalPrinter(g, st, printing, frame) {
-    if (!st.own?.metalPrinter) return;
-    const x = 98, y = 44;
-    shd(g, x, y + 36, 25, 5);
-    box(g, x, y + 22, 25, 16, '#262c36', OUT);
-    // 3 metal powder canisters with LIVE visual fill levels (no numbers!)
-    const mi = st.metalInv || {};
-    drawFillRoll(g, x + 2,  y + 26, 6, 10, matFillRatio(mi.mtl_alu),   '#cbd5e1');
-    drawFillRoll(g, x + 9,  y + 26, 6, 10, matFillRatio(mi.mtl_steel), '#64748b');
-    drawFillRoll(g, x + 16, y + 26, 6, 10, matFillRatio(mi.mtl_ti),    '#f5cf78');
-    // Heavy steel sintering chamber
-    box(g, x + 1, y - 4, 23, 28, '#334155', OUT);
-    box(g, x + 3, y - 2, 19, 19, '#0f172a', OUT);
-    px(g, x + 2, y - 3, 21, 2, '#f59e0b');
-    if (printing) {
-      // Glowing laser beam sintering!
-      const lx = x + 6 + (frame * 3) % 12;
-      px(g, lx, y, 1, 13, frame % 2 ? '#fde68a' : '#f59e0b');
-      px(g, x + 6, y + 12, 12, 3, '#fbbf24');
-    } else {
-      px(g, x + 6, y + 12, 12, 3, '#475569');
-    }
-    px(g, x + 5, y + 19, 14, 2, printing ? '#fbbf24' : '#64748b');
+  // Determine which ONE 3D printer is installed in the current room slot
+  function activePrinterType(st) {
+    const t = st.printerType || 'fdm';
+    if (t === 'metal' && st.own?.metalPrinter) return 'metal';
+    if (t === 'resin' && st.own?.resinPrinter) return 'resin';
+    return 'fdm';
   }
 
-  // Resin UV Printer (sits LEFT of FDM printer when owned; requires Room Lv.2+)
+  // Unified Single 3D Printer Slot (x=104..140, y=44..82 — between PC Desk and Kitchen Counter!)
+  function drawMetalPrinter(g, st, printing, frame) {
+    const x = 104, y = 44;
+    shd(g, x, y + 36, 36, 5);
+    box(g, x, y + 22, 36, 16, '#262c36', OUT);
+    // 3 metal powder canisters with LIVE visual fill levels (no numbers!)
+    const mi = st.metalInv || {};
+    drawFillRoll(g, x + 3,  y + 26, 9, 10, matFillRatio(mi.mtl_alu),   '#cbd5e1');
+    drawFillRoll(g, x + 13, y + 26, 9, 10, matFillRatio(mi.mtl_steel), '#64748b');
+    drawFillRoll(g, x + 23, y + 26, 9, 10, matFillRatio(mi.mtl_ti),    '#f5cf78');
+    // Heavy steel sintering chamber
+    box(g, x + 1, y - 4, 34, 28, '#334155', OUT);
+    box(g, x + 4, y - 1, 28, 19, '#0f172a', OUT);
+    px(g, x + 2, y - 3, 32, 2, '#f59e0b');
+    if (printing) {
+      const lx = x + 8 + (frame * 3) % 18;
+      px(g, lx, y, 1, 14, frame % 2 ? '#fde68a' : '#f59e0b');
+      px(g, x + 9, y + 13, 18, 3, '#fbbf24');
+    } else {
+      px(g, x + 9, y + 13, 18, 3, '#475569');
+    }
+    px(g, x + 8, y + 19, 20, 2, printing ? '#fbbf24' : '#64748b');
+  }
+
   function drawResinPrinter(g, st, printing, washCount, frame) {
-    if (!st.own?.resinPrinter) return;
-    const x = 124, y = 44;
-    shd(g, x, y + 36, 30, 5);
-    box(g, x, y + 22, 30, 16, st.room === 'penthouse' ? '#242933' : '#5e4b45', OUT);
+    const x = 104, y = 44;
+    shd(g, x, y + 36, 36, 5);
+    box(g, x, y + 22, 36, 16, st.room === 'penthouse' ? '#242933' : '#5e4b45', OUT);
     // Live visual resin bottle fill levels (no numbers!)
     const ri = st.resinInv || {};
-    drawFillRoll(g, x + 2,  y + 26, 6, 10, matFillRatio(ri.resin_std),   '#8b5cf6');
-    drawFillRoll(g, x + 9,  y + 26, 6, 10, matFillRatio(ri.resin_tough), '#38bdf8');
-    drawFillRoll(g, x + 16, y + 26, 6, 10, matFillRatio(ri.resin_abs),   '#34d399');
+    drawFillRoll(g, x + 2,  y + 26, 7, 10, matFillRatio(ri.resin_std),   '#8b5cf6');
+    drawFillRoll(g, x + 10, y + 26, 7, 10, matFillRatio(ri.resin_tough), '#38bdf8');
+    drawFillRoll(g, x + 18, y + 26, 7, 10, matFillRatio(ri.resin_abs),   '#34d399');
     if (st.own?.ultraclean) {
       // Mini ultrasound wash tank indicator on bottom-right!
-      box(g, x + 23, y + 27, 6, 9, '#cfe8f2', OUT);
-      px(g, x + 24, y + 29, 4, 5, frame % 2 ? '#74e8ff' : '#4aa6d8');
+      box(g, x + 26, y + 26, 8, 10, '#cfe8f2', OUT);
+      px(g, x + 27, y + 29, 6, 5, frame % 2 ? '#74e8ff' : '#4aa6d8');
+    } else {
+      drawFillRoll(g, x + 26, y + 26, 7, 10, matFillRatio(ri.resin_cast), '#fde68a');
     }
     // UV Acrylic Hood (iconic purple/cyan glow!)
-    box(g, x + 1, y - 4, 28, 28, '#2d2642', OUT);
-    box(g, x + 3, y - 2, 24, 18, printing ? (frame % 2 ? '#7b4be8' : '#5c34b8') : '#3d2f63', OUT);
-    px(g, x + 5, y, 2, 12, 'rgba(200,220,255,0.4)');
+    box(g, x + 1, y - 4, 34, 28, '#2d2642', OUT);
+    box(g, x + 4, y - 1, 28, 18, printing ? (frame % 2 ? '#7b4be8' : '#5c34b8') : '#3d2f63', OUT);
+    px(g, x + 6, y + 1, 2, 12, 'rgba(200,220,255,0.4)');
     const py = printing ? y + 4 + (frame % 5) : y + 3;
-    px(g, x + 9, py, 12, 2, '#cbd5e1');
-    px(g, x + 14, y - 1, 2, py - y + 2, '#94a3b8');
-    px(g, x + 5, y + 13, 20, 2, printing ? '#90e0ff' : '#4c3e73');
-    box(g, x + 9, y + 17, 12, 5, '#151822', OUT);
-    px(g, x + 11, y + 19, 8, 1, printing ? '#74e8ff' : washCount > 0 ? '#f7c84d' : '#64748b');
+    px(g, x + 11, py, 14, 2, '#cbd5e1');
+    px(g, x + 17, y, 2, py - y + 2, '#94a3b8');
+    px(g, x + 6, y + 13, 24, 2, printing ? '#90e0ff' : '#4c3e73');
+    box(g, x + 11, y + 17, 14, 5, '#151822', OUT);
+    px(g, x + 13, y + 19, 10, 1, printing ? '#74e8ff' : washCount > 0 ? '#f7c84d' : '#64748b');
   }
 
   function drawPrinter(g, st, printing, readyCount, frame) {
     const lvl = st.printerLvl || 1;
-    const x = 156, y = 44;
+    const x = 104, y = 44;
     shd(g, x, y + 36, 36, 5);
     box(g, x, y + 22, 36, 16, st.room === 'penthouse' ? '#2c303a' : '#73543d', OUT);
     // 4 FDM filament spool rolls with LIVE visual fill level (no numbers!)
@@ -687,41 +693,41 @@ const AtriaArt = (() => {
     px(g, x + w - 6, y + h, 4, 2, '#3d2c30');
   }
 
-  // Clickable Kitchen Counter in bottom-left corner!
+  // Clickable Kitchen Counter positioned BETWEEN the 3D Printer and the Fridge!
   // Lv.1 wood -> Lv.2 stone tile -> Lv.3 white granite modern! Shows ONLY owned cookware!
   function drawKitchenCounter(g, st, cooking, frame) {
     const lvl = st.kitchenLvl || 1;
-    const x = 6, y = 108, w = 58, h = 26;
+    const x = 144, y = 48, w = 48, h = 34;
     shd(g, x, y + h - 1, w, 4);
     const baseCol = lvl === 3 ? '#3b4252' : lvl === 2 ? '#7c828c' : '#8c6240';
     const doorCol = lvl === 3 ? '#2c3240' : lvl === 2 ? '#616670' : '#6e4b30';
     const topCol  = lvl === 3 ? '#f0f2f4' : lvl === 2 ? '#d9d4c7' : '#b88b61';
     const topHi   = lvl === 3 ? '#ffffff' : lvl === 2 ? '#ede9df' : '#d1a67a';
 
-    // Cabinet body + drawers
-    box(g, x, y + 8, w, h - 8, baseCol, OUT);
-    box(g, x + 3, y + 11, 16, 12, doorCol, OUT);
-    box(g, x + 21, y + 11, 16, 12, doorCol, OUT);
-    box(g, x + 39, y + 11, 16, 12, doorCol, OUT);
+    // Cabinet body + 2 doors + drawer strip
+    box(g, x, y + 9, w, h - 9, baseCol, OUT);
+    box(g, x + 3, y + 12, 13, 18, doorCol, OUT);
+    box(g, x + 18, y + 12, 13, 18, doorCol, OUT);
+    box(g, x + 33, y + 12, 12, 18, doorCol, OUT);
     // Cabinet handles (gold/steel at Lv.3!)
     const hCol = lvl === 3 ? '#f5cf78' : lvl === 2 ? '#cbd5e1' : '#d9b589';
-    px(g, x + 15, y + 15, 2, 4, hCol);
-    px(g, x + 33, y + 15, 2, 4, hCol);
-    px(g, x + 51, y + 15, 2, 4, hCol);
+    px(g, x + 12, y + 18, 2, 5, hCol);
+    px(g, x + 27, y + 18, 2, 5, hCol);
+    px(g, x + 41, y + 18, 2, 5, hCol);
 
     // Countertop slab (Lv.3 = speckled WHITE GRANITE!)
-    box(g, x - 1, y, w + 2, 10, topCol, OUT);
+    box(g, x - 1, y, w + 2, 11, topCol, OUT);
     px(g, x + 1, y + 1, w - 2, 2, topHi);
     if (lvl === 3) {
       for (let gx = x + 3; gx < x + w - 3; gx += 6) {
         dot(g, gx, y + 4, '#cfd6de');
-        dot(g, gx + 2, y + 6, '#b8c2cc');
+        dot(g, gx + 2, y + 7, '#b8c2cc');
       }
     } else if (lvl === 2) {
-      for (let gx = x + 9; gx < x + w - 2; gx += 10) px(g, gx, y + 1, 1, 8, '#b5afa2');
+      for (let gx = x + 9; gx < x + w - 2; gx += 10) px(g, gx, y + 1, 1, 9, '#b5afa2');
     }
 
-    // Draw ONLY owned cookware on top of the counter! Design upgrades with kitchenLvl!
+    // Draw ONLY owned cookware neatly across the counter! Design upgrades with kitchenLvl!
     const cw = st.cookware || {};
     const metal = lvl === 3 ? '#e2e8f0' : lvl === 2 ? '#94a3b8' : '#64748b';
     const metalHi = lvl === 3 ? '#ffffff' : lvl === 2 ? '#cbd5e1' : '#94a3b8';
@@ -729,42 +735,125 @@ const AtriaArt = (() => {
     const cookGlow = cooking && frame % 2 === 0;
 
     if (cw.panci) {
-      box(g, x + 3, y - 5, 9, 8, metal, OUT);
-      px(g, x + 4, y - 4, 7, 2, metalHi);
-      px(g, x + 6, y - 7, 3, 2, grip);
-      if (cookGlow) dot(g, x + 7, y - 10, 'rgba(255,255,255,0.85)');
+      box(g, x + 2, y - 5, 8, 8, metal, OUT);
+      px(g, x + 3, y - 4, 6, 2, metalHi);
+      px(g, x + 5, y - 7, 2, 2, grip);
+      if (cookGlow) dot(g, x + 6, y - 10, 'rgba(255,255,255,0.85)');
     }
     if (cw.wajan) {
-      box(g, x + 14, y - 2, 8, 5, lvl === 3 ? '#1e293b' : '#334155', OUT);
-      px(g, x + 21, y - 2, 4, 2, grip);
-      if (cookGlow) dot(g, x + 17, y - 5, '#fbbf24');
+      box(g, x + 11, y - 2, 7, 5, lvl === 3 ? '#1e293b' : '#334155', OUT);
+      px(g, x + 17, y - 2, 3, 2, grip);
+      if (cookGlow) dot(g, x + 14, y - 5, '#fbbf24');
     }
     if (cw.panggangan) {
-      box(g, x + 26, y - 3, 9, 6, lvl === 3 ? '#334155' : '#4a3d38', OUT);
-      px(g, x + 27, y - 1, 7, 1, cooking ? '#f97316' : '#64748b');
+      box(g, x + 21, y - 3, 8, 6, lvl === 3 ? '#334155' : '#4a3d38', OUT);
+      px(g, x + 22, y - 1, 6, 1, cooking ? '#f97316' : '#64748b');
     }
     if (cw.oven) {
-      box(g, x + 37, y - 7, 11, 10, lvl === 3 ? '#f8fafc' : '#94a3b8', OUT);
-      px(g, x + 39, y - 4, 7, 5, cooking ? '#f59e0b' : '#1e293b');
-      px(g, x + 39, y - 6, 2, 1, '#475569');
-      px(g, x + 42, y - 6, 2, 1, '#475569');
+      box(g, x + 30, y - 7, 9, 10, lvl === 3 ? '#f8fafc' : '#94a3b8', OUT);
+      px(g, x + 32, y - 4, 5, 5, cooking ? '#f59e0b' : '#1e293b');
+      px(g, x + 32, y - 6, 1, 1, '#475569');
+      px(g, x + 35, y - 6, 1, 1, '#475569');
     }
     if (cw.pisau) {
-      box(g, x + 49, y - 3, 3, 6, lvl === 3 ? '#cbd5e1' : '#94a3b8', OUT);
-      px(g, x + 50, y - 6, 1, 3, grip);
+      box(g, x + 40, y - 3, 2, 6, lvl === 3 ? '#cbd5e1' : '#94a3b8', OUT);
+      px(g, x + 40, y - 6, 1, 3, grip);
     }
     if (cw.blender) {
-      box(g, x + 52, y - 8, 6, 11, lvl === 3 ? '#1e293b' : '#64748b', OUT);
-      px(g, x + 53, y - 7, 4, 6, '#bae6fd');
-      px(g, x + 54, y - 1, 2, 1, cooking ? '#ef4444' : '#6ee6a4');
+      box(g, x + 42, y - 8, 6, 11, lvl === 3 ? '#1e293b' : '#64748b', OUT);
+      px(g, x + 43, y - 7, 4, 6, '#bae6fd');
+      px(g, x + 44, y - 1, 2, 1, cooking ? '#ef4444' : '#6ee6a4');
     }
 
-    // Tiny spice/seasoning rack indicator if player owns any seasoning or spice!
+    // Tiny spice/seasoning rack indicator on front edge of countertop
     const hasSeas = Object.keys(st.seasDur || {}).length > 0 || Object.keys(st.kitchenSpices || {}).length > 0;
     if (hasSeas) {
-      dot(g, x + 5, y + 5, '#e85b51');
-      dot(g, x + 8, y + 5, '#f5cf78');
-      dot(g, x + 11, y + 5, '#6ee6a4');
+      dot(g, x + 4, y + 6, '#e85b51');
+      dot(g, x + 7, y + 6, '#f5cf78');
+      dot(g, x + 10, y + 6, '#6ee6a4');
+    }
+  }
+
+  // Interactive Purchasable Decor in the open lower floor (per-room!)
+  function drawInteractives(g, st, frame) {
+    const rk = st.room || 'bedroom';
+    const own = (st.roomOwn && st.roomOwn[rk] && st.roomOwn[rk].interact) || {};
+    if (own.sofa) {
+      const sx = 10, sy = 108;
+      shd(g, sx, sy + 20, 46, 4);
+      // Backrest
+      box(g, sx + 2, sy, 42, 10, '#c46f61', OUT);
+      px(g, sx + 4, sy + 2, 38, 3, '#de8b7c');
+      // Seat cushions
+      box(g, sx + 4, sy + 8, 19, 10, '#b55e50', OUT);
+      box(g, sx + 23, sy + 8, 19, 10, '#b55e50', OUT);
+      px(g, sx + 6, sy + 9, 15, 2, '#d98477');
+      px(g, sx + 25, sy + 9, 15, 2, '#d98477');
+      // Armrests
+      box(g, sx, sy + 4, 6, 16, '#a34d40', OUT);
+      box(g, sx + 40, sy + 4, 6, 16, '#a34d40', OUT);
+      // Cute throw pillow
+      box(g, sx + 7, sy + 5, 8, 6, '#f5cf78', OUT);
+    }
+    if (own.coffee_table) {
+      const tx = 60, ty = 116;
+      shd(g, tx, ty + 12, 22, 3);
+      px(g, tx + 2, ty + 7, 2, 6, '#593b28');
+      px(g, tx + 18, ty + 7, 2, 6, '#593b28');
+      box(g, tx, ty, 22, 8, '#a6764c', OUT);
+      px(g, tx + 2, ty + 1, 18, 2, '#cca076');
+      // Tiny mug & coaster on table
+      box(g, tx + 5, ty - 2, 5, 4, '#fffaf2', OUT);
+      px(g, tx + 6, ty - 1, 3, 1, '#c98b4a');
+      px(g, tx + 13, ty + 2, 5, 3, '#69b5db');
+    }
+    if (own.plushie) {
+      const bx = 140, by = 114;
+      shd(g, bx + 1, by + 14, 16, 3);
+      // Soft cushion base
+      box(g, bx, by + 9, 18, 6, '#dbeafe', OUT);
+      // Hatsune Miku-inspired plushie! Teal twin-tails sweeping outward
+      box(g, bx, by + 1, 4, 10, '#39c5bb', OUT);
+      px(g, bx + 1, by + 2, 2, 6, '#6be0d7');
+      px(g, bx + 1, by + 9, 2, 2, '#1f8f88');
+      box(g, bx + 14, by + 1, 4, 10, '#39c5bb', OUT);
+      px(g, bx + 15, by + 2, 2, 6, '#6be0d7');
+      px(g, bx + 15, by + 9, 2, 2, '#1f8f88');
+      // Black/magenta twin-tail hair ties
+      px(g, bx + 2, by + 1, 2, 2, '#242730'); dot(g, bx + 3, by + 1, '#e63d7f');
+      px(g, bx + 14, by + 1, 2, 2, '#242730'); dot(g, bx + 14, by + 1, '#e63d7f');
+      // Grey shirt & teal necktie + dark pleated skirt
+      box(g, bx + 5, by + 8, 8, 5, '#cbd5e1', OUT);
+      px(g, bx + 8, by + 8, 2, 3, '#39c5bb');
+      px(g, bx + 6, by + 11, 6, 2, '#1e293b');
+      // Chibi head with teal bangs & smiling eyes
+      box(g, bx + 4, by, 10, 9, '#f7d9c4', OUT);
+      px(g, bx + 4, by, 10, 4, '#39c5bb');
+      px(g, bx + 5, by + 1, 8, 1, '#6be0d7');
+      px(g, bx + 6, by + 3, 2, 1, '#2aa39b'); px(g, bx + 10, by + 3, 2, 1, '#2aa39b');
+      dot(g, bx + 6, by + 5, '#1e7874'); dot(g, bx + 11, by + 5, '#1e7874');
+      dot(g, bx + 5, by + 6, '#f29cb0'); dot(g, bx + 12, by + 6, '#f29cb0');
+      // Tiny headphones headband
+      px(g, bx + 4, by - 1, 10, 1, '#242730');
+    }
+    if (own.arcade) {
+      const ax = 166, ay = 100;
+      shd(g, ax, ay + 28, 24, 4);
+      box(g, ax, ay, 24, 29, '#2b3447', OUT);
+      // Glowing marquee
+      px(g, ax + 2, ay + 2, 20, 4, frame % 2 ? '#ff6b9d' : '#f5cf78');
+      px(g, ax + 4, ay + 3, 16, 2, '#fffaf2');
+      // CRT screen
+      box(g, ax + 3, ay + 7, 18, 10, '#0f172a', OUT);
+      px(g, ax + 5, ay + 9, 14, 6, frame % 3 === 0 ? '#38bdf8' : frame % 3 === 1 ? '#6ee6a4' : '#a78bfa');
+      dot(g, ax + 7 + (frame % 8), ay + 11, '#fff');
+      // Joystick & buttons
+      box(g, ax + 1, ay + 17, 22, 4, '#475569', OUT);
+      px(g, ax + 5, ay + 15, 2, 3, '#e05a6d');
+      dot(g, ax + 14, ay + 18, '#f5cf78'); dot(g, ax + 17, ay + 18, '#6ee6a4');
+      // Coin slot
+      box(g, ax + 8, ay + 22, 8, 5, '#1e293b', OUT);
+      px(g, ax + 11, ay + 24, 2, 2, '#f5cf78');
     }
   }
 
@@ -835,7 +924,46 @@ const AtriaArt = (() => {
     }
   }
 
-  function drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, emote) {
+  // Cute scalloped cloud thought bubble showing a mini pixel food/drink craving!
+  function drawCravingCloud(g, cx, by, itemId, bob = 0) {
+    const x = Math.round(clamp(cx, 16, W - 16));
+    const y = Math.round(clamp(by - 15 + bob, 10, H - 30));
+    // Trailing thought dots
+    disc(g, x - 1, y + 11, 2, OUT); dot(g, x - 1, y + 11, '#fffdf7');
+    dot(g, x + 1, y + 14, OUT);
+    // Fluffy cloud outline + white interior
+    disc(g, x - 6, y, 5, OUT); disc(g, x + 6, y, 5, OUT);
+    disc(g, x - 3, y - 4, 5, OUT); disc(g, x + 3, y - 4, 5, OUT);
+    disc(g, x, y + 1, 6, OUT);
+    disc(g, x - 6, y, 4, '#fffdf7'); disc(g, x + 6, y, 4, '#fffdf7');
+    disc(g, x - 3, y - 4, 4, '#fffdf7'); disc(g, x + 3, y - 4, 4, '#fffdf7');
+    disc(g, x, y + 1, 5, '#fffdf7');
+    // Mini pixel food/drink sprite inside cloud (approx 8x8 centered)
+    const ix = x - 4, iy = y - 5;
+    if (itemId === 'onigiri') {
+      px(g, ix + 1, iy + 2, 6, 5, '#f0e6d6'); px(g, ix + 2, iy + 1, 4, 1, '#f0e6d6'); px(g, ix + 2, iy + 5, 4, 2, '#2d3632');
+    } else if (itemId === 'tea') {
+      px(g, ix + 2, iy + 2, 4, 6, '#d4a373'); px(g, ix + 2, iy + 2, 4, 1, '#6b4431'); px(g, ix + 4, iy, 1, 2, '#e05a6d');
+    } else if (itemId === 'cake') {
+      px(g, ix + 1, iy + 3, 6, 4, '#7aa872'); px(g, ix + 1, iy + 2, 6, 2, '#fff'); px(g, ix + 3, iy + 1, 2, 2, '#d94f63');
+    } else if (itemId === 'ramen') {
+      px(g, ix, iy + 4, 8, 4, '#c45247'); px(g, ix + 1, iy + 3, 6, 2, '#f2c46d'); px(g, ix + 2, iy + 2, 2, 1, '#fff');
+    } else if (itemId === 'bento') {
+      px(g, ix, iy + 2, 8, 6, '#423330'); px(g, ix + 1, iy + 3, 3, 4, '#fff'); px(g, ix + 4, iy + 3, 3, 2, '#e0893d'); px(g, ix + 4, iy + 5, 3, 2, '#6da863');
+    } else if (itemId === 'brewedtea') {
+      px(g, ix + 1, iy + 3, 5, 4, '#e3d9cc'); px(g, ix + 2, iy + 4, 3, 1, '#c98b4a'); px(g, ix + 6, iy + 4, 1, 2, '#8f8273'); dot(g, ix + 3, iy + 1, '#94a3b8');
+    } else if (itemId === 'chocolate') {
+      px(g, ix + 1, iy + 2, 5, 5, '#d9cfc1'); px(g, ix + 2, iy + 3, 3, 2, '#6b4431'); dot(g, ix + 2, iy + 3, '#fff'); px(g, ix + 6, iy + 3, 1, 2, '#8f8273');
+    } else if (itemId === 'coffee') {
+      px(g, ix + 1, iy + 2, 5, 5, '#3b3532'); px(g, ix + 2, iy + 3, 3, 1, '#6e4730'); px(g, ix + 6, iy + 3, 1, 2, '#262220'); dot(g, ix + 3, iy, '#94a3b8');
+    } else if (itemId === 'energydrink') {
+      px(g, ix + 2, iy + 1, 4, 7, '#2e78b0'); px(g, ix + 3, iy + 2, 2, 5, '#4aa6d8'); px(g, ix + 3, iy + 3, 2, 2, '#ffe066');
+    } else {
+      px(g, ix + 1, iy + 3, 6, 4, '#e0893d'); px(g, ix + 2, iy + 2, 4, 2, '#f5cf78');
+    }
+  }
+
+  function drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, emote, cravingId) {
     const hair = HAIR_COLORS[st.hairColor] || HAIR_COLORS.brown;
     const top = TOP_PAL[st.top] || TOP_PAL.sage;
     const skin = '#f7d9c4';
@@ -904,6 +1032,21 @@ const AtriaArt = (() => {
       }
       drawChair(g, st);
       if (emote) drawBubble(g, cx, cy - 22, emote, OUT, '#fffdf7', bob);
+      else if (cravingId) drawCravingCloud(g, cx, cy - 24, cravingId, bob);
+      return;
+    }
+
+    if (pose === 'sofa') {
+      const cx = 33, hy = 104;
+      box(g, cx - 8, hy - 2, 16, 13, hair[1], OUT);
+      px(g, cx - 6, hy + 1, 12, 8, skin);
+      px(g, cx - 6, hy - 1, 12, 3, hair[2]);
+      px(g, cx - 4, hy + 5, 2, 2, '#2b1e29'); px(g, cx + 2, hy + 5, 2, 2, '#2b1e29');
+      px(g, cx - 6, hy + 7, 2, 1, '#f29cb0'); px(g, cx + 4, hy + 7, 2, 1, '#f29cb0');
+      box(g, cx - 7, hy + 10, 14, 7, top[1], OUT);
+      px(g, cx - 5, hy + 12, 10, 2, top[2]);
+      if (emote) drawBubble(g, cx, hy - 4, emote, OUT, '#fffdf7', bob);
+      else if (cravingId) drawCravingCloud(g, cx, hy - 6, cravingId, bob);
       return;
     }
 
@@ -1042,6 +1185,8 @@ const AtriaArt = (() => {
       drawBubble(g, cx, by - 36, '♥', '#d94c6e', '#fffdf7', bob);
     } else if (emote) {
       drawBubble(g, cx, by - 36 - lift, emote, annoyed ? '#c93848' : OUT, '#fffdf7', bob);
+    } else if (cravingId) {
+      drawCravingCloud(g, cx, by - 39 - lift, cravingId, bob);
     }
   }
 
@@ -1139,17 +1284,19 @@ const AtriaArt = (() => {
     drawEventDecor(g, st, ev, isNight, frame);
     drawBed(g, st, isNight, pose === 'sleep');
     drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null);
-    drawMetalPrinter(g, st, !!opts.metalPrinting, frame);
-    drawResinPrinter(g, st, !!opts.resinPrinting, opts.resinWashCount || 0, frame);
-    drawPrinter(g, st, !!opts.printing, opts.readyCount || 0, frame);
-    drawFridge(g, st, opts.fridgeCount || 0, frame);
+    const pType = activePrinterType(st);
+    if (pType === 'metal') drawMetalPrinter(g, st, !!opts.metalPrinting, frame);
+    else if (pType === 'resin') drawResinPrinter(g, st, !!opts.resinPrinting, opts.resinWashCount || 0, frame);
+    else drawPrinter(g, st, !!opts.printing, opts.readyCount || 0, frame);
     drawKitchenCounter(g, st, !!opts.cooking, frame);
+    drawFridge(g, st, opts.fridgeCount || 0, frame);
+    drawInteractives(g, st, frame);
     // Subtle front doormat at bottom-center door position
     box(g, 96, 131, 32, 6, '#9c6e4b', OUT);
     px(g, 99, 133, 26, 2, '#c79972');
     if (pose !== 'desk') drawChair(g, st);
     if (!opts.inSalon) {
-      drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, opts.emote);
+      drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, opts.emote, opts.cravingId || null);
     }
 
     // Delivery package box pops up at bottom-center door when arrived!
@@ -1169,11 +1316,10 @@ const AtriaArt = (() => {
     } else if (opts.modelDone && !opts.modeling) {
       drawBubble(g, 72, 42, '...', '#4a6b8c', '#fffdf7', bob);
     }
-    if ((opts.resinWashCount || 0) > 0 && st.own?.resinPrinter) {
-      drawBubble(g, 139, 36, '?', '#7b4be8', '#f3edff', bob);
-    }
-    if ((opts.readyCount || 0) > 0) {
-      drawBubble(g, 174, 36, 'BOX', '#a66d28', '#fff8e0', bob);
+    if (pType === 'resin' && (opts.resinWashCount || 0) > 0) {
+      drawBubble(g, 122, 36, '?', '#7b4be8', '#f3edff', bob);
+    } else if ((opts.readyCount || 0) > 0) {
+      drawBubble(g, 122, 36, 'BOX', '#a66d28', '#fff8e0', bob);
     }
 
     if (isNight) { g.fillStyle = 'rgba(12,16,36,0.22)'; g.fillRect(0, 0, W, H); }
@@ -1336,7 +1482,19 @@ const AtriaArt = (() => {
       bed_quilt: R(2,5,12,7,'#bf645a')+R(3,6,4,4,'#e3b45b')+R(8,6,4,4,'#f2ded4')+R(2,4,4,2,'#fffaf2'),
       shelf: R(3,2,10,12,'#694a36')+R(4,4,2,3,'#d1685e')+R(7,4,2,3,'#5d8ab0')+R(10,4,2,3,'#7ca872')+R(4,9,3,3,'#e0b150'),
       plant: R(5,9,6,5,'#bf734e')+R(4,4,4,5,'#589c5c')+R(8,3,4,5,'#70b874'),
-      led: R(1,6,14,1,OUT)+R(2,7,2,2,'#ffd875')+R(6,8,2,2,'#ffbfa3')+R(10,7,2,2,'#a8e6cf')
+      led: R(1,6,14,1,OUT)+R(2,7,2,2,'#ffd875')+R(6,8,2,2,'#ffbfa3')+R(10,7,2,2,'#a8e6cf'),
+      // Milestone Blueprints & Recipes
+      desk_organizer: R(2,7,12,6,'#475569')+R(3,5,4,3,'#38bdf8')+R(8,6,5,2,'#f5cf78')+R(3,10,10,2,'#64748b'),
+      mech_stand: R(4,12,8,2,'#334155')+R(7,6,2,6,'#64748b')+R(4,4,5,2,'#f59e0b')+R(9,2,3,4,'#38bdf8'),
+      cyber_dock: R(2,8,12,5,'#1e293b')+R(3,5,10,4,'#63c5e8')+R(4,6,8,2,'#0f172a')+R(3,11,10,1,'#a78bfa'),
+      nasi_liwet: R(2,7,12,6,'#475569')+R(3,5,10,4,'#f7f3e3')+R(5,4,3,2,'#70a85c')+R(9,5,2,2,'#d93848'),
+      rawon_sapi: R(2,8,12,5,'#e0d6c8')+R(3,6,10,3,'#2d2420')+R(5,5,4,2,'#5e3d35')+R(9,5,2,2,'#70a85c'),
+      es_cendol: R(5,3,6,11,'#f5eee4')+R(6,4,4,9,'#d4a373')+R(6,8,4,4,'#589c5c')+R(6,4,4,2,'#fffaf2')+R(9,1,1,4,'#d94c4c'),
+      // Interactive Decor
+      sofa: R(1,6,14,7,'#c46f61')+R(2,4,12,4,'#de8b7c')+R(2,8,6,3,'#b55e50')+R(8,8,6,3,'#b55e50')+R(3,6,3,3,'#f5cf78'),
+      coffee_table: R(2,7,12,3,'#a6764c')+R(3,10,2,4,'#593b28')+R(11,10,2,4,'#593b28')+R(4,5,3,2,'#fffaf2'),
+      plushie: R(1,4,3,9,'#39c5bb')+R(12,4,3,9,'#39c5bb')+R(2,5,1,5,'#6be0d7')+R(13,5,1,5,'#6be0d7')+R(3,3,2,2,'#242730')+R(11,3,2,2,'#242730')+R(3,4,1,1,'#e63d7f')+R(12,4,1,1,'#e63d7f')+R(4,3,8,7,'#f7d9c4')+R(4,2,8,4,'#39c5bb')+R(5,3,6,1,'#6be0d7')+R(6,7,1,2,'#1e7874')+R(9,7,1,2,'#1e7874')+R(5,8,1,1,'#f29cb0')+R(10,8,1,1,'#f29cb0')+R(5,10,6,4,'#cbd5e1')+R(7,10,2,3,'#39c5bb')+R(5,13,6,2,'#1e293b'),
+      arcade: R(3,2,10,12,'#2b3447')+R(4,3,8,2,'#ff6b9d')+R(4,6,8,4,'#38bdf8')+R(4,10,8,2,'#475569')+R(5,9,2,2,'#e05a6d')+R(9,10,1,1,'#f5cf78')
     };
     return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="${bg}"/>${art[id] || R(4,4,8,8,'#b5a694')}</svg>`;
   }

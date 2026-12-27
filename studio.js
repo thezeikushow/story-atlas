@@ -202,9 +202,15 @@
       room: 'bedroom',
       pcLvl: 1,
       printerLvl: 1,
+      printerType: 'fdm',
       chairLvl: 1,
       sleepLock: false,
       lounging: false,
+      craving: null,
+      sofaUntil: 0,
+      interactUsedDay: {},
+      plushCd: 0,
+      arcadeCd: 0,
       idleSince: Date.now(),
       claimable: [],
       own: { pony: 1, sage: 1, none: 1, bedroom: 1 },
@@ -292,7 +298,8 @@
       base.roomOwn[rk] = {
         walls: { [th.walls[0].id]: 1, ...(base.roomOwn[rk]?.walls || {}) },
         floors: { [th.floors[0].id]: 1, ...(base.roomOwn[rk]?.floors || {}) },
-        decors: { ...(base.roomOwn[rk]?.decors || {}) }
+        decors: { ...(base.roomOwn[rk]?.decors || {}) },
+        interact: { ...(base.roomOwn[rk]?.interact || {}) }
       };
       base.roomCfg[rk] = {
         wall: base.roomCfg[rk]?.wall || th.walls[0].id,
@@ -314,6 +321,7 @@
       base.roomsData[curRk] = {
         pcLvl: base.pcLvl || 1,
         printerLvl: base.printerLvl || 1,
+        printerType: base.printerType || 'fdm',
         chairLvl: base.chairLvl || 1,
         slot2: base.own?.slot2 ? 1 : 0,
         fridgeLvl: base.fridgeLvl || 1,
@@ -339,6 +347,7 @@
     base.unlockedRecipes = { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, ...(base.unlockedRecipes || {}) };
     base.clients = base.clients || {};
     base.orders = base.orders || [];
+    base.interactUsedDay = base.interactUsedDay || {};
     base.done = base.done || {};
     base.seen = base.seen || [];
     base.claimable = base.claimable || [];
@@ -882,7 +891,7 @@
   const syncSpoolCount = id => { if (FIL_MAP[id]) A.spools[id] = (A.spoolInv[id] || []).length; };
   const roomLevel = () => AtriaData.ROOM_LVL[A.room] || 1;
   const freshRoomData = () => ({
-    pcLvl: 1, printerLvl: 1, chairLvl: 1, slot2: 0, fridgeLvl: 1, kitchenLvl: 1,
+    pcLvl: 1, printerLvl: 1, printerType: 'fdm', chairLvl: 1, slot2: 0, fridgeLvl: 1, kitchenLvl: 1,
     resinPrinter: 0, ultraclean: 0, metalPrinter: 0,
     cookware: { panci: 1, wajan: 1 }, // 2 basic kitchen tools on new room!
     modelJobs: [], blueprints: [], printJobs: [], printQueue: [],
@@ -891,7 +900,7 @@
   function saveActiveRoom() {
     const rk = A.room || 'bedroom';
     A.roomsData[rk] = {
-      pcLvl: A.pcLvl, printerLvl: A.printerLvl, chairLvl: A.chairLvl || 1,
+      pcLvl: A.pcLvl, printerLvl: A.printerLvl, printerType: A.printerType || 'fdm', chairLvl: A.chairLvl || 1,
       slot2: A.own.slot2 ? 1 : 0, fridgeLvl: A.fridgeLvl || 1, kitchenLvl: A.kitchenLvl || 1,
       resinPrinter: A.own.resinPrinter ? 1 : 0,
       ultraclean: A.own.ultraclean ? 1 : 0,
@@ -908,6 +917,7 @@
     A.room = rk;
     A.pcLvl = rd.pcLvl || 1;
     A.printerLvl = rd.printerLvl || 1;
+    A.printerType = rd.printerType || 'fdm';
     A.chairLvl = rd.chairLvl || 1;
     A.fridgeLvl = rd.fridgeLvl || 1;
     A.kitchenLvl = rd.kitchenLvl || 1;
@@ -915,6 +925,8 @@
     A.own.resinPrinter = rd.resinPrinter ? 1 : 0;
     A.own.ultraclean = rd.ultraclean ? 1 : 0;
     A.own.metalPrinter = rd.metalPrinter ? 1 : 0;
+    if (A.printerType === 'metal' && !A.own.metalPrinter) A.printerType = 'fdm';
+    if (A.printerType === 'resin' && !A.own.resinPrinter) A.printerType = 'fdm';
     A.cookware = rd.cookware || { panci: 1, wajan: 1 };
     A.modelJobs = rd.modelJobs || [];
     A.blueprints = rd.blueprints || [];
@@ -923,6 +935,47 @@
     A.resinJobs = rd.resinJobs || [];
     A.resinWash = rd.resinWash || [];
     A.metalJobs = rd.metalJobs || [];
+  }
+
+  function setPrinterType(type) {
+    if (type === 'resin' && !A.own.resinPrinter) return showToast('Buy the Resin UV Printer first (Room Lv.2+).');
+    if (type === 'metal' && !A.own.metalPrinter) return showToast('Buy the Metal 3D Printer first (Room Lv.4+).');
+    if (!['fdm', 'resin', 'metal'].includes(type)) return;
+    A.printerType = type;
+    saveActiveRoom();
+    keep();
+    sfx('tap');
+    showToast(`Installed ${type === 'metal' ? 'Metal 3D' : type === 'resin' ? 'Resin UV' : 'FDM'} printer in this room!`);
+    studioPage();
+  }
+
+  function syncScrollLock() {
+    if (typeof document === 'undefined' || !document.body) return;
+    const open = !!document.querySelector('.claim-veil:not(.closing)');
+    document.documentElement.classList.toggle('modal-open', open);
+    document.body.classList.toggle('modal-open', open);
+  }
+
+  // Auto-unlock secret blueprints & cooking recipes on upgrade milestones!
+  function checkMilestones() {
+    const unlocked = [];
+    const grantModel = (id, label) => {
+      if (!A.unlockedModels[id]) { A.unlockedModels[id] = 1; unlocked.push(`Blueprint: ${label}`); }
+    };
+    const grantRecipe = (id, label) => {
+      if (!A.unlockedRecipes[id]) { A.unlockedRecipes[id] = 1; unlocked.push(`Recipe: ${label}`); }
+    };
+    if ((A.printerLvl || 1) >= 2) grantModel('desk_organizer', 'Magnetic Desk Tray');
+    if ((A.printerLvl || 1) >= 3) grantModel('mech_stand', 'Articulated Arm Stand');
+    if ((A.pcLvl || 1) >= 3)      grantModel('cyber_dock', 'Modular Cyber Dock');
+    if ((A.kitchenLvl || 1) >= 2) grantRecipe('nasi_liwet', 'Nasi Liwet');
+    if ((A.kitchenLvl || 1) >= 3) grantRecipe('rawon_sapi', 'Rawon Sapi');
+    if ((A.fridgeLvl || 1) >= 2)  grantRecipe('es_cendol', 'Es Cendol');
+    if (unlocked.length) {
+      keep();
+      sfx('donePrint');
+      showToast(`Secret milestone unlocked! ${unlocked.join(' · ')}`);
+    }
   }
 
   function gradeDistribution(prodId, matId) {
@@ -1072,6 +1125,18 @@
       A.buff = null;
       showToast('Buff ended. Eat or drink again for a new one.');
     }
+
+    // Food/Drink craving cloud: awake, working OR energy <= 20, and NO active buff!
+    const wantsCraving = !asleep && !A.salon && !A.moving && !buffActive() && (A.modelJobs.length > 0 || A.energy <= 20);
+    if (wantsCraving) {
+      if (!A.craving) {
+        const pool = [...FOODS, ...DRINKS];
+        A.craving = pool[Math.floor(Math.random() * pool.length)].id;
+      }
+    } else if (A.craving && (asleep || A.salon || A.moving || buffActive())) {
+      A.craving = null;
+    }
+    checkMilestones();
 
     // Rollover daily & weekly buckets on phone date
     if (A.d.date !== day()) A.d = { date: day(), words: 0, panels: 0, pages: 0 };
@@ -1330,6 +1395,7 @@
         <button class="ship-btn" id="claimNowBtn">Claim Reward</button>
       </div>`;
     document.body.appendChild(el);
+    syncScrollLock();
     const btn = document.getElementById('claimNowBtn');
     if (btn) btn.onclick = () => claimMission(m.key);
   }
@@ -1343,6 +1409,7 @@
     sfx('claim');
     const old = document.getElementById('claimPop');
     if (old) old.remove();
+    syncScrollLock();
     showToast(`Claimed +${m.reward} ATLO!`);
     if (A.claimable.length) setTimeout(showClaimPopup, 180);
     if (page === 'studio') studioPage();
@@ -1422,7 +1489,7 @@
 
   function clientState(cid) {
     if (!A.clients[cid]) {
-      A.clients[cid] = { bond: 15, lastChatDay: '', claimedGift: false, msgs: [], unread: 0 };
+      A.clients[cid] = { bond: 15, lastChatDay: '', lastGiftDay: '', claimedGift: false, msgs: [], unread: 0 };
     }
     return A.clients[cid];
   }
@@ -1531,10 +1598,12 @@
   function giftFoodToClient(cid, dishId) {
     const cli = AtriaData.CLIENTS.find(x => x.id === cid);
     if (!cli) return;
+    const cs = clientState(cid);
+    if (cs.lastGiftDay === day()) return showToast(`Already sent a gift to ${cli.name} today! Come back tomorrow.`);
     if ((A.fridge[dishId] || 0) < 1) return showToast('Dish not found in fridge.');
+    cs.lastGiftDay = day();
     A.fridge[dishId] -= 1;
     if (A.fridge[dishId] <= 0) delete A.fridge[dishId];
-    const cs = clientState(cid);
     const isFav = dishId === cli.favFood;
     const gain = isFav ? 12 : 5;
     cs.bond = clamp(cs.bond + gain, 1, 100);
@@ -1884,6 +1953,13 @@
       }
       return null;
     }
+    if (cat === 'RoomInteract') {
+      const rk = A.room || 'bedroom';
+      const th = AtriaData.ROOM_THEMES[rk];
+      const item = AtriaData.INTERACTIVES.find(i => i.id === id);
+      if (!th || !item || A.roomOwn[rk]?.interact?.[id]) return null;
+      return { cat, id: item.id, name: `${th.name}: ${item.name}`, price: item.price, once: true, roomKey: rk };
+    }
     if (cat === 'RoomWall' || cat === 'RoomFloor' || cat === 'RoomDecor') {
       const rk = A.room || 'bedroom';
       const th = AtriaData.ROOM_THEMES[rk];
@@ -2050,6 +2126,12 @@
       } else if (it.cat === 'Rooms') {
         A.own[it.id] = 1;
         if (!A.roomsData[it.id]) A.roomsData[it.id] = freshRoomData();
+      } else if (it.cat === 'RoomInteract') {
+        const rk = it.roomKey || A.room || 'bedroom';
+        if (A.roomOwn[rk]) {
+          A.roomOwn[rk].interact = A.roomOwn[rk].interact || {};
+          A.roomOwn[rk].interact[it.id] = 1;
+        }
       } else if (it.cat === 'RoomWall' || it.cat === 'RoomFloor' || it.cat === 'RoomDecor') {
         const rk = it.roomKey || A.room || 'bedroom';
         const key = it.cat === 'RoomWall' ? 'walls' : it.cat === 'RoomFloor' ? 'floors' : 'decors';
@@ -2060,6 +2142,7 @@
         A.own[it.id] = 1;
       }
     });
+    checkMilestones();
     keep();
     sfx('coin');
     showToast(`Received: ${d.items.map(i => i.name).join(', ')}!`);
@@ -2159,10 +2242,12 @@
       </div>
     `;
     document.body.appendChild(veil);
+    syncScrollLock();
     const closeCard = () => {
       if (veil.classList.contains('closing')) return;
       veil.classList.add('closing');
-      setTimeout(() => { if (veil.parentNode) veil.remove(); }, 160);
+      syncScrollLock();
+      setTimeout(() => { if (veil.parentNode) veil.remove(); syncScrollLock(); }, 160);
     };
     veil.onclick = e => { if (e.target === veil) closeCard(); };
     const xBtn = document.getElementById('shipClose');
@@ -2234,21 +2319,27 @@
     if (item.kind === 'food') {
       A.energy = clamp(A.energy + item.energy);
     }
-    A.bond = clamp(A.bond + (item.bond || 0), 20, 100);
+    const metCraving = !!A.craving && A.craving === itemId;
+    const bonusBond = metCraving ? 2 : 0;
+    A.bond = clamp(A.bond + (item.bond || 0) + bonusBond, 20, 100);
+    if (metCraving) A.craving = null;
     if (item.buff) {
       A.buff = { id: item.id, name: item.name, kind: item.kind, stat: item.buff.stat, mult: item.buff.mult, until: now + item.durMs };
     }
     eatUntil = now + 4500;
     const tier = bondTier();
-    quoteOverride = item.id === 'burnt' ? 'Ugh… it’s burnt, but I’ll eat it anyway.' : pickLine(FEED_LINES[item.kind][tier]).replace('{name}', item.name);
+    quoteOverride = metCraving
+      ? `Whoa! ${item.name} was EXACTLY what I was craving! Thank you so much!! (+2 Bond)`
+      : item.id === 'burnt' ? 'Ugh… it’s burnt, but I’ll eat it anyway.' : pickLine(FEED_LINES[item.kind][tier]).replace('{name}', item.name);
     emoteUntil = now + 4500;
-    tapEmote = item.id === 'burnt' ? '?!' : item.kind === 'drink' ? '✦' : '♥';
+    tapEmote = metCraving ? '♥' : item.id === 'burnt' ? '?!' : item.kind === 'drink' ? '✦' : '♥';
     keep();
     updateHud();
-    sfx(item.id === 'burnt' ? 'annoyed' : 'eat');
-    showToast(item.buff
+    sfx(metCraving ? 'donePrint' : item.id === 'burnt' ? 'annoyed' : 'eat');
+    const cravTag = metCraving ? ' · Craving fulfilled (+2 Bond)!' : '';
+    showToast((item.buff
       ? `${item.kind === 'food' ? `Ate ${item.name} (+${item.energy} Energy) · ` : `Drank ${item.name} · `}${buffText(item.buff, item.durMs)}`
-      : `Ate ${item.name} (+${item.energy} Energy, ${item.bond} Bond)`);
+      : `Ate ${item.name} (+${item.energy} Energy, ${item.bond} Bond)`) + cravTag);
     if (document.getElementById('fridgeVeil')) openFridge();
     if (page === 'studio') studioPage();
   }
@@ -2339,12 +2430,14 @@
       veil.className = 'claim-veil';
       veil.innerHTML = html;
       document.body.appendChild(veil);
+      syncScrollLock();
     }
     const close = () => {
       if (veil.classList.contains('closing')) return;
       veil.classList.remove('no-anim');
       veil.classList.add('closing');
-      setTimeout(() => { if (veil.parentNode) veil.remove(); }, 160);
+      syncScrollLock();
+      setTimeout(() => { if (veil.parentNode) veil.remove(); syncScrollLock(); }, 160);
     };
     veil.onclick = e => { if (e.target === veil) close(); };
     document.getElementById('fridgeClose').onclick = close;
@@ -2364,8 +2457,8 @@
     const y = ((ev.clientY - rect.top) / rect.height) * AtriaArt.H;
     const sc = sceneState();
 
-    // -2. Kitchen Counter in bottom-left corner -> open Dapur (cooking & spice/seasoning rack)!
-    if (x >= 4 && x <= 66 && y >= 98 && y <= 138) {
+    // -2. Kitchen Counter (between 3D Printer & Fridge) -> open Dapur!
+    if (x >= 143 && x <= 193 && y >= 38 && y <= 84) {
       sfx('tap');
       return AtriaUI.openKitchen();
     }
@@ -2382,18 +2475,98 @@
       return openFridge();
     }
 
-    // 1. Metal / Resin UV / FDM Printers tapped -> open 3D Printers modal!
-    if (x >= 98 && x <= 194 && y >= 14 && y <= 88) {
-      if (x >= 154 || (x >= 124 && A.own.resinPrinter) || (x >= 98 && A.own.metalPrinter)) {
-        sfx('tap');
-        return AtriaUI.openPrinter();
-      }
+    // 1. Single 3D Printer Slot (between PC Desk & Kitchen Counter) -> open 3D Printer modal!
+    if (x >= 102 && x <= 142 && y >= 36 && y <= 84) {
+      sfx('tap');
+      return AtriaUI.openPrinter();
     }
 
-    // 2. Desk/PC tapped -> open PC Monitor OS (shifted left!)
-    if (x >= 45 && x <= 97 && y >= 18 && y <= 78) {
+    // 2. Desk/PC tapped -> open PC Monitor OS!
+    if (x >= 45 && x <= 100 && y >= 18 && y <= 78) {
       sfx('tap');
       return AtriaUI.openPC();
+    }
+
+    // 2b. Interactive Purchasable Decor in open lower floor (per-room; buff/effect 1× per day!)
+    const iOwn = (A.roomOwn[A.room || 'bedroom'] && A.roomOwn[A.room || 'bedroom'].interact) || {};
+    A.interactUsedDay = A.interactUsedDay || {};
+    const today = day();
+    const nowMs = Date.now();
+    if (iOwn.sofa && x >= 10 && x <= 56 && y >= 106 && y <= 132 && !A.modelJobs.length) {
+      A.sofaUntil = nowMs + 20000;
+      const gotBuff = A.interactUsedDay.sofa !== today;
+      if (gotBuff) {
+        A.interactUsedDay.sofa = today;
+        A.energy = clamp(A.energy + 4);
+        quoteOverride = 'Ahh, this sofa is so comfy… daily rest boost (+4 Energy)!';
+        showToast('Relaxing on the sofa (+4 Energy, 1×/day used)!');
+      } else {
+        quoteOverride = 'Still super comfy to lounge on… (daily Energy boost already claimed today!)';
+        showToast('Sofa daily boost already claimed today — come back tomorrow!');
+      }
+      emoteUntil = nowMs + 4000;
+      tapEmote = '♪';
+      keep(); updateHud(); sfx('tap');
+      return studioPage();
+    }
+    if (iOwn.coffee_table && x >= 60 && x <= 82 && y >= 114 && y <= 132) {
+      const gotBuff = A.interactUsedDay.coffee_table !== today;
+      if (gotBuff) {
+        A.interactUsedDay.coffee_table = today;
+        keep();
+        quoteOverride = pickLine([
+          'A clean little coffee table makes the studio feel so homey.',
+          'Saving room here for snacks and sketchbooks!',
+          'Cozy break corner achieved.'
+        ]);
+        showToast('Cozy coffee table break (1×/day used)!');
+      } else {
+        quoteOverride = 'Already had my coffee break here today — cozy vibes still active!';
+        showToast('Coffee table daily break already claimed today!');
+      }
+      emoteUntil = nowMs + 3500; tapEmote = '♪'; sfx('tap');
+      paintLive();
+      const q = document.querySelector('.atria-quote');
+      if (q) q.textContent = `“${quoteOverride}”`;
+      return;
+    }
+    if (iOwn.plushie && x >= 138 && x <= 160 && y >= 112 && y <= 132) {
+      const gotBuff = A.interactUsedDay.plushie !== today;
+      if (gotBuff) {
+        A.interactUsedDay.plushie = today;
+        A.bond = clamp(A.bond + 0.5, 20, 100);
+        keep();
+        quoteOverride = 'So soft and cute… Miku-chan says keep making awesome art! (+0.5 Bond)';
+        showToast('Petted Miku Studio Plushie (+0.5 Bond, 1×/day used)!');
+      } else {
+        quoteOverride = 'Miku plushie is smiling from the cushion! (daily Bond bonus already claimed)';
+        showToast('Plushie daily bonus already claimed today!');
+      }
+      emoteUntil = nowMs + 3500; tapEmote = '✦'; sfx('tap');
+      paintLive();
+      const q = document.querySelector('.atria-quote');
+      if (q) q.textContent = `“${quoteOverride}”`;
+      return;
+    }
+    if (iOwn.arcade && x >= 165 && x <= 192 && y >= 98 && y <= 132) {
+      if (A.interactUsedDay.arcade === today) {
+        quoteOverride = 'Already set today’s high score! Play again tomorrow!';
+        emoteUntil = nowMs + 3500; tapEmote = '♪'; sfx('tap');
+        showToast('Mini Arcade daily bonus already claimed today — come back tomorrow!');
+        paintLive();
+        const q = document.querySelector('.atria-quote');
+        if (q) q.textContent = `“${quoteOverride}”`;
+        return;
+      }
+      if (A.energy < 3) return showToast('Too tired for arcade games — rest or grab a snack!');
+      A.interactUsedDay.arcade = today;
+      A.energy = clamp(A.energy - 3);
+      A.bond = clamp(A.bond + 2, 20, 100);
+      quoteOverride = 'HIGH SCORE!! That quick game break was awesome! (+2 Bond)';
+      emoteUntil = nowMs + 4000; tapEmote = '♪';
+      keep(); updateHud(); sfx('doneModel');
+      showToast('Quick arcade break (+2 Bond, -3 Energy, 1×/day used)!');
+      return studioPage();
     }
 
     // 3. Bed tapped (wake sleeping Atria or nap/lounge!)
@@ -2438,7 +2611,8 @@
     const isIdleLike = ['idle', 'sweep', 'stretch', 'read', 'winddown'].includes(sc.pose);
     const hitIdle = isIdleLike && Math.abs(x - walkX) <= 18 && y >= 76 && y <= 118;
     const hitLounge = sc.pose === 'lounge' && x >= 14 && x <= 46 && y >= 52 && y <= 96;
-    if (hitIdle || hitLounge) {
+    const hitSofa = sc.pose === 'sofa' && x >= 20 && x <= 46 && y >= 96 && y <= 128;
+    if (hitIdle || hitLounge || hitSofa) {
       const now = Date.now();
       const hr = new Date(now).getHours();
       if (hr >= 23 || hr < 7) A.awakeUntil = now + 60000; // reset 1-min night idle return to bed!
@@ -2502,8 +2676,9 @@
     const eating = now < eatUntil;
     const nightAwake = now < (A.awakeUntil || 0);
     const sleeping = !eating && !modeling && (A.sleepLock || ((h >= 23 || h < 7) && !nightAwake));
-    const lounging = !eating && !modeling && !sleeping && !!A.lounging;
-    const pose = eating ? 'eat' : sleeping ? 'sleep' : lounging ? 'lounge' : modeling ? 'desk' : nightAwake ? 'idle' : idlePoseByHour(h);
+    const sofaRest = !eating && !modeling && !sleeping && now < (A.sofaUntil || 0);
+    const lounging = !eating && !modeling && !sleeping && !sofaRest && !!A.lounging;
+    const pose = eating ? 'eat' : sleeping ? 'sleep' : sofaRest ? 'sofa' : lounging ? 'lounge' : modeling ? 'desk' : nightAwake ? 'idle' : idlePoseByHour(h);
     const expr = eating || A.bond >= 75 || dailyDone() ? 'happy' : A.energy < 25 ? 'tired' : pose === 'sleep' ? 'sleepy' : 'neutral';
     return { pose, expr, modeling, printing, readyCount: A.inventory.length, modelDone: A.blueprints.length > 0 };
   }
@@ -2548,6 +2723,7 @@
       walkX,
       walkDir: moving ? walkDir : 0,
       emote,
+      cravingId: (!A.salon && !A.moving && !buffActive() && A.craving && sc.pose !== 'sleep') ? A.craving : null,
       activeBuffId: buffActive() ? A.buff.id : null,
       fridgeCount: fridgeTotal(),
       deliveryReady: deliveryReadyCount(),
@@ -2656,6 +2832,7 @@
       <h3>Studio Equipment</h3>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>${pc.name}</b> (Lv.${A.pcLvl}/3)<br><small>Model speed ${Math.round(pc.mult * 100)}% · +${pc.score} quality · Queue cap ${maxQueueLen()}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>${pr.name}</b> (Lv.${A.printerLvl}/4)<br><small>Print speed ${Math.round(pr.mult * 100)}% · +${pr.score} quality · ${maxSlots} slot${maxSlots > 1 ? 's' : ''}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>Active Printer Slot</b> (${(A.printerType || 'fdm').toUpperCase()})<br><small>1 printer per room — switch owned machine anytime</small></span></div><div class="job-acts"><button class="${(A.printerType || 'fdm') === 'fdm' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('fdm')">FDM</button><button class="${A.printerType === 'resin' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('resin')" ${A.own.resinPrinter ? '' : 'disabled'}>UV</button><button class="${A.printerType === 'metal' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('metal')" ${A.own.metalPrinter ? '' : 'disabled'}>Metal</button></div></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('resinPrinter')}<span><b>Resin UV Printer</b><br><small>${A.own.resinPrinter ? (A.own.ultraclean ? 'Ready + Ultrasound Cleaner ✓' : 'Owned · buy Ultrasound Cleaner!') : (th.lvl >= 2 ? 'Available in Atlopedia!' : 'Requires Room Lv.2+')}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('metalPrinter')}<span><b>Metal 3D Printer</b><br><small>${A.own.metalPrinter ? 'Ready (separate metal recipes!)' : (th.lvl >= 4 ? 'Available in Atlopedia!' : 'Requires Room Lv.4+')}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>${ch.name}</b> (Lv.${A.chairLvl || 1}/4)<br><small>Energy ${Math.round(ch.energyMult * 100)}% · Speed ${Math.round(ch.speedMult * 100)}%</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
@@ -2678,6 +2855,12 @@
       ${th.decors.map(d => {
         const owned = !!rOwn.decors[d.id];
         return `<div class="row2 market-card"><div class="item-l">${AtriaArt.decorIcon(d)}<span><b>${d.name}</b><br><small>${buffTextPct(d.buff)} · ${owned ? 'Placed (+6 pts)' : `${d.price} ATLO`}</small></span></div>${owned ? '<small class="wd-on">Owned ✓</small>' : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
+      }).join('')}
+
+      <h3>${th.name} — Interactive Decor</h3>
+      ${AtriaData.INTERACTIVES.map(d => {
+        const owned = !!(rOwn.interact && rOwn.interact[d.id]);
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(d.id)}<span><b>${d.name}</b><br><small>${esc(d.desc)} · ${owned ? 'Placed — tap on canvas!' : `${d.price} ATLO`}</small></span></div>${owned ? '<small class="wd-on">Placed ✓</small>' : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
       }).join('')}
 
       <h3>Kitchen Equipment (${ownedTools.length}/${AtriaData.COOKWARE.length})</h3>
@@ -3009,7 +3192,7 @@
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
     isModelUnlocked, maxQueueLen, startModel, queueOrPrint, cancelQueue,
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, claimDelivery, applyHairDye,
-    RESIN_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle,
+    RESIN_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle, setPrinterType, syncScrollLock,
     isSpiceIng, ingStock, fridgeSlotCount, fridgeSlotMax, kitchenCookMult,
     findMatchingRecipe, startCooking,
     clientState, chatClient, giftFoodToClient, acceptOrder, declineOrder, deliverOrder, pcNotifCount
@@ -3032,6 +3215,8 @@
     consume,
     onRoomTap,
     setRoomStyle,
+    setPrinterType,
+    syncScrollLock,
     washResinItem,
     startModel,
     startPrint,

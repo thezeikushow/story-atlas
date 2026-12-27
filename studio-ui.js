@@ -3,12 +3,14 @@
 // Atlobook (10 clients DM & orders), Kitchen (Dapur), 3D Printer modal, Delivery Receipt, Salon Confirm.
 const AtriaUI = (() => {
   const ctx = () => window.__atriaCtx;
+  const syncLock = () => { if (ctx()?.syncScrollLock) ctx().syncScrollLock(); };
   const closeId = id => {
     const el = document.getElementById(id);
     if (!el || el.classList.contains('closing')) return;
     el.classList.remove('no-anim');
     el.classList.add('closing');
-    setTimeout(() => { if (el.parentNode) el.remove(); }, 160);
+    setTimeout(() => { if (el.parentNode) el.remove(); syncLock(); }, 160);
+    syncLock();
   };
   const closeAll = () => {
     ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'confirmVeil'].forEach(closeId);
@@ -41,6 +43,7 @@ const AtriaUI = (() => {
     v.className = 'claim-veil';
     v.innerHTML = html;
     document.body.appendChild(v);
+    syncLock();
     v.onclick = e => { if (e.target === v) { closeId(id); if (onClose) onClose(); } };
     return v;
   };
@@ -184,13 +187,23 @@ const AtriaUI = (() => {
       ? c.A.metalJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} (-${j.pctUsed || 25}%) · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">METAL</span></div>`).join('')
       : '';
 
+    const curType = c.A.printerType || 'fdm';
+    const switcherHtml = `
+      <div class="s3d-mode" style="margin-bottom:2px">
+        <button class="${curType === 'fdm' ? 'on' : ''}" onclick="AtriaUI.setRoomPrinter('fdm')">Slot: FDM</button>
+        <button class="${curType === 'resin' ? 'on' : ''}" onclick="AtriaUI.setRoomPrinter('resin')" ${c.A.own.resinPrinter ? '' : 'disabled'}>Resin${c.A.own.resinPrinter ? '' : ' 🔒'}</button>
+        <button class="${curType === 'metal' ? 'on' : ''}" onclick="AtriaUI.setRoomPrinter('metal')" ${c.A.own.metalPrinter ? '' : 'disabled'}>Metal${c.A.own.metalPrinter ? '' : ' 🔒'}</button>
+      </div>
+      <small class="muted" style="font-size:10.5px;display:block;margin-bottom:4px">1 printer per room — switch which machine is placed in your studio slot.</small>`;
+
     makeVeil('printerVeil', `
       <div class="fridge-card">
         <div class="ship-top">
-          <div class="fridge-title">${AtriaArt.icon('printer')}<div><h3>3D Printers</h3><small>${c.PRINTER_TIERS[c.A.printerLvl].name}${c.A.own.resinPrinter ? ' + Resin UV' : ''}</small></div></div>
+          <div class="fridge-title">${AtriaArt.icon(curType === 'metal' ? 'metalPrinter' : curType === 'resin' ? 'resinPrinter' : 'printer')}<div><h3>3D Printer (${curType.toUpperCase()})</h3><small>${c.PRINTER_TIERS[c.A.printerLvl].name}${c.A.own.resinPrinter ? ' · UV owned' : ''}${c.A.own.metalPrinter ? ' · Metal owned' : ''}</small></div></div>
           <button class="ship-x" id="prClose">✕</button>
         </div>
         <div class="fridge-list">
+          ${switcherHtml}
           <div class="fridge-sec">Filament Spools (max 5 · % durability)</div>
           <div class="spool-grid">${spoolHtml}</div>
           ${c.A.own.resinPrinter ? `<div class="fridge-sec">UV Resin Bottles (max 5 · % durability)</div><div class="spool-grid">${resinHtml}</div>` : ''}
@@ -399,11 +412,20 @@ const AtriaUI = (() => {
           </div>`;
       }).join('');
 
+      const lockedMilestones = c.PRODUCTS.filter(p => p.unlock === 'milestone' && !c.isModelUnlocked(p.id)).map(p => `
+        <div class="fridge-row" style="opacity:.78">
+          <div class="item-l">${AtriaArt.icon(p.id)}<div>
+            <b>${c.esc(p.name)}</b> <span class="qty-b">SECRET</span>
+            <small>🔒 ${c.esc(p.milestoneLabel || 'Upgrade studio equipment')}</small>
+          </div></div>
+        </div>`).join('');
+
       body = `
         ${salonNote}
         ${busyHtml}
         <div class="fridge-sec">Owned Blueprints (${unlocked.length}/${c.PRODUCTS.length})</div>
         ${bpCards}
+        ${lockedMilestones ? `<div class="fridge-sec">Secret Milestone Blueprints</div>${lockedMilestones}` : ''}
         <button class="chip-btn" style="width:100%" onclick="closeId_s3d();AtriaUI.openAtlopedia('Recipes')">Buy More Blueprints in Atlopedia</button>`;
     } else {
       const refPid = c.A.blueprints[0]?.pid || selP.id;
@@ -613,7 +635,9 @@ const AtriaUI = (() => {
           `<div class="fridge-sec">${th.name} — Floors (5)</div>` +
           th.floors.filter(f => f.price > 0 && match(f.name)).map(f => card(null, f.name, `${c.buffTextPct(f.buff)} · ${th.name}`, f.price, 'Owned ✓', `AtriaUI.shopAdd('RoomFloor','${f.id}')`, !!rOwn.floors[f.id], 'RoomFloor', f.id, AtriaArt.floorIcon(f))).join('') +
           `<div class="fridge-sec">${th.name} — Decor (5)</div>` +
-          th.decors.filter(d => match(d.name)).map(d => card(null, d.name, `${c.buffTextPct(d.buff)} · Stays in ${th.name}`, d.price, 'Owned ✓', `AtriaUI.shopAdd('RoomDecor','${d.id}')`, !!rOwn.decors[d.id], 'RoomDecor', d.id, AtriaArt.decorIcon(d))).join('');
+          th.decors.filter(d => match(d.name)).map(d => card(null, d.name, `${c.buffTextPct(d.buff)} · Stays in ${th.name}`, d.price, 'Owned ✓', `AtriaUI.shopAdd('RoomDecor','${d.id}')`, !!rOwn.decors[d.id], 'RoomDecor', d.id, AtriaArt.decorIcon(d))).join('') +
+          `<div class="fridge-sec">${th.name} — Interactive Decor</div>` +
+          AtriaData.INTERACTIVES.filter(d => match(d.name + ' ' + d.desc)).map(d => card(d.id, d.name, `${c.esc(d.desc)} · Stays in ${th.name}`, d.price, 'Owned ✓', `AtriaUI.shopAdd('RoomInteract','${d.id}')`, !!(rOwn.interact && rOwn.interact[d.id]), 'RoomInteract', d.id)).join('');
       }
     } else if (shopTab === 'Cart') {
       if (!c.A.cart.length) {
@@ -779,7 +803,7 @@ const AtriaUI = (() => {
     } else {
       body = AtriaData.RECIPES.filter(r => r.id !== 'burnt').map(r => {
         const known = !!c.A.unlockedRecipes[r.id];
-        const src = r.unlock === 'client' ? `Gift from ${AtriaData.CLIENTS.find(x => x.id === r.clientId)?.name || 'client'} Bond` : r.unlock === 'shop' ? 'Buy in Atlopedia → Recipes' : 'Starter';
+        const src = r.unlock === 'milestone' ? (r.milestoneLabel || 'Studio upgrade milestone') : r.unlock === 'client' ? `Gift from ${AtriaData.CLIENTS.find(x => x.id === r.clientId)?.name || 'client'} Bond` : r.unlock === 'shop' ? 'Buy in Atlopedia → Recipes' : 'Starter';
         const toolTxt = r.tools.map(t => AtriaData.COOKWARE.find(x => x.id === t)?.name).join(' + ');
         const ingTxt = r.ing.map(i => AtriaData.INGREDIENTS.find(x => x.id === i)?.name).join(' + ');
         const seaTxt = r.seas.length ? ' · Bumbu: ' + r.seas.map(s => AtriaData.SEASONINGS.find(x => x.id === s)?.name).join(', ') : '';
@@ -856,7 +880,7 @@ const AtriaUI = (() => {
       const ordCard = ord ? `
         <div class="fb-ordbox">
           <b>${ord.status === 'pending' ? 'New Project Request!' : 'Accepted Project'}</b>
-          <div class="item-l" style="margin:6px 0">${AtriaArt.icon(ord.pid)}<div><b>${c.esc(c.PROD_MAP[ord.pid]?.name)}</b><small>Required material: <b>${c.FIL_MAP[ord.fil]?.name}</b> · Tip bonus for higher grade!<br>Reason: “${c.esc(ord.reason)}”<br>Reward: ${ord.basePay} ATLO · Deadline: <span data-end="${ord.deadline}">${c.fmtTime(ord.deadline - now)}</span></small></div></div>
+          <div class="item-l" style="margin:6px 0">${AtriaArt.icon(ord.pid)}<div><b>${c.esc(c.PROD_MAP[ord.pid]?.name)}</b><small>Required material: <b>${c.FIL_MAP[ord.fil]?.name}</b> · Tip bonus for higher grade!</small><small>Reason: “${c.esc(ord.reason)}”</small><small>Reward: ${ord.basePay} ATLO · Deadline: <span data-end="${ord.deadline}">${c.fmtTime(ord.deadline - now)}</span></small></div></div>
           ${ord.status === 'pending' ? `
             <div class="confirm-acts">
               <button class="chip-btn" onclick="AtriaUI.bkDecline('${ord.id}')">Decline (0 loss)</button>
@@ -869,11 +893,15 @@ const AtriaUI = (() => {
         </div>` : '';
 
       const msgsHtml = cs.msgs.slice(-14).map(m => `<div class="fb-msg ${m.from === 'me' ? 'me' : 'them'}">${c.esc(m.text)}</div>`).join('');
-      const giftBox = giftDishIds.length ? `
-        <div class="fb-gift">
-          <small>Send cooked dish (Fav: <b>${c.esc(favName)}</b>):</small>
-          <div class="chips" style="margin:4px 0 0">${giftDishIds.map(r => `<button class="chip-btn" onclick="AtriaUI.bkGift('${cli.id}','${r.id}')">${r.name} ×${c.A.fridge[r.id]}</button>`).join('')}</div>
-        </div>` : `<small class="muted" style="display:block;padding:4px 0">Cook dishes in Dapur to gift (Fav: ${c.esc(favName)})</small>`;
+      const canGiftToday = cs.lastGiftDay !== c.day();
+      const giftBox = giftDishIds.length
+        ? (canGiftToday
+            ? `<div class="fb-gift">
+                <small>Send cooked dish — 1×/day (Fav: <b>${c.esc(favName)}</b>):</small>
+                <div class="chips" style="margin:4px 0 0">${giftDishIds.map(r => `<button class="chip-btn" onclick="AtriaUI.bkGift('${cli.id}','${r.id}')">${r.name} ×${c.A.fridge[r.id]}</button>`).join('')}</div>
+              </div>`
+            : `<small class="muted" style="display:block;padding:4px 0">Already sent a gift to ${c.esc(cli.name)} today ✓ (resets tomorrow)</small>`)
+        : `<small class="muted" style="display:block;padding:4px 0">Cook dishes in Dapur to gift — 1×/day (Fav: ${c.esc(favName)})</small>`;
 
       inner = `
         <div class="fb-profile">
@@ -899,7 +927,7 @@ const AtriaUI = (() => {
           <div class="atlo-logo">${AtriaArt.icon('atlobook')}<span><b>atlobook</b><small>Client Messenger</small></span></div>
           <button class="ship-x" style="color:#fff" id="fbClose">✕</button>
         </div>
-        <div class="fb-body">${inner}</div>
+        <div class="fb-body${bookClientId ? ' chat-view' : ''}">${inner}</div>
       </div>`);
     document.getElementById('fbClose').onclick = () => closeId('bookVeil');
     const chatBox = document.querySelector('.fb-chat');
@@ -912,6 +940,7 @@ const AtriaUI = (() => {
     confirmModel,
     confirmMoveRoom,
     openPrinter, cancelQ, washResin,
+    setRoomPrinter: t => { ctx().setPrinterType(t); openPrinter(); },
     openDelivery,
     openPC, openAtloBank, openStudio3D,
     s3dProd: p => { ctx().A.selectedProd = p; ctx().keep(); openStudio3D(); },

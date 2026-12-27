@@ -238,20 +238,31 @@ const AtriaData = (() => {
     { id: 'resin_cast', name: 'Castable Resin', price: 72, score: 46, mult: 2.8,  desc: 'Ultra-fine luxury finish.' }
   ];
 
-  // --- 3D Modeling Catalog (Starter / Atlopedia Recipe / Client Bond Reward; includes matPct %) ---
+  // --- Interactive Purchasable Decor (placed in the room's open floor area, per-room! Effects 1×/day) ---
+  const INTERACTIVES = [
+    { id: 'sofa',         name: 'Cozy Sofa',       price: 90,  desc: 'Tap to rest on the sofa (+4 Energy, 1×/day).' },
+    { id: 'coffee_table', name: 'Coffee Table',    price: 55,  desc: 'Tap for a cozy studio break quote (1×/day).' },
+    { id: 'plushie',      name: 'Studio Plushie',  price: 40,  desc: 'Miku-inspired plushie! Tap to pet (+0.5 Bond, 1×/day).' },
+    { id: 'arcade',       name: 'Mini Arcade',     price: 160, desc: 'Tap for a quick game break (+2 Bond, -3 Energy, 1×/day).' }
+  ];
+
+  // --- 3D Modeling Catalog (Starter / Atlopedia Recipe / Client Bond Reward / Milestone Secret!) ---
   const PRODUCTS = [
-    { id: 'stand',      name: 'Ergonomic Phone Stand',   cat: 'Desk',      energy: 15, modelMin: 6,  printMin: 30,  matPct: 20, base: 22,  diff: 0,  unlock: 'start',  desc: 'Tilted dock with charging slot.' },
-    { id: 'cable',      name: 'Modular Cable Dock',      cat: 'Desk',      energy: 18, modelMin: 8,  printMin: 45,  matPct: 25, base: 30,  diff: 4,  unlock: 'start',  desc: 'Snap-fit desk cord organizer.' },
-    { id: 'grip',       name: 'Accessibility Grip Aid',  cat: 'Assistive', energy: 22, modelMin: 12, printMin: 75,  matPct: 30, base: 48,  diff: 10, unlock: 'start',  desc: 'Ergonomic jar & utensil helper.' },
-    { id: 'sensor',     name: 'IoT Sensor Enclosure',    cat: 'Tech',      energy: 25, modelMin: 15, printMin: 90,  matPct: 32, base: 62,  diff: 14, unlock: 'shop',   recipePrice: 45,  desc: 'Weather-sealed electronics shell.' },
-    { id: 'drone',      name: 'Micro Drone Frame',       cat: 'Hardware',  energy: 30, modelMin: 20, printMin: 150, matPct: 40, base: 95,  diff: 20, unlock: 'shop',   recipePrice: 80,  desc: 'Lightweight quadcopter airframe.' },
-    { id: 'prosthetic', name: 'Assistive Joint Bracket', cat: 'Assistive', energy: 35, modelMin: 25, printMin: 210, matPct: 55, base: 130, diff: 26, unlock: 'shop',   recipePrice: 120, desc: 'High-strength adaptive hinge.' },
-    { id: 'planter',    name: 'Self-Watering Planter',   cat: 'Home',      energy: 20, modelMin: 10, printMin: 60,  matPct: 35, base: 42,  diff: 8,  unlock: 'shop',   recipePrice: 35,  desc: 'Dual-chamber desk herb pot.' },
-    { id: 'keycap',     name: 'Artisan Keycap Set',      cat: 'Desk',      energy: 24, modelMin: 14, printMin: 80,  matPct: 18, base: 58,  diff: 15, unlock: 'shop',   recipePrice: 60,  desc: 'Sculpted mechanical keycap trio.' },
-    { id: 'lantern',    name: 'Lattice Desk Lamp',       cat: 'Home',      energy: 28, modelMin: 18, printMin: 120, matPct: 45, base: 85,  diff: 18, unlock: 'shop',   recipePrice: 95,  desc: 'Geometric warm lampshade shell.' },
-    { id: 'medcase',    name: 'Emergency Med Case',      cat: 'Assistive', energy: 28, modelMin: 16, printMin: 110, matPct: 38, base: 110, diff: 22, unlock: 'client', clientId: 'hana',  desc: 'Sealed pocket clinic organizer.' },
-    { id: 'gimbal',     name: 'Micro Drone Gimbal',      cat: 'Hardware',  energy: 34, modelMin: 22, printMin: 165, matPct: 48, base: 145, diff: 25, unlock: 'client', clientId: 'sera',  desc: 'Two-axis FPV camera stabilizer.' },
-    { id: 'gearbox',    name: 'Servo Gearbox',           cat: 'Hardware',  energy: 32, modelMin: 20, printMin: 140, matPct: 42, base: 135, diff: 24, unlock: 'client', clientId: 'tama',  desc: 'Compact planetary torque housing.' }
+    { id: 'stand',          name: 'Ergonomic Phone Stand',   cat: 'Desk',      energy: 15, modelMin: 6,  printMin: 30,  matPct: 20, base: 22,  diff: 0,  unlock: 'start',     desc: 'Tilted dock with charging slot.' },
+    { id: 'cable',          name: 'Modular Cable Dock',      cat: 'Desk',      energy: 18, modelMin: 8,  printMin: 45,  matPct: 25, base: 30,  diff: 4,  unlock: 'start',     desc: 'Snap-fit desk cord organizer.' },
+    { id: 'grip',           name: 'Accessibility Grip Aid',  cat: 'Assistive', energy: 22, modelMin: 12, printMin: 75,  matPct: 30, base: 48,  diff: 10, unlock: 'start',     desc: 'Ergonomic jar & utensil helper.' },
+    { id: 'sensor',         name: 'IoT Sensor Enclosure',    cat: 'Tech',      energy: 25, modelMin: 15, printMin: 90,  matPct: 32, base: 62,  diff: 14, unlock: 'shop',      recipePrice: 45,  desc: 'Weather-sealed electronics shell.' },
+    { id: 'drone',          name: 'Micro Drone Frame',       cat: 'Hardware',  energy: 30, modelMin: 20, printMin: 150, matPct: 40, base: 95,  diff: 20, unlock: 'shop',      recipePrice: 80,  desc: 'Lightweight quadcopter airframe.' },
+    { id: 'prosthetic',     name: 'Assistive Joint Bracket', cat: 'Assistive', energy: 35, modelMin: 25, printMin: 210, matPct: 55, base: 130, diff: 26, unlock: 'shop',      recipePrice: 120, desc: 'High-strength adaptive hinge.' },
+    { id: 'planter',        name: 'Self-Watering Planter',   cat: 'Home',      energy: 20, modelMin: 10, printMin: 60,  matPct: 35, base: 42,  diff: 8,  unlock: 'shop',      recipePrice: 35,  desc: 'Dual-chamber desk herb pot.' },
+    { id: 'keycap',         name: 'Artisan Keycap Set',      cat: 'Desk',      energy: 24, modelMin: 14, printMin: 80,  matPct: 18, base: 58,  diff: 15, unlock: 'shop',      recipePrice: 60,  desc: 'Sculpted mechanical keycap trio.' },
+    { id: 'lantern',        name: 'Lattice Desk Lamp',       cat: 'Home',      energy: 28, modelMin: 18, printMin: 120, matPct: 45, base: 85,  diff: 18, unlock: 'shop',      recipePrice: 95,  desc: 'Geometric warm lampshade shell.' },
+    { id: 'medcase',        name: 'Emergency Med Case',      cat: 'Assistive', energy: 28, modelMin: 16, printMin: 110, matPct: 38, base: 110, diff: 22, unlock: 'client',    clientId: 'hana',  desc: 'Sealed pocket clinic organizer.' },
+    { id: 'gimbal',         name: 'Micro Drone Gimbal',      cat: 'Hardware',  energy: 34, modelMin: 22, printMin: 165, matPct: 48, base: 145, diff: 25, unlock: 'client',    clientId: 'sera',  desc: 'Two-axis FPV camera stabilizer.' },
+    { id: 'gearbox',        name: 'Servo Gearbox',           cat: 'Hardware',  energy: 32, modelMin: 20, printMin: 140, matPct: 42, base: 135, diff: 24, unlock: 'client',    clientId: 'tama',  desc: 'Compact planetary torque housing.' },
+    { id: 'desk_organizer', name: 'Magnetic Desk Tray',      cat: 'Desk',      energy: 26, modelMin: 14, printMin: 95,  matPct: 34, base: 92,  diff: 16, unlock: 'milestone', milestoneLabel: 'Upgrade 3D Printer to Lv.2', desc: 'Snap-magnet modular desk organizer.' },
+    { id: 'mech_stand',     name: 'Articulated Arm Stand',   cat: 'Hardware',  energy: 34, modelMin: 20, printMin: 150, matPct: 44, base: 155, diff: 22, unlock: 'milestone', milestoneLabel: 'Upgrade 3D Printer to Lv.3', desc: 'Multi-joint flexible studio camera arm.' },
+    { id: 'cyber_dock',     name: 'Modular Cyber Dock',      cat: 'Tech',      energy: 36, modelMin: 22, printMin: 170, matPct: 46, base: 175, diff: 24, unlock: 'milestone', milestoneLabel: 'Upgrade PC to Lv.3', desc: 'Sleek angled workstation docking station.' }
   ];
 
   // --- Cookware (must be purchased 1 by 1 in Atlopedia!) ---
@@ -402,6 +413,24 @@ const AtriaData = (() => {
       tools: ['panci', 'wajan'], ing: ['sapi', 'cabai', 'bawang_merah', 'serai', 'jahe'], seas: ['garam', 'gula'],
       buff: { stat: 'all', mult: 0.8 }, unlock: 'client', clientId: 'ardi',
       desc: 'Slow-simmered spicy caramelized beef.'
+    },
+    {
+      id: 'nasi_liwet', name: 'Nasi Liwet', cookSec: 22, energy: 68, bond: 5,
+      tools: ['panci'], ing: ['nasi', 'serai', 'cabai'], seas: ['garam'],
+      buff: { stat: 'energy', mult: 0.82 }, unlock: 'milestone', milestoneLabel: 'Upgrade Kitchen Counter to Lv.2',
+      desc: 'Fragrant lemongrass rice pot with chili kick.'
+    },
+    {
+      id: 'rawon_sapi', name: 'Rawon Sapi', cookSec: 27, energy: 88, bond: 6,
+      tools: ['panci', 'pisau'], ing: ['sapi', 'bawang_merah', 'bawang_putih', 'serai'], seas: ['garam', 'merica'],
+      buff: { stat: 'all', mult: 0.78 }, unlock: 'milestone', milestoneLabel: 'Upgrade Kitchen Counter to Lv.3',
+      desc: 'Rich dark savory East Javanese beef stew.'
+    },
+    {
+      id: 'es_cendol', name: 'Es Cendol', cookSec: 11, energy: 42, bond: 4,
+      tools: ['blender'], ing: ['buah', 'nasi'], seas: ['gula'],
+      buff: { stat: 'print', mult: 0.82 }, unlock: 'milestone', milestoneLabel: 'Upgrade Fridge to Lv.2',
+      desc: 'Sweet chilled dessert drink from your smart fridge.'
     },
     {
       id: 'burnt', name: 'Makanan Gosong', cookSec: 8, energy: 5, bond: -1,
@@ -704,7 +733,7 @@ const AtriaData = (() => {
 
   return {
     ING_STACK_MAX, SPOOL_STACK_MAX, SEAS_USE_PCT,
-    FRIDGE_TIERS, KITCHEN_TIERS,
+    FRIDGE_TIERS, KITCHEN_TIERS, INTERACTIVES,
     ROOM_LVL, ROOM_THEMES, RESINS, METALS, METAL_PRODUCTS, OUTFIT_BUFFS, MOVE_CONGRATS, moveTravelMin,
     HAIR, PRODUCTS, COOKWARE, INGREDIENTS, SEASONINGS, RECIPES, CLIENTS, clientAvatar
   };
