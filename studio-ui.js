@@ -1192,7 +1192,7 @@ const AtriaUI = (() => {
     if (c.A.salon) return c.showToast(`Atria is at the salon (${c.fmtTime(c.A.salon.end - Date.now())} left) — cannot model right now!`);
     if (c.A.sleepLock) return c.showToast(`Atria is napping deeply — cannot disturb until 25 Energy (${c.fmtTime(c.sleepEtaMs(25))} left)!`);
     if (c.isNightSleeping()) return c.showToast('Atria is sleeping — wake her up first before modeling!');
-    if (c.A.modelJobs.length) return c.showToast('PC is already busy modeling another design.');
+    if (c.A.modelJobs.length >= c.maxModelSlots()) return c.showToast(`PC busy (${c.A.modelJobs.length}/${c.maxModelSlots()} modeling slots). Upgrade PC for more!`);
     const eCost = c.modelCost(p);
     const estModel = Math.round(c.modelDurMs(p) / 60000);
     const nightNote = c.isNightSleepHour() ? '<br><small style="color:#d97706">Late night (22:00–06:00): +10% Energy cost</small>' : '';
@@ -1528,6 +1528,8 @@ const AtriaUI = (() => {
     const pr = c.PRINTER_TIERS[c.A.printerLvl] || c.PRINTER_TIERS[1];
     const maxSlots = c.A.own.slot2 ? 2 : 1;
     const maxQ = c.maxQueueLen();
+    const maxM = c.maxModelSlots();
+    const modelFull = c.A.modelJobs.length >= maxM;
     const modelBusy = c.A.modelJobs.length > 0;
     const inSalon = !!c.A.salon;
     const isAsleep = !!c.A.sleepLock || c.isNightSleeping();
@@ -1562,7 +1564,7 @@ const AtriaUI = (() => {
               <b>${c.esc(p.name)}</b>${ord ? ' <span class="qty-b">ORDER</span>' : ''}${readyCnt ? ` <span class="qty-b">×${readyCnt} ready</span>` : ''}
               <small>${c.esc(p.desc)}<br>Cost: ${eCost} ${AtriaArt.ICONS.energy} · ~${estModel} Mnt · Uses <b>${p.matPct || 25}%</b> mat · Base ${p.base} ATLO</small>
             </div></div>
-            <button class="btn-solid" onclick="AtriaUI.confirmModel('${p.id}')" ${(modelBusy || inSalon || isAsleep) ? 'disabled' : ''}>${inSalon ? 'Away' : isAsleep ? 'Sleep' : 'Model'}</button>
+            <button class="btn-solid" onclick="AtriaUI.confirmModel('${p.id}')" ${(modelFull || inSalon || isAsleep) ? 'disabled' : ''}>${inSalon ? 'Away' : isAsleep ? 'Sleep' : modelFull ? 'Full' : 'Model'}</button>
           </div>`;
       }).join('');
 
@@ -1578,7 +1580,7 @@ const AtriaUI = (() => {
         ${sleepNote}
         ${salonNote}
         ${busyHtml}
-        <div class="fridge-sec">Owned Blueprints (${unlocked.length}/${c.PRODUCTS.length})</div>
+        <div class="fridge-sec">Owned Blueprints (${unlocked.length}/${c.PRODUCTS.length}) · Modeling (${c.A.modelJobs.length}/${maxM})</div>
         ${bpCards}
         ${lockedMilestones ? `<div class="fridge-sec">Locked Milestone Blueprints</div>${lockedMilestones}` : ''}
         <button class="chip-btn" style="width:100%" onclick="closeId_s3d();AtriaUI.openAtlopedia('Recipes')">Buy More Blueprints in Atlopedia</button>`;
@@ -2028,7 +2030,7 @@ const AtriaUI = (() => {
           <div><b>${c.esc(shop.name)} Team (${(shop.staff || []).length + 1})</b> <span class="fb-tag accepted">GROUP</span><small>${(shop.staffMsgs || []).length ? c.esc(shop.staffMsgs[shop.staffMsgs.length - 1].text) : 'Greet team, send treats & assign targets here!'}</small></div>
         </button>` : '';
       const pending = c.A.orders.filter(o => o.status === 'pending' || o.status === 'accepted');
-      const ordBanner = `<div class="fb-sec">Project Requests (${pending.length}/3 active)</div>` +
+      const ordBanner = `<div class="fb-sec">Project Requests (${pending.length}/${c.maxClients()} active)</div>` +
         (pending.length ? pending.map(o => {
           const cli = AtriaData.CLIENTS.find(x => x.id === o.clientId);
           return `<button class="fb-order" onclick="AtriaUI.openAtlobook('${o.clientId}')">
@@ -2037,7 +2039,8 @@ const AtriaUI = (() => {
           </button>`;
         }).join('') : `<p class="muted" style="padding:4px 10px;font-size:12px">No active requests right now. Chat with clients while waiting!</p>`);
 
-      const list = AtriaData.CLIENTS.map(cli => {
+      const uClients = c.unlockedClients();
+      const list = uClients.map(cli => {
         const cs = c.clientState(cli.id);
         const hasOrd = c.A.orders.some(o => o.clientId === cli.id);
         return `<button class="fb-cli" onclick="AtriaUI.openAtlobook('${cli.id}')">
@@ -2051,7 +2054,7 @@ const AtriaUI = (() => {
         </button>`;
       }).join('');
 
-      inner = staffBanner + ordBanner + `<div class="fb-sec">Contacts (10 Clients)</div>` + list;
+      inner = staffBanner + ordBanner + `<div class="fb-sec">Contacts (${uClients.length} Clients · +5 per ${AtriaArt.ICONS.house})</div>` + list;
     } else if (bookClientId === '__staff__' && c.A.shop) {
       const shop = c.A.shop;
       c.migrateShop(shop);

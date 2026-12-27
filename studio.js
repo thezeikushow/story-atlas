@@ -1558,7 +1558,7 @@
           showToast(`${cli.name}'s order expired (-8 Bond).`);
         }
       });
-      if (A.orders.length < 3) A.nextOrderAt = Math.min(A.nextOrderAt || (now + 15000), now + 15000);
+      if (A.orders.length < maxClients()) A.nextOrderAt = Math.min(A.nextOrderAt || (now + 15000), now + 15000);
     }
     maybeSpawnClientOrder(now);
 
@@ -1737,10 +1737,16 @@
     studioPage();
   }
 
-  // --- Helpers for Unlocks, Print Queue, Multi-Modeling, Kitchen, Deliveries, Salon & Atlobook Clients ---
+  // --- Helpers for Unlocks, Print Queue, Multi-Modeling, Client Scaling & Properties ---
   const isModelUnlocked = pid => !!A.unlockedModels[pid];
   const maxQueueLen = () => clamp(A.pcLvl || 1, 1, 10);
   const maxModelSlots = () => clamp(A.pcLvl || 1, 1, 10);
+  const maxClients = () => 3 + Math.max(0, (A.pcLvl || 1) - 1);
+  const ownedPropCount = () => Math.max(1, ROOMS.filter(r => r.price === 0 || !!A.own[r.id]).length);
+  const unlockedClients = () => {
+    const cap = 10 + Math.max(0, ownedPropCount() - 1) * 5;
+    return AtriaData.CLIENTS.slice(0, cap);
+  };
   // --- AT-GO Courier Package Types (grouped by type; takes longest duration per group!) ---
   const PKG_META = {
     food:    { icon: 'pkg_food',    label: 'Food & Drinks',    otw: 'AT-GO is delivering your food' },
@@ -1918,11 +1924,12 @@
     return pending + unread + staffUnread;
   }
   function maybeSpawnClientOrder(now = Date.now()) {
-    // Hard limit: max 3 active/pending client orders at once!
-    if (A.orders.length >= 3) return;
+    // Dynamic limit: 3 clients at PC Lv.1, +1 per PC upgrade!
+    const cap = maxClients();
+    if (A.orders.length >= cap) return;
     if (A.nextOrderAt && now < A.nextOrderAt) return;
     const busy = new Set(A.orders.map(o => o.clientId));
-    const pool = AtriaData.CLIENTS.filter(c => !busy.has(c.id));
+    const pool = unlockedClients().filter(c => !busy.has(c.id));
     if (!pool.length) return;
     const cli = pool[Math.floor(Math.random() * pool.length)];
     // Include ALL unlocked models so clients don't get stuck on just the 3 starters!
@@ -1981,7 +1988,7 @@
     const totalWithPerk = total + perkBonus;
     A.inventory = A.inventory.filter(x => x.id !== item.id);
     A.orders = A.orders.filter(x => x.id !== oid);
-    if (A.orders.length < 3) A.nextOrderAt = Math.min(A.nextOrderAt || (Date.now() + 25000), Date.now() + 25000);
+    if (A.orders.length < maxClients()) A.nextOrderAt = Math.min(A.nextOrderAt || (Date.now() + 25000), Date.now() + 25000);
     A.total.sold += 1;
     cs.bond = clamp(cs.bond + 10 + (GRADE_RANK[item.grade] || 0), 1, BOND_MAX);
     const tier = clientBondTier(cs.bond);
@@ -4748,10 +4755,13 @@
         if (q) q.textContent = `“${quoteOverride}”`;
         return;
       }
-      // 6. Atria inside shop -> idle chat!
+      // 6. Atria inside shop -> idle chat (Bond-tiered when closed!)
       if (Math.abs(x - walkX) <= 18 && y >= 76 && y <= 118) {
-        quoteOverride = `Welcome to ${A.shop.name}! Checking on our ${A.shop.display.length} displayed items.`;
-        tapEmote = '♪'; emoteUntil = Date.now() + 3500; sfx('tap');
+        const isOpen = shopStaffOnShift(A.shop).length > 0;
+        quoteOverride = isOpen
+          ? `Welcome to ${A.shop.name}! Checking on our ${A.shop.display.length} displayed items.`
+          : pickLine(AtriaData.SHOP_STAFF_LINES.closedAtria?.[bondTier()] || AtriaData.SHOP_STAFF_LINES.closedAtria.low);
+        tapEmote = isOpen ? '♪' : (bondTier() === 'high' ? '♥' : '…'); emoteUntil = Date.now() + 3500; sfx('tap');
         paintLive();
         const q = document.querySelector('.atria-quote');
         if (q) q.textContent = `“${quoteOverride}”`;
@@ -5034,8 +5044,8 @@
       }
       return `Checking ${A.shop.name} — ${activeCnt} item${activeCnt > 1 ? 's' : ''} growing in the machines!`;
     }
+    if (onShift.length === 0) return pickLine(AtriaData.SHOP_STAFF_LINES.closedAtria?.[bondTier()] || AtriaData.SHOP_STAFF_LINES.closedAtria.low);
     if (onShift.length > 0 && A.shop.display.length > 0) return `${A.shop.display.length} item${A.shop.display.length > 1 ? 's' : ''} looking lovely on the Showcase!`;
-    if (onShift.length === 0) return 'Shop is quiet — no staff on shift right now.';
     return `Welcome to ${A.shop.name}! Register holds ${fmtAtlo(A.shop.cash || 0)} ATLO until midnight.`;
   }
 
@@ -5199,7 +5209,7 @@
       ${modelHtml}
       ${printHtml}
       ${invHtml ? `<h3>3D Print Storage (${A.inventory.length}/${STORAGE_MAX})</h3>${invHtml}` : `<p class="muted">3D Print Storage (0/${STORAGE_MAX}) — empty.</p>`}
-      <h3>Atlobook Client Requests (${A.orders.length}/3)</h3>
+      <h3>Atlobook Client Requests (${A.orders.length}/${maxClients()})</h3>
       ${ordSummary}
     `;
   }
@@ -5225,7 +5235,7 @@
         <div><b>Queue Cap</b><small>${maxQueueLen()} prints</small></div>
       </div>
       <h3>Studio Equipment</h3>
-      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>${pc.name}</b> (Lv.${A.pcLvl}/3)<br><small>Model speed ${Math.round(pc.mult * 100)}% · +${pc.score} quality · Queue cap ${maxQueueLen()}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>${pc.name}</b> (Lv.${A.pcLvl}/10)<br><small>Model/Q: ${maxModelSlots()}/${maxQueueLen()} · Clients: ${maxClients()} · +${pc.score} quality</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>${pr.name}</b> (Lv.${A.printerLvl}/4)<br><small>Print speed ${Math.round(pr.mult * 100)}% · +${pr.score} quality · ${maxSlots} slot${maxSlots > 1 ? 's' : ''}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>Active Printer Slot</b> (${(A.printerType || 'fdm').toUpperCase()})<br><small>1 printer per room — switch owned machine anytime</small></span></div><div class="job-acts"><button class="${(A.printerType || 'fdm') === 'fdm' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('fdm')">FDM</button><button class="${A.printerType === 'resin' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('resin')" ${A.own.resinPrinter ? '' : 'disabled'}>UV</button><button class="${A.printerType === 'metal' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('metal')" ${A.own.metalPrinter ? '' : 'disabled'}>Metal</button></div></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('resinPrinter')}<span><b>Resin UV Printer</b><br><small>${A.own.resinPrinter ? (A.own.ultraclean || A.ownAddons?.res_ultra ? 'Ready + Ultrasonic Cleaner ✓' : 'Owned · buy Ultrasonic Cleaner!') : (th.lvl >= 2 ? 'Available in Atlopedia!' : `Requires ${AtriaArt.ICONS.house} 2+`)}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
@@ -5282,7 +5292,7 @@
     ` : '';
     const clientNote = `
       <div class="row2 market-card" onclick="AtriaUI.openAtlobook(null)" style="cursor:pointer">
-        <div class="item-l">${AtriaArt.icon('atlobook')}<span><b>Client Projects on PC → Atlobook</b><br><small>Clients specify required filament material · Quality only adds bonus tips! (${A.orders.length}/3 active)</small></span></div>
+        <div class="item-l">${AtriaArt.icon('atlobook')}<span><b>Client Projects on PC → Atlobook</b><br><small>Clients specify required filament material · Random tips 5–15%! (${A.orders.length}/${maxClients()} active)</small></span></div>
         <button class="chip-btn">Open</button>
       </div>`;
     return unclaimed + `
@@ -5729,7 +5739,7 @@
     FOOD_BUFF_MS, DRINK_BUFF_MS, STORAGE_MAX,
     tick, keep, esc, fmtTime, fmtAtlo, day, hashStr, buffText, sfx, showToast,
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
-    isModelUnlocked, maxQueueLen, maxModelSlots, startModel, queueOrPrint, cancelQueue,
+    isModelUnlocked, maxQueueLen, maxModelSlots, maxClients, ownedPropCount, unlockedClients, startModel, queueOrPrint, cancelQueue,
     equipPrinterAddon, setPcTheme, addonById, activeAddon, addonSpeedMult, addonMatPct, printerUpgradeCost,
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, pkgTypeOf, PKG_META, claimDelivery, applyHairDye,
     RESIN_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle, setPrinterType, syncScrollLock,

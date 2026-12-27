@@ -436,6 +436,11 @@ const AtriaData = (() => {
       low:  'Sorry Boss, today was slow and we ended in the red. Nothing went to the Bank.',
       mid:  'Sorry Boss, slow day today so we took a loss. No transfer to the Bank — we will bounce back tomorrow!',
       high: 'Really sorry Boss, foot traffic was quiet today so we ended short. We will work extra hard tomorrow to make it up to you!'
+    },
+    closedAtria: {
+      low:  ['The shop is closed for now. We can head back home when you are ready.', 'No customers right now since we are closed.'],
+      mid:  ['Shop is all closed up! Nice and quiet in here — wanna head home soon?', 'Closed for the night! Just tidying up before we go back.'],
+      high: ['Just you and me in the closed shop… peaceful, right? Ready to head home together?', 'Everything is locked up safe. Take my hand — let us head home and rest, love.']
     }
   };
   const TRAVEL_LINES = {
@@ -1218,6 +1223,54 @@ const AtriaData = (() => {
       }
     }
   ];
+  // 20 additional client contacts (+5 unlocked per extra Property owned: 2→15, 3→20, 4→25, 5→30!)
+  const EXTRA_CLIENTS_RAW = [
+    // Property #2 (+5)
+    [2,'zaki','Zaki','Audio Engineer','Calm & Focused','kopi',{hair:'#222',skin:'#e0b592',shirt:'#3b4252',acc:'glasses',style:'short'},['cable','stand','sensor','keycap'],'Need neat studio gear for my mixing desk.'],
+    [2,'mina','Mina','Indie Illustrator','Warm & Dreamy','cake',{hair:'#5e3d6b',skin:'#f7d9c4',shirt:'#d49aa8',acc:'none',style:'long'},['stand','lantern','planter','keycap'],'A cute helper to keep my tablet area tidy.'],
+    [2,'fajar','Fajar','Bike Mechanic','Cheerful & Blunt','ramen',{hair:'#2d2420',skin:'#cfa17c',shirt:'#c25e42',acc:'none',style:'short'},['grip','cable','gearbox','sensor'],'Sturdy parts for my repair bench!'],
+    [2,'clara','Clara','Botanist','Gentle & Curious','tea',{hair:'#7a4b2a',skin:'#f5d0b5',shirt:'#4f8f54',acc:'none',style:'pony'},['planter','lantern','stand','sensor'],'Looking to hold my seedling labels and pots.'],
+    [2,'dimas','Dimas','Game Dev','Energetic & Nerdy','bento',{hair:'#1e293b',skin:'#ebd0b3',shirt:'#2a7eb8',acc:'glasses',style:'short'},['keycap','stand','cable','drone'],'Building a slick ergonomic dev desk!'],
+    // Property #3 (+5)
+    [3,'sinta','Sinta','Florist','Bright & Kind','tea',{hair:'#3a2620',skin:'#f2ccb4',shirt:'#e879f9',acc:'none',style:'bob'},['planter','lantern','stand','cable'],'Want pretty display accents for my flower shop.'],
+    [3,'rendi','Rendi','RC Hobbyist','Excited & Loyal','ramen',{hair:'#4f3b26',skin:'#d8ae8b',shirt:'#e67e22',acc:'none',style:'short'},['drone','gimbal','gearbox','cable'],'Custom mounts for my weekend RC track!'],
+    [3,'putri','Putri','Chef','Crisp & Caring','sup_sayur',{hair:'#1f232b',skin:'#e9be9b',shirt:'#e2e8f0',acc:'chefhat',style:'bun'},['stand','grip','lantern','planter'],'Helps keep kitchen timers and notes handy.'],
+    [3,'bagas','Bagas','Architect','Refined & Quiet','coffee',{hair:'#334155',skin:'#d9b292',shirt:'#475569',acc:'glasses',style:'short'},['lantern','stand','planter','sensor'],'Clean geometric pieces for my drafting desk.'],
+    [3,'alya','Alya','Bookshop Owner','Cozy & Gentle','cake',{hair:'#6b3e2e',skin:'#f7d9c4',shirt:'#9d75a8',acc:'glasses',style:'wave'},['lantern','stand','planter','keycap'],'Adds warm charm to our reading corner!'],
+    // Property #4 (+5)
+    [4,'hendra','Hendra','Robotics Tutor','Patient & Smart','bento',{hair:'#1e293b',skin:'#cca180',shirt:'#0284c7',acc:'glasses',style:'short'},['sensor','gearbox','drone','prosthetic'],'Demo parts for my weekend robotics class.'],
+    [4,'karen','Karen','Jewelry Maker','Sharp & Artsy','chocolate',{hair:'#b88446',skin:'#f9e1d2',shirt:'#be185d',acc:'none',style:'long'},['stand','keycap','lantern','planter'],'Organizing tiny tools and ring trays.'],
+    [4,'reza','Reza','Drone Filmmaker','Bold & Fast','energydrink',{hair:'#262930',skin:'#d8ae8b',shirt:'#0f172a',acc:'none',style:'short'},['drone','gimbal','sensor','cable'],'Backup rig parts for an aerial shoot!'],
+    [4,'intan','Intan','Vet Nurse','Sweet & Reliable','onigiri',{hair:'#3a2620',skin:'#f2ccb4',shirt:'#2dd4bf',acc:'none',style:'pony'},['medcase','grip','stand','planter'],'Handy clips and holders for clinic shifts.'],
+    [4,'yusuf','Yusuf','Watchmaker','Calm & Precise','brewedtea',{hair:'#5c4033',skin:'#d6ad8c',shirt:'#78350f',acc:'glasses',style:'short'},['gearbox','stand','sensor','keycap'],'Needs crisp tolerances for my repair bench.'],
+    // Property #5 (+5)
+    [5,'bella','Bella','Interior Designer','Stylish & Warm','cake',{hair:'#8c4b32',skin:'#f7d9c4',shirt:'#f59e0b',acc:'none',style:'wave'},['lantern','planter','stand','cable'],'Statement desk pieces for client staging!'],
+    [5,'arief','Arief','Startup Founder','Driven & Kind','coffee',{hair:'#1f232b',skin:'#cfa17c',shirt:'#1d4ed8',acc:'none',style:'short'},['stand','cable','keycap','sensor'],'Sleek desk kits for our new studio office.'],
+    [5,'nadia','Nadia','Ceramic Artist','Calm & Poetic','tea',{hair:'#4c3a4f',skin:'#f2ccb4',shirt:'#b45309',acc:'none',style:'bun'},['planter','lantern','stand','grip'],'Display stands for my glaze test tiles.'],
+    [5,'farhan','Farhan','Aerospace Student','Eager & Bright','energydrink',{hair:'#2d2420',skin:'#d6ad8c',shirt:'#334155',acc:'glasses',style:'short'},['drone','prosthetic','gearbox','gimbal'],'Testing structural lightness for capstone!'],
+    [5,'citra','Citra','Music Producer','Chill & Funky','ramen',{hair:'#be185d',skin:'#f5d0b5',shirt:'#6d28d9',acc:'none',style:'bob'},['keycap','cable','stand','lantern'],'Custom mounts for my synth & cable wall.']
+  ];
+  EXTRA_CLIENTS_RAW.forEach(([propReq, id, name, job, trait, favFood, avatar, prefers, rsn]) => {
+    const reasons = {};
+    prefers.forEach(p => { reasons[p] = rsn; });
+    CLIENTS.push({
+      id, name, job, trait, favFood, propReq, gift: null, prefers, avatar, reasons,
+      chats: {
+        low:  [`Hi! I am ${name} (${job}). Heard great things about Atria Studio!`, `Nice to meet you — excited to work together.`],
+        mid:  [`Always love checking in with you! How are the printers running?`, `My ${job.toLowerCase()} work gets so much easier with your prints.`],
+        high: [`Honestly, you are my favorite maker to work with!`, `Count on me anytime — grateful to have Atria Studio around!`]
+      },
+      thanks: {
+        low:  `Thank you, the package arrived safely.`,
+        mid:  `Thanks a ton! The package arrived and looks crisp!`,
+        high: `Package arrived — absolute perfection as always! Thank you so much!`
+      },
+      foodThanks: {
+        fav:   `No way, you sent ${favFood.replace(/_/g, ' ')}?! Thank you so much!`,
+        other: `So thoughtful of you to send a meal — thank you!`
+      }
+    });
+  });
 
   // --- Crisp 16x16 Pixel-Art Client Avatar Generator ---
   const R = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
