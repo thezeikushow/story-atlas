@@ -1690,31 +1690,6 @@ const AtriaUI = (() => {
   // Marketplace Atlobook: Properti, Teknologi, Furniture + jual barang bekas
   const MARKET_CATS = { Property: 'Properti', Upgrades: 'Teknologi', Cookware: 'Furniture' };
   let shopMarket = false;
-  const usedGoods = c => [
-    ...AtriaData.COOKWARE.filter(x => c.A.cookware[x.id]).map(x => ({ kind: 'cookware', id: x.id, name: x.name, buy: x.price })),
-    ...Object.keys(c.A.ownAddons || {}).map(id => c.addonById(id)).filter(a => a && c.A.ownAddons[a.id] && a.price).map(a => ({ kind: 'addon', id: a.id, name: a.name, buy: a.price }))
-  ];
-  function sellUsed(kind, id) {
-    const c = ctx();
-    const item = usedGoods(c).find(x => x.kind === kind && x.id === id);
-    if (!item) return;
-    if (kind === 'cookware') delete c.A.cookware[id];
-    else {
-      delete c.A.ownAddons[id];
-      for (const h in (c.A.printerAddon || {})) if (c.A.printerAddon[h] === id) c.A.printerAddon[h] = null;
-    }
-    const now = Date.now();
-    c.A.usedSales = [...(c.A.usedSales || []), { id: kind + id + now, name: item.name, price: Math.round(item.buy * 0.7), at: now, eta: now + (10 + Math.random() * 110) * 60000 }];
-    c.keep(); c.sfx('coin');
-    c.showToast(`${item.name} is now up for auction.`);
-    openAtlobook();
-  }
-  function sellHtml(c) {
-    const row = (name, info, btn) => `<div class="atlo-item"><div class="mk-photo">Foto<br>${c.esc(name)}</div><div class="atlo-info"><b>${c.esc(name)}</b><small>${info}</small>${btn}</div></div>`;
-    const live = (c.A.usedSales || []).map(x => row(x.name, `${x.price} ATLO · ${1 + Math.floor((Date.now() - x.at) / 420000)} bid(s)`, '<small>Auction running…</small>'));
-    const own = usedGoods(c).map(x => row(x.name, `Fixed price ${Math.round(x.buy * 0.7)} ATLO · fee 5%`, `<button class="atlo-buy" onclick="AtriaUI.sellUsed('${x.kind}','${x.id}')">Auction</button>`));
-    return live.concat(own).join('') || '<p class="muted">No used goods to sell yet.</p>';
-  }
   function openAtlopedia(cat, tabName) {
     const c = ctx();
     if (c.A.location === 'shop') return c.showToast('Go home through the front door to access Atlopedia. Use Supply for the shop.');
@@ -1730,7 +1705,6 @@ const AtriaUI = (() => {
     let body = '';
 
     const durLbl = ms => ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.round(ms / 60000)} Mnt`;
-    if (shopTab === 'Sell') body = sellHtml(c);
     if (shopTab === 'Shop') {
       const card = (ico, name, sub, price, btnLabel, onclick, disabled, catKey, itemId, customSvg) => {
         const inCart = catKey && itemId ? c.A.cart.find(x => x.cat === catKey && x.id === itemId) : null;
@@ -1952,7 +1926,7 @@ const AtriaUI = (() => {
         <div class="atlo-tabs">
           <button class="${shopTab === 'Shop' ? 'on' : ''}" onclick="AtriaUI.shopSetTab('Shop')">Shop</button>
           <button class="${shopTab === 'Cart' ? 'on' : ''}" onclick="AtriaUI.shopSetTab('Cart')">Cart${cartBadge}</button>
-          ${shopMarket ? `<button class="${shopTab === 'Sell' ? 'on' : ''}" onclick="AtriaUI.shopSetTab('Sell')">Jual</button>` : `<button class="${shopTab === 'My Listings' ? 'on' : ''}" onclick="AtriaUI.shopSetTab('My Listings')">Sales${listBadge}</button>`}
+          ${shopMarket ? '' : `<button class="${shopTab === 'My Listings' ? 'on' : ''}" onclick="AtriaUI.shopSetTab('My Listings')">Sales${listBadge}</button>`}
           <button class="${shopTab === 'Deliveries' ? 'on' : ''}" onclick="AtriaUI.shopSetTab('Deliveries')">Orders${delivBadge}</button>
         </div>
         ${shopTab === 'Shop' ? `
@@ -2131,13 +2105,12 @@ const AtriaUI = (() => {
       const price = item.price == null ? 'Tanya harga di ruko' : `${item.price} ATLO`;
       if (mktAsked) {
         const reply = item.cat !== 'Properti' ? 'Masih ada, Kak. Barang siap kirim.' : /apart|condo|studio|penthouse/i.test(item.id + item.name) ? 'Masih ada. Unit apartemen, sertifikat SHMSRS aman.' : 'Masih ada. Rumahnya SHM aman, siap huni.';
-        return `<div class="mk-chat"><b>${SELLER[item.cat]}</b><p class="me">Apakah ini masih ada?<br><small>${c.esc(item.name)} · ${price}</small></p><p>${reply}</p><div>${item.cat !== 'Properti' && item.price != null ? mkBtn('COD di balai kota', 'AtriaUI.codGo()') : ''}${mkBtn(item.cat === 'Properti' ? 'Iya, beli' : 'Tanpa COD (dikirim)', 'AtriaUI.mktBuy()')}${mkBtn('Nggak dulu', 'AtriaUI.mktOpen(null)')}</div></div>`;
+        return `<div class="mk-chat"><b>${SELLER[item.cat]}</b><p class="me">Apakah ini masih ada?<br><small>${c.esc(item.name)} · ${price}</small></p><p>${reply}</p><div>${item.cat !== 'Properti' && item.price != null ? mkBtn('COD di balai kota', 'AtriaUI.codGo()') : ''}${mkBtn(item.cat === 'Properti' ? 'Iya, beli' : item.price == null ? 'Tanpa COD (+15%)' : `Dikirim ${item.price + Math.ceil(item.price * 3 / 20)} ATLO (+15%)`, 'AtriaUI.mktBuy()')}${mkBtn('Nggak dulu', 'AtriaUI.mktOpen(null)')}</div></div>`;
       }
       return `<div class="mk-detail">${mkBtn('← Kembali', 'AtriaUI.mktOpen(null)')}<div class="mk-big">${item.img()}</div><h3>${c.esc(item.name)}</h3><b>${price}</b><br>${mkBtn('Apakah ini masih ada?', 'AtriaUI.mktAsk()')}</div>`;
     }
-    const chips = ['Properti', 'Teknologi', 'Furniture', 'Jual'].map(t => mkBtn(mktCat === t ? `<b>● ${t}</b>` : t, `AtriaUI.mktSetCat('${t}')`)).join('');
-    const body = mktCat === 'Jual' ? sellHtml(c)
-      : `<div class="mk-grid">${mktList(c).filter(x => x.cat === mktCat).map(x => `<div onclick="AtriaUI.mktOpen('${x.key}')"><div class="mk-pic">${x.img()}</div><p><b>${x.price == null ? '' : x.price + ' ATLO · '}</b>${c.esc(x.name)}</p></div>`).join('') || '<p class="muted">Belum ada barang.</p>'}</div>`;
+    const chips = ['Properti', 'Teknologi', 'Furniture'].map(t => mkBtn(mktCat === t ? `<b>● ${t}</b>` : t, `AtriaUI.mktSetCat('${t}')`)).join('');
+    const body = `<div class="mk-grid">${mktList(c).filter(x => x.cat === mktCat).map(x => `<div onclick="AtriaUI.mktOpen('${x.key}')"><div class="mk-pic">${x.img()}</div><p><b>${x.price == null ? '' : x.price + ' ATLO · '}</b>${c.esc(x.name)}</p></div>`).join('') || '<p class="muted">Belum ada barang.</p>'}</div>`;
     const deed = c.A.deed ? `<div class="mk-detail">Serah terima <b>${c.esc(c.A.deed.name)}</b> menunggu. ${mkBtn('Datang ke lokasi', 'AtriaUI.deedScene(0)')}</div>` : '';
     return `${deed}<div>${chips}</div>${body}`;
   }
@@ -2202,6 +2175,12 @@ const AtriaUI = (() => {
   async function mktBuy() {
     const c = ctx(), item = mktList(c).find(x => x.key === mktItem);
     if (!item) return;
+    const before = Atlo.balance();
+    const surcharge = p => Math.ceil(p * 3 / 20);
+    if (item.shopCat !== 'Rooms') {
+      if (item.price != null && before < item.price + surcharge(item.price)) return c.showToast(`Need ${item.price + surcharge(item.price)} ATLO.`);
+      if (!item.tool && !item.shelf && c.A.cart.length) return c.showToast('Kosongkan atau bayar dulu Cart di Atlopedia.');
+    }
     if (item.shopCat === 'Rooms') {
       if (c.A.deed) return c.showToast('Selesaikan dulu serah terima properti sebelumnya.');
       const r = await Atlo.spend(item.price, `deed:${item.id}:${Date.now()}`, `Properti: ${item.name}`);
@@ -2211,14 +2190,29 @@ const AtriaUI = (() => {
     else if (item.tool) await c.upgradeShopTool(item.tool);
     else if (item.shelf) await c.upgradeShopShelf();
     else {
-      const busy = c.A.cart.length;
       c.addToCart(item.shopCat, item.id);
-      if (busy) c.showToast('Masuk keranjang. Bayar dari Cart di Atlopedia.'); else await c.checkoutCart();
+      await c.checkoutCart();
     }
+    const paid = before - Atlo.balance();
+    if (item.shopCat !== 'Rooms' && paid > 0) await Atlo.spend(surcharge(paid), `antar:${item.key}:${Date.now()}`, `Ongkos kirim tanpa COD: ${item.name}`);
     mktItem = null; mktAsked = false;
     openAtlobook();
   }
 
+  // Postingan klien lainnya: [teks, gambar, warna latar]
+  Object.entries({
+    lita: ['First batch of croissants is out! Who wants one?', 'bowl', 'fde9b8'], ardi: ['Measured the same field twice. Numbers match.', 'chart', 'dfe8d8'],
+    zaki: ['Ten quiet minutes of rain recording. Perfect take.', 'rain', 'cfd8ea'], mina: ['Painted the sunset I dreamed about.', 'plant', 'f9dfe6'],
+    fajar: ['Your chain is not "fine". Oil it.', 'gear', 'e3e3e8'], clara: ['A new leaf unfurled overnight!', 'plant', 'd8f0d8'],
+    dimas: ['BUG FIXED. Now there are three new ones.', 'board', 'd6d9f5'], sinta: ['Fresh flowers at the shop today, come say hi!', 'plant', 'fde2ec'],
+    rendi: ['My RC car survived the big jump!!', 'gear', 'ffe0c2'], putri: ['Taste first, then season. Always.', 'bowl', 'f3e2c7'],
+    bagas: ['A clean line says more than ten.', 'desk', 'eeeae2'], alya: ['New arrivals on the shelf, and tea is free.', 'tea', 'f3e2c7'],
+    hendra: ['Today my student made a robot wave.', 'arm', 'cfe8e0'], karen: ['Polished for three hours. Look at that shine.', 'cup', 'e6d9f5'],
+    reza: ['Golden hour flight. No edits needed.', 'drone', 'fdd9a0'], intan: ['Tiny patient, very brave. Recovering well!', 'cat', 'cfeaf5'],
+    yusuf: ['One small gear, back in its place.', 'gear', 'ece6d6'], bella: ['Moved one chair and the whole room breathed.', 'chair', 'f7e1d7'],
+    arief: ['Small team, big week. Proud of them.', 'cup', 'dbe7f5'], nadia: ['The kiln was kind to me today.', 'tea', 'efdccb'],
+    farhan: ['My model rocket flew! Mostly upward.', 'drone', 'bfe3ff'], citra: ['New beat finished at 3 AM.', 'radio', 'd9d0f0']
+  }).forEach(([id, [text, art, sky]]) => { POSTS[id] = [text]; POST_ART[id] = [art]; SKY[id] = sky; });
   const seed = t => [...t].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
   function feedHtml(c, clients) {
     const today = c.day();
@@ -2259,7 +2253,7 @@ const AtriaUI = (() => {
     const now = Date.now();
     let inner = '';
 
-    if (!bookClientId || bookClientId.startsWith('__')) {
+    if (!bookClientId || bookClientId === '__msg__' || bookClientId === '__mkt__') {
       const shop = c.A.shop;
       const staffBanner = shop ? `
         <div class="fb-sec">Shop Group Chat ${shop.staffUnread ? `<i class="pc-badge inline">${shop.staffUnread}</i>` : ''}</div>
@@ -2306,7 +2300,7 @@ const AtriaUI = (() => {
       inner = `
         <div class="fb-profile">
           ${AtriaArt.icon(shop.biz)}
-          <div><b>${c.esc(shop.name)} Team</b><small>Boss + ${(shop.staff || []).length} staff · Cash: <b>${c.fmtAtlo(shop.cash || 0)} ATLO</b></small></div>
+          <div><b>${c.esc(shop.name)} Team</b><small style="display:block">Boss + ${(shop.staff || []).map(x => c.esc(x.name)).join(', ') || 'staff'}</small></div>
         </div>
         <div class="fb-chat">${msgs.map(m => {
           let act = '';
@@ -2404,11 +2398,9 @@ const AtriaUI = (() => {
           <div class="atlo-logo" onclick="AtriaUI.openAtlobook(null)">${AtriaArt.icon('atlobook')}<span><b>${bookClientId === '__mkt__' ? 'Marketplace' : bookClientId ? 'Messenger' : 'Atlobook'}</b><small>${AtriaArt.ICONS.coin} ${c.fmtAtlo(Atlo.balance())} ATLO</small></span></div>
           <button class="fb-ico" style="margin-left:auto" aria-label="Marketplace" onclick="AtriaUI.openMarket()"><svg viewBox="0 0 24 24"><path d="M3 9l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M5 12v8h14v-8M10 20v-5h4v5"/></svg></button>
           <button class="fb-ico" aria-label="Messenger" onclick="AtriaUI.openAtlobook('__msg__')"><svg viewBox="0 0 24 24"><path d="M12 3c-5 0-9 3.6-9 8.3 0 2.5 1.1 4.5 3 6V21l3-1.7c1 .2 2 .3 3 .3 5 0 9-3.6 9-8.3S17 3 12 3zM7 14l4-4 2 2 4-3-4 5-2-2z"/></svg>${AtriaData.CLIENTS.some(x => c.clientState(x.id).unread) || (c.A.orders || []).some(o => o.status === 'pending') ? '<i class="fb-dot"></i>' : ''}</button>
-          <button class="ship-x" style="color:#fff" id="fbClose">x</button>
         </div>
-        <div class="fb-body${bookClientId && !bookClientId.startsWith('__') ? ' chat-view' : ''}">${inner}</div>
+        <div class="fb-body${bookClientId && bookClientId !== '__msg__' && bookClientId !== '__mkt__' ? ' chat-view' : ''}">${inner}</div>
       </div>`);
-    document.getElementById('fbClose').onclick = () => closeId('bookVeil');
     const chatBox = document.querySelector('.fb-chat');
     if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
   }
@@ -2420,7 +2412,7 @@ const AtriaUI = (() => {
     pcTheme: id => { ctx().setPcTheme(id); openPC(); },
     eqAddon: (host, id) => { ctx().equipPrinterAddon(host, id || null); openPrinter(); },
     openMachineMonitor, openWarehouse, whDetail: openWarehouseItemDetail, openAssignTask: openAssignTaskModal,
-    likePost, sellUsed,
+    likePost,
     toggleAI: () => {
       const c = ctx();
       c.A.aiOn = !c.A.aiOn; c.keep(); c.tick();

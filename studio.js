@@ -5169,7 +5169,7 @@
     const emote = Date.now() < emoteUntil ? tapEmote : '';
     if (A.location === 'codlot') {
       const walk = A.cod ? (Date.now() - A.cod.arrived) / 500 : 0;
-      if (A.cod && !A.cod.paid && walk > 8 && !document.getElementById('codVeil')) window.AtriaUI?.codPhone();
+      if (A.cod && !A.cod.paid && walk > 8 && !document.getElementById('codVeil')) if (typeof AtriaUI !== 'undefined') AtriaUI.codPhone();
       return AtriaArt.paintLot(cv, A, { frame, walk });
     }
     if (A.location === 'park') return AtriaArt.paintPark(cv, A, { frame, emote });
