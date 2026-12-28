@@ -1372,11 +1372,36 @@ const AtriaArt = (() => {
     for (const mx of [22, 90, 158]) { box(g, mx + 6, 10, 32, 6, gold, OUT); box(g, mx, 15, 44, 50, gold, OUT); box(g, mx + 4, 19, 36, 42, '#bfe0ea', OUT); px(g, mx + 8, 23, 3, 22, '#eef9fc'); box(g, mx - 2, 70, 48, 6, '#f4efe6', OUT); ['#c06c84', gold, '#6c8ebf'].forEach((c, i) => box(g, mx + 4 + i * 8, 62, 5, 9, c, OUT)); }
     px(g, 112, 0, 1, 7, gold); box(g, 101, 6, 23, 5, gold, OUT); for (let i = 0; i < 4; i++) px(g, 103 + i * 6, 12, 2, 3, f % 2 ? '#fff6cc' : '#ffe9a0');
     const hc = (HAIR_COLORS[st.hairColor] || HAIR_COLORS.brown)[1];
+    g.save(); g.translate(0, -18);
     box(g, 99, 66, 26, 40, '#8e3b52', OUT); box(g, 104, 62, 16, 7, '#8e3b52', OUT);
     box(g, 104, 68, 16, 18, hc, OUT); box(g, 107, 72, 10, 9, '#f7d9c4', OUT); box(g, 103, 85, 18, 17, '#efe6f2', OUT);
     box(g, 95, 101, 34, 8, '#8e3b52', OUT); box(g, 93, 92, 7, 6, '#222831', OUT); box(g, 124, 92, 7, 6, '#222831', OUT);
     box(g, 109, 108, 6, 14, '#9aa3b2', OUT); box(g, 94, 121, 36, 5, '#4b5563', OUT); for (const wx of [95, 110, 125]) box(g, wx, 125, 5, 5, '#222831', OUT);
+    g.restore();
+    box(g, 96, 114, 34, 28, gold, OUT); box(g, 100, 117, 26, 23, '#8e3b52', OUT); dot(g, 120, 129, gold);
     for (const tx of [8, 200]) { box(g, tx, 100, 14, 16, gold, OUT); box(g, tx - 2, 84, 18, 18, '#3f8f5f', OUT); }
+  }
+
+  // Foto gaya rambut: view 0 depan, 1 samping, 2 belakang
+  function hairView(style, colorId, view) {
+    const [d, m, l] = HAIR_COLORS[colorId] || HAIR_COLORS.brown;
+    const cv = document.createElement('canvas'); cv.width = 40; cv.height = 44; const g = cv.getContext('2d');
+    const skin = '#f7d9c4';
+    const len = { bob: 24, wolf: 30, bun: 22, pony: 22, twin: 22, braid: 22, long: 40, wavy: 38, hime: 40 }[style] || 26;
+    px(g, 0, 0, 40, 44, '#fde8f0');
+    box(g, 8, 38, 24, 8, '#efe6f2', OUT);
+    if (view !== 2) box(g, 9, 6, 22, len - 6, d, OUT);
+    box(g, view === 1 ? 12 : 11, 9, view === 1 ? 17 : 18, 24, skin, OUT);
+    if (view === 2) { box(g, 9, 6, 22, len - 6, m, OUT); px(g, 19, 8, 2, len - 10, d); }
+    box(g, 10, 4, 20, 9, m, OUT); px(g, 14, 6, 10, 2, l);
+    if (view === 0) { px(g, 15, 19, 2, 3, OUT); px(g, 23, 19, 2, 3, OUT); px(g, 18, 27, 4, 1, '#c2566b'); px(g, 11, 12, 18, style === 'hime' ? 5 : 3, m); box(g, 8, 10, 5, Math.min(len - 10, 28), m, OUT); box(g, 27, 10, 5, Math.min(len - 10, 28), m, OUT); }
+    if (view === 1) { px(g, 26, 19, 2, 3, OUT); box(g, 9, 8, 11, len - 10, m, OUT); px(g, 20, 12, 8, 3, m); }
+    if (style === 'pony') box(g, view === 1 ? 3 : view === 2 ? 16 : 29, 10, 8, 24, m, OUT);
+    if (style === 'twin') { box(g, view === 1 ? 4 : 2, 14, 8, 24, m, OUT); if (view !== 1) box(g, 30, 14, 8, 24, m, OUT); }
+    if (style === 'bun') box(g, 14, 0, 12, 8, m, OUT);
+    if (style === 'braid') for (let i = 0; i < 4; i++) box(g, view === 2 ? 17 : view === 1 ? 14 : 27, 18 + i * 5, 7, 6, i % 2 ? m : l, OUT);
+    if (style === 'wavy' || style === 'wolf') for (let i = 0; i < 6; i++) px(g, 8 + i * 4, len - 2 + (i % 2) * 2, 3, 3, m);
+    return cv.toDataURL();
   }
 
   function paintMoving(canvas, st, opts) {
@@ -2507,5 +2532,5 @@ const AtriaArt = (() => {
     return out.toDataURL();
   }
 
-  return { sceneThumb, paintSalon, paintLot, thumb, W, H, paintRoom, paintMoving, paintPark, paintRestaurant, paintBeach, paintShopExterior, paintShopInterior, heartsHtml, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
+  return { hairView, sceneThumb, paintSalon, paintLot, thumb, W, H, paintRoom, paintMoving, paintPark, paintRestaurant, paintBeach, paintShopExterior, paintShopInterior, heartsHtml, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
 })();

@@ -1227,7 +1227,6 @@
     if (A.salon && A.salon.end <= now) {
       const sal = A.salon;
       A.salon = null;
-      if (A.location === 'salon') setTimeout(returnHome, 0);
       A.hair = sal.hairId;
       A.bond = clamp(A.bond + (sal.bond || 2), 20, BOND_MAX);
       checkBondRewards();
@@ -2124,28 +2123,25 @@
   // --- Consume % durability from a spool/bottle (lowest non-empty covering matPct) ---
   function takeMaterialPct(matId, pctNeed) {
     const arr = matPool(matId);
-    if (!arr || !arr.length) return -1;
-    // Pick smallest durability >= pctNeed so spools finish cleanly
-    let pickIdx = -1;
-    for (let i = 0; i < arr.length; i++) {
-      if (arr[i] >= pctNeed && (pickIdx < 0 || arr[i] < arr[pickIdx])) pickIdx = i;
+    if (!arr || arr.reduce((t, v) => t + v, 0) < pctNeed) return -1;
+    // Habiskan yang paling kiri dulu, sisanya lanjut ke spool berikutnya
+    let rem = pctNeed;
+    while (rem > 0 && arr.length) {
+      const use = Math.min(arr[0], rem);
+      arr[0] = Math.round(arr[0] - use); rem -= use;
+      if (arr[0] <= 0) arr.shift();
     }
-    if (pickIdx < 0) {
-      // Allow summing across two spools if total >= pctNeed
-      const sum = arr.reduce((s, v) => s + v, 0);
-      if (sum < pctNeed) return -1;
-      let rem = pctNeed;
-      while (rem > 0 && arr.length) {
-        if (arr[0] <= rem) { rem -= arr[0]; arr.shift(); }
-        else { arr[0] = Math.round(arr[0] - rem); rem = 0; }
-      }
-      syncSpoolCount(matId);
-      return pctNeed;
-    }
-    arr[pickIdx] = Math.round(arr[pickIdx] - pctNeed);
-    if (arr[pickIdx] <= 0) arr.splice(pickIdx, 1);
     syncSpoolCount(matId);
     return pctNeed;
+  }
+
+  // Jumlah spool kalau semua sisa digabung; dipakai supaya sisa kecil tidak menghalangi restock
+  const spoolsNeeded = id => Math.ceil((matPool(id) || []).reduce((t, v) => t + v, 0) / 100);
+  function compactSpools(arr) {
+    let t = arr.reduce((x, v) => x + v, 0);
+    arr.length = 0;
+    if (t % 100) arr.push(t % 100);
+    for (; t >= 100; t -= 100) arr.push(100);
   }
 
   function refundMaterialPct(matId, pct) {
@@ -2452,7 +2448,7 @@
     } else if (['Food', 'Drinks'].includes(cat)) {
       if (!canFitFridge(id)) return showToast(`Fridge full (${fridgeSlotCount()}/${fridgeSlotMax()} slots)! Upgrade Fridge.`);
     } else if (cat === 'Filaments' || cat === 'Resins' || cat === 'Metals') {
-      const held = (matPool(id) || []).length;
+      const held = spoolsNeeded(id);
       if (held + inCartQty >= AtriaData.SPOOL_STACK_MAX) return showToast(`Max stack (${AtriaData.SPOOL_STACK_MAX}) reached for ${spec.name}!`);
     }
     if (existing) {
@@ -2474,7 +2470,7 @@
     if (delta > 0 && cat === 'Ingredients' && ingStock(id) + it.qty >= AtriaData.ING_STACK_MAX) {
       return showToast(`Max stack ${AtriaData.ING_STACK_MAX}!`);
     }
-    if (delta > 0 && (cat === 'Filaments' || cat === 'Resins' || cat === 'Metals') && (matPool(id) || []).length + it.qty >= AtriaData.SPOOL_STACK_MAX) {
+    if (delta > 0 && (cat === 'Filaments' || cat === 'Resins' || cat === 'Metals') && spoolsNeeded(id) + it.qty >= AtriaData.SPOOL_STACK_MAX) {
       return showToast(`Max stack ${AtriaData.SPOOL_STACK_MAX}!`);
     }
     it.qty += delta;
@@ -2564,6 +2560,7 @@
       } else if (it.cat === 'Filaments' || it.cat === 'Resins' || it.cat === 'Metals') {
         const arr = matPool(it.id);
         for (let k = 0; k < (it.qty || 1); k++) {
+          if (arr.length >= AtriaData.SPOOL_STACK_MAX) compactSpools(arr);
           if (arr.length < AtriaData.SPOOL_STACK_MAX) arr.push(100);
         }
         syncSpoolCount(it.id);
@@ -4767,6 +4764,11 @@
       }
       return;
     }
+    if (A.location === 'salon') {
+      if (x >= 94 && x <= 132 && y >= 112) { sfx('tap'); return AtriaUI.openDoor(); }
+      if (x >= 88 && x <= 138 && y >= 40 && !A.salon) { sfx('tap'); return AtriaUI.salonMenu(); }
+      return;
+    }
     if (A.location === 'restaurant') {
       sfx('tap');
       return AtriaUI.openRestMenu();
@@ -5169,7 +5171,6 @@
     if (A.trip) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: A.trip.label || 'ON THE WAY...', emote: Date.now() < emoteUntil ? tapEmote : '' });
     const emote = Date.now() < emoteUntil ? tapEmote : '';
     if (A.location === 'salon') {
-      if (A.salonMenu && !document.getElementById('salonVeil') && typeof AtriaUI !== 'undefined') AtriaUI.salonMenu();
       return AtriaArt.paintSalon(cv, A, { frame });
     }
     if (A.location === 'codlot') {
@@ -5620,7 +5621,7 @@
       const canPropose = loc === 'restaurant' && !!A.own.engagementRing && !A.married;
       const hint = loc === 'park' ? 'Tap bench, fountain (+2 Bond), or tree!' : loc === 'beach' ? 'Tap seashell (+2 Bond), sandcastle, or pier!' : 'Order an exclusive dine-in dish (1x/day, cutscene)!';
       return `<div class="scene-panel">
-        <div class="scene-top"><div><b>${esc(sp?.name || loc)}</b><small>${hint}</small></div><button class="chip-btn" onclick="returnHome()">Return Home</button></div>
+        <div class="scene-top"><div><b>${esc(sp?.name || loc)}</b><small>${hint}</small></div><button class="chip-btn" onclick="returnHome()">Balik ke &quot;${esc((ROOMS.find(r => r.id === A.room) || {}).name || 'Studio')}&quot;</button></div>
         <div class="talk-chips">${topics.map(t => `<button onclick="talkAtScene('${t.id}')">${esc(t.label)}</button>`).join('')}</div>
         <div class="scene-acts">
           ${loc === 'restaurant' ? `<button class="btn-solid" onclick="AtriaUI.openRestMenu()">Exclusive Menu</button>` : ''}
