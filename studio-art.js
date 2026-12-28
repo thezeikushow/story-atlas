@@ -146,10 +146,15 @@ const AtriaArt = (() => {
     const nightT = clamp(hf >= 18 ? (hf - 18) / 12 : (hf + 6) / 12, 0, 1);
 
     if (!isDay) {
-      for (let i = 0; i < (w > 90 ? 22 : 10); i++) {
+      for (let i = 0; i < (w > 90 ? 24 : 11); i++) {
         const sx = x + 2 + Math.floor(h2(i, 1.3) * (w - 4));
-        const sy = y + 2 + Math.floor(h2(i, 4.7) * (h * 0.6));
-        dot(g, sx, sy, (frame + i) % 4 === 0 ? '#a8b8e0' : '#fff8d4');
+        const sy = y + 2 + Math.floor(h2(i, 4.7) * (h * 0.62));
+        const tw = (frame + i) % 5;
+        dot(g, sx, sy, tw === 0 ? '#a8b8e0' : tw === 2 ? '#ffe9b8' : '#fff8d4');
+        if (i % 5 === 0 && h2(i, 9.1) > 0.45) {
+          spx(g, sx - 0.5, sy + 0.25, 2, 0.35, 'rgba(255,250,220,0.45)');
+          spx(g, sx + 0.25, sy - 0.5, 0.35, 2, 'rgba(255,250,220,0.45)');
+        }
       }
     }
     // Single sun/moon arcing from the leftmost window edge to the rightmost window edge (clipped per glass pane)
@@ -161,46 +166,105 @@ const AtriaArt = (() => {
       g.rect(x, y, w, h);
       g.clip();
     }
+    // Soft drifting layered clouds (behind foreground skyline/hills)
+    const cloudCol = isDay
+      ? (hf > 16.5 && hf < 19 ? '#ffd6c2' : ev.id === 'rainy' ? '#95a3b8' : '#fffdf5')
+      : '#2d3752';
+    const cloudShade = isDay
+      ? (hf > 16.5 && hf < 19 ? '#e8a38d' : ev.id === 'rainy' ? '#6d7a8f' : '#d5e4f2')
+      : '#20283d';
+    const cloudCount = w > 90 ? 5 : 2;
+    for (let i = 0; i < cloudCount; i++) {
+      const cw = 14 + (i % 2) * 5;
+      const cx = sx0 - cw + (((Math.floor(h2(i, 6.2) * (sw0 + cw)) + frame * (i % 2 ? 0.5 : 1)) % (sw0 + cw + 6)));
+      const cy = y + 5 + Math.floor(h2(i, 8.4) * Math.max(8, h * 0.32));
+      if (cx + cw >= x - 2 && cx <= x + w + 2) {
+        spx(g, cx + 1, cy + 2.5, cw - 2, 2.2, cloudShade);
+        spx(g, cx, cy + 1.4, cw, 2, cloudCol);
+        spx(g, cx + 2.5, cy, cw * 0.42, 2, cloudCol);
+        spx(g, cx + cw * 0.46, cy + 0.5, cw * 0.32, 1.5, cloudCol);
+      }
+    }
     if (isDay) {
       const cx = sx0 + 5 + sunT * (sw0 - 10), cy = y + h - 7 - Math.sin(sunT * Math.PI) * (h - 14);
-      if (cx + 6 >= x && cx - 6 <= x + w) {
-        disc(g, cx, cy, 5, 'rgba(255,235,165,0.3)');
+      if (cx + 7 >= x && cx - 7 <= x + w) {
+        disc(g, cx, cy, 6, 'rgba(255,235,165,0.20)');
+        disc(g, cx, cy, 4, 'rgba(255,240,185,0.42)');
         disc(g, cx, cy, 3, '#fff09e');
         dot(g, cx - 1, cy - 1, '#fffde6');
       }
     } else {
       const cx = sx0 + 6 + nightT * (sw0 - 12), cy = y + h - 9 - Math.sin(nightT * Math.PI) * (h - 16);
-      if (cx + 5 >= x && cx - 5 <= x + w) {
+      if (cx + 6 >= x && cx - 6 <= x + w) {
+        disc(g, cx, cy, 5, 'rgba(220,232,255,0.14)');
         disc(g, cx, cy, 3, '#f5efc6');
         disc(g, cx + 1, cy - 1, 2, sky[0]);
       }
     }
     if (g.restore) g.restore();
-    // Horizon
-    if (mode === 'penthouse') {
-      for (let bx = 0; bx < w; bx += 11) {
-        const bh = 14 + Math.floor(h2(bx, 3) * 24), bw = Math.min(9 + Math.floor(h2(bx, 7) * 4), w - bx);
-        px(g, x + bx, y + h - bh, bw, bh, !isDay ? '#181e30' : '#586985');
-        for (let wy = y + h - bh + 3; wy < y + h - 2; wy += 4)
-          for (let wx = x + bx + 2; wx < x + bx + bw - 2; wx += 3)
-            if (h2(wx, wy) > (!isDay ? 0.35 : 0.72)) dot(g, wx, wy, !isDay ? '#ffe08a' : '#dbe8f5');
+    // Horizon with atmospheric depth layers
+    if (mode === 'penthouse' || mode === 'city') {
+      const isPent = mode === 'penthouse';
+      // Far hazy skyline silhouette
+      const farCol = !isDay ? '#222b44' : mix(sky[1], '#586985', 0.42);
+      for (let bx = 0; bx < w; bx += 13) {
+        const bh = (isPent ? 18 : 13) + Math.floor(h2(bx + 5, 1.9) * (isPent ? 20 : 14));
+        const bw = Math.min(11, w - bx);
+        px(g, x + bx, y + h - bh, bw, bh, farCol);
+        spx(g, x + bx, y + h - bh, bw, 0.7, mix(farCol, '#ffffff', isDay ? 0.22 : 0.1));
       }
-    } else if (mode === 'city') {
-      for (let bx = 0; bx < w; bx += 9) {
-        const bh = 10 + Math.floor(h2(bx, 2) * 16), bw = Math.min(8, w - bx);
-        px(g, x + bx, y + h - bh, bw, bh, !isDay ? '#1c2236' : '#53627d');
-        if (!isDay) px(g, x + bx + 2, y + h - bh + 4, 2, 2, '#ffd97a');
+      // Foreground detailed buildings with lit edges, roof antennas & warm windows
+      const step = isPent ? 11 : 10;
+      for (let bx = 0; bx < w; bx += step) {
+        const bh = (isPent ? 12 : 9) + Math.floor(h2(bx, 3) * (isPent ? 22 : 15));
+        const bw = Math.min(8 + Math.floor(h2(bx, 7) * 3), w - bx);
+        const bc = !isDay ? (bx % 2 ? '#151b2b' : '#1b2338') : (bx % 2 ? '#44526b' : '#53627d');
+        px(g, x + bx, y + h - bh, bw, bh, bc);
+        spx(g, x + bx, y + h - bh, 0.7, bh, mix(bc, '#e6f0ff', isDay ? 0.22 : 0.08));
+        spx(g, x + bx, y + h - bh, bw, 0.7, mix(bc, '#ffffff', isDay ? 0.28 : 0.12));
+        if (h2(bx, 11) > 0.65 && bh > 15) {
+          spx(g, x + bx + Math.floor(bw / 2), y + h - bh - 4, 0.6, 4, mix(bc, '#94a3b8', 0.4));
+          if (!isDay && (frame + bx) % 2 === 0) spx(g, x + bx + Math.floor(bw / 2) - 0.3, y + h - bh - 4.4, 1.2, 1, '#ff5f6d');
+        }
+        for (let wy = y + h - bh + 2.5; wy < y + h - 2; wy += 3.5) {
+          for (let wx = x + bx + 1.5; wx < x + bx + bw - 2; wx += 2.6) {
+            if (h2(wx, wy) > (!isDay ? 0.36 : 0.70)) {
+              const wc = !isDay ? (h2(wy, wx) > 0.7 ? '#ffe89e' : '#ffcb70') : '#dbe8f5';
+              spx(g, wx, wy, 1.4, 1.8, wc);
+            }
+          }
+        }
       }
     } else {
+      // Distant misty ridge + foreground hill + layered trees & tufts
+      const farHill = {
+        spring: !isDay ? '#223338' : '#9cc4a2', summer: !isDay ? '#1d302a' : '#85b887',
+        autumn: !isDay ? '#362724' : '#d6a473', winter: !isDay ? '#3c4d63' : '#cfddeb'
+      }[season];
       const hill = {
         spring: !isDay ? '#283d38' : '#7ead76', summer: !isDay ? '#213b2d' : '#619c59',
         autumn: !isDay ? '#422e27' : '#c9884c', winter: !isDay ? '#475970' : '#dce8f2'
       }[season];
-      px(g, x, y + h - 9, w, 9, hill);
-      disc(g, x + Math.floor(w * 0.28), y + h - 3, 9, hill);
+      const hillHi = mix(hill, '#fff9e6', isDay ? 0.24 : 0.08);
+      px(g, x, y + h - 12, w, 12, farHill);
+      disc(g, x + Math.floor(w * 0.68), y + h - 5, 11, farHill);
+      px(g, x, y + h - 8, w, 8, hill);
+      disc(g, x + Math.floor(w * 0.28), y + h - 2, 9, hill);
+      spx(g, x, y + h - 8, w, 1, hillHi);
       const leaf = { spring: '#f2adc3', summer: '#4c8f52', autumn: '#de7835', winter: '#edf4fa' }[season];
-      disc(g, x + 8, y + h - 9, 5, leaf);
-      if (w > 48) disc(g, x + w - 9, y + h - 10, 5, leaf);
+      const leafD = mix(leaf, '#261e24', 0.28);
+      const leafL = mix(leaf, '#fffaf0', 0.32);
+      const trees = w > 48 ? [8, w - 9, Math.floor(w * 0.56)] : [8];
+      trees.forEach((tx0, ti) => {
+        const ty0 = y + h - (ti === 1 ? 10 : 9);
+        spx(g, x + tx0 - 1, ty0 + 3, 2, 6, '#5c3c29');
+        disc(g, x + tx0, ty0 + 1, 5, leafD);
+        disc(g, x + tx0, ty0 - 0.5, 4.5, leaf);
+        disc(g, x + tx0 - 1.2, ty0 - 1.8, 2.2, leafL);
+      });
+      for (let fx = x + 3; fx < x + w - 3; fx += 6) {
+        if (h2(fx, 5.2) > 0.52) spx(g, fx, y + h - 3.5, 1, 1.5, mix(hillHi, '#fff2b2', season === 'spring' ? 0.5 : 0.15));
+      }
     }
     // Weather particles outside glass
     if (season === 'spring' || ev.id === 'sakura') {
@@ -216,70 +280,183 @@ const AtriaArt = (() => {
         px(g, rx, ry, 1, 3, 'rgba(195,225,255,0.75)');
       }
     }
+    // Subtle diagonal glass reflection streaks
+    if (g.save && g.beginPath && g.moveTo && g.lineTo && g.closePath && g.fill) {
+      g.save();
+      g.beginPath(); g.rect(x, y, w, h); g.clip();
+      g.fillStyle = isDay ? 'rgba(255,255,255,0.14)' : 'rgba(205,228,255,0.08)';
+      for (let gx = x - h; gx < x + w; gx += 26) {
+        g.beginPath();
+        g.moveTo(gx, y + h); g.lineTo(gx + 5, y + h); g.lineTo(gx + h * 0.55 + 5, y); g.lineTo(gx + h * 0.55, y);
+        g.closePath(); g.fill();
+      }
+      g.restore();
+    }
   }
 
   function drawWallPattern(g, x, y, w, h, baseCol, pat) {
     px(g, x, y, w, h, baseCol);
     const grain = mix(baseCol, '#3b2b20', 0.14);
-    const hi = mix(baseCol, '#fffaf0', 0.16);
+    const sh = mix(baseCol, '#2e1f16', 0.09);
+    const hi = mix(baseCol, '#fffaf0', 0.18);
     if (pat === 'stripe') {
-      for (let sx = x; sx < x + w; sx += 8) px(g, sx, y, 3, h, hi);
+      for (let sx = x; sx < x + w; sx += 8) {
+        px(g, sx, y, 3, h, hi);
+        spx(g, sx + 3, y, 0.7, h, sh);
+        spx(g, sx + 1, y, 0.7, h, 'rgba(255,255,255,0.12)');
+      }
     } else if (pat === 'dots') {
       for (let sy = y + 5; sy < y + h - 4; sy += 9)
-        for (let sx = x + ((sy / 9 | 0) % 2) * 5; sx < x + w; sx += 10) px(g, sx, sy, 2, 2, hi);
+        for (let sx = x + ((sy / 9 | 0) % 2) * 5; sx < x + w; sx += 10) {
+          spx(g, sx, sy, 2, 2, hi);
+          spx(g, sx + 0.3, sy + 0.3, 0.8, 0.8, '#fffaf2');
+          spx(g, sx, sy + 2, 2, 0.4, sh);
+        }
     } else if (pat === 'wainscot') {
       const ly = y + Math.floor(h * 0.56);
       px(g, x, ly, w, h - (ly - y), mix(baseCol, '#4a3525', 0.16));
       px(g, x, ly, w, 2, hi);
-      for (let sx = x + 6; sx < x + w; sx += 16) px(g, sx, ly + 4, 1, h - (ly - y) - 6, grain);
+      spx(g, x, ly + 2, w, 1, mix(baseCol, '#2e1f16', 0.25));
+      for (let sx = x + 4; sx < x + w - 12; sx += 16) {
+        spx(g, sx, ly + 4, 12, h - (ly - y) - 7, mix(baseCol, '#4a3525', 0.10));
+        spx(g, sx, ly + 4, 12, 0.7, hi);
+        spx(g, sx, ly + 4, 0.7, h - (ly - y) - 7, hi);
+        spx(g, sx + 11.3, ly + 4, 0.7, h - (ly - y) - 7, grain);
+        spx(g, sx, ly + h - (ly - y) - 3.7, 12, 0.7, grain);
+      }
     } else if (pat === 'brick') {
+      const mortar = mix(baseCol, '#e8dfd1', 0.26);
+      px(g, x, y, w, h, mortar);
       for (let sy = y; sy < y + h; sy += 6) {
-        px(g, x, sy, w, 1, mix(baseCol, '#e8dfd1', 0.22));
         const off = ((sy / 6 | 0) % 2) * 6;
-        for (let sx = x + off; sx < x + w; sx += 12) px(g, sx, sy, 1, 6, mix(baseCol, '#e8dfd1', 0.22));
+        for (let sx = x - 6 + off; sx < x + w; sx += 12) {
+          const bw = Math.min(11, x + w - Math.max(x, sx));
+          const bx = Math.max(x, sx);
+          if (bw <= 0) continue;
+          const tint = h2(sx, sy);
+          const bc = tint > 0.65 ? mix(baseCol, '#3b241c', 0.11) : tint < 0.3 ? mix(baseCol, '#fff2df', 0.12) : baseCol;
+          spx(g, bx, sy + 1, bw, 4.7, bc);
+          spx(g, bx, sy + 1, bw, 0.7, mix(bc, '#ffffff', 0.16));
+          spx(g, bx, sy + 5, bw, 0.7, mix(bc, '#1e1410', 0.20));
+          if (h2(sy, sx) > 0.6) spx(g, bx + 2, sy + 2.5, 2, 0.7, mix(bc, '#241812', 0.14));
+        }
       }
     } else if (pat === 'grid') {
-      for (let sy = y; sy < y + h; sy += 8) px(g, x, sy, w, 1, 'rgba(255,255,255,0.14)');
-      for (let sx = x; sx < x + w; sx += 8) px(g, sx, y, 1, h, 'rgba(255,255,255,0.14)');
+      for (let sy = y; sy < y + h; sy += 8) {
+        px(g, x, sy, w, 1, 'rgba(255,255,255,0.18)');
+        spx(g, x, sy + 1, w, 0.5, sh);
+      }
+      for (let sx = x; sx < x + w; sx += 8) {
+        px(g, sx, y, 1, h, 'rgba(255,255,255,0.18)');
+        spx(g, sx + 1, y, 0.5, h, sh);
+      }
     } else {
-      for (let sx = x + 6; sx < x + w; sx += 18) {
-        const sy = y + 6 + Math.floor(h2(sx, 4) * (h * 0.52));
-        px(g, sx, sy, 2, 7, grain);
-        dot(g, sx + 1, sy - 3, grain);
+      // Subtle plaster / matte paint texture with soft vertical depth
+      for (let sx = x + 4; sx < x + w; sx += 14) {
+        const sy = y + 5 + Math.floor(h2(sx, 4) * (h * 0.62));
+        spx(g, sx, sy, 3.5, 0.7, sh);
+        spx(g, sx + 1, sy - 0.7, 2, 0.5, 'rgba(255,255,255,0.12)');
+        if (h2(sx, 9) > 0.48) spx(g, sx + 5, sy + 4, 1.5, 1, grain);
+      }
+      for (let i = 0; i < 42; i++) {
+        const px0 = x + h2(i, 12.1) * w, py0 = y + h2(i, 19.7) * h;
+        spx(g, px0, py0, 0.8, 0.8, i % 2 ? 'rgba(255,255,255,0.09)' : 'rgba(55,35,20,0.06)');
       }
     }
+    // Ceiling & baseboard ambient occlusion shadows
+    px(g, x, y, w, 3, 'rgba(28,18,12,0.12)');
+    spx(g, x, y + 3, w, 2, 'rgba(28,18,12,0.06)');
+    px(g, x, y + h - 4, w, 4, 'rgba(28,18,12,0.09)');
   }
 
   function drawFloorPattern(g, y, h, baseCol, pat) {
     px(g, 0, y, W, h, baseCol);
-    const seam = mix(baseCol, '#291c15', 0.24);
-    const hi = mix(baseCol, '#fff5e0', 0.14);
+    const seam = mix(baseCol, '#261810', 0.30);
+    const deep = mix(baseCol, '#1a100b', 0.42);
+    const hi = mix(baseCol, '#fff5e0', 0.16);
     if (pat === 'checker') {
       for (let fy = y; fy < y + h; fy += 10)
-        for (let fx = 0; fx < W; fx += 12)
-          if ((((fy - y) / 10 | 0) + (fx / 12 | 0)) % 2 === 0) px(g, fx, fy, 12, 10, hi);
+        for (let fx = 0; fx < W; fx += 12) {
+          const light = (((fy - y) / 10 | 0) + (fx / 12 | 0)) % 2 === 0;
+          const tc = light ? hi : baseCol;
+          px(g, fx, fy, 12, 10, tc);
+          spx(g, fx, fy, 12, 0.7, mix(tc, '#ffffff', light ? 0.25 : 0.08));
+          spx(g, fx, fy + 9.3, 12, 0.7, seam);
+          spx(g, fx + 11.3, fy, 0.7, 10, seam);
+          if (h2(fx, fy) > 0.55) spx(g, fx + 2, fy + 3, 5, 0.5, mix(tc, light ? '#888' : '#fff', 0.14));
+        }
     } else if (pat === 'tile') {
-      for (let fy = y; fy < y + h; fy += 12) px(g, 0, fy, W, 1, seam);
+      for (let fy = y; fy < y + h; fy += 12) {
+        for (let fx = 0; fx < W; fx += 16) {
+          const tint = h2(fx, fy) > 0.65 ? mix(baseCol, '#fffaf2', 0.08) : h2(fx, fy) < 0.25 ? mix(baseCol, '#2c2420', 0.08) : baseCol;
+          px(g, fx, fy, 16, 12, tint);
+          spx(g, fx + 1, fy + 1, 14, 0.8, mix(tint, '#ffffff', 0.22));
+          spx(g, fx + 1, fy + 1, 0.8, 10, mix(tint, '#ffffff', 0.16));
+        }
+        px(g, 0, fy, W, 1, seam);
+      }
       for (let fx = 0; fx < W; fx += 16) px(g, fx, y, 1, h, seam);
     } else if (pat === 'tatami') {
       for (let fy = y; fy < y + h; fy += 12) {
-        px(g, 0, fy, W, 1, seam);
         const off = ((fy / 12 | 0) % 2) * 18;
-        for (let fx = off; fx < W; fx += 36) { px(g, fx, fy, 1, 12, seam); px(g, fx + 2, fy + 4, 28, 1, hi); }
+        for (let fx = -18 + off; fx < W; fx += 36) {
+          const tc = ((fx + fy) % 2 === 0) ? baseCol : mix(baseCol, '#c7b887', 0.14);
+          px(g, fx, fy, 36, 12, tc);
+          for (let rx = fy + 1.5; rx < fy + 11; rx += 1.6) spx(g, fx + 1, rx, 34, 0.45, rx % 3 < 1.5 ? hi : 'rgba(50,42,20,0.08)');
+          spx(g, fx, fy, 36, 1.2, mix(baseCol, '#2d3b2b', 0.45));
+          spx(g, fx, fy + 10.8, 36, 1.2, mix(baseCol, '#2d3b2b', 0.45));
+          spx(g, fx, fy, 1.2, 12, seam);
+        }
       }
     } else if (pat === 'dots') {
       for (let fy = y + 3; fy < y + h; fy += 7)
-        for (let fx = ((fy / 7 | 0) % 2) * 5; fx < W; fx += 10) dot(g, fx, fy, h2(fx, fy) > 0.5 ? hi : seam);
+        for (let fx = ((fy / 7 | 0) % 2) * 5; fx < W; fx += 10) {
+          spx(g, fx, fy, 1.4, 1.2, h2(fx, fy) > 0.5 ? hi : seam);
+          if (h2(fy, fx) > 0.62) spx(g, fx + 4, fy + 2, 1, 0.8, mix(baseCol, '#c46f61', 0.28));
+        }
     } else {
-      for (let fy = y; fy < y + h; fy += 10) {
-        px(g, 0, fy, W, 1, seam);
-        const off = ((fy / 10 | 0) % 2) * 14;
-        for (let fx = off; fx < W; fx += 28) {
-          px(g, fx, fy, 1, 10, seam);
-          if (h2(fx, fy) > 0.45) px(g, fx + 4, fy + 4, 8, 1, 'rgba(255,235,200,0.12)');
+      // Detailed wood planks with alternating board tones, grain fibers, knots, bevels & nails
+      const ph = 9;
+      for (let row = 0, fy = y; fy < y + h; row++, fy += ph) {
+        const off = (row % 2) * 16 + ((row * 7) % 9);
+        for (let fx = -off; fx < W; fx += 34) {
+          const pw = 34;
+          const v = h2(fx + 5, fy + 3);
+          const plankCol = v > 0.72 ? mix(baseCol, '#3b2416', 0.10)
+            : v < 0.28 ? mix(baseCol, '#ffe8c4', 0.10)
+            : mix(baseCol, v > 0.5 ? '#8a5a36' : '#d1a272', 0.06);
+          const bHi = mix(plankCol, '#fff2d8', 0.22);
+          const bGrain = mix(plankCol, '#3d2415', 0.18);
+          const bGrain2 = mix(plankCol, '#ffe3bd', 0.13);
+          px(g, fx, fy, pw, ph, plankCol);
+          // Top plank highlight bevel & bottom dark groove
+          spx(g, fx, fy + 0.6, pw - 0.6, 0.8, bHi);
+          spx(g, fx, fy + ph - 0.8, pw, 0.8, deep);
+          // End joint seam + tiny carpenter nails
+          spx(g, fx, fy, 0.8, ph, seam);
+          spx(g, fx + 1.8, fy + 2, 0.8, 0.8, deep);
+          spx(g, fx + 1.8, fy + ph - 2.6, 0.8, 0.8, deep);
+          spx(g, fx + pw - 2.4, fy + 2.2, 0.8, 0.8, deep);
+          // Fine organic wood grain fibers
+          const g1y = fy + 2.4 + h2(fx, fy + 1) * 1.6;
+          spx(g, fx + 3, g1y, 11 + h2(fy, fx) * 10, 0.45, bGrain);
+          spx(g, fx + 14, g1y + 0.5, 9, 0.4, bGrain2);
+          spx(g, fx + 5, fy + 5.6 + h2(fx + 2, fy) * 1.2, 16, 0.45, bGrain);
+          spx(g, fx + 21, fy + 4.3, 10, 0.45, bGrain2);
+          // Occasional wood knot
+          if (h2(fx * 1.3, fy * 2.1) > 0.72) {
+            const kx = fx + 9 + Math.floor(h2(fy, fx + 8) * 16), ky = fy + 3.8;
+            spx(g, kx, ky, 3.2, 1.8, mix(plankCol, '#2e1a10', 0.30));
+            spx(g, kx + 0.7, ky + 0.4, 1.6, 0.9, mix(plankCol, '#1c0f09', 0.42));
+            spx(g, kx - 1, ky + 0.6, 1, 0.5, bGrain);
+            spx(g, kx + 3.2, ky + 0.6, 1, 0.5, bGrain);
+          }
         }
       }
     }
+    // Ambient shadow cast by back wall onto floor edge
+    px(g, 0, y, W, 2, 'rgba(24,15,10,0.22)');
+    spx(g, 0, y + 2, W, 2, 'rgba(24,15,10,0.10)');
   }
 
   function resolveRoomTheme(st) {
@@ -296,17 +473,63 @@ const AtriaArt = (() => {
   // --- Shared Room & Shopfront Windows by Property Level (Lv.1-5) ---
   function drawSingleWindow(g, x, y, w, h, hf, season, ev, frame, mode, apt, span) {
     if (apt) {
-      box(g, x, y, w, h, '#1f232b', '#12151a');
+      px(g, x - 1, y + h, w + 2, 2, 'rgba(0,0,0,0.18)');
+      box(g, x, y, w, h, '#1f232b', '#0f1217');
+      spx(g, x + 1, y + 1, w - 2, 0.7, '#475569');
       drawSky(g, x + 2, y + 2, w - 4, h - 4, hf, season, ev, frame, mode, span);
+      // Inner top recess shadow
+      spx(g, x + 2, y + 2, w - 4, 1.5, 'rgba(0,0,0,0.22)');
       const step = Math.max(38, Math.floor((w - 4) / 4));
-      for (let mx = x + step; mx < x + w - 12; mx += step) px(g, mx, y + 2, 2, h - 4, '#20242d');
+      for (let mx = x + step; mx < x + w - 12; mx += step) {
+        px(g, mx, y + 2, 2, h - 4, '#20242d');
+        spx(g, mx + 0.4, y + 2, 0.6, h - 4, '#475569');
+      }
+      box(g, x - 1, y + h - 1, w + 2, 3, '#2d3442', '#0f1217');
+      spx(g, x, y + h - 0.5, w, 0.7, '#64748b');
       return;
     }
+    // Soft shadow under frame & windowsill
+    px(g, x - 1, y + h + 3, w + 3, 2, 'rgba(28,18,12,0.16)');
+    // Outer wooden bevel frame
     box(g, x, y, w, h, '#6e4e3a', OUT);
+    spx(g, x + 1, y + 1, w - 2, 0.8, '#967054');
+    spx(g, x + 1, y + 1, 0.8, h - 2, '#8c664c');
+    spx(g, x + w - 1.8, y + 1, 0.8, h - 2, '#4a3224');
     drawSky(g, x + 2, y + 2, w - 4, h - 4, hf, season, ev, frame, mode, span);
-    px(g, x + Math.floor(w / 2), y + 2, 2, h - 4, '#6e4e3a');
-    px(g, x + 2, y + Math.floor(h / 2), w - 4, 2, '#6e4e3a');
+    // Inner glass recess shadow
+    spx(g, x + 2, y + 2, w - 4, 1.4, 'rgba(18,14,12,0.26)');
+    spx(g, x + 2, y + 2, 1.2, h - 4, 'rgba(18,14,12,0.18)');
+    // Cross mullions with bevel highlight & brass center latch
+    const mx = x + Math.floor(w / 2), my = y + Math.floor(h / 2);
+    px(g, mx, y + 2, 2, h - 4, '#6e4e3a');
+    spx(g, mx, y + 2, 0.6, h - 4, '#967054');
+    spx(g, mx + 1.4, y + 2, 0.6, h - 4, '#473022');
+    px(g, x + 2, my, w - 4, 2, '#6e4e3a');
+    spx(g, x + 2, my, w - 4, 0.6, '#967054');
+    spx(g, x + 2, my + 1.4, w - 4, 0.6, '#473022');
+    spx(g, mx + 0.3, my + 0.2, 1.4, 1.6, '#d9b15f');
+    spx(g, mx + 0.5, my + 0.4, 0.6, 0.6, '#fff0b3');
+    // Tucked cozy side cloth curtains
+    const cCol = '#f2e8dc', cSh = '#d4c3b0', cHi = '#fffdf8', cTie = '#c48f7c';
+    for (const side of [0, 1]) {
+      const cx0 = side === 0 ? x - 1 : x + w - 5;
+      spx(g, cx0, y - 0.5, 6, 12, cCol);
+      spx(g, cx0 + (side === 0 ? 4 : 0), y - 0.5, 1.5, 12, cSh);
+      spx(g, cx0 + 1.5, y, 1, 11, cHi);
+      // Pinched fold & tieback
+      spx(g, cx0 + (side === 0 ? 0.2 : 1.3), y + 11.5, 4.5, 1.6, cTie);
+      spx(g, cx0 + (side === 0 ? 0 : 1), y + 13.1, 5, h - 14.5, cCol);
+      spx(g, cx0 + (side === 0 ? 3.5 : 1), y + 13.1, 1.5, h - 14.5, cSh);
+      spx(g, cx0 + (side === 0 ? 1.2 : 2.8), y + 13.1, 0.9, h - 14.5, cHi);
+    }
+    // Curtain rod with brass finials
+    spx(g, x - 3, y - 1.5, w + 6, 1.3, '#523828');
+    spx(g, x - 3.6, y - 1.9, 1.6, 2.1, '#d9b15f');
+    spx(g, x + w + 2, y - 1.9, 1.6, 2.1, '#d9b15f');
+    // Thick beveled windowsill
     box(g, x - 2, y + h - 1, w + 4, 5, '#8f674b', OUT);
+    spx(g, x - 1, y + h, w + 2, 1.1, '#c29774');
+    spx(g, x - 1, y + h + 2.3, w + 2, 0.8, '#5e3f2b');
   }
   function drawLevelWindows(g, lvl, hf, season, ev, frame, mode, isShop) {
     const winW = isShop ? 42 : 44;
@@ -737,12 +960,16 @@ const AtriaArt = (() => {
   }
   // Helper: draw tiny vertical tank/roll fill gauge (NO numbers, pure visual level!)
   function drawFillRoll(g, x, y, w, h, ratio, fillCol) {
-    box(g, x, y, w, h, '#1b1f27', OUT);
+    box(g, x, y, w, h, '#151921', OUT);
+    spx(g, x + 1, y + 1, 1, h - 2, 'rgba(255,255,255,0.08)');
     const innerH = h - 2;
     const fillH = ratio > 0 ? Math.max(1, Math.round(innerH * ratio)) : 0;
     if (fillH > 0) {
-      px(g, x + 1, y + 1 + (innerH - fillH), w - 2, fillH, fillCol);
-      px(g, x + 1, y + 1 + (innerH - fillH), w - 2, 1, mix(fillCol, '#ffffff', 0.35));
+      const fy = y + 1 + (innerH - fillH);
+      px(g, x + 1, fy, w - 2, fillH, fillCol);
+      spx(g, x + 1, fy, 0.8, fillH, mix(fillCol, '#ffffff', 0.34));
+      spx(g, x + w - 1.8, fy, 0.8, fillH, mix(fillCol, '#0f1218', 0.36));
+      px(g, x + 1, fy, w - 2, 1, mix(fillCol, '#ffffff', 0.45));
     }
   }
 
@@ -815,10 +1042,19 @@ const AtriaArt = (() => {
   }
 
   // Unified Single 3D Printer Slot (x=104..140, y=44..82 — between PC Desk and Kitchen Counter!)
+  function drawStandCabinet(g, x, y, col, isMetal) {
+    shd(g, x, y + 36, 36, 5, 0.25);
+    box(g, x, y + 22, 36, 16, col, OUT);
+    spx(g, x + 1, y + 23, 34, 1.2, mix(col, '#fffaf0', 0.26));
+    spx(g, x + 1, y + 35.8, 34, 1.2, mix(col, '#111014', 0.35));
+    // Subtle wood/steel bay trim
+    spx(g, x + 1, y + 25, 32, 11.5, mix(col, '#111014', isMetal ? 0.22 : 0.16));
+    spx(g, x + 33.4, y + 25, 1.2, 11, mix(col, '#ffffff', 0.12));
+    spx(g, x + 1, y + 24.4, 34, 0.6, mix(col, '#0f1216', 0.42));
+  }
   function drawMetalPrinter(g, st, printing, frame) {
     const x = 104, y = 44;
-    shd(g, x, y + 36, 36, 5);
-    box(g, x, y + 22, 36, 16, '#262c36', OUT);
+    drawStandCabinet(g, x, y, '#262c36', true);
     // 5 metal powder canisters with LIVE visual fill levels (no numbers!)
     const mi = st.metalInv || {};
     drawFillRoll(g, x + 2,  y + 26, 5, 10, matFillRatio(mi.mtl_alu),    '#cbd5e1');
@@ -832,8 +1068,7 @@ const AtriaArt = (() => {
 
   function drawResinPrinter(g, st, printing, washCount, frame) {
     const x = 104, y = 44;
-    shd(g, x, y + 36, 36, 5);
-    box(g, x, y + 22, 36, 16, st.room === 'penthouse' ? '#242933' : '#5e4b45', OUT);
+    drawStandCabinet(g, x, y, st.room === 'penthouse' ? '#242933' : '#5e4b45', st.room === 'penthouse');
     // 5 live visual resin bottle fill levels (no numbers!)
     const ri = st.resinInv || {};
     drawFillRoll(g, x + 2,  y + 26, 5, 10, matFillRatio(ri.resin_std),   '#8b5cf6');
@@ -854,43 +1089,151 @@ const AtriaArt = (() => {
     const lvl = Math.min(10, Math.max(1, (type === 'metal' ? st.metalLvl : type === 'resin' ? st.resinLvl : st.printerLvl) || 1));
     const [w, h, body, acc] = MACHINE_LV[lvl - 1];
     const x = 122 - (w >> 1), y = 68 - h;
+    const bHi = mix(body, '#ffffff', 0.28);
+    const bSh = mix(body, '#0f1218', 0.34);
     const addon = () => { g.save(); g.translate(0, y - 40 - (lvl >= 7 ? 8 : 0)); drawPrinterAddon(g, type, st.printerAddon?.[type], lvl, frame); g.restore(); };
     const src = `assets/printer_${type}_lv${lvl}.png`;
     let im = machineImgs[src];
     if (!im) { im = machineImgs[src] = new Image(); im.src = src; }
     if (im.complete && im.naturalWidth) { g.drawImage(im, 104, 40, 36, 28); addon(); return; }
-    // rangka
+    // Frame / enclosure with crisp bevels & corner rivets
     if (lvl <= 3) {
       box(g, x, y + h - 6, w, 6, body, OUT);
+      spx(g, x + 1, y + h - 5, w - 2, 1, bHi);
+      spx(g, x + 1, y + h - 2, w - 2, 1, bSh);
+      // Left Z-extrusion rail + threaded steel leadscrew
       box(g, x + 2, y, 3, h - 5, body, OUT);
-      if (lvl >= 2) { box(g, x + w - 5, y, 3, h - 5, body, OUT); box(g, x + 2, y, w - 4, 3, body, OUT); }
-      if (lvl === 3) { box(g, x + w / 2 - 5, y - 7, 10, 7, '#de8759', OUT); px(g, x + w / 2 - 1, y - 5, 2, 3, '#151a24'); }
+      spx(g, x + 2.7, y + 1, 0.7, h - 7, bHi);
+      if (lvl >= 2) {
+        box(g, x + w - 5, y, 3, h - 5, body, OUT);
+        spx(g, x + w - 4.3, y + 1, 0.7, h - 7, bHi);
+        box(g, x + 2, y, w - 4, 3, body, OUT);
+        spx(g, x + 3, y + 0.7, w - 6, 0.7, bHi);
+        // Inner vertical leadscrews
+        spx(g, x + 5.2, y + 3, 0.6, h - 9, '#94a3b8');
+        spx(g, x + w - 5.8, y + 3, 0.6, h - 9, '#94a3b8');
+      }
+      if (lvl === 3) {
+        // Overhead filament spool holder + filament tube feeding into extruder
+        box(g, x + w / 2 - 5, y - 7, 10, 7, '#de8759', OUT);
+        spx(g, x + w / 2 - 4, y - 6, 8, 1.3, '#f7b288');
+        px(g, x + w / 2 - 1, y - 5, 2, 3, '#151a24');
+        spx(g, x + w / 2 - 0.5, y - 1, 0.8, 4, '#de8759');
+      }
     } else {
       box(g, x, y, w, h, body, OUT);
-      box(g, x + 3, y + 3, w - 6, h - 10, type === 'resin' ? '#3d2f63' : '#151a24', OUT);
+      spx(g, x + 1, y + 1, w - 2, 1.1, bHi);
+      spx(g, x + 1, y + 1, 1.1, h - 2, bHi);
+      spx(g, x + w - 2.1, y + 1, 1.1, h - 2, bSh);
+      box(g, x + 3, y + 3, w - 6, h - 10, type === 'resin' ? '#2c1e4a' : '#121721', OUT);
+      // Chamber backplate soft ambient light
+      spx(g, x + 4, y + 4, w - 8, 2, type === 'resin' ? 'rgba(167,139,250,0.22)' : 'rgba(200,225,255,0.12)');
+      // Tiny corner bolts on metal enclosure
+      [[x + 1.4, y + 1.4], [x + w - 2.2, y + 1.4], [x + 1.4, y + h - 2.2], [x + w - 2.2, y + h - 2.2]].forEach(([bx, by]) => spx(g, bx, by, 0.8, 0.8, bSh));
     }
-    // isi chamber sesuai jenis
+    // Chamber interior per printer type
     const iy = y + 4, ih = h - 12, cx = x + (w >> 1);
     if (type === 'resin') {
-      const lift = busy ? frame % 5 : 0;
-      px(g, cx - 1, iy, 2, 5 + ih / 3 - lift, '#9aa3b2');
-      box(g, cx - 7, iy + 4 + ih / 3 - lift, 14, 3, '#cbd5e1', OUT);
-      px(g, x + 6, y + h - 12, w - 12, 4, busy && frame % 2 ? '#9b6bff' : '#6d46c9');
+      // Machined Z-axis threaded screw & collar
+      spx(g, cx - 1, iy, 2, ih + 2, '#64748b');
+      for (let ty = iy + 1; ty < iy + ih; ty += 2) spx(g, cx - 0.8, ty, 1.6, 0.6, '#cbd5e1');
+      const lift = busy ? (frame % 5) * 0.7 : 0;
+      const py = iy + 3 + ih * 0.34 - lift;
+      spx(g, cx - 2.5, py - 2.2, 5, 2.2, '#475569');
+      // Build plate with dripping resin edge
+      box(g, cx - 7, py, 14, 3, '#cbd5e1', OUT);
+      spx(g, cx - 6, py + 0.6, 12, 0.7, '#ffffff');
+      if (busy) {
+        spx(g, cx - 4, py + 3, 8, 2.2, '#a78bfa');
+        spx(g, cx - 1.5, py + 5.2, 0.8, 1.4, '#c4b5fd');
+      }
+      // Resin vat with glowing UV meniscus
+      px(g, x + 5, y + h - 12, w - 10, 4.5, '#1e1b2e');
+      px(g, x + 6, y + h - 11.5, w - 12, 3.2, busy && frame % 2 ? '#9b6bff' : '#6d46c9');
+      spx(g, x + 6, y + h - 11.5, w - 12, 0.7, '#e9d5ff');
+      if (busy) spx(g, x + 7 + (frame % 3) * 3, y + h - 11, 5, 1.2, 'rgba(255,255,255,0.45)');
+      // Acrylic UV hood sheen
+      spx(g, x + 5, y + 4, 2, h - 16, 'rgba(220,200,255,0.18)');
     } else if (type === 'metal') {
-      px(g, x + 6, y + h - 12, w - 12, 4, '#8b95a6');
-      box(g, cx - 4, iy, 8, 4, '#64748b', OUT);
-      if (busy) { const lx = x + 8 + (frame * 3) % (w - 16); px(g, lx, iy + 4, 1, h - 16, '#ff5a5a'); dot(g, lx + 1, y + h - 13, '#fde047'); }
+      // Heavy metallic powder bed with fine grain
+      px(g, x + 5, y + h - 12, w - 10, 4.5, '#4b5563');
+      px(g, x + 6, y + h - 11.5, w - 12, 3.2, '#8b95a6');
+      for (let gx = x + 7; gx < x + w - 7; gx += 2) spx(g, gx, y + h - 10.6, 0.8, 0.8, gx % 4 ? '#cbd5e1' : '#64748b');
+      // Overhead galvanometer laser lens housing
+      box(g, cx - 4.5, iy, 9, 4.5, '#475569', OUT);
+      spx(g, cx - 2, iy + 3.2, 4, 1.3, '#0f172a');
+      spx(g, cx - 1, iy + 3.5, 2, 0.9, busy ? '#ff5a5a' : '#38bdf8');
+      if (busy) {
+        const lx = x + 8 + ((frame * 3) % Math.max(4, w - 16));
+        const beamH = Math.max(2, (y + h - 11.5) - (iy + 4.4));
+        spx(g, lx, iy + 4.4, 0.8, beamH, 'rgba(255,80,80,0.92)');
+        spx(g, lx - 0.5, iy + 4.4, 1.8, beamH, 'rgba(255,140,120,0.22)');
+        // White-gold melt pool spark right on the powder surface
+        disc(g, lx + 0.4, y + h - 11.5, 2.0, 'rgba(253,224,71,0.45)');
+        spx(g, lx - 0.4, y + h - 12.1, 1.6, 1.2, '#fffbeb');
+      }
+      // Subtle viewing glass reflection
+      spx(g, x + w - 9, y + 4, 1.8, h - 16, 'rgba(200,225,255,0.14)');
     } else {
-      const gx = busy ? x + 6 + (frame * 3) % (w - 16) : cx - 3;
-      px(g, x + 5, iy + 3, w - 10, 1, '#9aa3b2');
-      box(g, gx, iy + 1, 5, 5, acc, OUT);
-      px(g, x + 6, y + h - 10, w - 12, 2, '#697282');
-      if (busy) px(g, cx - 5, y + h - 13 - frame % 4, 10, 3 + frame % 4, '#e6edf5');
+      // FDM Printer: chrome X-axis rail, dark timing belt, magnetic heated bed, clips, layers & pointed brass nozzle!
+      const railY = busy ? iy + Math.max(1.5, ih * 0.34 - (frame % 4) * 0.5) : iy + 3.2;
+      const bedY = y + h - 9.5;
+      // Magnetic PEI heated bed + 4 corner bed clips + glow
+      spx(g, x + 5, bedY, w - 10, 2, '#3b4252');
+      spx(g, x + 5.5, bedY - 0.4, w - 11, 0.9, '#8b95a6');
+      spx(g, x + 6, bedY - 0.8, 2, 1.1, '#e2e8f0');
+      spx(g, x + w - 8, bedY - 0.8, 2, 1.1, '#e2e8f0');
+      if (busy) spx(g, x + 6, bedY + 1.8, w - 12, 0.8, 'rgba(251,146,60,0.55)');
+      // Printed part with crisp horizontal FDM layer lines
+      const partH = busy ? 2.4 + (frame % 4) * 0.7 : 0;
+      if (partH > 0) {
+        const pw = Math.min(11, w - 14);
+        const px0 = cx - pw / 2;
+        spx(g, px0, bedY - partH, pw, partH, '#e2e8f0');
+        spx(g, px0, bedY - partH, pw, 0.5, '#ffffff');
+        spx(g, px0 + pw - 1.6, bedY - partH, 1.6, partH, '#94a3b8');
+        for (let ly = bedY - partH + 0.8; ly < bedY; ly += 0.9) spx(g, px0 + 0.3, ly, pw - 0.6, 0.35, 'rgba(71,85,105,0.45)');
+      }
+      // Horizontal X-rail + rubber timing belt
+      spx(g, x + 4.5, railY + 1.4, w - 9, 1.1, '#94a3b8');
+      spx(g, x + 4.5, railY + 1.2, w - 9, 0.4, '#e2e8f0');
+      spx(g, x + 4.5, railY + 2.8, w - 9, 0.6, '#1e293b');
+      // Extruder carriage moving along X-rail
+      const gx = busy ? x + 7 + ((frame * 3) % Math.max(4, w - 18)) : cx - 3;
+      // Fan housing shroud
+      box(g, gx, railY - 0.4, 6, 5.2, acc, OUT);
+      spx(g, gx + 0.8, railY + 0.4, 4.4, 0.7, mix(acc, '#ffffff', 0.35));
+      // Recessed circular fan grille slats
+      spx(g, gx + 1.4, railY + 1.3, 3.2, 2.7, '#18202c');
+      spx(g, gx + 1.8, railY + 1.9, 2.4, 0.45, '#64748b');
+      spx(g, gx + 1.8, railY + 2.9, 2.4, 0.45, '#64748b');
+      // Side part-cooling duct
+      spx(g, gx + 5.2, railY + 2.5, 1.1, 2.6, '#334155');
+      // Red/orange anodized heater block + silicone sock
+      const hby = railY + 4.6;
+      spx(g, gx + 1.2, hby, 3.6, 1.7, '#c2410c');
+      spx(g, gx + 1.6, hby + 0.3, 2.8, 0.5, '#fb923c');
+      // Tapered pointed brass nozzle tip (clearly visible cone!)
+      const nzX = gx + 3;
+      spx(g, nzX - 1.3, hby + 1.6, 2.6, 0.8, '#d99e32');
+      spx(g, nzX - 0.85, hby + 2.4, 1.7, 0.8, '#eab308');
+      spx(g, nzX - 0.4, hby + 3.2, 0.8, 0.9, '#fde047');
+      // Tiny molten filament drop + hot glow when printing
+      if (busy) {
+        spx(g, nzX - 0.35, hby + 4.0, 0.7, Math.max(0.7, bedY - partH - (hby + 4.0)), '#fde68a');
+        disc(g, nzX, hby + 3.9, 1.6, 'rgba(251,146,60,0.36)');
+      }
+      if (lvl >= 4) spx(g, x + 5, y + 4, 1.8, h - 16, 'rgba(255,255,255,0.14)');
     }
-    if (ready) box(g, cx - 6, y + h - 15, 12, 5, '#f5d273', OUT);
-    // ciri khas level
+    if (ready) {
+      box(g, cx - 6, y + h - 15, 12, 5, '#f5d273', OUT);
+      spx(g, cx - 5, y + h - 14, 10, 1.1, '#fff8d4');
+      spx(g, cx - 4, y + h - 12.2, 8, 0.6, '#b78b2e');
+    }
+    // Signature level details
     px(g, x + 2, y + 1, w - 4, 1, acc);
-    px(g, x + 4, y + h - 4, w - 8, 2, busy ? acc : '#3a414f');
+    px(g, x + 4, y + h - 4, w - 8, 2, '#1f242e');
+    spx(g, x + 4.5, y + h - 3.6, w - 9, 1.2, busy ? acc : '#3a414f');
     if (lvl === 4) px(g, x + w - 5, y + h / 2 - 3, 2, 7, '#eef3f7');
     if (lvl === 5) { box(g, x + 6, y - 4, w - 12, 4, body, OUT); box(g, x + w - 13, y + h - 6, 10, 5, '#0f172a', OUT); px(g, x + w - 11, y + h - 4, 6, 1, acc); }
     if (lvl === 6) { box(g, x + w, y + 8, 7, 11, acc, OUT); px(g, x + w + 2, y + 12, 3, 3, '#151a24'); box(g, x + 8, y - 3, w - 16, 3, acc, OUT); }
@@ -904,8 +1247,7 @@ const AtriaArt = (() => {
   function drawPrinter(g, st, printing, readyCount, frame) {
     const lvl = st.printerLvl || 1;
     const x = 104, y = 44;
-    shd(g, x, y + 36, 36, 5);
-    box(g, x, y + 22, 36, 16, st.room === 'penthouse' ? '#2c303a' : '#73543d', OUT);
+    drawStandCabinet(g, x, y, st.room === 'penthouse' ? '#2c303a' : '#73543d', st.room === 'penthouse');
     // 5 FDM filament spool rolls with LIVE visual fill level (no numbers!)
     const si = st.spoolInv || {};
     drawFillRoll(g, x + 2,  y + 26, 5, 10, matFillRatio(si.pla),     '#69b5db');
@@ -928,17 +1270,30 @@ const AtriaArt = (() => {
     rbox(g, x, y, w, h, body, out);
     px(g, x + 2, y + 1, w - 4, 2, trim);
     px(g, x + 2, y + 2, 2, h - 4, mix(body, '#ffffff', 0.35));
+    spx(g, x + 5, y + 3, 1.4, h - 6, mix(body, '#ffffff', 0.16));
     px(g, x + w - 4, y + 2, 3, h - 3, shade);
+    spx(g, x + w - 1.8, y + 2, 0.8, h - 3, mix(shade, '#0f1419', 0.25));
+    // Bottom kick-plate vent grille
+    spx(g, x + 3, y + h - 4.2, w - 6, 2.2, mix(shade, '#0f1419', 0.32));
+    for (let vx = x + 4.5; vx < x + w - 4; vx += 2.2) spx(g, vx, y + h - 3.6, 1.1, 0.9, '#1f2933');
     if (lvl === 3) {
       px(g, x + 1, y + 15, w - 2, 2, out);
       rbox(g, x + 7, y + 5, 10, 8, '#0f172a', '#475569');
       px(g, x + 8, y + 6, 8, 2, '#74e8ff');
       px(g, x + 8, y + 9, 5, 2, '#6ee6a4');
       px(g, x + 12, y + 17, 1, h - 19, '#111827');
+      spx(g, x + 13.4, y + 18, 0.8, h - 22, '#64748b');
     } else if (lvl === 2) {
-      px(g, x + 12, y + 1, 1, h - 2, out);
-      rbox(g, x + 9, y + 10, 2, 10, '#64748b', '#1e293b');
-      rbox(g, x + 14, y + 10, 2, 10, '#64748b', '#1e293b');
+      px(g, x + 12, y + 1, 1, h - 5, out);
+      spx(g, x + 11, y + 2, 0.8, h - 6, shade);
+      spx(g, x + 13.2, y + 2, 0.8, h - 6, trim);
+      rbox(g, x + 9, y + 10, 2, 11, '#64748b', '#1e293b');
+      spx(g, x + 9.4, y + 11, 0.7, 9, '#e2e8f0');
+      rbox(g, x + 14, y + 10, 2, 11, '#64748b', '#1e293b');
+      spx(g, x + 14.4, y + 11, 0.7, 9, '#e2e8f0');
+      // Subtle fridge door seam highlight & stainless sheen
+      spx(g, x + 3, y + 24, 7, 1, 'rgba(255,255,255,0.22)');
+      spx(g, x + 15, y + 28, 6, 1, 'rgba(255,255,255,0.18)');
     } else {
       px(g, x + 1, y + 15, w - 2, 2, out);
       px(g, x + 2, y + 14, w - 4, 1, shade);
@@ -969,28 +1324,46 @@ const AtriaArt = (() => {
     const topHi   = lvl === 3 ? '#ffffff' : lvl === 2 ? '#f2eee4' : '#dab186';
 
     rbox(g, x, y + 9, w, h - 9, baseCol, out);
-    px(g, x + 1, y + 10, w - 2, 2, mix(baseCol, '#000000', 0.22));
+    // Overhang drop shadow cast by countertop onto cabinet fronts
+    px(g, x + 1, y + 10, w - 2, 2.5, mix(baseCol, '#000000', 0.30));
+    spx(g, x + 1, y + h - 3, w - 2, 2, mix(baseCol, '#000000', 0.28));
     for (const dx of [3, 18, 33]) {
       const dw = dx === 33 ? 12 : 13;
       rbox(g, x + dx, y + 12, dw, 18, doorCol, out);
       px(g, x + dx + 1, y + 13, dw - 2, 1, doorHi);
-      spx(g, x + dx + 2, y + 15, dw - 4, 1, mix(doorCol, '#ffffff', 0.08));
+      // Recessed shaker panel inner frame
+      spx(g, x + dx + 2.4, y + 15, dw - 4.8, 12.2, mix(doorCol, '#141820', 0.16));
+      spx(g, x + dx + 2.4, y + 15, dw - 4.8, 0.7, mix(doorCol, '#0f1218', 0.28));
+      spx(g, x + dx + 2.4, y + 15, 0.7, 12.2, mix(doorCol, '#0f1218', 0.22));
+      spx(g, x + dx + 2.4, y + 26.5, dw - 4.8, 0.7, doorHi);
+      spx(g, x + dx + dw - 3.1, y + 15, 0.7, 12.2, doorHi);
     }
     const hCol = lvl === 3 ? '#f5cf78' : lvl === 2 ? '#cbd5e1' : '#e6c596';
-    px(g, x + 12, y + 18, 2, 5, hCol);
-    px(g, x + 27, y + 18, 2, 5, hCol);
-    px(g, x + 41, y + 18, 2, 5, hCol);
+    const hHi = mix(hCol, '#ffffff', 0.45);
+    [12, 27, 41].forEach(hx => {
+      spx(g, x + hx, y + 18, 1.8, 5, '#1e2430');
+      spx(g, x + hx + 0.3, y + 18.2, 1.2, 4.4, hCol);
+      spx(g, x + hx + 0.3, y + 18.2, 0.5, 4.2, hHi);
+    });
 
+    // Subtle tile/stone countertop with beveled front bullnose edge
     rbox(g, x - 1, y, w + 2, 11, topCol, out);
     px(g, x + 1, y + 1, w - 2, 2, topHi);
-    px(g, x + 1, y + 9, w - 2, 1, mix(topCol, '#40281d', 0.25));
+    px(g, x + 1, y + 9, w - 2, 1.2, mix(topCol, '#40281d', 0.32));
+    spx(g, x + 1, y + 8, w - 2, 0.9, topHi);
     if (lvl === 3) {
       for (let gx = x + 3; gx < x + w - 3; gx += 6) {
         dot(g, gx, y + 4, '#cfd6de');
         dot(g, gx + 2, y + 7, '#b8c2cc');
       }
     } else if (lvl === 2) {
-      for (let gx = x + 9; gx < x + w - 2; gx += 10) px(g, gx, y + 1, 1, 8, '#b5afa2');
+      for (let gx = x + 9; gx < x + w - 2; gx += 10) {
+        px(g, gx, y + 1, 1, 8, '#b5afa2');
+        spx(g, gx + 1, y + 1, 0.6, 8, '#f0ece1');
+      }
+      for (let gx = x + 3; gx < x + w - 4; gx += 5) spx(g, gx, y + 4 + (gx % 3), 1.4, 0.6, 'rgba(90,82,70,0.18)');
+    } else {
+      for (let gx = x + 2; gx < x + w - 4; gx += 9) spx(g, gx, y + 4 + (gx % 2), 6, 0.5, mix(topCol, '#593620', 0.25));
     }
 
     const cw = st.cookware || {};
@@ -1043,32 +1416,56 @@ const AtriaArt = (() => {
     const own = (st.roomOwn && st.roomOwn[rk] && st.roomOwn[rk].interact) || {};
     if (own.sofa) {
       const sx = 10, sy = 108;
-      shd(g, sx, sy + 20, 46, 4);
-      // Backrest
-      box(g, sx + 2, sy, 42, 10, '#c46f61', OUT);
-      px(g, sx + 4, sy + 2, 38, 3, '#de8b7c');
-      // Seat cushions
-      box(g, sx + 4, sy + 8, 19, 10, '#b55e50', OUT);
-      box(g, sx + 23, sy + 8, 19, 10, '#b55e50', OUT);
-      px(g, sx + 6, sy + 9, 15, 2, '#d98477');
-      px(g, sx + 25, sy + 9, 15, 2, '#d98477');
-      // Armrests
-      box(g, sx, sy + 4, 6, 16, '#a34d40', OUT);
-      box(g, sx + 40, sy + 4, 6, 16, '#a34d40', OUT);
-      // Cute throw pillow
-      box(g, sx + 7, sy + 5, 8, 6, '#f5cf78', OUT);
+      shd(g, sx - 1, sy + 20, 48, 4, 0.24);
+      // Tapered wooden sofa legs
+      spx(g, sx + 2, sy + 18, 2, 2.5, '#4e3322');
+      spx(g, sx + 42, sy + 18, 2, 2.5, '#4e3322');
+      // Plush tufted backrest with top bevel
+      rbox(g, sx + 2, sy, 42, 10, '#c46f61', OUT);
+      spx(g, sx + 4, sy + 1.2, 38, 2.4, '#e39688');
+      spx(g, sx + 4, sy + 7.2, 38, 1.5, '#994a3d');
+      // Tuft button indents
+      [sx + 13, sx + 23, sx + 33].forEach(bx => { spx(g, bx, sy + 4.4, 1, 1, '#853e33'); spx(g, bx + 0.3, sy + 4.4, 0.4, 0.4, '#f0aaa0'); });
+      // Deep seat cushions with piping seam
+      rbox(g, sx + 4, sy + 8, 19, 11, '#b55e50', OUT);
+      rbox(g, sx + 23, sy + 8, 19, 11, '#b55e50', OUT);
+      spx(g, sx + 6, sy + 9.2, 15, 1.8, '#de8c7e');
+      spx(g, sx + 25, sy + 9.2, 15, 1.8, '#de8c7e');
+      spx(g, sx + 5.5, sy + 16.5, 16, 1.4, '#873f34');
+      spx(g, sx + 24.5, sy + 16.5, 16, 1.4, '#873f34');
+      // Rounded armrests with wood accent edge
+      rbox(g, sx, sy + 4, 6, 16, '#a34d40', OUT);
+      spx(g, sx + 1, sy + 5, 4, 1.6, '#d47c6d');
+      rbox(g, sx + 40, sy + 4, 6, 16, '#a34d40', OUT);
+      spx(g, sx + 41, sy + 5, 4, 1.6, '#d47c6d');
+      // Cozy throw pillow with seam crease
+      rbox(g, sx + 7, sy + 4, 9, 7, '#f5cf78', OUT);
+      spx(g, sx + 8.5, sy + 5.2, 6, 1.4, '#fff1b8');
+      spx(g, sx + 8.5, sy + 9, 6, 0.8, '#c99738');
+      spx(g, sx + 11.2, sy + 7.2, 0.9, 0.9, '#b8842a');
     }
     if (own.coffee_table) {
       const tx = 60, ty = 116;
-      shd(g, tx, ty + 12, 22, 3);
-      px(g, tx + 2, ty + 7, 2, 6, '#593b28');
-      px(g, tx + 18, ty + 7, 2, 6, '#593b28');
-      box(g, tx, ty, 22, 8, '#a6764c', OUT);
-      px(g, tx + 2, ty + 1, 18, 2, '#cca076');
-      // Tiny mug & coaster on table
+      shd(g, tx - 1, ty + 12, 24, 3, 0.24);
+      // Angled mid-century wooden legs + lower shelf shadow
+      spx(g, tx + 2, ty + 7, 2.2, 6, '#593b28');
+      spx(g, tx + 17.8, ty + 7, 2.2, 6, '#593b28');
+      spx(g, tx + 3.5, ty + 10, 15, 1, '#754e35');
+      // Beveled tabletop with wood grain
+      rbox(g, tx, ty, 22, 8, '#a6764c', OUT);
+      spx(g, tx + 1.5, ty + 1, 19, 1.8, '#d9b084');
+      spx(g, tx + 2, ty + 4, 9, 0.5, '#7a5233');
+      spx(g, tx + 11, ty + 5.2, 8, 0.5, '#7a5233');
+      spx(g, tx + 1.5, ty + 6, 19, 1.1, '#6d472b');
+      // Ceramic mug with handle, warm coffee & coaster
+      spx(g, tx + 4, ty + 1.8, 7, 1.6, '#d4c3b0');
       box(g, tx + 5, ty - 2, 5, 4, '#fffaf2', OUT);
-      px(g, tx + 6, ty - 1, 3, 1, '#c98b4a');
-      px(g, tx + 13, ty + 2, 5, 3, '#69b5db');
+      spx(g, tx + 9.5, ty - 1, 1.1, 2, '#d8c9b8');
+      px(g, tx + 6, ty - 1, 3, 1, '#a66b38');
+      spx(g, tx + 7, ty - 3.6 - (frame % 2) * 0.5, 0.6, 1.3, 'rgba(255,250,240,0.6)');
+      // Tiny book/magazine on table
+      box(g, tx + 13, ty + 1.5, 6, 3.8, '#69b5db', OUT);
+      spx(g, tx + 14, ty + 2.3, 4, 0.6, '#e0f2fe');
     }
     if (own.plushie) {
       const bx = 140, by = 114;
@@ -1637,25 +2034,86 @@ const AtriaArt = (() => {
     for (const tx of [8, 200]) { box(g, tx, 100, 14, 16, gold, OUT); box(g, tx - 2, 84, 18, 18, '#3f8f5f', OUT); }
   }
 
-  // Foto gaya rambut: view 0 depan, 1 samping, 2 belakang
+  // Side profile head grid matching 36x26 ATRIA_HEAD_BASE for AtloPad Salon
+  const ATRIA_HEAD_SIDE = [
+    '....................................','.................HHH................','................HmlmH...............','...............HmhHH................',
+    '.............HHHHhHHH...............','..........HHHddhmmdmHHH.............','........HHdhhmmmmllmmhdHH...........','.......HdhhmmllmmmmllmmhdH..........',
+    '......HdhmmlmmllmmllmmllmdH.........','......HdhmhdmhmmmmmmmhmhhdH.........','.....HdhhdhhdhhmmmmmmhdhhdhH........','.....HdhddhhdhmmmmmmmhdhhddH........',
+    '.....HddhdhdhdhmmmmmmhdtshdH........','.....HddhdhdhdhmmhdhhdtsssdH........','.....HddhdhdhhdddhhdtssffffH........','.....HddhdhdhhdddhhdtssffffH........',
+    '.....HddhdhhdddhhddtsffEEffH........','.....HddhdhhdddddhdtsfEweefH........','.....HddhdhhdddddhdtsfEwiifH........','.....HddhdhhdddddhdtsfssiifH........',
+    '.....HddhdhhdddddhdtssbbfffH........','......HddhddddddddhtssffffH.........','......HddhddddddddhtsssksH..........','.......HddhdddddddSSttttSH..........',
+    '........HHddhddddSSSttttH...........','..........HH.SSSSSSStttH............'
+  ];
+  // Foto gaya rambut: view 0 depan, 1 samping, 2 belakang (pakai model pixel-art 36x52 terbaru!)
   function hairView(style, colorId, view) {
-    const [d, m, l] = HAIR_COLORS[colorId] || HAIR_COLORS.brown;
-    const cv = document.createElement('canvas'); cv.width = 40; cv.height = 44; const g = cv.getContext('2d');
-    const skin = '#f7d9c4';
-    const len = { bob: 24, wolf: 30, bun: 22, pony: 22, twin: 22, braid: 22, long: 40, wavy: 38, hime: 40 }[style] || 26;
-    px(g, 0, 0, 40, 44, '#fde8f0');
-    box(g, 8, 38, 24, 8, '#efe6f2', OUT);
-    if (view !== 2) box(g, 9, 6, 22, len - 6, d, OUT);
-    box(g, view === 1 ? 12 : 11, 9, view === 1 ? 17 : 18, 24, skin, OUT);
-    if (view === 2) { box(g, 9, 6, 22, len - 6, m, OUT); px(g, 19, 8, 2, len - 10, d); }
-    box(g, 10, 4, 20, 9, m, OUT); px(g, 14, 6, 10, 2, l);
-    if (view === 0) { px(g, 15, 19, 2, 3, OUT); px(g, 23, 19, 2, 3, OUT); px(g, 18, 27, 4, 1, '#c2566b'); px(g, 11, 12, 18, style === 'hime' ? 5 : 3, m); box(g, 8, 10, 5, Math.min(len - 10, 28), m, OUT); box(g, 27, 10, 5, Math.min(len - 10, 28), m, OUT); }
-    if (view === 1) { px(g, 26, 19, 2, 3, OUT); box(g, 9, 8, 11, len - 10, m, OUT); px(g, 20, 12, 8, 3, m); }
-    if (style === 'pony') box(g, view === 1 ? 3 : view === 2 ? 16 : 29, 10, 8, 24, m, OUT);
-    if (style === 'twin') { box(g, view === 1 ? 4 : 2, 14, 8, 24, m, OUT); if (view !== 1) box(g, 30, 14, 8, 24, m, OUT); }
-    if (style === 'bun') box(g, 14, 0, 12, 8, m, OUT);
-    if (style === 'braid') for (let i = 0; i < 4; i++) box(g, view === 2 ? 17 : view === 1 ? 14 : 27, 18 + i * 5, 7, 6, i % 2 ? m : l, OUT);
-    if (style === 'wavy' || style === 'wolf') for (let i = 0; i < 6; i++) px(g, 8 + i * 4, len - 2 + (i % 2) * 2, 3, 3, m);
+    const pal = atriaPalette({ hairColor: colorId, top: 'cream' });
+    const ps = 2;
+    const cv = document.createElement('canvas'); cv.width = 72; cv.height = 76;
+    const g = cv.getContext('2d');
+    // Soft pastel checkered salon backdrop
+    for (let cy = 0; cy < 76; cy += 8) {
+      for (let cx = 0; cx < 72; cx += 8) {
+        px(g, cx, cy, 8, 8, (((cx / 8 | 0) + (cy / 8 | 0)) % 2 === 0) ? '#fcebf2' : '#f7dce7');
+      }
+    }
+    const ox = 0, oy = 6;
+    // Draw shoulders / neckline first
+    pxGrid(g, ATRIA_BODY_IDLE.slice(0, 7), pal, ox, oy + 26 * ps, ps);
+    const r = (x, y, w, h, c) => { g.fillStyle = pal[c]; g.fillRect(ox + x * ps, oy + y * ps, w * ps + 0.01, h * ps + 0.01); };
+    const patch = (x, y, rows) => pxGrid(g, rows, pal, ox + x * ps, oy + y * ps, ps);
+    const drawLongBack = (isWavy, isHime) => {
+      const hLen = isHime ? 10 : 12;
+      r(6, 22, 24, hLen, 'H');
+      r(7, 22, 22, hLen - 1, 'd');
+      for (let sx = 9; sx <= 25; sx += 4) r(sx, 22, 2, hLen - 3, 'h');
+      for (let sx = 11; sx <= 23; sx += 6) r(sx, 23, 1, Math.min(5, hLen - 4), 'm');
+      if (isWavy) {
+        for (const [wx, wy] of [[5, 25], [29, 25], [5, 30], [29, 30]]) r(wx, wy, 2, 3, 'H');
+        for (const [wx, wy] of [[6, 26], [28, 26], [6, 30], [28, 30]]) r(wx, wy, 1, 2, 'h');
+      }
+      if (!isHime) { r(6, 22 + hLen, 24, 1, 'H'); }
+    };
+    if (view === 0) {
+      if (['long', 'wavy', 'hime', 'wolf'].includes(style)) drawHairExtras(g, style, pal, ox, oy, ps, false);
+      pxGrid(g, ATRIA_HEAD_BASE, pal, ox, oy, ps);
+      if (!['long', 'wavy', 'hime', 'wolf'].includes(style)) drawHairExtras(g, style, pal, ox, oy, ps, false);
+    } else if (view === 2) {
+      pxGrid(g, ATRIA_HEAD_BACK, pal, ox, oy, ps);
+      if (style === 'pony') {
+        patch(14, 10, ['..RRR..', '.RqrqR.', 'HHrrRHH', 'HdmmlhH', 'HdhmmhH', 'HdhmhdH', 'HdhhdhH', 'HdhddhH', 'HddhdH.', '.HddH..', '..HH...']);
+      } else if (style === 'braid') {
+        patch(15, 19, ['.HH..', 'HmlH.', 'HdmH.', '.Hlh.', '.HdmH', '..HRR', '..RqR', '..Hdh', '...HH']);
+      } else if (style === 'long') {
+        drawLongBack(false, false);
+      } else if (style === 'wavy') {
+        drawLongBack(true, false);
+      } else if (style === 'hime') {
+        drawLongBack(false, true);
+      } else if (style === 'wolf') {
+        patch(6, 22, ['HdhHddhhddhhdhHdhH', '.HdhHHdhHHdhHHdhH.', '..HH..HH..HH..HH..']);
+      } else {
+        drawHairExtras(g, style, pal, ox, oy, ps, true);
+      }
+    } else {
+      // Side profile view (facing right) with matching hairstyle accessories
+      pxGrid(g, ATRIA_HEAD_SIDE, pal, ox, oy, ps);
+      if (style === 'pony') {
+        patch(2, 8, ['.RRR...', 'RqrrR..', 'RrRHHH.', 'HmmlhH.', 'HhmhdH.', 'HdmhdH.', 'HdhmdH.', 'HdmhdH.', 'HdhhdH.', '.HdhH..', '..HH...']);
+      } else if (style === 'twin') {
+        patch(3, 9, ['.RRR..', 'RqrrR.', 'HRrR..', 'HmlhH.', 'HhmhH.', 'HdmhH.', 'HdmdH.', 'HdhhH.', 'HdhH..', '.HH...']);
+      } else if (style === 'bun') {
+        patch(9, 0, ['.HHHHHH.', 'HdmllmdH', 'HhmmmmhH', 'HddhhddH', '.RRRRRR.']);
+      } else if (style === 'braid') {
+        patch(5, 19, ['.HH..', 'HmlH.', 'HdmH.', '.Hlh.', '.HdmH', '..HRR', '..RqR', '..Hdh', '...HH']);
+      } else if (style === 'long' || style === 'wavy') {
+        r(6, 22, 8, 12, 'H'); r(7, 22, 6, 11, 'd'); r(8, 22, 2, 9, 'h'); r(11, 22, 1, 7, 'm');
+        if (style === 'wavy') { r(5, 25, 2, 3, 'h'); r(5, 30, 2, 3, 'h'); }
+      } else if (style === 'hime') {
+        patch(6, 20, ['HdhH', 'HdhH', 'HdhH', 'HdhH', 'HdhH', 'HddH', '.HH.']);
+      } else if (style === 'wolf') {
+        patch(3, 20, ['.Hdh', 'HdmH', 'HdhH', 'HdH.', '.HH.']);
+      }
+    }
     return cv.toDataURL();
   }
 
