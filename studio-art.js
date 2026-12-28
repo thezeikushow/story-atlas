@@ -5,6 +5,14 @@
 const AtriaArt = (() => {
   const W = 224, H = 140;
   const OUT = '#3d2c30';
+  let activeCanvasScale = 1;
+  const setupScale = (canvas, g) => {
+    const k = canvas && canvas.width ? Math.max(1, canvas.width / W) : 1;
+    activeCanvasScale = k;
+    if (g.setTransform) g.setTransform(k, 0, 0, k, 0, 0);
+    g.imageSmoothingEnabled = false;
+    return k;
+  };
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const lerp = (a, b, t) => a + (b - a) * t;
   const h2 = (x, y) => Math.abs(Math.sin(x * 127.1 + y * 311.7) * 43758.5453) % 1;
@@ -1092,227 +1100,263 @@ const AtriaArt = (() => {
     }
   }
 
-  function drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, emote, cravingId) {
+  // --- High-detail 36x52 Pixel-Art Atria Renderer (tucked arms, pants, angry flared arms, 9 hairstyles, all outfits!) ---
+  const ATRIA_HEAD_BASE = [
+    '....................................','..................HHH...............','.................HmlmH..............','................HmhHH...............',
+    '..............HHHHhHHH..............','...........HHHddhmmdmHHH............','.........HHdhhmmmmllmmhdHH..........','........HdhhmmllmmmmllmmhdH.........',
+    '.......HdhmmlmmllmmllmmllhdH........','.......HdhmhdmhmmmmmmhdmhhdH........','......HdhhdhhdhhmmmmhhdhhdhdH.......','......HdhddhhdhmmmmmhdhhddhdH.......',
+    '......HddhdhdhdhmmmmhdhdhddhH.......','......HddhdtshddhffhddhsthdhH.......','......HdhdtsfhstssssftshfstdH.......','......HdhdtsfffffffffffffstdH.......',
+    '......HddhtEEEEssffssEEEEthdH.......','......HddhtEweesffffsEweethdH.......','......HddhtEwiisffffsEwiithdH.......','......HddhsssiisffffsiissshdH.......',
+    '......HddhssbbbssffssbbbssdhH.......','......HddhtsffffffffffffstddH.......','.......HddhtssssskksssssthddH.......','.......HddhStttttffttttShddH........',
+    '........HHdHSSttttttttSSdHH.........','..........HH.SSttttttSS.HH..........'
+  ];
+  const ATRIA_HEAD_ANGRY = [...ATRIA_HEAD_BASE];
+  ATRIA_HEAD_ANGRY[15] = '......HdhdtsEHffffffffHEfstdH.......';
+  ATRIA_HEAD_ANGRY[16] = '......HddhtssHHssffssHHssthdH.......';
+  ATRIA_HEAD_ANGRY[17] = '......HddhtEEeesffffseeEEthdH.......';
+  ATRIA_HEAD_ANGRY[18] = '......HddhtEwiisffffsEwiithdH.......';
+  ATRIA_HEAD_ANGRY[22] = '.......HddhtssssskksssssthddH.......';
+  const ATRIA_HEAD_HAPPY = [...ATRIA_HEAD_BASE];
+  ATRIA_HEAD_HAPPY[16] = '......HddhssEEsssffsssEEsshdH.......';
+  ATRIA_HEAD_HAPPY[17] = '......HddhsEssEssffssEssEshdH.......';
+  ATRIA_HEAD_HAPPY[18] = '......HddhsssssssssssssssshdH.......';
+  ATRIA_HEAD_HAPPY[19] = '......HddhssbbbssffssbbbssdhH.......';
+  const ATRIA_HEAD_BLINK = [...ATRIA_HEAD_BASE];
+  ATRIA_HEAD_BLINK[16] = '......HddhsssssssffssssssshdH.......';
+  ATRIA_HEAD_BLINK[17] = '......HddhsssssssffssssssshdH.......';
+  ATRIA_HEAD_BLINK[18] = '......HddhsEEEEssffssEEEEshdH.......';
+  ATRIA_HEAD_BLINK[19] = '......HddhssbbbssffssbbbssdhH.......';
+  const ATRIA_HEAD_BACK = [
+    '....................................','..................HHH...............','.................HmlmH..............','................HmhHH...............',
+    '..............HHHHhHHH..............','...........HHHddhmmdmHHH............','.........HHdhhmmmmllmmhdHH..........','........HdhhmmllmmmmllmmhdH.........',
+    '.......HdhmmlmmllmmllmmllhdH........','.......HdhmhdmhmmmmmmhdmhhdH........','......HdhhdhhdhhmmmmhhdhhdhdH.......','......HdhddhhdhmmmmmhdhhddhdH.......',
+    '......HddhdhdhdhmmmmhdhdhddhH.......','......HddhdhdhddhhhhhddhdhdhH.......','......HdhdhdhdddhhhhdddhddhdH.......','......HdhdhdhhddhhhhddhhddhdH.......',
+    '......HddhdhhdddhhhhdddhhdhdH.......','......HddhdhhddddddddddhhdhdH.......','......HddhdhhddddddddddhhdhdH.......','......HddhdddhhddddddhhdddddH.......',
+    '......HddhddddddddddddddddddH.......','......HddhddddddddddddddddddH.......','.......HddhddddddddddddddddH........','.......HddhddddddddddddddddH........',
+    '........HHddhddddddddddddHH.........','..........HH.TTTTTTTTTT.HH..........'
+  ];
+  const sym18 = l => l + [...l].reverse().join('');
+  const ATRIA_BODY_IDLE = [
+    '............TCCTttttTCCT............', '..........TTvnCnnCCnnCnvTT..........', sym18('.........TTvvaCCnC'), sym18('........Tvvvyvvvav'),
+    sym18('........TvaTgvvvav'), sym18('........TvaTgvvvav'), sym18('........TvgTgavvva'), sym18('........TvgTgavvva'),
+    sym18('........TCnTgagvva'), sym18('........SfsSTggggg'), '.........SS.PPjjjj5jjjjPP.SS........', sym18('............Ppjzjp'),
+    sym18('............Ppjzjp'), sym18('............Ppjzjp'), sym18('............Ppjzp.'), sym18('............Ppjzp.'),
+    sym18('............Ppjjj.'), sym18('............Ppjzp.'), sym18('............Ppzjp.'), sym18('............Ppjzp.'),
+    sym18('............Pjzzj.'), sym18('............KccK..'), sym18('...........Kx1xK..'), sym18('..........Kxx1xK..'),
+    sym18('..........KooooK..'), sym18('.........~~KKKK~~~')
+  ];
+  const ATRIA_BODY_APRON = [...ATRIA_BODY_IDLE];
+  Object.entries({
+    1: sym18('..........TTvnA4AC'), 2: sym18('.........TTvvA34AC'), 3: sym18('........TvvvyA33AA'), 4: sym18('........TvaTgA5344'),
+    5: sym18('........TvaTgA3443'), 6: sym18('........TvgTgA3333'), 7: sym18('........TvgTgA3222'), 8: '........TCnTgA32653323AgTnCT........',
+    9: sym18('........SfsSTA3333'), 10: sym18('.........SS.PA2222'), 11: sym18('............PA3344'), 12: sym18('............PA3333'),
+    13: sym18('............PA3222'), 14: sym18('............PAAAA.')
+  }).forEach(([i, s]) => { ATRIA_BODY_APRON[i] = s; });
+  const ATRIA_BODY_ANGRY = [...ATRIA_BODY_IDLE];
+  Object.entries({
+    2: sym18('........TTvvvaCCnC'), 3: sym18('.......Tvvvyvvvavv'), 4: sym18('......TvavTvvvvavv'), 5: sym18('......TvaTTgvvvavv'),
+    6: sym18('.....TvagTTgavvvvv'), 7: sym18('.....TvgT.Tgavvvav'), 8: sym18('.....TCnT.Tgagvvaa'), 9: sym18('.....SfsS..TTggggg'),
+    10: '......SS...PPjjjj5jjjjPP...SS.......'
+  }).forEach(([i, s]) => { ATRIA_BODY_ANGRY[i] = s; });
+  const ATRIA_BODY_STRETCH = [...ATRIA_BODY_IDLE];
+  Object.entries({
+    0: sym18('....SfsS....TCCTtt'), 1: sym18('....TCnT..TTvnCnnC'), 2: sym18('.....TvgTTTvvaCCnC'), 3: sym18('......Tvaavvyvvvav'),
+    4: sym18('.......Tgvvavvvvav'), 5: sym18('........Tggvvvavvv'), 6: sym18('..........Tgavvvav'), 7: sym18('..........Tgavvvav'),
+    8: sym18('..........Tgagvvag'), 9: sym18('...........TTggggg'), 10: '...........PPjjjj5jjjjPP............'
+  }).forEach(([i, s]) => { ATRIA_BODY_STRETCH[i] = s; });
+
+  function atriaPalette(st) {
     const hair = HAIR_COLORS[st.hairColor] || HAIR_COLORS.brown;
     const top = TOP_PAL[st.top] || TOP_PAL.sage;
-    const skin = '#f7d9c4';
+    const hOut = mix(hair[0], '#160c0a', 0.45);
+    const hLit = mix(hair[2], '#ffdcb8', 0.35);
+    const tOut = mix(top[0], '#141a18', 0.48);
+    const tHi = mix(top[2], '#fffaf0', 0.30);
+    return {
+      H: hOut, d: hair[0], h: hair[1], m: hair[2], l: hLit,
+      R: '#56242c', r: '#c75660', q: '#f29496',
+      S: '#7d4642', t: '#d99f8b', s: '#f5cbb5', f: '#fde4d3', b: '#f095a0', k: '#b86066',
+      E: '#21131b', e: '#4d2e2d', i: '#946348', w: '#fffaf2',
+      T: tOut, g: top[0], a: top[1], v: top[2], y: tHi,
+      C: '#6b5a50', c: '#ded0be', n: '#f9f2e6',
+      P: '#1d2236', p: '#2e3652', j: '#445073', z: '#66769e',
+      K: '#38272b', o: '#bfb2a4', x: '#f0e7da', '1': '#cb685f',
+      A: '#4b3224', '2': '#895f42', '3': '#b4855f', '4': '#dbb28a', '5': '#ebd05b', '6': '#e07482',
+      '~': 'rgba(48,28,32,0.24)'
+    };
+  }
+  function pxGrid(g, lines, pal, ox, oy, ps, rowShift) {
+    for (let ry = 0; ry < lines.length; ry++) {
+      const row = lines[ry];
+      for (let rx = 0; rx < row.length; rx++) {
+        const ch = row[rx];
+        if (ch === '.') continue;
+        const col = pal[ch];
+        if (!col) continue;
+        const dy = rowShift ? rowShift(rx, ry) : 0;
+        g.fillStyle = col;
+        g.fillRect(ox + rx * ps, oy + (ry + dy) * ps, ps + 0.01, ps + 0.01);
+      }
+    }
+  }
+  function drawHairExtras(g, style, pal, ox, oy, ps, isBack) {
+    const r = (x, y, w, h, c) => { g.fillStyle = pal[c]; g.fillRect(ox + x * ps, oy + y * ps, w * ps + 0.01, h * ps + 0.01); };
+    const patch = (x, y, rows) => pxGrid(g, rows, pal, ox + x * ps, oy + y * ps, ps);
+    if (style === 'pony') {
+      patch(28, 8, ['.RRR...', 'RqrrR..', 'RrRHHH.', 'RHmmlhH', '.HhmhdH', '.HdmhdH', '.HdhmdH', '.HdmhdH', '.HdhhdH', '..HdhH.', '..HdhH.', '...HH..']);
+      if (isBack) patch(14, 10, ['..RRR..', '.RqrqR.', 'HHrrRHH', 'HdmmlhH', 'HdhmmhH', 'HdhmhdH', 'HdhhdhH', 'HdhddhH', 'HddhdH.', '.HddH..', '..HH...']);
+    } else if (style === 'twin') {
+      patch(0, 9, ['.RRR..', 'RqrrR.', 'HRrR..', 'HmlhH.', 'HhmhH.', 'HdmhH.', 'HdmdH.', 'HdhhH.', 'HdhH..', '.HH...']);
+      patch(29, 9, ['..RRR.', '.RqrqR', '..RrRH', '.HhlmH', '.HhmhH', '.HhmdH', '.HdmdH', '.HhhdH', '..HdhH', '..HH..']);
+    } else if (style === 'long' || style === 'wavy') {
+      for (const sx of [5, 27]) {
+        r(sx, 22, 4, 14, 'H'); r(sx + 1, 22, 2, 13, 'd');
+        if (style === 'wavy') { r(sx + (sx < 18 ? -1 : 3), 26, 2, 4, 'h'); r(sx + (sx < 18 ? -1 : 3), 32, 2, 4, 'h'); }
+      }
+      if (isBack) { r(7, 23, 22, 13, 'H'); r(8, 23, 20, 12, 'd'); r(10, 24, 16, 6, 'h'); }
+    } else if (style === 'hime') {
+      patch(5, 19, ['HdhH', 'HdhH', 'HdhH', 'HdhH', 'HdhH', 'HdhH', 'HddH', '.HH.']);
+      patch(27, 19, ['HdhH', 'HdhH', 'HdhH', 'HdhH', 'HdhH', 'HdhH', 'HddH', '.HH.']);
+      if (isBack) { r(7, 23, 22, 11, 'H'); r(8, 23, 20, 10, 'd'); r(11, 24, 14, 5, 'h'); }
+    } else if (style === 'braid') {
+      patch(25, 20, ['.HH..', 'HmlH.', 'HdmH.', '.Hlh.', '.HdmH', '..HRR', '..RqR', '..Hdh', '...HH']);
+    } else if (style === 'bun') {
+      patch(13, 0, ['.HHHHHH.', 'HdmllmdH', 'HhmmmmhH', 'HddhhddH', '.RRRRRR.']);
+    } else if (style === 'wolf') {
+      patch(4, 19, ['.Hdh', 'HdmH', 'HdhH', 'HdH.', '.HH.']);
+      patch(28, 19, ['hdH.', 'HmdH', 'HhdH', '.HdH', '.HH.']);
+      if (isBack) { r(6, 23, 24, 6, 'H'); r(7, 23, 22, 5, 'd'); }
+    }
+  }
+
+  function drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, emote, cravingId) {
+    const pal = atriaPalette(st);
+    const ps = activeCanvasScale >= 3 ? (2 / 3) : activeCanvasScale >= 2 ? 0.5 : 0.68;
+    const sw = 36 * ps, sh = 52 * ps;
     const bob = (frame % 2 === 0) ? 0 : 1;
+    const annoyed = emote === '💢' || emote === '?!';
+    const look = (pose === 'read' || pose === 'sleep' || pose === 'desk') ? 0 : (walkDir < 0 ? -1 : walkDir > 0 ? 1 : 0);
+
+    const drawAcc = (ox, oy, isBack) => {
+      if (st.acc === 'headphones') {
+        g.fillStyle = '#2d3340'; g.fillRect(ox + 7 * ps, oy + 7 * ps, 22 * ps, 2 * ps);
+        g.fillStyle = '#3d2c30'; g.fillRect(ox + 4 * ps, oy + 14 * ps, 4 * ps, 8 * ps); g.fillRect(ox + 28 * ps, oy + 14 * ps, 4 * ps, 8 * ps);
+        g.fillStyle = '#d97566'; g.fillRect(ox + 5 * ps, oy + 15 * ps, 2 * ps, 6 * ps); g.fillRect(ox + 29 * ps, oy + 15 * ps, 2 * ps, 6 * ps);
+      } else if (st.acc === 'glasses' && !isBack) {
+        g.fillStyle = '#242730';
+        g.fillRect(ox + (10 + look) * ps, oy + 15 * ps, 6 * ps, 1 * ps); g.fillRect(ox + (20 + look) * ps, oy + 15 * ps, 6 * ps, 1 * ps);
+        g.fillRect(ox + (10 + look) * ps, oy + 20 * ps, 6 * ps, 1 * ps); g.fillRect(ox + (20 + look) * ps, oy + 20 * ps, 6 * ps, 1 * ps);
+        g.fillRect(ox + (10 + look) * ps, oy + 15 * ps, 1 * ps, 6 * ps); g.fillRect(ox + (15 + look) * ps, oy + 15 * ps, 1 * ps, 6 * ps);
+        g.fillRect(ox + (20 + look) * ps, oy + 15 * ps, 1 * ps, 6 * ps); g.fillRect(ox + (25 + look) * ps, oy + 15 * ps, 1 * ps, 6 * ps);
+        g.fillRect(ox + (16 + look) * ps, oy + 17 * ps, 4 * ps, 1 * ps);
+        g.fillStyle = 'rgba(185,235,255,0.28)';
+        g.fillRect(ox + (11 + look) * ps, oy + 16 * ps, 4 * ps, 4 * ps); g.fillRect(ox + (21 + look) * ps, oy + 16 * ps, 4 * ps, 4 * ps);
+      }
+    };
 
     if (pose === 'sleep') {
-      const cx = 21, hy = 62;
-      box(g, cx - 7, hy - 3, 14, 12, hair[1], OUT);
-      px(g, cx - 5, hy - 1, 10, 9, skin);
-      px(g, cx - 5, hy - 2, 10, 4, hair[2]);
-      px(g, cx - 4, hy + 4, 3, 1, OUT); px(g, cx + 1, hy + 4, 3, 1, OUT);
+      const ox = 21 - 18 * ps, oy = 60 - 12 * ps;
+      pxGrid(g, ATRIA_HEAD_BLINK, pal, ox, oy, ps);
+      drawHairExtras(g, st.hair, pal, ox, oy, ps, false);
       const zy = 48 - (frame % 6);
-      px(g, cx + 10, zy, 4, 1, '#fff'); dot(g, cx + 12, zy + 1, '#fff'); dot(g, cx + 11, zy + 2, '#fff'); px(g, cx + 10, zy + 3, 4, 1, '#fff');
+      px(g, 31, zy, 4, 1, '#fff'); dot(g, 33, zy + 1, '#fff'); dot(g, 32, zy + 2, '#fff'); px(g, 31, zy + 3, 4, 1, '#fff');
       return;
     }
 
     if (pose === 'lounge') {
-      const cx = 21, hy = 61;
-      box(g, cx - 8, hy - 2, 16, 14, hair[1], OUT);
-      px(g, cx - 6, hy + 1, 12, 9, skin);
-      px(g, cx - 6, hy - 1, 12, 4, hair[2]);
-      px(g, cx - 4, hy + 5, 2, 3, '#2b1e29'); px(g, cx + 2, hy + 5, 2, 3, '#2b1e29');
-      dot(g, cx - 4, hy + 5, '#fff'); dot(g, cx + 2, hy + 5, '#fff');
-      // Shoulders poking above blanket
-      box(g, cx - 7, hy + 10, 14, 7, top[1], OUT);
-      // Tiny glowing phone held up cleanly over blanket!
-      box(g, cx + 2, hy + 12, 6, 8, frame % 2 ? '#8ae6ff' : '#aef2ff', OUT);
-      px(g, cx + 3, hy + 13, 4, 5, '#dcf8ff');
-      if (emote) drawBubble(g, cx, hy - 4, emote, OUT, '#fffdf7', bob);
+      const ox = 21 - 18 * ps, oy = 59 - 12 * ps;
+      pxGrid(g, ATRIA_BODY_IDLE.slice(0, 9), pal, ox, oy + 26 * ps, ps);
+      pxGrid(g, ATRIA_HEAD_BASE, pal, ox, oy, ps);
+      drawHairExtras(g, st.hair, pal, ox, oy, ps, false);
+      box(g, 23, 73, 6, 8, frame % 2 ? '#8ae6ff' : '#aef2ff', OUT);
+      px(g, 24, 74, 4, 5, '#dcf8ff');
+      if (emote) drawBubble(g, 21, 56, emote, OUT, '#fffdf7', bob);
       return;
     }
 
     if (pose === 'sit') {
       const cx = Math.round(walkX), by = 119;
-      shd(g, cx - 7, by - 1, 14, 3);
-      // Bent knees/legs forward on bench
-      box(g, cx - 5, by - 6, 4, 6, '#3d3042', OUT);
-      box(g, cx + 1, by - 6, 4, 6, '#3d3042', OUT);
-      box(g, cx - 6, by - 15 + bob, 12, 10, top[1], OUT);
-      px(g, cx - 4, by - 13 + bob, 8, 2, top[2]);
-      box(g, cx - 7, by - 27 + bob, 14, 13, hair[1], OUT);
-      px(g, cx - 5, by - 25 + bob, 10, 4, hair[2]);
-      px(g, cx - 5, by - 21 + bob, 10, 6, skin);
-      dot(g, cx - 3, by - 18 + bob, '#2b1e29'); dot(g, cx + 2, by - 18 + bob, '#2b1e29');
+      const ox = cx - sw / 2, oy = by - 40 * ps + bob * ps * 0.5;
+      pxGrid(g, ATRIA_BODY_IDLE.slice(0, 14), pal, ox, oy + 26 * ps, ps);
+      drawHairExtras(g, st.hair, pal, ox, oy, ps, false);
+      pxGrid(g, ATRIA_HEAD_BASE, pal, ox, oy, ps);
+      drawAcc(ox, oy, false);
       if (emote) drawBubble(g, cx, by - 31 + bob, emote, OUT, '#fffdf7', bob);
       return;
     }
 
     if (pose === 'desk') {
       const cx = 72, cy = 76;
+      const ox = cx - sw / 2, oy = cy - 30 * ps;
       const ty = frame % 2;
-      box(g, cx - 9, cy - 8 + ty, 4, 7, top[1], OUT);
-      box(g, cx + 5, cy - 7 - ty, 4, 7, top[1], OUT);
-      box(g, cx - 7, cy - 4, 14, 12, top[1], OUT);
-      px(g, cx - 5, cy - 2, 10, 3, top[2]);
-      box(g, cx - 8, cy - 19, 16, 16, hair[1], OUT);
-      px(g, cx - 6, cy - 17, 12, 4, hair[2]);
-      if (st.hair === 'pony') {
-        box(g, cx - 3, cy - 9, 6, 9, hair[1], OUT);
-        px(g, cx - 2, cy - 11, 4, 2, top[2]);
-      } else if (st.hair === 'long' || st.hair === 'wavy') {
-        box(g, cx - 8, cy - 8, 16, 14, hair[1], OUT);
-        px(g, cx - 6, cy - 6, 12, 4, hair[0]);
-      } else if (st.hair === 'twin') {
-        box(g, cx - 12, cy - 15, 5, 13, hair[1], OUT);
-        box(g, cx + 7, cy - 15, 5, 13, hair[1], OUT);
-      } else if (st.hair === 'hime') {
-        box(g, cx - 9, cy - 10, 18, 12, hair[1], OUT);
-      } else if (st.hair === 'braid') {
-        box(g, cx + 4, cy - 10, 4, 14, hair[1], OUT);
-        px(g, cx + 5, cy - 4, 2, 2, '#e87a8c');
-      } else if (st.hair === 'bun') {
-        box(g, cx - 4, cy - 23, 8, 6, hair[1], OUT);
-      } else if (st.hair === 'wolf') {
-        box(g, cx - 10, cy - 12, 20, 10, hair[1], OUT);
-        px(g, cx - 11, cy - 6, 3, 5, hair[0]); px(g, cx + 8, cy - 6, 3, 5, hair[0]);
-      }
-      if (st.acc === 'headphones') {
-        px(g, cx - 8, cy - 20, 16, 2, '#2c313d');
-        box(g, cx - 10, cy - 15, 3, 6, '#d97566', OUT);
-        box(g, cx + 7, cy - 15, 3, 6, '#d97566', OUT);
-      }
+      box(g, cx - 9, cy - 8 + ty, 4, 6, pal.a, pal.T);
+      box(g, cx + 5, cy - 7 - ty, 4, 6, pal.a, pal.T);
+      pxGrid(g, ATRIA_BODY_IDLE.slice(0, 11), pal, ox, oy + 26 * ps, ps);
+      pxGrid(g, ATRIA_HEAD_BACK, pal, ox, oy, ps);
+      drawHairExtras(g, st.hair, pal, ox, oy, ps, true);
+      drawAcc(ox, oy, true);
       drawChair(g, st);
-      if (emote) drawBubble(g, cx, cy - 22, emote, OUT, '#fffdf7', bob);
-      else if (cravingId) drawCravingCloud(g, cx, cy - 24, cravingId, bob);
+      if (emote) drawBubble(g, cx, cy - 23, emote, OUT, '#fffdf7', bob);
+      else if (cravingId) drawCravingCloud(g, cx, cy - 25, cravingId, bob);
       return;
     }
 
     if (pose === 'sofa') {
       const cx = 33, hy = 104;
-      box(g, cx - 8, hy - 2, 16, 13, hair[1], OUT);
-      px(g, cx - 6, hy + 1, 12, 8, skin);
-      px(g, cx - 6, hy - 1, 12, 3, hair[2]);
-      px(g, cx - 4, hy + 5, 2, 2, '#2b1e29'); px(g, cx + 2, hy + 5, 2, 2, '#2b1e29');
-      px(g, cx - 6, hy + 7, 2, 1, '#f29cb0'); px(g, cx + 4, hy + 7, 2, 1, '#f29cb0');
-      box(g, cx - 7, hy + 10, 14, 7, top[1], OUT);
-      px(g, cx - 5, hy + 12, 10, 2, top[2]);
-      if (emote) drawBubble(g, cx, hy - 4, emote, OUT, '#fffdf7', bob);
-      else if (cravingId) drawCravingCloud(g, cx, hy - 6, cravingId, bob);
+      const ox = cx - sw / 2, oy = hy - 14 * ps;
+      pxGrid(g, ATRIA_BODY_IDLE.slice(0, 10), pal, ox, oy + 26 * ps, ps);
+      pxGrid(g, ATRIA_HEAD_BASE, pal, ox, oy, ps);
+      drawHairExtras(g, st.hair, pal, ox, oy, ps, false);
+      drawAcc(ox, oy, false);
+      if (emote) drawBubble(g, cx, hy - 6, emote, OUT, '#fffdf7', bob);
+      else if (cravingId) drawCravingCloud(g, cx, hy - 8, cravingId, bob);
       return;
     }
 
-    // Idle / clock-based animations (idle walk, sweep, stretch, read, winddown, eat)
+    // Full-body standing / walking / chores
     const cx = pose === 'eat' ? 112 : walkX;
     const by = 114;
     const isMoving = walkDir !== 0 && (pose === 'idle' || pose === 'sweep');
     const step = (isMoving && frame % 2 === 0) ? 1 : 0;
     const lift = (pose === 'stretch' && (frame % 4 === 1 || frame % 4 === 2)) ? 2 : 0;
-    shd(g, cx - 8, by - 2, 16, 4);
+    const ox = cx - sw / 2;
+    const oy = by - sh + (bob - lift) * ps * 0.7;
 
-    // Back hair
-    const hLen = st.hair === 'bob' || st.hair === 'bun' ? 13 : (st.hair === 'long' || st.hair === 'wavy') ? 22 : st.hair === 'hime' ? 19 : 17;
-    box(g, cx - 9, by - 31 + bob - lift, 18, hLen, hair[0], OUT);
-    px(g, cx - 7, by - 29 + bob - lift, 14, hLen - 3, hair[1]);
-    if (st.hair === 'twin') {
-      box(g, cx - 13, by - 26 + bob - lift, 5, 12, hair[1], OUT);
-      box(g, cx + 8, by - 26 + bob - lift, 5, 12, hair[1], OUT);
-    } else if (st.hair === 'hime') {
-      box(g, cx - 10, by - 26 + bob - lift, 3, 12, hair[1], OUT);
-      box(g, cx + 7, by - 26 + bob - lift, 3, 12, hair[1], OUT);
-    } else if (st.hair === 'braid') {
-      box(g, cx + 6, by - 20 + bob - lift, 4, 13, hair[1], OUT);
-      px(g, cx + 7, by - 12 + bob - lift, 2, 2, '#f29cb0');
-    } else if (st.hair === 'bun') {
-      box(g, cx - 4, by - 36 + bob - lift, 8, 6, hair[1], OUT);
-      px(g, cx - 2, by - 35 + bob - lift, 4, 2, hair[2]);
-    } else if (st.hair === 'wolf') {
-      box(g, cx - 11, by - 22 + bob - lift, 4, 9, hair[0], OUT);
-      box(g, cx + 7, by - 22 + bob - lift, 4, 9, hair[0], OUT);
-    } else if (st.hair === 'wavy') {
-      box(g, cx - 11, by - 18 + bob - lift, 3, 8, hair[1], OUT);
-      box(g, cx + 8, by - 18 + bob - lift, 3, 8, hair[1], OUT);
-    }
+    const happyEyes = (pose === 'stretch' && lift > 0) || (pose === 'winddown' && frame % 4 < 2);
+    const blink = (frame === 7 && !annoyed) || (pose === 'read' && frame % 4 === 0);
+    const headLines = annoyed ? ATRIA_HEAD_ANGRY : happyEyes ? ATRIA_HEAD_HAPPY : blink ? ATRIA_HEAD_BLINK : ATRIA_HEAD_BASE;
+    const bodyLines = annoyed ? ATRIA_BODY_ANGRY : pose === 'stretch' ? ATRIA_BODY_STRETCH : st.top === 'apron' ? ATRIA_BODY_APRON : ATRIA_BODY_IDLE;
 
-    // Animated walking legs!
-    box(g, cx - 6, by - 9 - step, 5, 8, '#3b4257', OUT);
-    box(g, cx + 1, by - 9 + (isMoving ? step : 0), 5, 8, '#3b4257', OUT);
-    px(g, cx - 5, by - 3 - step, 4, 2, '#f2ede6');
-    px(g, cx + 2, by - 3 + (isMoving ? step : 0), 4, 2, '#f2ede6');
+    // Back long hair layer drawn behind body when long/wavy/hime/wolf
+    if (['long', 'wavy', 'hime', 'wolf'].includes(st.hair)) drawHairExtras(g, st.hair, pal, ox, oy, ps, false);
+    // Walk cycle shifts legs cleanly by 1 sprite pixel
+    pxGrid(g, bodyLines, pal, ox, oy + 26 * ps, ps, isMoving ? (rx, ry) => (ry >= 14 && ry <= 24 ? (rx < 18 ? -step : step) : 0) : null);
+    pxGrid(g, headLines, pal, ox + look * ps * 0.5, oy, ps);
+    if (!['long', 'wavy', 'hime', 'wolf'].includes(st.hair)) drawHairExtras(g, st.hair, pal, ox, oy, ps, false);
+    drawAcc(ox + look * ps * 0.5, oy, false);
 
-    // Outfit body
-    box(g, cx - 7, by - 18 + bob - lift, 14, 11, top[1], OUT);
-    px(g, cx - 5, by - 16 + bob - lift, 10, 4, top[2]);
-    if (st.top === 'apron') px(g, cx - 4, by - 14 + bob - lift, 8, 7, '#f2e8dc');
-
-    // Stretch: cute arms raised up!
-    if (pose === 'stretch') {
-      box(g, cx - 10, by - 30 + bob - lift, 4, 13, top[1], OUT);
-      box(g, cx + 6, by - 30 + bob - lift, 4, 13, top[1], OUT);
-      px(g, cx - 9, by - 32 + bob - lift, 2, 3, skin);
-      px(g, cx + 7, by - 32 + bob - lift, 2, 3, skin);
-      if (frame % 3 === 0) {
-        dot(g, cx - 12, by - 34, '#f7d26a');
-        dot(g, cx + 12, by - 33, '#f7d26a');
-      }
-    }
-
-    // Head
-    box(g, cx - 8, by - 32 + bob - lift, 16, 15, skin, OUT);
-    px(g, cx - 7, by - 31 + bob - lift, 14, 5, hair[1]);
-    px(g, cx - 5, by - 30 + bob - lift, 8, 2, hair[2]);
-    px(g, cx - 1, by - 35 + bob - lift, 2, 3, hair[2]);
-    px(g, cx, by - 36 + bob - lift, 4, 2, hair[1]);
-
-    // Eyes shifted toward walk direction (0 = looking straight at us when tapped!)
-    const look = pose === 'read' ? 0 : (walkDir < 0 ? -1 : walkDir > 0 ? 1 : 0);
-    const annoyed = emote === '💢' || emote === '?!';
-    const happyEyes = (pose === 'stretch' && lift > 0) || pose === 'winddown' && frame % 4 < 2;
-    const blink = (frame === 7 && !annoyed) || pose === 'read' && frame % 4 === 0;
-    const ey = by - 24 + bob - lift;
-    if (annoyed) {
-      px(g, cx - 5, ey, 3, 2, '#2b1e29');
-      px(g, cx + 2, ey, 3, 2, '#2b1e29');
-      px(g, cx - 6, ey - 1, 2, 1, OUT);
-      px(g, cx + 4, ey - 1, 2, 1, OUT);
-    } else if (happyEyes) {
-      px(g, cx - 5, ey + 1, 3, 1, OUT); dot(g, cx - 4, ey, OUT);
-      px(g, cx + 2, ey + 1, 3, 1, OUT); dot(g, cx + 3, ey, OUT);
-      px(g, cx - 6, ey + 4, 2, 1, '#f29cb0');
-      px(g, cx + 4, ey + 4, 2, 1, '#f29cb0');
-    } else if (blink) {
-      px(g, cx - 5 + look, ey + 1, 3, 1, OUT);
-      px(g, cx + 2 + look, ey + 1, 3, 1, OUT);
-    } else {
-      px(g, cx - 5 + look, ey + (pose === 'read' ? 1 : 0), 3, pose === 'read' ? 3 : 4, '#2b1e29');
-      px(g, cx + 2 + look, ey + (pose === 'read' ? 1 : 0), 3, pose === 'read' ? 3 : 4, '#2b1e29');
-      dot(g, cx - 4 + look, ey + (pose === 'read' ? 1 : 0), '#fff');
-      dot(g, cx + 3 + look, ey + (pose === 'read' ? 1 : 0), '#fff');
-      px(g, cx - 6 + look, ey + 4, 2, 1, '#f29cb0');
-      px(g, cx + 4 + look, ey + 4, 2, 1, '#f29cb0');
-    }
-
-    if (st.acc === 'glasses') {
-      box(g, cx - 6 + look, ey - 1, 5, 5, 'rgba(185,235,255,0.35)', '#242730');
-      box(g, cx + 1 + look, ey - 1, 5, 5, 'rgba(185,235,255,0.35)', '#242730');
-    } else if (st.acc === 'headphones') {
-      px(g, cx - 8, by - 33 + bob - lift, 16, 2, '#323845');
-      box(g, cx - 10, by - 26 + bob - lift, 3, 6, '#d97566', OUT);
-      box(g, cx + 7, by - 26 + bob - lift, 3, 6, '#d97566', OUT);
+    if (pose === 'stretch' && frame % 3 === 0) {
+      dot(g, cx - 12, by - 34, '#f7d26a');
+      dot(g, cx + 12, by - 33, '#f7d26a');
     }
 
     // Pose props!
     if (pose === 'sweep') {
       const sway = (frame % 2 === 0) ? -2 : 2;
       const dir = walkDir < 0 ? -1 : 1;
-      const hx = cx + dir * 7, hy = by - 16 + bob;
+      const hx = cx + dir * 7, hy = by - 14 + bob;
       const bx = cx + dir * 13 + sway, by2 = by - 3;
       line(g, hx, hy, bx, by2, '#8c5e3c');
       line(g, hx - dir, hy, bx - dir, by2, '#a8764f');
-      // Broom bristle head
       box(g, bx - 4, by2 - 2, 9, 5, '#e3be68', OUT);
       px(g, bx - 3, by2 + 1, 7, 1, '#c4983f');
-      // Tiny animated dust puffs
       const d = frame % 3;
       dot(g, bx + dir * (5 + d), by2 + 1 - (d % 2), 'rgba(240,230,210,0.9)');
       dot(g, bx + dir * (7 + d), by2 - 1, 'rgba(220,205,180,0.75)');
     } else if (pose === 'read') {
-      box(g, cx - 6, by - 17 + bob, 12, 8, '#f5eee4', OUT);
-      px(g, cx, by - 16 + bob, 1, 6, '#c4b8a8');
-      px(g, cx - 4, by - 15 + bob, 3, 1, '#8f8273');
+      box(g, cx - 6, by - 16 + bob, 12, 8, '#f5eee4', OUT);
+      px(g, cx, by - 15 + bob, 1, 6, '#c4b8a8');
+      px(g, cx - 4, by - 14 + bob, 3, 1, '#8f8273');
       px(g, cx + 2, by - 15 + bob, 3, 1, '#8f8273');
       if (frame % 4 === 2) dot(g, cx + 2, by - 13 + bob, '#d9952b');
     } else if (pose === 'winddown') {
@@ -1361,7 +1405,7 @@ const AtriaArt = (() => {
   function paintDeedRoom(canvas, st, opts) {
     if (!canvas || !st.deed) return;
     const g = canvas.getContext('2d');
-    g.imageSmoothingEnabled = false;
+    setupScale(canvas, g);
     const now = opts.now ? new Date(opts.now) : new Date();
     const hf = now.getHours() + now.getMinutes() / 60;
     const season = getSeason(now);
@@ -1398,7 +1442,7 @@ const AtriaArt = (() => {
   function paintLot(canvas, st, opts) {
     if (!canvas) return;
     const g = canvas.getContext('2d'); const frame = opts.frame || 0;
-    g.imageSmoothingEnabled = false;
+    setupScale(canvas, g);
     px(g, 0, 0, W, 90, '#a9d8f5');
     box(g, 36, 34, 128, 56, '#efe6d2', OUT); box(g, 30, 26, 140, 10, '#b45f4b', OUT); box(g, 82, 10, 36, 18, '#efe6d2', OUT); disc(g, 100, 19, 5, '#64748b');
     for (let c = 46; c < 156; c += 18) box(g, c, 40, 7, 50, '#fffaf2', OUT);
@@ -1451,7 +1495,7 @@ const AtriaArt = (() => {
   // Salon elegan seukuran kamar: cermin lengkung, kursi putar seperti kursi komputer
   function paintSalon(canvas, st, opts) {
     const g = canvas.getContext('2d'); const f = opts.frame || 0; const gold = '#d9b56a';
-    g.imageSmoothingEnabled = false;
+    setupScale(canvas, g);
     px(g, 0, 0, W, 94, '#1f4a45'); px(g, 0, 66, W, 28, '#163833'); px(g, 0, 65, W, 2, gold);
     for (let y = 94; y < H; y += 12) for (let x = 0; x < W; x += 16) px(g, x, y, 16, 12, ((x / 16 + (y - 94) / 12) % 2) ? '#e9e2d6' : '#cfc5b6');
     for (const mx of [22, 90, 158]) { box(g, mx + 6, 10, 32, 6, gold, OUT); box(g, mx, 15, 44, 50, gold, OUT); box(g, mx + 4, 19, 36, 42, '#bfe0ea', OUT); px(g, mx + 8, 23, 3, 22, '#eef9fc'); box(g, mx - 2, 70, 48, 6, '#f4efe6', OUT); ['#c06c84', gold, '#6c8ebf'].forEach((c, i) => box(g, mx + 4 + i * 8, 62, 5, 9, c, OUT)); }
@@ -1492,7 +1536,7 @@ const AtriaArt = (() => {
   function paintMoving(canvas, st, opts) {
     if (!canvas) return;
     const g = canvas.getContext('2d');
-    g.imageSmoothingEnabled = false;
+    setupScale(canvas, g);
     const now = opts.now ? new Date(opts.now) : new Date();
     const hf = now.getHours() + now.getMinutes() / 60;
     const frame = opts.frame || 0;
@@ -1538,7 +1582,7 @@ const AtriaArt = (() => {
   function paintPark(canvas, st, opts) {
     if (!canvas) return;
     const g = canvas.getContext('2d');
-    g.imageSmoothingEnabled = false;
+    setupScale(canvas, g);
     const now = opts.now ? new Date(opts.now) : new Date();
     const hf = typeof opts.hour === 'number' ? opts.hour : (now.getHours() + now.getMinutes() / 60);
     const season = opts.season || getSeason(now);
@@ -1594,7 +1638,7 @@ const AtriaArt = (() => {
   function paintRestaurant(canvas, st, opts) {
     if (!canvas) return;
     const g = canvas.getContext('2d');
-    g.imageSmoothingEnabled = false;
+    setupScale(canvas, g);
     const frame = opts.frame || 0;
     // Rich burgundy velvet wall & wainscoting
     px(g, 0, 0, W, 76, '#3d1c28');
@@ -1647,7 +1691,7 @@ const AtriaArt = (() => {
   function paintBeach(canvas, st, opts) {
     if (!canvas) return;
     const g = canvas.getContext('2d');
-    g.imageSmoothingEnabled = false;
+    setupScale(canvas, g);
     const now = opts.now ? new Date(opts.now) : new Date();
     const hf = typeof opts.hour === 'number' ? opts.hour : (now.getHours() + now.getMinutes() / 60);
     const frame = opts.frame || 0;
@@ -1953,7 +1997,7 @@ const AtriaArt = (() => {
   function paintShopInterior(canvas, st, opts) {
     if (!canvas || !st.shop) return;
     const g = canvas.getContext('2d');
-    g.imageSmoothingEnabled = false;
+    setupScale(canvas, g);
     const shop = st.shop;
     const biz = (typeof AtriaData !== 'undefined' && AtriaData.SHOP_BIZ[shop.biz]) || null;
     const styles = (typeof AtriaData !== 'undefined' && AtriaData.SHOP_DECOR_STYLES) || { walls: [], floors: [], decors: [] };
@@ -2169,7 +2213,7 @@ const AtriaArt = (() => {
     if (!canvas) return;
     if (opts.moving) return paintMoving(canvas, st, opts);
     const g = canvas.getContext('2d');
-    g.imageSmoothingEnabled = false;
+    setupScale(canvas, g);
     const now = opts.now ? new Date(opts.now) : new Date();
     const hf = typeof opts.hour === 'number' ? opts.hour : (now.getHours() + now.getMinutes() / 60);
     const isNight = hf < 6.2 || hf > 18.8;

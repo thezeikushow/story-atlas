@@ -5850,7 +5850,7 @@
         </div>
       </div>
       <div class="atria-stage">
-        <canvas id="room" width="${AtriaArt.W}" height="${AtriaArt.H}" onclick="onRoomTap(event)"></canvas>
+        <canvas id="room" width="${AtriaArt.W * 3}" height="${AtriaArt.H * 3}" onclick="onRoomTap(event)"></canvas>
       </div>
       <p class="atria-quote">“${dialogueLine(sc)}”</p>
       <div id="atriaToast" class="atria-toast" ${toast ? '' : 'hidden'}>${esc(toast)}</div>
