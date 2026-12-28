@@ -226,6 +226,8 @@
       married: false,
       location: 'home',
       shop: null,
+      shops: [],
+      activeShopIdx: 0,
       shopInside: false,
       trip: null,
       lastDateDay: '',
@@ -430,6 +432,13 @@
     base.d = { date: day(), words: 0, panels: 0, pages: 0, ...(base.d || {}) };
     base.w = { week: week(), words: 0, pages: 0, days: [], ...(base.w || {}) };
     base.total = { words: 0, pages: 0, sold: 0, gradeS: 0, ...(base.total || {}) };
+    if (!Array.isArray(base.shops)) {
+      base.shops = base.shop ? [base.shop] : [];
+    }
+    if (base.shop && !base.shops.includes(base.shop)) base.shops.unshift(base.shop);
+    base.shops = base.shops.filter(Boolean);
+    if (typeof base.activeShopIdx !== 'number' || base.activeShopIdx < 0 || base.activeShopIdx >= base.shops.length) base.activeShopIdx = 0;
+    base.shop = base.shops[base.activeShopIdx] || null;
     return base;
   }
 
@@ -1384,30 +1393,29 @@
     }
     checkMilestones();
 
-    // Advance Shopfront pipeline (t1 -> t2 -> t3 -> display shelf with D-S Grade) + Online/Offline Auto Sales!
-    if (A.shop) {
-      migrateShop(A.shop);
+    // Advance ALL owned Shopfronts in parallel (independent cash/stock/crafting/sales per ruko!)
+    ensureShops();
+    runForAllShops(s => {
+      migrateShop(s);
       tickShop(now);
-    }
-
-    // Notify arrived Shopfront supply deliveries via Atlobook driver DM!
-    if (A.shop && Array.isArray(A.shop.supplyOrders)) {
-      const arrived = A.shop.supplyOrders.filter(o => o.end <= now && !o.notified);
-      if (arrived.length) {
-        arrived.forEach(o => { o.notified = true; });
-        const driverText = `AT-GO Supply Driver: Your package has arrived at the front door of ${A.shop.name}! Visit the shop and tap the box to sign & receive.`;
-        addClientMsg('budi', 'them', driverText);
-        sfx('doorbell');
-        showToast(`AT-GO Supply arrived at ${A.shop.name}! Tap the door package to sign.`);
+      if (Array.isArray(s.supplyOrders)) {
+        const arrived = s.supplyOrders.filter(o => o.end <= now && !o.notified);
+        if (arrived.length) {
+          arrived.forEach(o => { o.notified = true; });
+          const driverText = `AT-GO Supply Driver: Your package has arrived at the front door of ${s.name}! Visit the shop and tap the box to sign & receive.`;
+          addClientMsg('budi', 'them', driverText);
+          sfx('doorbell');
+          showToast(`AT-GO Supply arrived at ${s.name}! Tap the door package to sign.`);
+        }
       }
-    }
+    });
 
     // Daily 03:00 AM login gift box!
     maybeSpawnLoginGift(now);
 
-    // Rollover daily & weekly buckets on phone date + settle Shopfront midnight income!
+    // Rollover daily & weekly buckets on phone date + settle ALL Shopfronts' midnight income!
     if (A.d.date !== day()) {
-      settleShopDay(now);
+      runForAllShops(() => settleShopDay(now));
       A.d = { date: day(), words: 0, panels: 0, pages: 0 };
     }
     if (A.w.week !== week()) A.w = { week: week(), words: 0, pages: 0, days: [] };
@@ -1813,6 +1821,45 @@
   const maxModelSlots = () => clamp(A.pcLvl || 1, 1, 10);
   const maxClients = () => 3 + Math.max(0, (A.pcLvl || 1) - 1);
   const ownedPropCount = () => Math.max(1, ROOMS.filter(r => r.price === 0 || !!A.own[r.id]).length);
+  function ensureShops() {
+    if (!Array.isArray(A.shops)) A.shops = A.shop ? [A.shop] : [];
+    if (A.shop && !A.shops.includes(A.shop)) A.shops.unshift(A.shop);
+    A.shops = A.shops.filter(Boolean);
+    if (typeof A.activeShopIdx !== 'number' || A.activeShopIdx < 0 || A.activeShopIdx >= A.shops.length) A.activeShopIdx = 0;
+    A.shop = A.shops[A.activeShopIdx] || null;
+  }
+  function runForAllShops(fn) {
+    ensureShops();
+    if (!A.shops.length) return;
+    const savedIdx = A.activeShopIdx;
+    for (let i = 0; i < A.shops.length; i++) {
+      A.activeShopIdx = i;
+      A.shop = A.shops[i];
+      fn(A.shop, i);
+    }
+    A.activeShopIdx = Math.min(savedIdx, A.shops.length - 1);
+    A.shop = A.shops[A.activeShopIdx] || null;
+  }
+  function switchShop(idx) {
+    ensureShops();
+    if (idx < 0 || idx >= A.shops.length) return false;
+    A.activeShopIdx = idx;
+    A.shop = A.shops[idx];
+    migrateShop(A.shop);
+    keep(); updateHud(); sfx('tap');
+    showToast(`Akun toko aktif: ${A.shop.name}`);
+    studioPage();
+    return true;
+  }
+  const rukoUnlockInfo = () => {
+    ensureShops();
+    const lvl3 = !!A.own.living || A.room === 'living' || A.room === 'garden' || A.room === 'penthouse';
+    const lvl5 = !!A.own.penthouse || A.room === 'penthouse';
+    const max = 1 + (lvl3 ? 1 : 0) + (lvl5 ? 1 : 0);
+    const used = A.shops.length;
+    const extraSlots = Math.max(0, max - used);
+    return { max, used, extraSlots, lvl3, lvl5, canOpenNew: extraSlots > 0 };
+  };
   const unlockedClients = () => {
     const cap = 10 + Math.max(0, ownedPropCount() - 1) * 5;
     return AtriaData.CLIENTS.slice(0, cap);
@@ -4480,7 +4527,12 @@
   }
 
   async function buyShopfront(bizId, storeName) {
-    if (A.shop) { showToast('You already own a Shopfront! Demolish it in Atlo Finance to switch.'); return false; }
+    ensureShops();
+    const ruko = rukoUnlockInfo();
+    if (A.shops.length >= ruko.max) {
+      showToast(ruko.max < 3 ? `Slot ruko penuh (${ruko.used}/${ruko.max})! Beli Properti ${ruko.lvl3 ? 'Lv.5' : 'Lv.3'} untuk buka slot baru.` : `Semua slot ruko sudah penuh (${ruko.used}/${ruko.max})!`);
+      return false;
+    }
     const biz = AtriaData.SHOP_BIZ[bizId];
     if (!biz) return false;
     const r = await Atlo.spend(AtriaData.SHOP_PRICE, 'buyshop:' + Date.now(), `Purchased Shopfront: ${storeName} (${biz.name})`);
@@ -4495,7 +4547,8 @@
       biz.materials.forEach(m => { starterStock[m.id] = 4; });
     }
     const starterProd = biz.products.find(p => p.lvl === 1);
-    A.shop = {
+    const newShop = {
+      id: 'sh_' + Date.now() + '_' + A.shops.length,
       biz: bizId,
       name: (storeName || biz.name).trim().slice(0, 20),
       lvl: 1,
@@ -4523,8 +4576,11 @@
       finance: { revenue: 0, expenses: 0, payroll: 0, invCost: 0, reports: [] },
       lastSettleDay: day()
     };
+    A.shops.push(newShop);
+    A.activeShopIdx = A.shops.length - 1;
+    A.shop = newShop;
     keep(); updateHud(); sfx('donePrint');
-    showToast(`Opened ${A.shop.name} with 1 FREE employee, 2 machines & starter stock!`);
+    showToast(`Opened ${newShop.name} (${A.shops.length}/${ruko.max}) with 1 FREE employee, 2 machines & starter stock!`);
     studioPage();
     return true;
   }
@@ -4545,14 +4601,20 @@
   }
 
   async function demolishShopfront() {
+    ensureShops();
     if (!A.shop) return false;
-    const r = await Atlo.spend(AtriaData.SHOP_DEMOLISH_PRICE, 'demolish:' + Date.now(), `Demolished Shopfront: ${A.shop.name}`);
+    const oldName = A.shop.name;
+    const r = await Atlo.spend(AtriaData.SHOP_DEMOLISH_PRICE, 'demolish:' + Date.now(), `Demolished Shopfront: ${oldName}`);
     if (!r.ok) { showToast(`Need ${fmtAtlo(AtriaData.SHOP_DEMOLISH_PRICE)} ATLO.`); return false; }
-    A.shop = null;
-    A.shopInside = false;
-    if (A.location === 'shop') A.location = 'home';
+    A.shops.splice(A.activeShopIdx, 1);
+    A.activeShopIdx = Math.max(0, Math.min(A.activeShopIdx, A.shops.length - 1));
+    A.shop = A.shops[A.activeShopIdx] || null;
+    if (!A.shop) {
+      A.shopInside = false;
+      if (A.location === 'shop') A.location = 'home';
+    }
     keep(); updateHud(); sfx('whoosh');
-    showToast('Shopfront demolished. You can now open a new business via the Front Door.');
+    showToast(`${oldName} demolished.${A.shop ? ` Beralih ke ${A.shop.name}.` : ' You can now open a new business.'}`);
     studioPage();
     return true;
   }
@@ -6067,7 +6129,7 @@
     FOOD_BUFF_MS, DRINK_BUFF_MS, STORAGE_MAX,
     tick, keep, esc, fmtTime, fmtAtlo, day, hashStr, buffText, sfx, showToast,
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
-    isModelUnlocked, maxQueueLen, maxModelSlots, maxClients, ownedPropCount, unlockedClients, startModel, queueOrPrint, cancelQueue,
+    isModelUnlocked, maxQueueLen, maxModelSlots, maxClients, ownedPropCount, rukoUnlockInfo, ensureShops, switchShop, unlockedClients, startModel, queueOrPrint, cancelQueue,
     resolveShopItem,
     startSalon, equipPrinterAddon, setPcTheme, addonById, activeAddon, addonSpeedMult, addonMatPct, printerUpgradeCost, AI_STATS, aiStats,
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, pkgTypeOf, PKG_META, claimDelivery, applyHairDye,

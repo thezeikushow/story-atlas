@@ -120,6 +120,7 @@ const AtriaUI = (() => {
   // --- Shopfront Business Picker + Prospect Card + Double Confirm ---
   function openShopBizPicker() {
     const c = ctx();
+    const ruko = c.rukoUnlockInfo ? c.rukoUnlockInfo() : { used: c.A.shop ? 1 : 0, max: 1 };
     const list = Object.values(AtriaData.SHOP_BIZ).map(b => `
       <button class="biz-card" onclick="AtriaUI.openBizProspect('${b.id}')">
         ${AtriaArt.icon(b.id)}
@@ -129,10 +130,10 @@ const AtriaUI = (() => {
     makeVeil('shopBizVeil', `
       <div class="fridge-card">
         <div class="ship-top">
-          <div class="fridge-title">${AtriaArt.icon('shopfront')}<div><h3>Open a Shopfront</h3><small>Price: ${c.fmtAtlo(AtriaData.SHOP_PRICE)} ATLO · Pick 1 business type</small></div></div>
+          <div class="fridge-title">${AtriaArt.icon('shopfront')}<div><h3>Open a Shopfront</h3><small>Price: ${c.fmtAtlo(AtriaData.SHOP_PRICE)} ATLO · Slot Ruko ${ruko.used}/${ruko.max}</small></div></div>
           <button class="ship-x" id="bizClose">x</button>
         </div>
-        <p class="sub" style="margin:0">Tap any business to view its prospect card and name your store. You can only own 1 shopfront at a time.</p>
+        <p class="sub" style="margin:0">Pilih jenis bisnis &amp; beri nama toko. Setiap ruko berjalan terpisah (ganti akun di <b>Atlo Finance</b>).</p>
         <div class="biz-grid">${list}</div>
       </div>`);
     document.getElementById('bizClose').onclick = () => closeId('shopBizVeil');
@@ -179,7 +180,7 @@ const AtriaUI = (() => {
     document.getElementById('bizDblYes').onclick = async () => {
       closeId('confirmVeil');
       const ok = await c.buyShopfront(bizId, storeName);
-      if (ok) { closeId('shopBizVeil'); closeId('doorVeil'); }
+      if (ok) { closeId('shopBizVeil'); closeId('doorVeil'); if (document.getElementById('financeVeil')) openAtloFinance(); }
     };
   }
 
@@ -188,6 +189,7 @@ const AtriaUI = (() => {
     const c = ctx();
     if (!c.A.shop) return;
     const notif = c.pcNotifCount();
+    const ruko = c.rukoUnlockInfo ? c.rukoUnlockInfo() : { extraSlots: 0 };
     makeVeil('posVeil', `
       <div class="pc-monitor pos-crt">
         <div class="pc-bezel">
@@ -197,7 +199,7 @@ const AtriaUI = (() => {
               <button class="pc-x" id="posClose">x</button>
             </div>
             <div class="pc-desk">
-              <button class="pc-app" onclick="AtriaUI.closeTop();AtriaUI.openAtloFinance()">${AtriaArt.icon('atlofinance')}<span>Atlo Finance</span></button>
+              <button class="pc-app" onclick="AtriaUI.closeTop();AtriaUI.openAtloFinance()">${AtriaArt.icon('atlofinance')}${ruko.extraSlots ? `<i class="pc-badge">+${ruko.extraSlots}</i>` : ''}<span>Atlo Finance</span></button>
               <button class="pc-app" onclick="AtriaUI.closeTop();AtriaUI.openAtloSupply()">${AtriaArt.icon('atlosupply')}<span>Atlo Supply</span></button>
               <button class="pc-app" onclick="AtriaUI.closeTop();AtriaUI.openAtlobook()">${AtriaArt.icon('atlobook')}${notif ? `<i class="pc-badge">${notif}</i>` : ''}<span>Atlobook</span></button>
             </div>
@@ -450,7 +452,38 @@ const AtriaUI = (() => {
           <button class="btn-solid" style="background:#15803d;color:#fff" onclick="AtriaUI.openDailyReport('${r.id}')">Stamp Report</button>
         </div>`).join('')}` : '';
 
-    const mgmtHtml = shop ? `
+    const ruko = c.rukoUnlockInfo ? c.rukoUnlockInfo() : { max: 1, used: shop ? 1 : 0, extraSlots: 0, lvl3: false, lvl5: false, canOpenNew: false };
+    const shops = Array.isArray(c.A.shops) ? c.A.shops : (shop ? [shop] : []);
+    const activeIdx = c.A.activeShopIdx || 0;
+    const acctBar = (shops.length > 0 || ruko.canOpenNew) ? `
+      <div class="fin-acct-bar">
+        ${shops.map((s, idx) => `
+          <button class="fin-acct ${idx === activeIdx ? 'on' : ''}" onclick="AtriaUI.switchShop(${idx})" title="${c.esc(s.name)}">
+            ${AtriaArt.icon(s.biz)}<span><b>${c.esc(s.name)}</b><small>Lv.${s.lvl || 1}</small></span>
+          </button>`).join('')}
+        ${ruko.canOpenNew ? `<button class="fin-acct add" onclick="AtriaUI.openShopBizPicker()"><span><b>+ Ruko Baru</b><small>${ruko.used}/${ruko.max}</small></span></button>` : ''}
+      </div>` : '';
+    const rukoBanner = ruko.canOpenNew ? `
+      <div class="fin-ruko-banner">
+        <div>
+          <b>Bisa Buat Ruko Baru! (+${ruko.extraSlots} Slot)</b>
+          <small>Slot Ruko Terbuka: <b>${ruko.used}/${ruko.max}</b> · ${ruko.lvl5 ? 'Properti Lv.3 & Lv.5 tercapai!' : 'Properti Lv.3 tercapai!'}</small>
+        </div>
+        <button class="btn-solid" id="finNewRukoBtn">Buat</button>
+      </div>` : '';
+    const rukoMilestoneHtml = `
+      <div class="fridge-sec">Ekspansi Ruko (${ruko.used}/${ruko.max} Slot)</div>
+      <div class="fin-ruko-list">
+        <div class="fin-ruko-row ${ruko.lvl3 ? 'ok' : ''}">
+          <span><b>Ruko #2</b><br><small>Beli Properti Lv.3 (Warm Living)</small></span>
+          <span class="qty-b" style="background:${ruko.lvl3 ? '#dcfce7' : '#f1f5f9'};color:${ruko.lvl3 ? '#166534' : '#64748b'}">${ruko.lvl3 ? 'TERBUKA ✓' : 'Lv.3'}</span>
+        </div>
+        <div class="fin-ruko-row ${ruko.lvl5 ? 'ok' : ''}">
+          <span><b>Ruko #3</b><br><small>Beli Properti Lv.5 (Skyscraper Penthouse)</small></span>
+          <span class="qty-b" style="background:${ruko.lvl5 ? '#dcfce7' : '#f1f5f9'};color:${ruko.lvl5 ? '#166534' : '#64748b'}">${ruko.lvl5 ? 'TERBUKA ✓' : 'Lv.5'}</span>
+        </div>
+      </div>`;
+    const mgmtHtml = `${rukoBanner}${rukoMilestoneHtml}` + (shop ? `
       <div class="fridge-sec">Business Registration</div>
       <div class="fin-rename">
         <input id="finRenameInp" maxlength="20" value="${c.esc(shop.name)}" placeholder="New store name">
@@ -459,17 +492,19 @@ const AtriaUI = (() => {
       <div class="fin-demolish">
         <div><b>Demolish Shopfront</b><br><small>Reset ${c.esc(shop.name)} to Level 0 to switch business.</small></div>
         <button class="btn-solid" onclick="AtriaUI.confirmDemolish()">${c.fmtAtlo(AtriaData.SHOP_DEMOLISH_PRICE)} ATLO</button>
-      </div>` : '';
+      </div>` : '');
 
     makeVeil('financeVeil', `
       <div class="fin-card">
         <div class="fin-head">
-          <div class="atlo-logo">${AtriaArt.icon('atlofinance')}<span><b>Atlo Finance</b><small style="color:#ffe4e6">${shop ? c.esc(shop.name) : 'No Shopfront Yet'}</small></span></div>
+          <div class="atlo-logo">${AtriaArt.icon('atlofinance')}<span><b>Atlo Finance</b><small style="color:#ffe4e6">${shop ? c.esc(shop.name) : 'No Shopfront Yet'}${ruko.canOpenNew ? ` · +${ruko.extraSlots} Ruko Baru` : ''}</small></span></div>
           <button class="ship-x" style="color:#fff" id="finClose">x</button>
         </div>
-        <div style="display:flex;gap:4px;padding:6px 8px">${['Overall', 'Staff', 'Report', 'Business'].map((t, i) => `<button class="chip-btn" data-fintab="${i}" style="flex:1;color:#1e2b20;border:1.5px solid #fda4af">${t}</button>`).join('')}</div>
+        ${acctBar}
+        <div style="display:flex;gap:4px;padding:6px 8px">${['Overall', 'Staff', 'Report', 'Business'].map((t, i) => `<button class="chip-btn" data-fintab="${i}" style="flex:1;color:#1e2b20;border:1.5px solid #fda4af">${t}${i === 3 && ruko.canOpenNew ? ` <i class="pc-badge inline" style="background:#15803d">+${ruko.extraSlots}</i>` : ''}</button>`).join('')}</div>
         <div class="fin-body">
           <div data-finpane="0">
+          ${rukoBanner}
           <div class="fin-grid">
             <div class="fin-box pos"><small>Revenue</small><b>${c.fmtAtlo(f.revenue || 0)}</b></div>
             <div class="fin-box neg"><small>Expenses</small><b>${c.fmtAtlo(f.expenses || 0)}</b></div>
@@ -483,7 +518,7 @@ const AtriaUI = (() => {
           </div>
           <div data-finpane="1">${shiftHtml || '<p class="muted">No staff yet.</p>'}</div>
           <div data-finpane="2">${pendRepHtml}<div class="fridge-sec">Financial Reports</div>${repHtml}</div>
-          <div data-finpane="3">${mgmtHtml || '<p class="muted">No business registered yet.</p>'}</div>
+          <div data-finpane="3">${mgmtHtml}</div>
         </div>
       </div>`);
     const showFin = n => {
@@ -494,6 +529,11 @@ const AtriaUI = (() => {
     document.querySelectorAll('#financeVeil [data-fintab]').forEach(x => { x.onclick = () => showFin(+x.dataset.fintab); });
     showFin(finTab);
     document.getElementById('finClose').onclick = () => closeId('financeVeil');
+    document.querySelectorAll('#financeVeil #finNewRukoBtn').forEach(btn => {
+      btn.onclick = () => {
+        openShopBizPicker();
+      };
+    });
     const rBtn = document.getElementById('finRenameBtn');
     if (rBtn) rBtn.onclick = () => {
       const next = (document.getElementById('finRenameInp')?.value || '').trim();
@@ -1462,7 +1502,7 @@ const AtriaUI = (() => {
       ...(c.A.pcLvl >= 6 ? [{ id: 'ai', name: c.A.aiOn ? 'AI: ON' : 'AI: OFF', icon: 'studio3d', badge: '', fn: 'AtriaUI.toggleAI()' }] : []),
       { id: 'book', name: 'Atlobook',  icon: 'atlobook', badge: notif ? String(notif) : '', fn: 'AtriaUI.openAtlobook()' },
       { id: 'sup',  name: 'Atlo Supply', icon: 'atlosupply', badge: '', fn: 'AtriaUI.openAtloSupply()' },
-      { id: 'fin',  name: 'Atlo Finance', icon: 'atlofinance', badge: '', fn: 'AtriaUI.openAtloFinance()' }
+      { id: 'fin',  name: 'Atlo Finance', icon: 'atlofinance', badge: (c.rukoUnlockInfo && c.rukoUnlockInfo().canOpenNew) ? `+${c.rukoUnlockInfo().extraSlots}` : '', fn: 'AtriaUI.openAtloFinance()' }
     ];
     const themeBar = pcSettingsOpen ? `
       <div class="pc-themes">
@@ -2792,6 +2832,7 @@ const AtriaUI = (() => {
       openAtloFinance();
     },
     setStaffShiftType: (sid, sk) => { ctx().setStaffShiftType(sid, sk); openAtloFinance(); },
+    switchShop: idx => { if (ctx().switchShop(idx)) openAtloFinance(); },
     setShift: sid => {
       const a = document.getElementById('shIn_' + sid)?.value ?? 8;
       const b = document.getElementById('shOut_' + sid)?.value ?? 20;
