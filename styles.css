@@ -287,6 +287,24 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .cutscene-card h3{color:#f5d57d;font-size:19px;margin:2px 0 4px}
 .cutscene-quote{font:italic 13.5px/1.5 'Noto Serif',Georgia,serif;color:#f5ebd6;background:#ffffff12;border-radius:10px;padding:10px 12px;margin:8px 0 12px}
 .cutscene-card .ship-btn{background:linear-gradient(180deg,#fae08a,#e0b043);color:#2b1e0e}
+/* Epic Cinematic Proposal Letterbox Overlay */
+.cinema-veil{position:fixed;inset:0;z-index:260;background:#040207;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;touch-action:none;user-select:none;animation:cinemaFadeIn .9s ease both}
+.cinema-bar{position:fixed;left:0;right:0;height:clamp(54px,13vh,108px);background:#000;z-index:3;display:flex;align-items:center;justify-content:center;padding:0 18px;pointer-events:none;transition:transform .9s ease}
+.cinema-bar.top{top:0;border-bottom:1px solid rgba(212,175,55,.22)}
+.cinema-bar.bot{bottom:0;border-top:1px solid rgba(212,175,55,.22);flex-direction:column;gap:5px}
+.cinema-tag{font:600 10.5px/1 system-ui,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:rgba(245,213,125,.78);opacity:0;transition:opacity .7s ease}
+.cinema-tag.show{opacity:1}
+.cinema-frame{position:relative;width:100vw;max-width:720px;aspect-ratio:224/140;background:#0e0712;box-shadow:0 0 60px rgba(212,175,55,.16);overflow:hidden}
+.cinema-frame canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.cinema-vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 48%,rgba(6,2,10,.62) 100%)}
+.cinema-sub-speaker{font:700 10px/1 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#f5cf78;opacity:0;transition:opacity .55s ease}
+.cinema-sub-text{font:italic clamp(13px,3.6vw,16px)/1.45 'Noto Serif',Georgia,serif;color:#fff8ea;text-align:center;max-width:min(90vw,560px);text-shadow:0 2px 10px #000;opacity:0;transform:translateY(4px);transition:opacity .65s ease,transform .65s ease}
+.cinema-sub-speaker.show,.cinema-sub-text.show{opacity:1;transform:translateY(0)}
+.cinema-prog{position:fixed;left:0;bottom:0;height:3px;background:linear-gradient(90deg,#d4af37,#fae08a,#fff4cf);width:0%;z-index:4;transition:width .25s linear}
+.cinema-done{position:fixed;bottom:calc(clamp(54px,13vh,108px) + 18px);left:50%;transform:translateX(-50%) translateY(8px);z-index:5;padding:11px 26px;border-radius:99px;border:1.5px solid #fae08a;background:linear-gradient(180deg,#fae08a,#d9a432);color:#261808;font:700 14px/1 system-ui,sans-serif;letter-spacing:.04em;box-shadow:0 6px 26px rgba(245,207,120,.45);opacity:0;pointer-events:none;transition:opacity .8s ease,transform .8s ease}
+.cinema-done.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+.cinema-veil.fade-out{opacity:0;transition:opacity .7s ease}
+@keyframes cinemaFadeIn{from{opacity:0}to{opacity:1}}
 /* Shopfront Business & Atlo Finance */
 .biz-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .biz-card{padding:9px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);text-align:left;display:grid;gap:4px}

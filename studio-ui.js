@@ -1171,40 +1171,103 @@ const AtriaUI = (() => {
     document.getElementById('csClose').onclick = () => closeId('cutsceneVeil');
   }
 
-  // --- Once-in-a-Lifetime Proposal Cutscene at Fine Dining ---
+  // --- Once-in-a-Lifetime EPIC Cinematic Proposal Cutscene (letterbox, auto-subtitles, music & tears!) ---
   function playProposalCutscene() {
     const c = ctx();
-    let step = 0;
-    const renderStep = () => {
-      const stages = [
-        { tag: 'MOMENT OF A LIFETIME', title: 'Under the Chandelier…', ico: 'restaurant', quote: 'The candlelight flickers softly across the white-linen table. You reach quietly into your pocket…', btn: 'Open Ring Box' },
-        { tag: ' WILL YOU MARRY ME?', title: 'Engagement Ring', ico: 'engagementRing', quote: 'Atria gasps, eyes shining with tears of joy. “Wait… are you serious?! Of course… yes! A thousand times yes!!”', btn: 'Slip the Ring On' },
-        { tag: 'MARRIED FOREVER', title: 'Just Married!', ico: 'married', quote: '“Thank you for every print, every late night, every meal, and every memory. I love you forever.”', btn: 'Celebrate ♥' }
-      ];
-      const s = stages[step];
-      makeVeil('cutsceneVeil', `
-        <div class="cutscene-card">
-          <div class="claim-tag" style="background:#f5cf78">${s.tag}</div>
-          <div class="cutscene-stage">
-            <div class="spark-row">　♥　　♥　</div>
-            ${AtriaArt.icon(s.ico)}
-          </div>
-          <h3>${s.title}</h3>
-          <p class="cutscene-quote">${s.quote}</p>
-          <button class="ship-btn" id="propNext">${s.btn}</button>
-        </div>`);
-      document.getElementById('propNext').onclick = () => {
-        if (step < 2) {
-          step++;
-          c.sfx(step === 1 ? 'doneModel' : 'donePrint');
-          renderStep();
-        } else {
-          closeId('cutsceneVeil');
-          c.completeProposal();
-        }
-      };
+    const old = document.getElementById('cinemaProposalVeil');
+    if (old) old.remove();
+
+    const beats = [
+      { dur: 5200, tag: 'SATU MALAM ISTIMEWA', speaker: '', text: 'Cahaya lilin bergetar pelan di antara kita… waktu seolah melambat.', sfx: 'proposalChime' },
+      { dur: 5000, tag: 'LANGKAH YANG TENANG', speaker: 'Kamu', text: 'Aku menarik napas dalam… lalu mengeluarkan sebuah kotak beludru kecil ke atas meja.', sfx: '' },
+      { dur: 5800, tag: 'PERTANYAAN SEUMUR HIDUP', speaker: 'Kamu', text: 'Sejak hari pertama studio ini berdiri… maukah kamu berjalan selamanya bersamaku?', sfx: 'proposalRing' },
+      { dur: 6200, tag: 'AIR MATA BAHAGIA', speaker: 'Atria', text: 'Tunggu… kamu serius? …(meneteskan air mata haru)… tentu saja aku mau. Seribu kali mau!', sfx: 'proposalTear' },
+      { dur: 5800, tag: 'JANJI YANG ABADI', speaker: 'Atria', text: 'Terima kasih untuk setiap cetakan, setiap malam panjang, dan setiap tawa yang kita bagi.', sfx: 'proposalVow' },
+      { dur: 6200, tag: 'FOREVER BEGINS', speaker: 'Atria', text: 'Mulai malam ini… rumah kita adalah selamanya. Aku mencintaimu.', sfx: 'proposalRing', finale: true }
+    ];
+    const totalMs = beats.reduce((s, b) => s + b.dur, 0);
+
+    const v = document.createElement('div');
+    v.id = 'cinemaProposalVeil';
+    v.className = 'cinema-veil';
+    v.innerHTML = `
+      <div class="cinema-bar top"><span class="cinema-tag" id="cinTag"></span></div>
+      <div class="cinema-frame">
+        <canvas id="cinCanvas" width="${AtriaArt.W * 3}" height="${AtriaArt.H * 3}"></canvas>
+        <div class="cinema-vignette"></div>
+      </div>
+      <button class="cinema-done" id="cinDone">Selesai &amp; Rayakan ♥</button>
+      <div class="cinema-bar bot">
+        <span class="cinema-sub-speaker" id="cinSpk"></span>
+        <span class="cinema-sub-text" id="cinSub"></span>
+      </div>
+      <div class="cinema-prog" id="cinProg"></div>
+    `;
+    document.body.appendChild(v);
+    syncLock();
+
+    const cv = document.getElementById('cinCanvas');
+    const tagEl = document.getElementById('cinTag');
+    const spkEl = document.getElementById('cinSpk');
+    const subEl = document.getElementById('cinSub');
+    const progEl = document.getElementById('cinProg');
+    const doneBtn = document.getElementById('cinDone');
+
+    if (c.startProposalBgm) c.startProposalBgm();
+
+    let beatIdx = 0;
+    let frameN = 0;
+    const startAt = Date.now();
+    let beatTimer = null;
+
+    const animTimer = setInterval(() => {
+      if (!document.getElementById('cinemaProposalVeil')) { clearInterval(animTimer); return; }
+      frameN++;
+      AtriaArt.paintProposal(cv, c.A, { frame: frameN, beat: beatIdx });
+      const pct = Math.min(100, ((Date.now() - startAt) / totalMs) * 100);
+      if (progEl) progEl.style.width = pct.toFixed(1) + '%';
+    }, 180);
+
+    const showBeat = i => {
+      beatIdx = i;
+      const b = beats[i];
+      if (!b || !document.getElementById('cinemaProposalVeil')) return;
+      tagEl.classList.remove('show');
+      spkEl.classList.remove('show');
+      subEl.classList.remove('show');
+      AtriaArt.paintProposal(cv, c.A, { frame: frameN, beat: beatIdx });
+      if (b.sfx) c.sfx(b.sfx);
+      setTimeout(() => {
+        if (!document.getElementById('cinemaProposalVeil')) return;
+        tagEl.textContent = b.tag;
+        spkEl.textContent = b.speaker || '';
+        subEl.textContent = `“${b.text}”`;
+        tagEl.classList.add('show');
+        if (b.speaker) spkEl.classList.add('show');
+        subEl.classList.add('show');
+      }, 280);
+      if (b.finale) {
+        setTimeout(() => {
+          if (doneBtn) doneBtn.classList.add('show');
+        }, 2600);
+      } else {
+        beatTimer = setTimeout(() => showBeat(i + 1), b.dur);
+      }
     };
-    renderStep();
+    showBeat(0);
+
+    // Non-skippable during cutscene; only the finale button closes it!
+    doneBtn.onclick = () => {
+      clearInterval(animTimer);
+      clearTimeout(beatTimer);
+      if (c.stopProposalBgm) c.stopProposalBgm();
+      v.classList.add('fade-out');
+      setTimeout(() => {
+        if (v.parentNode) v.remove();
+        syncLock();
+        c.completeProposal();
+      }, 650);
+    };
   }
 
   // --- Eat Food Without Buff Confirmation Modal (when another buff is active) ---

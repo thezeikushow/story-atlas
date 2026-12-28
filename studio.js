@@ -874,6 +874,25 @@
       tone(1046.5, 0.30, 'sine', 0.04, 0.26);
     }
     else if (name === 'annoyed') { tone(220, 0.1, 'sawtooth', 0.05, 0, 165); }
+    else if (name === 'proposalChime') {
+      [349.23, 440, 523.25, 659.25].forEach((f, i) => tone(f, 1.35, 'sine', 0.065, i * 0.14));
+    } else if (name === 'proposalRing') {
+      // Sparkling diamond harp glissando + crystal shimmer!
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => {
+        tone(f, 1.1, 'triangle', 0.055, i * 0.08);
+        tone(f * 2, 0.7, 'sine', 0.024, i * 0.08 + 0.02);
+      });
+    } else if (name === 'proposalTear') {
+      // Delicate water-drop chime + tender swelling chord
+      tone(1174.66, 0.42, 'sine', 0.05, 0, 987.77);
+      tone(880, 0.6, 'sine', 0.04, 0.18, 783.99);
+      [293.66, 349.23, 440, 587.33].forEach((f, i) => tone(f, 2.2, 'triangle', 0.038, 0.05 + i * 0.04));
+    } else if (name === 'proposalVow') {
+      // Romantic triumphant Fmaj9 arpeggio swell!
+      [174.61, 261.63, 349.23, 440, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        tone(f, 2.6, i < 3 ? 'triangle' : 'sine', i < 3 ? 0.042 : 0.05, i * 0.09);
+      });
+    }
   }
   // Per-location cozy procedural BGM palettes (studio / park / restaurant / beach)!
   const BGM_BY_LOC = {
@@ -920,6 +939,43 @@
     bgmTimer = setInterval(playStep, 720);
   }
   function stopBgm() { clearInterval(bgmTimer); bgmTimer = null; }
+  // Dedicated romantic cinematic soundtrack for the Proposal cutscene (Fmaj7 - Dm7 - Bbmaj7 - C7)
+  let propBgmTimer = null, propStep = 0;
+  function startProposalBgm() {
+    stopBgm();
+    clearInterval(propBgmTimer);
+    propStep = 0;
+    const prog = [
+      { bass: 174.61, pad: [261.63, 329.63, 440.00], arp: [523.25, 659.25, 698.46, 880.00] }, // Fmaj7
+      { bass: 146.83, pad: [220.00, 261.63, 349.23], arp: [440.00, 523.25, 587.33, 698.46] }, // Dm7
+      { bass: 116.54, pad: [233.08, 293.66, 349.23], arp: [440.00, 466.16, 587.33, 698.46] }, // Bbmaj7
+      { bass: 130.81, pad: [233.08, 261.63, 329.63], arp: [392.00, 466.16, 523.25, 659.25] }  // C7
+    ];
+    const playPropNote = () => {
+      if (!AudioPrefs.get().bgm) return;
+      const bar = prog[Math.floor(propStep / 4) % prog.length];
+      const sub = propStep % 4;
+      // Warm sustained low bass + soft strings chord on downbeat
+      if (sub === 0) {
+        tone(bar.bass, 3.6, 'triangle', 0.052, 0);
+        bar.pad.forEach((f, i) => tone(f, 3.4, 'sine', 0.018, i * 0.05));
+      }
+      // Expressive slow music-box piano melody note
+      const mel = bar.arp[sub];
+      tone(mel, 1.55, 'sine', 0.045, 0);
+      tone(mel * 2, 0.9, 'triangle', 0.012, 0.015);
+      // Gentle answer harmony note on beats 2 & 3
+      if (sub === 2) tone(bar.arp[0], 1.2, 'sine', 0.025, 0.42);
+      propStep++;
+    };
+    playPropNote();
+    propBgmTimer = setInterval(playPropNote, 920);
+  }
+  function stopProposalBgm() {
+    clearInterval(propBgmTimer);
+    propBgmTimer = null;
+    if (AudioPrefs.get().bgm) startBgm();
+  }
   const unlockAudio = () => { if (AudioPrefs.get().bgm) startBgm(); document.removeEventListener('pointerdown', unlockAudio); };
   document.addEventListener('pointerdown', unlockAudio, { once: true });
 
@@ -5220,7 +5276,7 @@
     if (A.location === 'park') {
       const today = day();
       A.sceneUsedDay = A.sceneUsedDay || {};
-      if (x >= 16 && x <= 66 && y >= 76 && y <= 112) {
+      if (x >= 16 && x <= 60 && y >= 82 && y <= 112) {
         parkSit = !parkSit;
         quoteOverride = parkSit ? 'Sitting on this park bench with you makes the whole day feel peaceful.' : 'Let’s stroll around the park a little more!';
         tapEmote = parkSit ? '♪' : '✦'; emoteUntil = Date.now() + 3500; sfx('tap');
@@ -5726,7 +5782,7 @@
       if (A.deed && !A.deed.signed && walk > 4 && !document.getElementById('deedVeil')) if (typeof AtriaUI !== 'undefined') AtriaUI.deedContract();
       return AtriaArt.paintDeedRoom(cv, A, { frame, walk });
     }
-    if (A.location === 'park') return AtriaArt.paintPark(cv, A, { frame, emote, pose: parkSit ? 'sit' : 'idle', walkX: parkSit ? 41 : 76 });
+    if (A.location === 'park') return AtriaArt.paintPark(cv, A, { frame, emote, pose: parkSit ? 'sit' : 'idle', walkX: parkSit ? 38 : 72 });
     if (A.location === 'restaurant') return AtriaArt.paintRestaurant(cv, A, { frame, emote });
     if (A.location === 'beach') return AtriaArt.paintBeach(cv, A, { frame, emote, pose: beachSit ? 'sit' : 'idle', walkX: beachSit ? 50 : 94 });
     if (A.location === 'shop' && A.shop) {
@@ -6388,7 +6444,7 @@
     A, PRODUCTS, PROD_MAP, FILAMENTS, FIL_MAP, PC_TIERS, PRINTER_TIERS, CHAIR_TIERS,
     FOODS, DRINKS, HAIR, HAIR_DYES, TOPS, ACCS, ROOMS, DECOR,
     FOOD_BUFF_MS, DRINK_BUFF_MS, STORAGE_MAX,
-    tick, keep, esc, fmtTime, fmtAtlo, day, hashStr, buffText, sfx, showToast,
+    tick, keep, esc, fmtTime, fmtAtlo, day, hashStr, buffText, sfx, showToast, startProposalBgm, stopProposalBgm,
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
     isModelUnlocked, maxQueueLen, maxModelSlots, maxClients, ownedPropCount, rukoUnlockInfo, ensureShops, switchShop, unlockedClients, startModel, queueOrPrint, cancelQueue,
     resolveShopItem,
