@@ -616,11 +616,15 @@ const AtriaUI = (() => {
     if (!shop) return;
     c.migrateShop(shop);
     const biz = AtriaData.SHOP_BIZ[shop.biz];
-    const t = toolDef(biz, activeMonitorTid || 't1');
-    const lvl = shop.tools?.[t.id] || 0;
-    const cap = lvl ? c.shopMachineCap(shop, t.id) : 0;
+    const t = toolDef(biz, (activeMonitorTid || 't1').slice(0, 2));
+    const slotKey = activeMonitorTid || 't1';
+    const isF2 = slotKey.length === 3;
+    const lvl = isF2 ? (shop.f2Tools?.[slotKey] || 1) : (shop.tools?.[t.id] || 0);
+    const cap = lvl ? c.shopMachineCap(shop, slotKey) : 0;
     const now = Date.now();
     const allJobs = (shop.crafting || []).filter(j => {
+      if (j.machineSlot) return j.machineSlot === slotKey;
+      if (isF2) return false;
       const p = biz.products.find(x => x.id === j.prodId);
       return p?.steps?.[j.stepIdx]?.tool === t.id;
     });
@@ -830,6 +834,7 @@ const AtriaUI = (() => {
         <div class="item-l" style="margin:6px 0">${AtriaArt.icon(plantIcon(prod, shop))}<div><b>${c.esc(prod.name)}</b><small>${c.esc(stepTxt)}</small><small>Required Pot: <b>${c.esc(potName(biz, prod.potTier))}</b> (${prod.distinctMachines || new Set(prod.tools).size} machine${(prod.distinctMachines || new Set(prod.tools).size) > 1 ? 's' : ''})</small></div></div>
         <div style="padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--bg);display:grid;gap:2px;margin-bottom:6px">${matHtml}</div>
         <div class="field"><label>Quantity</label><input id="atQtyInp" type="number" min="1" max="99" value="5" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)"></div>
+        <div class="field"><label>Jual Sebagai (Channel)</label><select id="atChanSel" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)"><option value="offline">Offline (Walk-in · 0% fee)</option><option value="online">Online (+5% demand · -3% fee)</option></select></div>
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:6px;opacity:${canNut ? 1 : 0.5}">
           <input type="checkbox" id="atNutChk" ${useNut ? 'checked' : ''} ${canNut ? '' : 'disabled'}>
           <span>Use Nutrient in Mist System (Stock: ${shop.stock?.nutrient || 0})${canNut ? '' : ' — Mist System not in recipe'}</span>
@@ -851,7 +856,8 @@ const AtriaUI = (() => {
     document.getElementById('atAssignYes').onclick = () => {
       const qty = parseInt(document.getElementById('atQtyInp')?.value || '5', 10);
       const nut = !!document.getElementById('atNutChk')?.checked;
-      if (c.assignStaffTask(staffId, prod.id, qty, nut)) {
+      const ch = document.getElementById('atChanSel')?.value || 'offline';
+      if (c.assignStaffTask(staffId, prod.id, qty, nut, ch)) {
         closeId('confirmVeil');
         openShopMgmt('Staff');
       }
@@ -933,11 +939,12 @@ const AtriaUI = (() => {
 
     if (smTab === 'Staff') {
       const staff = shop.staff || [];
-      const canHire = staff.length < shop.lvl;
+      const maxCap = c.shopStaffCap ? c.shopStaffCap(shop) : Math.min(3, shop.lvl);
+      const canHire = staff.length < maxCap;
       const isFree = staff.length === 0;
       const hireCost = isFree ? 0 : AtriaData.SHOP_STAFF_HIRE_BASE + (staff.length - 1) * 140;
       body = `<div class="fridge-row">
-          <div class="item-l">${AtriaArt.icon('register')}<div><b>Hire Employee (${staff.length}/${shop.lvl})</b><small>${isFree ? 'First starter employee is FREE (perk at Bond Lv.1)!' : 'Pick 1 of 3 candidates (different perks!)'}</small></div></div>
+          <div class="item-l">${AtriaArt.icon('register')}<div><b>Hire Employee (${staff.length}/${maxCap})</b><small>${isFree ? 'First starter employee is FREE (perk at Bond Lv.1)!' : shop.floor2Bought ? 'Max 3 di Lantai 1 + 3 di Lantai 2!' : 'Max 3 di Lantai 1 · Ruko Lv.5 bisa beli Lantai 2 (+3 slot)!'}</small></div></div>
           <button class="btn-solid" onclick="${isFree ? 'AtriaUI.hireShopStaff()' : 'AtriaUI.openHirePicker()'}" ${canHire ? '' : 'disabled'}>${canHire ? (isFree ? 'FREE' : c.fmtAtlo(hireCost)) : 'Cap'}</button>
         </div>` +
         staff.map(s => {
@@ -952,15 +959,15 @@ const AtriaUI = (() => {
           const tgtQ = task ? task.qty : 0;
           const remQ = task ? Math.max(0, tgtQ - doneQ) : 0;
           const pct = task ? Math.min(100, Math.round((doneQ / Math.max(1, tgtQ)) * 100)) : 0;
-          const stLabel = s.station && s.station !== 'roam' ? toolDef(biz, s.station).name : 'All stations';
+          const stLabel = s.station && s.station !== 'roam' ? `${toolDef(biz, s.station.slice(0, 2)).name}${s.station.length === 3 ? ' (' + s.station.toUpperCase() + ')' : ''}` : 'All stations';
           return `<div class="fridge-row" style="display:grid;gap:6px">
             <div style="display:flex;align-items:center;gap:8px">
               <span class="uni-swatch" style="background:${biz.uniform?.apron || '#555'};width:18px;height:18px"></span>
-              <div style="flex:1;min-width:0"><b>${c.esc(s.name)} (Lv.${s.lvl}/5)</b> <span class="qty-b">${stStatus}</span> <span class="qty-b">${onNow ? 'ON' : 'OFF'}</span><small>${c.esc(AtriaData.SHOP_STAFF_PERKS[s.perk || 'none']?.label || 'Rookie')} · Bond ${Math.round(s.bond || 0)}/100 · ${c.esc(stLabel)} · ${shTxt}</small></div>
+              <div style="flex:1;min-width:0"><b>${c.esc(s.name)} (Lv.${s.lvl}/5 · Lt.${s.floor || 1})</b> <span class="qty-b">${stStatus}</span> <span class="qty-b">${onNow ? 'ON' : 'OFF'}</span><small>${c.esc(AtriaData.SHOP_STAFF_PERKS[s.perk || 'none']?.label || 'Rookie')} · Bond ${Math.round(s.bond || 0)}/100 · ${c.esc(stLabel)} · ${shTxt}</small></div>
             </div>
             ${task && tProd ? `
               <div style="padding:6px;border-radius:8px;background:var(--bg);border:1px solid var(--line);display:grid;gap:3px">
-                <div class="item-l">${AtriaArt.icon(plantIcon(tProd, shop))}<div><b>${c.esc(tProd.name)}</b><small>Target: ${tgtQ} · Done: ${doneQ} · Left: ${remQ}${task.useNutrient ? ' · Nutrient ON' : ''}</small></div></div>
+                <div class="item-l">${AtriaArt.icon(plantIcon(tProd, shop))}<div><b>${c.esc(tProd.name)}</b> <span class="qty-b">${(task.channel || 'offline').toUpperCase()}</span><small>Target: ${tgtQ} · Done: ${doneQ} · Left: ${remQ}${task.useNutrient ? ' · Nutrient ON' : ''}</small></div></div>
                 <div style="height:5px;border-radius:99px;background:var(--line);overflow:hidden"><div style="height:100%;width:${pct}%;background:#5c946e"></div></div>
               </div>` : `<small class="muted">No active production task — assign a plant below.</small>`}
             <div class="job-acts" style="flex-wrap:wrap">
@@ -1026,7 +1033,20 @@ const AtriaUI = (() => {
             <div class="item-l">${AtriaArt.icon(toolIcon(biz, t.id))}<div><b>${c.esc(t.name)} (Lv.${lvl}/5)</b><small>Capacity: ${c.shopMachineCap(shop, t.id)}${cost ? ` -> ${AtriaData.SHOP_MACHINE_SLOT_CAP[lvl + 1]}` : ''} simultaneous plants · Lv.2 unlocks new item!</small></div></div>
             ${cost ? `<button class="btn-solid" onclick="AtriaUI.upShopTool('${t.id}')">${c.fmtAtlo(cost)}</button>` : '<small>MAX</small>'}
           </div>`;
-        }).join('');
+        }).join('') +
+        (shop.lvl >= 5 ? `<div class="fridge-sec">Lantai 2 (${shop.floor2Bought ? 'Aktif — 6 Mesin' : 'Terkunci'})</div>
+          ${shop.floor2Bought
+            ? `<div class="fridge-row"><div class="item-l">${AtriaArt.icon('house')}<div><b>Kelola Lantai 2</b><small>6 mesin berjejer (masing-masing tipe 2) · Tanpa PC &amp; pelanggan</small></div></div><button class="chip-btn" onclick="AtriaUI.setShopFloor(${shop.viewFloor === 2 ? 1 : 2})">${shop.viewFloor === 2 ? 'Ke Lt.1' : 'Ke Lt.2'}</button></div>` +
+              (AtriaData.SHOP_FLOOR2_TOOLS || ['t1a', 't1b', 't2a', 't2b', 't3a', 't3b']).map(tid => {
+                const bt = toolDef(biz, tid.slice(0, 2));
+                const fLvl = shop.f2Tools?.[tid] || 1;
+                const fCost = fLvl < 5 ? Math.ceil(AtriaData.SHOP_TOOL_UPGRADE_COSTS[fLvl + 1] * 6 / 5) : 0;
+                return `<div class="fridge-row">
+                  <div class="item-l">${AtriaArt.icon(toolIcon(biz, bt.id))}<div><b>${c.esc(bt.name)} #${tid[2].toUpperCase()} (Lv.${fLvl}/5)</b><small>Lt.2 · Capacity: ${c.shopMachineCap(shop, tid)} slots</small></div></div>
+                  ${fCost ? `<button class="btn-solid" onclick="AtriaUI.upShopF2Tool('${tid}')">${c.fmtAtlo(fCost)}</button>` : '<small>MAX</small>'}
+                </div>`;
+              }).join('')
+            : `<div class="fridge-row"><div class="item-l">${AtriaArt.icon('house')}<div><b>Beli Lantai 2 (6 Mesin)</b><small>Harga sama seperti beli Lantai 1 · Tambah max 3 karyawan</small></div></div><button class="btn-solid" onclick="AtriaUI.confirmBuyFloor2()">${c.fmtAtlo(AtriaData.SHOP_FLOOR2_PRICE || AtriaData.SHOP_PRICE)}</button></div>`}` : '');
     } else if (smTab === 'Style') {
       const styles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(shop.lvl || 1) : AtriaData.SHOP_DECOR_STYLES;
       const buffs = c.shopDecorBuffs ? c.shopDecorBuffs(shop) : { demand: 0, price: 0, staffEff: 0 };
@@ -2518,13 +2538,14 @@ const AtriaUI = (() => {
     let inner = '';
 
     if (!bookClientId || bookClientId === '__msg__' || bookClientId === '__mkt__') {
-      const shop = c.A.shop;
-      const staffBanner = shop ? `
-        <div class="fb-sec">Shop Group Chat ${shop.staffUnread ? `<i class="pc-badge inline">${shop.staffUnread}</i>` : ''}</div>
-        <button class="fb-order" onclick="AtriaUI.openAtlobook('__staff__')">
-          ${AtriaArt.icon(shop.biz)}
-          <div><b>${c.esc(shop.name)} Team (${(shop.staff || []).length + 1})</b> <span class="fb-tag accepted">GROUP</span><small>${(shop.staffMsgs || []).length ? c.esc(shop.staffMsgs[shop.staffMsgs.length - 1].text) : 'Greet team, send treats & assign targets here!'}</small></div>
-        </button>` : '';
+      const shops = Array.isArray(c.A.shops) && c.A.shops.length ? c.A.shops : (c.A.shop ? [c.A.shop] : []);
+      const totalUnread = shops.reduce((s, sh) => s + (sh.staffUnread || 0), 0);
+      const staffBanner = shops.length ? `<div class="fb-sec">Shop Group Chats (${shops.length}) ${totalUnread ? `<i class="pc-badge inline">${totalUnread}</i>` : ''}</div>` +
+        shops.map((sh, idx) => `
+        <button class="fb-order" onclick="AtriaUI.openAtlobook('__staff__:${idx}')">
+          ${AtriaArt.icon(sh.biz)}
+          <div><b>${c.esc(sh.name)} Team (${(sh.staff || []).length + 1})</b> <span class="fb-tag accepted">GROUP ${idx + 1}</span>${sh.staffUnread ? ` <i class="pc-badge inline">${sh.staffUnread}</i>` : ''}<small>${(sh.staffMsgs || []).length ? c.esc(sh.staffMsgs[sh.staffMsgs.length - 1].text) : 'Greet team, send treats & assign targets here!'}</small></div>
+        </button>`).join('') : '';
       const pending = c.A.orders.filter(o => o.status === 'pending' || o.status === 'accepted');
       const ordBanner = `<div class="fb-sec">Project Requests (${pending.length}/${c.maxClients()} active)</div>` +
         (pending.length ? pending.map(o => {
@@ -2553,7 +2574,14 @@ const AtriaUI = (() => {
       inner = staffBanner + ordBanner + `<div class="fb-sec">Contacts (${uClients.length} Clients · +5 per ${AtriaArt.ICONS.house})</div>` + list;
       if (!bookClientId) inner = feedHtml(c, AtriaData.CLIENTS);
       if (bookClientId === '__mkt__') inner = marketHtml(c);
-    } else if (bookClientId === '__staff__' && c.A.shop) {
+    } else if (bookClientId && (bookClientId === '__staff__' || bookClientId.startsWith('__staff__:')) && c.A.shop) {
+      if (bookClientId.startsWith('__staff__:')) {
+        const wantIdx = parseInt(bookClientId.split(':')[1], 10);
+        if (!isNaN(wantIdx) && c.A.shops && c.A.shops[wantIdx] && c.A.activeShopIdx !== wantIdx) {
+          c.A.activeShopIdx = wantIdx;
+          c.A.shop = c.A.shops[wantIdx];
+        }
+      }
       const shop = c.A.shop;
       c.migrateShop(shop);
       shop.staffUnread = 0; c.keep();
@@ -2580,11 +2608,12 @@ const AtriaUI = (() => {
             if (m.idleResolved === 'cash') act = `<br><small style="color:#15803d">Approved (Register Cash).</small>`;
             else if (m.idleResolved === 'bank') act = `<br><small style="color:#15803d">Approved (I'll handle it).</small>`;
             else if (m.idleResolved === 'declined') act = `<br><small style="color:#6b7280">Declined.</small>`;
+            else if (m.idleResolved === 'reassigned') act = `<br><small style="color:#2563eb">Task baru diatur.</small>`;
             else {
               const pObj = AtriaData.SHOP_BIZ[shop.biz]?.products.find(x => x.id === m.idleSug.prodId);
               const missCost = pObj ? c.checkShopMissingMats(shop, pObj, 1).reduce((s, x) => s + x.price * x.short, 0) : (m.idleSug.cost || 0);
               const costTag = missCost > 0 ? ` (${c.fmtAtlo(missCost)})` : '';
-              act = `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px"><button class="btn-solid" style="background:#ea580c;color:#fff;padding:4px 8px;font-size:10.5px" onclick="AtriaUI.replyIdleSug('${m.id}','cash')">Pay from Cash${costTag}</button><button class="chip-btn" style="padding:4px 8px;font-size:10.5px" onclick="AtriaUI.replyIdleSug('${m.id}','bank')">I'll handle it</button><button class="chip-btn" style="padding:4px 8px;font-size:10.5px;color:#b91c1c" onclick="AtriaUI.replyIdleSug('${m.id}','decline')">Don't</button></div>`;
+              act = `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px"><button class="btn-solid" style="background:#ea580c;color:#fff;padding:4px 8px;font-size:10.5px" onclick="AtriaUI.replyIdleSug('${m.id}','cash')">Pay from Cash${costTag}</button><button class="chip-btn" style="padding:4px 8px;font-size:10.5px" onclick="AtriaUI.replyIdleSug('${m.id}','bank')">I'll handle it</button><button class="chip-btn" style="padding:4px 8px;font-size:10.5px;color:#1877f2;border-color:#93c5fd" onclick="AtriaUI.openIdleReassign('${m.id}')">Atur task baru</button><button class="chip-btn" style="padding:4px 8px;font-size:10.5px;color:#b91c1c" onclick="AtriaUI.replyIdleSug('${m.id}','decline')">Don't</button></div>`;
             }
           } else if (m.reportId) {
             const rep = (shop.pendingReports || []).find(r => r.id === m.reportId);
@@ -2817,6 +2846,62 @@ const AtriaUI = (() => {
       await ctx().resolveIdleSuggestion(msgId, mode);
       if (document.getElementById('bookVeil')) openAtlobook('__staff__');
     },
+    openIdleReassign: msgId => {
+      const c = ctx();
+      const shop = c.A.shop;
+      if (!shop) return;
+      const msg = (shop.staffMsgs || []).find(m => m.id === msgId);
+      if (!msg || !msg.idleSug || msg.idleResolved) return;
+      const biz = AtriaData.SHOP_BIZ[shop.biz];
+      const staff = (shop.staff || []).find(s => s.id === msg.idleSug.staffId) || (shop.staff || [])[0];
+      const oldProd = biz.products.find(p => p.id === msg.idleSug.prodId);
+      const avail = biz.products.filter(p => c.isShopItemUnlocked(shop, p) && (p.secret || p.lvl <= shop.lvl) && p.id !== msg.idleSug.prodId);
+      const list = avail.length ? avail : biz.products.filter(p => c.isShopItemUnlocked(shop, p) && (p.secret || p.lvl <= shop.lvl));
+      const verb = shop.biz === 'plants' ? 'nanam' : 'bikin';
+      makeVeil('confirmVeil', `
+        <div class="mini-card" style="text-align:left">
+          <h3>Atur Task Baru — ${c.esc(staff?.name || 'Staff')}</h3>
+          <p class="sub">“Jangan ${verb} <b>${c.esc(oldProd?.name || 'itu')}</b>, ${verb} ini aja ya.”</p>
+          <div class="field"><label>Ganti ke Produk</label><select id="raProdSel" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)">${list.map(p => `<option value="${p.id}">${c.esc(p.name)} (Lv.${p.lvl})</option>`).join('')}</select></div>
+          <div class="field"><label>Jumlah</label><input id="raQtyInp" type="number" min="1" max="99" value="2" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)"></div>
+          <div class="field"><label>Jual Sebagai</label><select id="raChanSel" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)"><option value="offline">Offline (0% fee)</option><option value="online">Online (+5% demand / -3% fee)</option></select></div>
+          <div class="confirm-acts confirm-stack">
+            <button class="btn-solid" id="raYes">Kirim Arahan &amp; Mulai</button>
+            <button class="chip-btn" id="raNo">Batal</button>
+          </div>
+        </div>`);
+      document.getElementById('raNo').onclick = () => closeId('confirmVeil');
+      document.getElementById('raYes').onclick = () => {
+        const pid = document.getElementById('raProdSel').value;
+        const qty = parseInt(document.getElementById('raQtyInp').value || '2', 10);
+        const ch = document.getElementById('raChanSel').value || 'offline';
+        if (c.reassignIdleTask(msgId, pid, qty, false, ch)) {
+          closeId('confirmVeil');
+          if (document.getElementById('bookVeil')) openAtlobook('__staff__');
+        }
+      };
+    },
+    confirmBuyFloor2: () => {
+      const c = ctx();
+      const price = AtriaData.SHOP_FLOOR2_PRICE || AtriaData.SHOP_PRICE || 300;
+      makeVeil('confirmVeil', `
+        <div class="mini-card">
+          <h3>Beli Lantai 2 (${c.esc(c.A.shop?.name || 'Ruko')})?</h3>
+          <p class="sub">Harga: <b>${c.fmtAtlo(price)} ATLO</b> (sama seperti Lantai 1).<br>Berisi <b>6 mesin berjejer</b> (masing-masing tipe 2), <b>+3 slot karyawan</b>, tanpa PC, tanpa kotak gudang, &amp; pelanggan tidak bisa naik.</p>
+          <div class="confirm-acts confirm-stack">
+            <button class="btn-solid" id="f2Yes">Beli Lantai 2 (${c.fmtAtlo(price)})</button>
+            <button class="chip-btn" id="f2No">Batal</button>
+          </div>
+        </div>`);
+      document.getElementById('f2No').onclick = () => closeId('confirmVeil');
+      document.getElementById('f2Yes').onclick = async () => {
+        closeId('confirmVeil');
+        await c.buyShopFloor2();
+        if (document.getElementById('shopMgmtVeil')) openShopMgmt('Upgrades');
+      };
+    },
+    setShopFloor: fl => { ctx().setShopViewFloor(fl); if (document.getElementById('shopMgmtVeil')) closeId('shopMgmtVeil'); },
+    upShopF2Tool: async tid => { await ctx().upgradeShopF2Tool(tid); openShopMgmt('Upgrades'); },
     whToShelf: id => { ctx().movePlantToShowcase(id); if (document.getElementById('warehouseVeil')) openWarehouse(); },
     shelfToWh: id => { ctx().removePlantFromShowcase(id); openShopMgmt('Showcase'); },
     cancelTask: id => { ctx().cancelStaffTask(id); openShopMgmt('Staff'); },

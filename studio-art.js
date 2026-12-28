@@ -1849,13 +1849,30 @@ const AtriaArt = (() => {
     }
 
     if (pose === 'sit') {
-      const cx = Math.round(walkX), by = 119;
-      const ox = cx - sw / 2, oy = by - 40 * ps + bob * ps * 0.5;
-      pxGrid(g, ATRIA_BODY_IDLE.slice(0, 14), pal, ox, oy + 26 * ps, ps);
+      const cx = Math.round(walkX), by = 123;
+      const ox = cx - sw / 2, oy = by - 46 * ps + bob * ps * 0.4;
+      // Draw upper body + arms (tucked neatly on lap)
+      pxGrid(g, ATRIA_BODY_IDLE.slice(0, 11), pal, ox, oy + 26 * ps, ps);
+      // Bent sitting thighs on bench cushion + lower legs & sneakers hanging down in front of bench!
+      const lx = ox + 11.5 * ps, ly = oy + 36.2 * ps;
+      g.fillStyle = pal.P; g.fillRect(lx, ly, 13 * ps, 4.5 * ps);
+      g.fillStyle = pal.p; g.fillRect(lx + 1 * ps, ly + 0.6 * ps, 11 * ps, 3.2 * ps);
+      g.fillStyle = pal.j; g.fillRect(lx + 2 * ps, ly + 0.8 * ps, 4 * ps, 1.5 * ps);
+      g.fillRect(lx + 7 * ps, ly + 0.8 * ps, 4 * ps, 1.5 * ps);
+      // Left & right lower shins dropping past seat front edge
+      for (const sx0 of [lx + 1 * ps, lx + 7.6 * ps]) {
+        g.fillStyle = pal.P; g.fillRect(sx0, ly + 3.4 * ps, 4.6 * ps, 5.2 * ps);
+        g.fillStyle = pal.p; g.fillRect(sx0 + 0.7 * ps, ly + 3.6 * ps, 3.2 * ps, 4.4 * ps);
+        g.fillStyle = pal.j; g.fillRect(sx0 + 1.2 * ps, ly + 4 * ps, 1.2 * ps, 3.2 * ps);
+        // Sneakers with cream soles
+        g.fillStyle = pal.K; g.fillRect(sx0 - 0.3 * ps, ly + 7.8 * ps, 5.2 * ps, 3.2 * ps);
+        g.fillStyle = pal.o; g.fillRect(sx0 + 0.4 * ps, ly + 8.4 * ps, 3.8 * ps, 1.6 * ps);
+        g.fillStyle = pal.x; g.fillRect(sx0 + 0.4 * ps, ly + 9.6 * ps, 3.8 * ps, 0.9 * ps);
+      }
       drawHairExtras(g, st.hair, pal, ox, oy, ps, false);
       pxGrid(g, ATRIA_HEAD_BASE, pal, ox, oy, ps);
       drawAcc(ox, oy, false);
-      if (emote) drawBubble(g, cx, by - 31 + bob, emote, OUT, '#fffdf7', bob);
+      if (emote) drawBubble(g, cx, by - 36 + bob, emote, OUT, '#fffdf7', bob);
       return;
     }
 
@@ -2917,155 +2934,165 @@ const AtriaArt = (() => {
     }
   }
 
-  // Detailed chibi pixel-art helper shared by Staff & Customer sprites (matching Atria's style!)
+  // Detailed chibi pixel-art helper shared by Staff & Customer sprites (integer bob = zero hair seam!)
   function drawChibiPerson(g, opts) {
     const { x, by, skin, hair, style, top, pants, apron, hat, cap, bag, glasses, sitting, moving, frame, roleDot } = opts;
-    const bob = sitting ? (frame % 4 === 0 ? 0.6 : 0) : (frame % 2 === 0 ? 0 : 0.6);
+    const bob = sitting ? 0 : (frame % 2 === 0 ? 0 : 1);
     const step = moving ? (frame % 4 < 2 ? -1 : 1) : 0;
     const skinD = mix(skin, '#7d4642', 0.25);
-    const skinL = mix(skin, '#fffaf2', 0.28);
     const hairD = mix(hair, '#140c0a', 0.36);
     const hairL = mix(hair, '#fff2dc', 0.34);
     const topD = mix(top, '#141820', 0.34);
     const topL = mix(top, '#ffffff', 0.24);
-    const pantD = mix(pants, '#0f1218', 0.38);
     const pantL = mix(pants, '#cbd5e1', 0.16);
+    const ix = Math.round(x);
+    const iby = Math.round(by);
 
-    shd(g, x - 6.5, by - 1, 13, 3.2, 0.26);
-    // Shoes & legs with shading
     if (sitting) {
-      rbox(g, x - 4.8, by - 5.2, 4.4, 5.2, pants, OUT);
-      rbox(g, x + 0.4, by - 5.2, 4.4, 5.2, pants, OUT);
-      spx(g, x - 3.8, by - 1.6, 3.2, 1.4, '#3a2b2b');
-      spx(g, x + 0.8, by - 1.6, 3.2, 1.4, '#3a2b2b');
+      // Soft contact shadow under hanging shoes on the floor below bench
+      shd(g, ix - 5.5, iby + 5.2, 11, 2.2, 0.22);
     } else {
-      rbox(g, x - 4.8, by - 7.5 + step * 0.8, 4.3, 6.2, pants, OUT);
-      spx(g, x - 3.8, by - 6.5 + step * 0.8, 1.1, 4.4, pantL);
-      rbox(g, x + 0.5, by - 7.5 - step * 0.8, 4.3, 6.2, pants, OUT);
-      spx(g, x + 1.5, by - 6.5 - step * 0.8, 1.1, 4.4, pantL);
-      // Sneakers with cream soles
-      rbox(g, x - 5, by - 2.4 + step * 0.8, 4.8, 2.4, '#3b2b2c', OUT);
-      spx(g, x - 4.2, by - 1, 3.4, 0.9, '#f0e7da');
-      rbox(g, x + 0.2, by - 2.4 - step * 0.8, 4.8, 2.4, '#3b2b2c', OUT);
-      spx(g, x + 1, by - 1, 3.4, 0.9, '#f0e7da');
+      shd(g, ix - 6.5, iby - 1, 13, 3.2, 0.26);
     }
+    const ty = sitting ? (iby - 16) : (iby - 17 + bob);
 
-    const ty = (sitting ? by - 15 : by - 17) + bob;
     // Back hair layer for longer styles
     if (style === 'long' || style === 'wave') {
-      rbox(g, x - 7.5, ty - 11.5, 15, 16.5, hair, hairD);
-      spx(g, x - 6.5, ty - 9, 1.6, 12, hairD);
-      spx(g, x + 4.9, ty - 9, 1.6, 12, hairD);
+      rbox(g, ix - 7, ty - 12, 14, 17, hair, hairD);
+      spx(g, ix - 6, ty - 9, 1.4, 12, hairD);
+      spx(g, ix + 4.6, ty - 9, 1.4, 12, hairD);
     } else if (style === 'bob') {
-      rbox(g, x - 7.4, ty - 11.5, 14.8, 11.5, hair, hairD);
+      rbox(g, ix - 7, ty - 12, 14, 12, hair, hairD);
     } else if (style === 'pony') {
-      rbox(g, x + 4.4, ty - 10, 4.6, 9.5, hair, hairD);
-      spx(g, x + 5.6, ty - 8.5, 1.6, 6, hairL);
-      spx(g, x + 4.2, ty - 9.2, 2.2, 2, '#d95d6e');
+      rbox(g, ix + 4, ty - 10, 5, 10, hair, hairD);
+      spx(g, ix + 5.4, ty - 8.5, 1.6, 6, hairL);
+      spx(g, ix + 4, ty - 9.2, 2.2, 2, '#d95d6e');
     } else if (style === 'bun') {
-      rbox(g, x - 3.4, ty - 16.5, 6.8, 4.6, hair, hairD);
-      spx(g, x - 1.8, ty - 15.6, 3.4, 1.2, hairL);
-      spx(g, x - 2.8, ty - 12.6, 5.6, 1, '#d95d6e');
+      rbox(g, ix - 4, ty - 17, 8, 5, hair, hairD);
+      spx(g, ix - 2, ty - 15.8, 4, 1.2, hairL);
+      spx(g, ix - 3, ty - 12.8, 6, 1, '#d95d6e');
+    }
+
+    // Legs & sneakers (standing vs natural bent legs draped over bench front edge!)
+    if (!sitting) {
+      rbox(g, ix - 5, iby - 8 + step, 5, 7, pants, OUT);
+      spx(g, ix - 3.8, iby - 6.8 + step, 1.1, 4.4, pantL);
+      rbox(g, ix, iby - 8 - step, 5, 7, pants, OUT);
+      spx(g, ix + 1.2, iby - 6.8 - step, 1.1, 4.4, pantL);
+      rbox(g, ix - 5, iby - 3 + step, 5, 3, '#3b2b2c', OUT);
+      spx(g, ix - 4.2, iby - 1.2 + step, 3.4, 0.9, '#f0e7da');
+      rbox(g, ix, iby - 3 - step, 5, 3, '#3b2b2c', OUT);
+      spx(g, ix + 0.8, iby - 1.2 - step, 3.4, 0.9, '#f0e7da');
     }
 
     // Torso (untucked hem over pants + arms tucked naturally!)
     if (style === 'dress') {
-      rbox(g, x - 7, ty, 14, 11.5, top, topD);
-      spx(g, x - 5.5, ty + 1, 11, 1.8, topL);
-      spx(g, x - 5.5, ty + 8, 11, 2, 'rgba(255,255,255,0.22)');
+      rbox(g, ix - 7, ty, 14, 11, top, topD);
+      spx(g, ix - 5.5, ty + 1, 11, 1.8, topL);
+      spx(g, ix - 5.5, ty + 8, 11, 2, 'rgba(255,255,255,0.22)');
     } else {
-      rbox(g, x - 6.2, ty, 12.4, 10.6, top, topD);
-      spx(g, x - 5, ty + 1, 10, 1.6, topL);
-      spx(g, x - 5, ty + 8.6, 10, 1.2, topD);
-      // Side tucked sleeves + tiny hands
-      rbox(g, x - 7.2, ty + 1, 2.4, 6.4, top, topD);
-      rbox(g, x + 4.8, ty + 1, 2.4, 6.4, top, topD);
-      spx(g, x - 6.8, ty + 6.8, 1.8, 1.8, skin);
-      spx(g, x + 5, ty + 6.8, 1.8, 1.8, skin);
-      // White collar trim
-      spx(g, x - 2.4, ty + 0.4, 4.8, 1.4, '#fffaf2');
+      rbox(g, ix - 6, ty, 12, 11, top, topD);
+      spx(g, ix - 5, ty + 1, 10, 1.6, topL);
+      spx(g, ix - 5, ty + 8.6, 10, 1.2, topD);
+      rbox(g, ix - 7, ty + 1, 3, 7, top, topD);
+      rbox(g, ix + 4, ty + 1, 3, 7, top, topD);
+      spx(g, ix - 6.4, ty + 6.8, 1.8, 1.8, skin);
+      spx(g, ix + 4.6, ty + 6.8, 1.8, 1.8, skin);
+      spx(g, ix - 2.4, ty + 0.5, 4.8, 1.4, '#fffaf2');
     }
     // Optional worker apron with pocket & shoulder straps
     if (apron) {
       const apD = mix(apron, '#141418', 0.30);
       const apL = mix(apron, '#ffffff', 0.22);
-      spx(g, x - 3.6, ty + 0.6, 1.2, 4, apron);
-      spx(g, x + 2.4, ty + 0.6, 1.2, 4, apron);
-      rbox(g, x - 4.4, ty + 2.6, 8.8, 8.2, apron, apD);
-      spx(g, x - 3.2, ty + 3.4, 6.4, 1, apL);
-      spx(g, x - 2.4, ty + 6.8, 4.8, 2.6, apD);
-      spx(g, x - 1.8, ty + 7.2, 3.6, 0.7, apL);
+      spx(g, ix - 3.6, ty + 0.6, 1.2, 4, apron);
+      spx(g, ix + 2.4, ty + 0.6, 1.2, 4, apron);
+      rbox(g, ix - 4, ty + 3, 8, 8, apron, apD);
+      spx(g, ix - 3, ty + 3.8, 6, 1, apL);
+      spx(g, ix - 2, ty + 7, 4, 2.5, apD);
+      spx(g, ix - 1.5, ty + 7.4, 3, 0.7, apL);
     } else if (style !== 'dress') {
-      // Casual jacket zip/stripe detail
-      spx(g, x - 1.2, ty + 1.8, 2.4, 7.6, topL);
+      spx(g, ix - 1.2, ty + 1.8, 2.4, 7.6, topL);
+    }
+    // Bent sitting lap + shins + sneakers drawn IN FRONT of bench edge!
+    if (sitting) {
+      rbox(g, ix - 5, ty + 9, 10, 4, pants, OUT);
+      spx(g, ix - 3.6, ty + 10, 3, 1.2, pantL);
+      spx(g, ix + 0.6, ty + 10, 3, 1.2, pantL);
+      rbox(g, ix - 5, ty + 12, 4, 6, pants, OUT);
+      rbox(g, ix + 1, ty + 12, 4, 6, pants, OUT);
+      spx(g, ix - 4, ty + 13, 1, 3.6, pantL);
+      spx(g, ix + 2, ty + 13, 1, 3.6, pantL);
+      rbox(g, ix - 5, ty + 17, 4, 3, '#3b2b2c', OUT);
+      spx(g, ix - 4.2, ty + 18.6, 2.6, 0.8, '#f0e7da');
+      rbox(g, ix + 1, ty + 17, 4, 3, '#3b2b2c', OUT);
+      spx(g, ix + 1.8, ty + 18.6, 2.6, 0.8, '#f0e7da');
     }
     // Shopper tote bag on side
     if (bag && !sitting) {
-      rbox(g, x + 5.2, ty + 3.2, 5.2, 6.4, bag, OUT);
-      spx(g, x + 6.2, ty + 4, 3.2, 1.1, mix(bag, '#ffffff', 0.3));
-      spx(g, x + 6.2, ty + 1.4, 3.2, 2, OUT);
+      rbox(g, ix + 5, ty + 3, 5, 6, bag, OUT);
+      spx(g, ix + 6, ty + 4, 3, 1.1, mix(bag, '#ffffff', 0.3));
+      spx(g, ix + 6, ty + 1.4, 3, 2, OUT);
     }
 
-    // Rounded head with warm chin shadow & soft blush
-    rbox(g, x - 6.4, ty - 12.2, 12.8, 12.4, skin, hairD);
-    spx(g, x - 4.8, ty - 1.2, 9.6, 1.2, skinD);
-    spx(g, x - 4, ty - 9.4, 8, 2, skinL);
-    // Cute blush cheeks
-    spx(g, x - 4.8, ty - 3.6, 2, 1.1, 'rgba(240,140,152,0.72)');
-    spx(g, x + 2.8, ty - 3.6, 2, 1.1, 'rgba(240,140,152,0.72)');
-    // Tiny smiling mouth
-    spx(g, x - 1, ty - 2.4, 2, 0.8, '#b86066');
+    // Rounded head (solid pixel-aligned integer box so hair NEVER shows forehead gaps!)
+    rbox(g, ix - 6, ty - 12, 12, 12, skin, hairD);
+    spx(g, ix - 4.6, ty - 1.4, 9.2, 1.1, skinD);
+    // Cute blush cheeks & smiling mouth
+    spx(g, ix - 4.5, ty - 3.6, 2, 1.1, 'rgba(240,140,152,0.72)');
+    spx(g, ix + 2.5, ty - 3.6, 2, 1.1, 'rgba(240,140,152,0.72)');
+    spx(g, ix - 1, ty - 2.3, 2, 0.8, '#b86066');
 
     // Expressive pixel eyes with white specular dot
     if (glasses) {
-      rbox(g, x - 5.4, ty - 6.8, 4.4, 3.4, '#bae6fd', '#1e293b');
-      rbox(g, x + 1, ty - 6.8, 4.4, 3.4, '#bae6fd', '#1e293b');
-      spx(g, x - 1.2, ty - 5.6, 2.4, 0.9, '#1e293b');
-      spx(g, x - 4.2, ty - 5.8, 1.1, 1.1, '#ffffff');
-      spx(g, x + 2.2, ty - 5.8, 1.1, 1.1, '#ffffff');
+      rbox(g, ix - 5, ty - 7, 4, 4, '#bae6fd', '#1e293b');
+      rbox(g, ix + 1, ty - 7, 4, 4, '#bae6fd', '#1e293b');
+      spx(g, ix - 1, ty - 5.6, 2, 0.9, '#1e293b');
+      spx(g, ix - 4, ty - 6, 1.1, 1.1, '#ffffff');
+      spx(g, ix + 2, ty - 6, 1.1, 1.1, '#ffffff');
     } else {
-      spx(g, x - 4.2, ty - 6.4, 2, 2.8, '#2b1e29');
-      spx(g, x + 2.2, ty - 6.4, 2, 2.8, '#2b1e29');
-      spx(g, x - 4, ty - 6.2, 0.9, 1, '#ffffff');
-      spx(g, x + 2.4, ty - 6.2, 0.9, 1, '#ffffff');
+      spx(g, ix - 4, ty - 6.4, 2, 2.8, '#2b1e29');
+      spx(g, ix + 2, ty - 6.4, 2, 2.8, '#2b1e29');
+      spx(g, ix - 3.8, ty - 6.2, 0.9, 1, '#ffffff');
+      spx(g, ix + 2.2, ty - 6.2, 0.9, 1, '#ffffff');
     }
 
-    // Layered bangs & headwear (top hair, chef hat, cap, hood)
+    // Solid seamless crown + bangs (ALL anchored to integer ty — ZERO forehead skin leak when walking!)
     if (cap) {
-      rbox(g, x - 6.6, ty - 14.2, 13.2, 5.4, cap, OUT);
-      spx(g, x - 5, ty - 13.2, 7, 1.4, mix(cap, '#ffffff', 0.3));
-      spx(g, x - 0.8, ty - 14.8, 1.6, 1, mix(cap, '#fff', 0.3));
-      spx(g, x - 8.2, ty - 9.8, 10, 2.2, '#1a202c');
-      spx(g, x - 7.4, ty - 9.6, 8.2, 1.1, cap);
-      spx(g, x - 5.6, ty - 8.2, 11.2, 1.6, hair);
+      px(g, ix - 6, ty - 12, 12, 5, hair); // solid hair fill under cap!
+      rbox(g, ix - 7, ty - 14, 14, 6, cap, OUT);
+      spx(g, ix - 5, ty - 13, 7, 1.4, mix(cap, '#ffffff', 0.3));
+      spx(g, ix - 1, ty - 15, 2, 1, mix(cap, '#fff', 0.3));
+      px(g, ix - 8, ty - 9, 10, 2, '#1a202c');
+      spx(g, ix - 7, ty - 8.6, 8, 1, cap);
+      px(g, ix - 6, ty - 8, 12, 1, hair);
     } else if (style === 'hood') {
-      rbox(g, x - 7.2, ty - 13.8, 14.4, 5.4, top, topD);
-      spx(g, x - 5.5, ty - 12.8, 11, 1.4, topL);
-      px(g, x - 5.4, ty - 9.4, 10.8, 2.2, hair);
+      px(g, ix - 6, ty - 12, 12, 5, hair); // solid hair fill under hood!
+      rbox(g, ix - 7, ty - 14, 14, 6, top, topD);
+      spx(g, ix - 5.5, ty - 13, 11, 1.4, topL);
+      px(g, ix - 6, ty - 9, 12, 2, hair);
     } else {
-      rbox(g, x - 6.8, ty - 13.2, 13.6, 5.6, hair, hairD);
-      spx(g, x - 5.2, ty - 11.8, 9.6, 1.3, hairL);
-      // Smooth continuous bangs with soft side framing
-      spx(g, x - 5.8, ty - 8.6, 11.6, 1.5, hair);
-      spx(g, x - 5.6, ty - 7.4, 2.4, 1.4, hair);
-      spx(g, x - 1.2, ty - 7.4, 2.4, 1.0, hair);
-      spx(g, x + 3.2, ty - 7.4, 2.4, 1.4, hair);
+      rbox(g, ix - 7, ty - 13, 14, 6, hair, hairD);
+      px(g, ix - 6, ty - 12, 12, 5, hair); // continuous fill covering entire top forehead!
+      spx(g, ix - 5, ty - 11.4, 9.6, 1.2, hairL);
+      // Solid overlapping bangs notches extending straight down from crown
+      px(g, ix - 6, ty - 8, 3, 2, hair);
+      px(g, ix - 2, ty - 8, 4, 1, hair);
+      px(g, ix + 3, ty - 8, 3, 2, hair);
       if (style === 'bob' || style === 'long' || style === 'wave') {
-        spx(g, x - 6.8, ty - 9.5, 2, 7.5, hair);
-        spx(g, x + 4.8, ty - 9.5, 2, 7.5, hair);
+        px(g, ix - 7, ty - 9, 2, 8, hair);
+        px(g, ix + 5, ty - 9, 2, 8, hair);
       }
     }
     if (hat) {
-      // Crisp pleated baker chef hat
-      rbox(g, x - 5.8, ty - 17.8, 11.6, 6, hat, '#64748b');
-      spx(g, x - 4.4, ty - 16.8, 8.8, 1.6, '#ffffff');
-      spx(g, x - 2.6, ty - 16, 0.7, 3.6, '#cbd5e1');
-      spx(g, x + 1.8, ty - 16, 0.7, 3.6, '#cbd5e1');
-      rbox(g, x - 5.2, ty - 12.4, 10.4, 2.2, '#e2e8f0', '#64748b');
+      rbox(g, ix - 6, ty - 18, 12, 6, hat, '#64748b');
+      spx(g, ix - 4.4, ty - 16.8, 8.8, 1.6, '#ffffff');
+      spx(g, ix - 2.6, ty - 16, 0.7, 3.6, '#cbd5e1');
+      spx(g, ix + 1.8, ty - 16, 0.7, 3.6, '#cbd5e1');
+      rbox(g, ix - 5, ty - 13, 10, 3, '#e2e8f0', '#64748b');
     }
     if (roleDot) {
-      spx(g, x + 4.4, ty + 1, 2.6, 2.6, '#1e293b');
-      spx(g, x + 4.9, ty + 1.5, 1.6, 1.6, roleDot);
+      spx(g, ix + 4.4, ty + 1, 2.6, 2.6, '#1e293b');
+      spx(g, ix + 4.9, ty + 1.5, 1.6, 1.6, roleDot);
     }
     return ty;
   }
@@ -3142,6 +3169,40 @@ const AtriaArt = (() => {
     px(g, 0, 59, W, 3, mix('#7a5d54', wCol, 0.25));
     px(g, 0, 62, W, 2, OUT);
     drawFloorPattern(g, 64, H - 64, fCol, fDef.pat);
+
+    // Check Floor 2 view (6 lined-up production machines ONLY — no PC, no boxes, no showcase, no customers!)
+    if (opts.viewFloor === 2 && shop.floor2Bought) {
+      drawLevelWindows(g, shop.lvl || 1, hf, season, ev, frame, 'city', true);
+      const activeSetF2 = new Set(opts.activeTools || []);
+      const f2Slots = [
+        ['t1a', 't1', 10], ['t1b', 't1', 46],
+        ['t2a', 't2', 82], ['t2b', 't2', 118],
+        ['t3a', 't3', 154], ['t3b', 't3', 190]
+      ];
+      for (const [slotId, baseTid, mx] of f2Slots) {
+        const mLvl = shop.f2Tools?.[slotId] || 1;
+        drawShopMachine(g, shop.biz, baseTid, mx, 48, mLvl, activeSetF2.has(slotId), frame);
+        drawMachineUpgrades(g, mx, 48, mLvl, activeSetF2.has(slotId), frame);
+      }
+      // Floor 2 staff (max 3)
+      const staffPosF2 = opts.staffPos || [];
+      const roleColsF2 = { t1a: '#f5cf78', t1b: '#f5cf78', t2a: '#38bdf8', t2b: '#38bdf8', t3a: '#4ade80', t3b: '#4ade80' };
+      staffPosF2.forEach(sp => {
+        drawStaffSprite(g, shop.biz, Math.round(sp.x), Math.round(sp.y || 96), frame, !!sp.moving, roleColsF2[sp.station] || '', sp.staff);
+      });
+      // Left door box matching bottom-center door (back to Floor 1)
+      rbox(g, 10, 128, 30, 8, '#334155', OUT);
+      spx(g, 12, 130, 26, 2, '#94a3b8');
+      g.fillStyle = '#fffaf2'; g.font = 'bold 6px monospace'; g.textAlign = 'center'; g.fillText('1F', 25, 134);
+      // Bottom-center doormat
+      rbox(g, 96, 131, 32, 6, '#9c6e4b', OUT);
+      px(g, 99, 133, 26, 2, '#c79972');
+      if (!opts.inSalon) {
+        drawAtriaSprite(g, st, 'idle', 'happy', frame, opts.walkX || 110, opts.walkDir || 0, opts.emote || null, null);
+      }
+      if (isNight) { g.fillStyle = 'rgba(12,16,36,0.20)'; g.fillRect(0, 0, W, H); }
+      return;
+    }
 
     // 2. Live Time/Season Windows by Ruko Level (Lv.1: 1 left · Lv.2: 2 L/R · Lv.3: 3 L/C/R · Lv.4: 2 large · Lv.5: apartment panoramic)
     drawLevelWindows(g, shop.lvl || 1, hf, season, ev, frame, 'city', true);
@@ -3268,24 +3329,64 @@ const AtriaArt = (() => {
       drawMachineUpgrades(g, slot.x, 48, shop.tools[slot.id], activeSet.has(slot.id), frame);
     }
 
-    // 6. Upgradeable Display Shelf Showcase (beveled frame, warm strip lights & detailed product art!)
-    const shelfLvl = shop.shelfLvl || 1;
+    // 6. Upgradeable Display Shelf Showcase (distinct designs Lv.1-5 + REQUIRED animation on Lv.3, 4, 5!)
+    const shelfLvl = Math.max(1, Math.min(5, shop.shelfLvl || 1));
     const sx = 188, sy = shelfLvl >= 4 ? 34 : 40;
     const shH = shelfLvl >= 4 ? 48 : 42;
-    const shelfWood = shelfLvl >= 5 ? '#d4af37' : shelfLvl >= 3 ? '#7c5338' : '#694a36';
+    const isLv5Plants = shelfLvl >= 5 && shop.biz === 'plants';
+    const isLv5Bakery = shelfLvl >= 5 && shop.biz === 'bakery';
+    const isLv5Copy   = shelfLvl >= 5 && shop.biz === 'copyshop';
+    const isLv5Elec   = shelfLvl >= 5 && shop.biz === 'electronics';
+    const shelfBody = isLv5Plants ? '#f1f5f9'
+      : isLv5Bakery ? '#cbd5e1'
+      : isLv5Copy ? '#e2e8f0'
+      : isLv5Elec ? '#e2e8f0'
+      : shelfLvl === 4 ? '#334155'
+      : shelfLvl === 3 ? '#5c4b42'
+      : shelfLvl === 2 ? '#7c5338'
+      : '#694a36';
+    const shelfOut = shelfLvl >= 5 ? '#475569' : OUT;
     shd(g, sx - 1, sy + shH, 32, 4.5, 0.26);
-    rbox(g, sx, sy, 30, shH, shelfWood, OUT);
-    spx(g, sx + 1, sy + 1, 28, 1.5, shelfLvl >= 5 ? '#fff3a1' : mix(shelfWood, '#ffffff', 0.28));
-    spx(g, sx + 1, sy + 2, 1, shH - 4, mix(shelfWood, '#ffffff', 0.16));
+    rbox(g, sx, sy, 30, shH, shelfBody, shelfOut);
+    spx(g, sx + 1, sy + 1, 28, 1.5, shelfLvl >= 5 ? '#ffffff' : mix(shelfBody, '#ffffff', 0.28));
+    spx(g, sx + 1, sy + 2, 1.2, shH - 4, mix(shelfBody, '#ffffff', 0.22));
+    if (isLv5Plants) {
+      // White UV glass-door fridge showcase!
+      spx(g, sx + 1, sy + 2.5, 28, 1.8, frame % 2 ? '#a855f7' : '#c084fc'); // top UV light bar
+      spx(g, sx + 2, sy + 4.2, 26, shH - 6.5, '#1e1b2e');
+    } else if (isLv5Bakery) {
+      // Brushed stainless heated showcase with glowing warm orange coils!
+      spx(g, sx + 2, sy + 4, 26, shH - 6, '#3b2416');
+      spx(g, sx + 4, sy + shH - 4.2, 22, 1.6, frame % 2 ? '#f97316' : '#fb923c');
+    } else if (isLv5Copy) {
+      // White-blue illuminated kiosk showcase!
+      spx(g, sx + 2, sy + 4, 26, shH - 6, '#0f2540');
+      spx(g, sx + 1, sy + 2.2, 28, 1.5, '#38bdf8');
+    } else if (isLv5Elec) {
+      // White-slate anti-static showcase with pulsing UV/RGB strip!
+      spx(g, sx + 2, sy + 4, 26, shH - 6, '#0f172a');
+      spx(g, sx + 1, sy + 2.2, 28, 1.5, frame % 2 ? '#74e8ff' : '#a78bfa');
+    }
     const dispCnt = (shop.display || []).length;
     const rows = shelfLvl >= 4 ? 4 : 3;
     const rowH = Math.floor((shH - 6) / rows);
     for (let r = 0; r < rows; r++) {
-      px(g, sx + 2, sy + 4 + r * rowH, 26, rowH - 3, '#2d1e15');
-      // Subtle under-shelf LED strip light
-      spx(g, sx + 2.5, sy + 4.3 + r * rowH, 25, 0.8, 'rgba(255,244,200,0.32)');
-      // Beveled front plank edge
-      spx(g, sx + 2, sy + 4 + r * rowH + (rowH - 3.6), 26, 1.2, mix(shelfWood, '#fffaf0', 0.2));
+      const bayBg = isLv5Plants ? '#221c38'
+        : isLv5Bakery ? '#2e1d12'
+        : isLv5Copy ? '#163052'
+        : isLv5Elec ? '#131d2e'
+        : shelfLvl === 4 ? '#1e293b'
+        : shelfLvl === 3 ? '#3b2c25'
+        : '#2d1e15';
+      px(g, sx + 2, sy + 4 + r * rowH, 26, rowH - 3, bayBg);
+      // Interior strip light (bright UV on plants Lv.5, warm gold on bakery, cyan on copy/elec)
+      const stripCol = isLv5Plants ? 'rgba(192,132,252,0.52)'
+        : isLv5Bakery ? 'rgba(251,146,60,0.42)'
+        : (isLv5Copy || isLv5Elec) ? 'rgba(116,232,255,0.44)'
+        : shelfLvl >= 3 ? 'rgba(255,244,200,0.42)'
+        : 'rgba(255,244,200,0.22)';
+      spx(g, sx + 2.5, sy + 4.3 + r * rowH, 25, 0.9, stripCol);
+      spx(g, sx + 2, sy + 4 + r * rowH + (rowH - 3.6), 26, 1.2, mix(shelfBody, '#fffaf0', 0.25));
       for (let c = 0; c < 4; c++) {
         if (r * 4 + c < dispCnt) {
           const item = shop.display[r * 4 + c];
@@ -3324,9 +3425,57 @@ const AtriaArt = (() => {
         }
       }
     }
+    // REQUIRED live animations for Showcase Lv.3, Lv.4, Lv.5!
+    if (shelfLvl >= 3) {
+      // Subtle glass door vertical reflection sheen
+      spx(g, sx + 4, sy + 5, 1.6, shH - 10, 'rgba(225,245,255,0.18)');
+      if (shelfLvl === 3 || shelfLvl === 4) {
+        // Gentle sweeping highlight / circulation light
+        const sweepY = sy + 5 + ((frame * 4) % (shH - 12));
+        spx(g, sx + 2, sweepY, 26, 1.2, shelfLvl === 4 ? 'rgba(116,232,255,0.42)' : 'rgba(255,244,190,0.34)');
+      }
+    }
+    if (isLv5Plants) {
+      // 30-second cycle automated watering rail sliding LEFT <-> RIGHT like a 3D printer nozzle!
+      const sec30 = (Math.floor(Date.now() / 1000) % 30);
+      const spraying = sec30 < 8 || true; // keep rail visibly gliding; denser mist during watering burst
+      const t = (frame % 12) / 11;
+      const pingPong = t <= 0.5 ? t * 2 : (1 - t) * 2;
+      const nozX = sx + 4 + pingPong * 20;
+      spx(g, sx + 2, sy + 5.6, 26, 0.9, '#94a3b8'); // overhead stainless rail
+      spx(g, nozX - 1.5, sy + 4.8, 3.2, 2.8, '#e2e8f0'); // moving nozzle carriage
+      spx(g, nozX - 0.6, sy + 7.5, 1.2, 1.2, '#38bdf8'); // nozzle tip
+      // Animated mist spray drops falling onto the plants!
+      const dCount = sec30 < 10 ? 5 : 3;
+      for (let d = 0; d < dCount; d++) {
+        const dy = sy + 9 + ((frame * 3 + d * 7) % (shH - 14));
+        const dx = nozX + ((d % 3) - 1) * 1.4;
+        spx(g, dx, dy, 0.9, 1.8, spraying ? 'rgba(186,230,253,0.88)' : 'rgba(186,230,253,0.45)');
+      }
+      // Fridge glass door handle on left edge
+      spx(g, sx + 27.6, sy + 16, 1.2, 14, '#64748b');
+    } else if (isLv5Bakery) {
+      // Rising warm steam wisps inside stainless heated display
+      for (let w = 0; w < 3; w++) {
+        const wx = sx + 7 + w * 7;
+        const wy = sy + shH - 10 - ((frame * 2 + w * 6) % (shH - 16));
+        spx(g, wx, wy, 1.4, 2.4, 'rgba(255,250,240,0.58)');
+      }
+      spx(g, sx + 14.5, sy + 5, 0.9, shH - 9, 'rgba(255,255,255,0.22)');
+    } else if (isLv5Copy) {
+      // Animated cyan LED scanner bar sweeping top to bottom
+      const scY = sy + 5 + ((frame * 3) % (shH - 11));
+      spx(g, sx + 2.5, scY, 25, 1.4, 'rgba(56,189,248,0.68)');
+    } else if (isLv5Elec) {
+      // Spinning miniature cooling fan in top corner + pulsing RGB glow
+      const fx = sx + 24, fy = sy + 7;
+      spx(g, fx - 2, fy - 2, 4, 4, '#1e293b');
+      if (frame % 2 === 0) { spx(g, fx - 1.5, fy - 0.4, 3, 0.8, '#74e8ff'); spx(g, fx - 0.4, fy - 1.5, 0.8, 3, '#74e8ff'); }
+      else { spx(g, fx - 1.2, fy - 1.2, 1, 1, '#a78bfa'); spx(g, fx + 0.3, fy + 0.3, 1, 1, '#a78bfa'); spx(g, fx + 0.3, fy - 1.2, 1, 1, '#74e8ff'); spx(g, fx - 1.2, fy + 0.3, 1, 1, '#74e8ff'); }
+    }
 
-    // 7. Backroom Warehouse Pallet & Textured Wooden Crates (bottom-left corner x=8..42, y=108..132)
-    const whX = 8, whY = 112;
+    // 7. Backroom Warehouse Pallet & Textured Wooden Crates (shifted up at Lv.5 to clear Floor 2 door!)
+    const whX = 8, whY = (shop.lvl || 1) >= 5 ? 102 : 112;
     shd(g, whX - 1, whY + 18, 36, 4.5, 0.25);
     rbox(g, whX, whY, 34, 18, '#6e4e3a', OUT);
     spx(g, whX + 1, whY + 1, 32, 1.4, '#9c7356');
@@ -3385,7 +3534,13 @@ const AtriaArt = (() => {
       }
     }
 
-    // 12. Front doormat & AT-GO Supply Package at bottom-center door!
+    // 12. Front doormat, Floor 2 Door Box (left, Lv.5+) & AT-GO Supply Package!
+    if ((shop.lvl || 1) >= 5) {
+      rbox(g, 10, 128, 30, 8, shop.floor2Bought ? '#2563eb' : '#475569', OUT);
+      spx(g, 12, 129.5, 26, 1.5, shop.floor2Bought ? '#93c5fd' : '#94a3b8');
+      g.fillStyle = '#fffaf2'; g.font = 'bold 6px monospace'; g.textAlign = 'center';
+      g.fillText(shop.floor2Bought ? '2F ^' : '2F ?', 25, 134);
+    }
     box(g, 96, 131, 32, 6, '#9c6e4b', OUT);
     px(g, 99, 133, 26, 2, '#c79972');
     if ((opts.supplyReady || 0) > 0) {

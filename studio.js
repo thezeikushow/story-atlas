@@ -3155,18 +3155,44 @@
   function shopShelfCap(shop) {
     return (AtriaData.SHOP_SHELF_CAP && AtriaData.SHOP_SHELF_CAP[shop?.shelfLvl || 1]) || 4;
   }
+  function shopStaffCap(shop) {
+    const per = AtriaData.SHOP_STAFF_PER_FLOOR || 3;
+    const f1 = Math.min(per, shop?.lvl || 1);
+    const f2 = shop?.floor2Bought ? per : 0;
+    return f1 + f2;
+  }
   function shopMachineCap(shop, tid) {
-    const lvl = shop?.tools?.[tid] || 0;
+    const isF2 = tid && tid.length === 3;
+    const lvl = isF2 ? (shop?.f2Tools?.[tid] || 0) : (shop?.tools?.[tid] || 0);
     return lvl ? ((AtriaData.SHOP_MACHINE_SLOT_CAP && AtriaData.SHOP_MACHINE_SLOT_CAP[lvl]) || 1) : 0;
   }
   function shopMachineActiveCount(shop, tid, excludeJobId) {
     const biz = AtriaData.SHOP_BIZ[shop?.biz];
     if (!biz) return 0;
+    const isF2 = tid && tid.length === 3;
     return (shop.crafting || []).filter(j => {
       if (j.id === excludeJobId || j.status !== 'active') return false;
+      if (j.machineSlot) return j.machineSlot === tid;
+      if (isF2) return false;
       const p = biz.products.find(x => x.id === j.prodId);
       return p?.steps?.[j.stepIdx]?.tool === tid;
     }).length;
+  }
+  function pickStaffMachineSlot(shop, staff, baseTid) {
+    if (staff && (staff.floor || 1) === 2 && shop.floor2Bought) {
+      const a = baseTid + 'a', b = baseTid + 'b';
+      const capA = shopMachineCap(shop, a), actA = shopMachineActiveCount(shop, a);
+      const capB = shopMachineCap(shop, b), actB = shopMachineActiveCount(shop, b);
+      // Prefer the staff's assigned machine first so staff don't crowd each other!
+      if (staff.station === a || staff.station === b) {
+        const own = staff.station;
+        return own;
+      }
+      if (actA < capA && actA <= actB) return a;
+      if (actB < capB) return b;
+      return a;
+    }
+    return baseTid;
   }
   function isShopItemUnlocked(shop, item) {
     if (!item) return false;
@@ -3227,9 +3253,15 @@
   function assignShopStations(shop) {
     if (!shop || !Array.isArray(shop.staff)) return;
     const owned = ['t1', 't2', 't3'].filter(tid => !!shop.tools?.[tid]);
-    shop.staff.forEach((s, i) => {
-      if (shop.staff.length >= 2) s.station = owned[i % Math.max(1, owned.length)] || 't1';
+    const f1Staff = shop.staff.filter(s => (s.floor || 1) !== 2);
+    const f2Staff = shop.staff.filter(s => (s.floor || 1) === 2);
+    f1Staff.forEach((s, i) => {
+      if (f1Staff.length >= 2) s.station = owned[i % Math.max(1, owned.length)] || 't1';
       else s.station = 'roam';
+    });
+    const f2Slots = AtriaData.SHOP_FLOOR2_TOOLS || ['t1a', 't1b', 't2a', 't2b', 't3a', 't3b'];
+    f2Staff.forEach((s, i) => {
+      s.station = f2Slots[i % f2Slots.length] || 't1a';
     });
   }
   function checkShopSecretUnlocks(shop) {
@@ -3313,8 +3345,15 @@
     if (!shop.shiftCfg.day) shop.shiftCfg.day = { start: 8, end: 18 };
     if (!shop.shiftCfg.night) shop.shiftCfg.night = { start: 18, end: 4 };
     shop.pendingReports = shop.pendingReports || [];
+    if (typeof shop.floor2Bought !== 'boolean') shop.floor2Bought = false;
+    if (shop.viewFloor !== 1 && shop.viewFloor !== 2) shop.viewFloor = 1;
+    if (!shop.floor2Bought) shop.viewFloor = 1;
+    shop.f2Tools = shop.f2Tools || { t1a: 1, t1b: 1, t2a: 1, t2b: 1, t3a: 1, t3b: 1 };
+    (AtriaData.SHOP_FLOOR2_TOOLS || ['t1a', 't1b', 't2a', 't2b', 't3a', 't3b']).forEach(k => {
+      if (!shop.f2Tools[k]) shop.f2Tools[k] = 1;
+    });
     shop.staff = shop.staff || [];
-    shop.staff.forEach(s => {
+    shop.staff.forEach((s, i) => {
       if (s.shift !== 'day' && s.shift !== 'night') s.shift = 'day';
       if (typeof s.shiftStart !== 'number') s.shiftStart = shop.shiftCfg[s.shift].start;
       if (typeof s.shiftEnd !== 'number') s.shiftEnd = shop.shiftCfg[s.shift].end;
@@ -3325,6 +3364,8 @@
       if (!s.gender) s.gender = s.id === 'st_free' ? 'm' : 'f';
       if (!s.hairStyle) s.hairStyle = s.gender === 'f' ? 'bob' : 'short';
       if (!s.hairColor) s.hairColor = '#3a2620';
+      if (s.floor !== 1 && s.floor !== 2) s.floor = (shop.floor2Bought && i >= 3) ? 2 : 1;
+      if (!shop.floor2Bought) s.floor = 1;
     });
     assignShopStations(shop);
     if (typeof shop.lastSaleCheck !== 'number') shop.lastSaleCheck = Date.now();
@@ -3719,9 +3760,10 @@
     return true;
   }
 
-  function shopStepDurMs(shop, prod, stepIdx) {
+  function shopStepDurMs(shop, prod, stepIdx, machineSlot) {
     const st = prod.steps[stepIdx] || { tool: 't1', min: 60 };
-    const tLvl = shop.tools?.[st.tool] || 1;
+    const slotId = machineSlot || st.tool;
+    const tLvl = (slotId.length === 3 ? shop.f2Tools?.[slotId] : shop.tools?.[st.tool]) || shop.tools?.[st.tool] || 1;
     const onShift = shopStaffOnShift(shop);
     const bondSpd = onShift.length ? Math.min(0.08, (onShift.reduce((s, x) => s + (x.bond || 0), 0) / onShift.length) / 100 * 0.08) : 0;
     const perkSpd = staffPerkBonus(shop, 'speed');
@@ -3770,6 +3812,8 @@
       return false;
     }
     const firstTool = prod.steps[0].tool;
+    const staffObj = (A.shop.staff || []).find(s => s.id === opts.staffId) || A.shop.staff[0];
+    const machineSlot = opts.machineSlot || pickStaffMachineSlot(A.shop, staffObj, firstTool);
     // If step 0 is Mist System and Nutrient is enabled, check nutrient stock upfront before consuming other mats!
     if (useNutrient && firstTool === 't2' && (A.shop.stock.nutrient || 0) < 1) {
       if (!opts.silent) showToast('Not enough Nutrient in Warehouse for Mist System!');
@@ -3782,19 +3826,21 @@
     }
     let nutrientApplied = false;
     const now = Date.now();
-    const cap = shopMachineCap(A.shop, firstTool);
-    const activeCnt = shopMachineActiveCount(A.shop, firstTool);
+    const cap = shopMachineCap(A.shop, machineSlot);
+    const activeCnt = shopMachineActiveCount(A.shop, machineSlot);
     const canStartNow = activeCnt < cap;
     if (canStartNow && useNutrient && firstTool === 't2') {
       A.shop.stock.nutrient = Math.max(0, (A.shop.stock.nutrient || 0) - 1);
       nutrientApplied = true;
     }
-    const dur = shopStepDurMs(A.shop, prod, 0);
+    const dur = shopStepDurMs(A.shop, prod, 0, machineSlot);
     A.shop.crafting.push({
       id: 'sc_' + now.toString(36) + Math.random().toString(36).slice(2, 5),
       prodId: prod.id,
-      staffId: opts.staffId || (A.shop.staff[0]?.id || ''),
+      staffId: opts.staffId || (staffObj?.id || ''),
       taskId: opts.taskId || '',
+      machineSlot,
+      channel: opts.channel === 'online' ? 'online' : 'offline',
       stepIdx: 0,
       status: canStartNow ? 'active' : 'waiting',
       stageStart: canStartNow ? now : 0,
@@ -3807,7 +3853,7 @@
     return true;
   }
 
-  function assignStaffTask(staffId, prodId, qty, useNutrient = false) {
+  function assignStaffTask(staffId, prodId, qty, useNutrient = false, channel = 'offline') {
     if (!A.shop) return false;
     migrateShop(A.shop);
     const biz = AtriaData.SHOP_BIZ[A.shop.biz];
@@ -3818,7 +3864,7 @@
     if (!isShopItemUnlocked(A.shop, prod)) { showToast(`Locked! ${prod.unlock?.label || ''}`); return false; }
     if (!prod.secret && prod.lvl > A.shop.lvl) { showToast(`Requires Shop Lv.${prod.lvl}!`); return false; }
     for (const tid of prod.tools) {
-      if (!A.shop.tools[tid]) {
+      if ((staff.floor || 1) !== 2 && !A.shop.tools[tid]) {
         showToast(`Missing machine: ${biz.tools.find(t => t.id === tid)?.name || tid}`);
         return false;
       }
@@ -3830,6 +3876,7 @@
       showToast('Nutrient can ONLY be used through Mist System!');
       return false;
     }
+    const ch = channel === 'online' ? 'online' : 'offline';
     // Always allow assigning tasks even if Warehouse stock is empty!
     // Staff will message you in Atlobook to confirm restocking from Register Cash.
     const missOne = checkShopMissingMats(A.shop, prod, 1);
@@ -3843,6 +3890,7 @@
       qty: n,
       done: 0,
       status: 'Working',
+      channel: ch,
       useNutrient: wantNut,
       alertedAt: 0,
       createdAt: Date.now()
@@ -3851,9 +3899,9 @@
     staff.status = 'Working';
     keep(); sfx('startPrint');
     if (missOne.length || nutShort) {
-      showToast(`${staff.name} accepted ${n}x ${prod.name} — will ask in Atlobook to restock from Register Cash!`);
+      showToast(`${staff.name} accepted ${n}x ${prod.name} (${ch}) — will ask in Atlobook to restock!`);
     } else {
-      showToast(`${staff.name} assigned: ${n}x ${prod.name}${wantNut ? ' (+Nutrient in Mist System)' : ''}!`);
+      showToast(`${staff.name} assigned: ${n}x ${prod.name} (${ch.toUpperCase()})${wantNut ? ' (+Nutrient)' : ''}!`);
     }
     tickShop(Date.now());
     studioPage();
@@ -3998,9 +4046,38 @@
     const rawLine = pickLine(AtriaData.SHOP_STAFF_LINES.idleAccept?.[tier] || AtriaData.SHOP_STAFF_LINES.idleAccept.low);
     A.shop.staffMsgs.push({ id: 'sm_' + Date.now() + '_a', from: staff.name, text: rawLine.replace(/\{plant\}/g, prod.name).replace(/\{machine\}/g, mName), at: Date.now() });
     if (A.shop.staffMsgs.length > 40) A.shop.staffMsgs = A.shop.staffMsgs.slice(-40);
-    assignStaffTask(staff.id, prod.id, 1, false);
+    assignStaffTask(staff.id, prod.id, 1, false, 'offline');
     keep(); updateHud();
     return true;
+  }
+  function reassignIdleTask(msgId, newProdId, qty, useNut = false, channel = 'offline') {
+    if (!A.shop) return false;
+    migrateShop(A.shop);
+    const biz = AtriaData.SHOP_BIZ[A.shop.biz];
+    const msg = (A.shop.staffMsgs || []).find(m => m.id === msgId);
+    if (!msg || !msg.idleSug || msg.idleResolved) return false;
+    const sug = msg.idleSug;
+    const staff = (A.shop.staff || []).find(s => s.id === sug.staffId) || (A.shop.staff || []).find(s => s.name === msg.from);
+    const oldProd = biz?.products.find(p => p.id === sug.prodId);
+    const newProd = biz?.products.find(p => p.id === newProdId);
+    if (!staff || !newProd) return false;
+    const verb = A.shop.biz === 'plants' ? 'nanam' : 'bikin';
+    const n = clamp(parseInt(qty, 10) || 1, 1, 99);
+    const ch = channel === 'online' ? 'online' : 'offline';
+    msg.idleResolved = 'reassigned';
+    A.shop.lastIdleSugAt = Date.now();
+    A.shop.staffMsgs.push({
+      id: 'sm_' + Date.now(), from: 'Boss (You)',
+      text: `Jangan ${verb} ${oldProd?.name || 'itu'}, ${verb} ${n}x ${newProd.name} aja ya (${ch.toUpperCase()}).`,
+      me: true, at: Date.now()
+    });
+    A.shop.staffMsgs.push({
+      id: 'sm_' + Date.now() + '_ra', from: staff.name,
+      text: `Siap boss! Batal ${oldProd?.name || 'yang tadi'}, langsung aku kerjain ${n}x ${newProd.name} untuk jual ${ch}.`,
+      at: Date.now()
+    });
+    if (A.shop.staffMsgs.length > 40) A.shop.staffMsgs = A.shop.staffMsgs.slice(-40);
+    return assignStaffTask(staff.id, newProd.id, n, useNut, ch);
   }
 
   // Warehouse <-> Showcase Transfer (ZERO double counting! Exact item + grade moves!)
@@ -4144,7 +4221,7 @@
                 job.status = 'nutrient_wait';
                 job.stageStart = 0;
                 job.stageEnd = 0;
-                addShopStaffMsg(`Boss! Mist System paused for ${prod.name} — out of Nutrient in Warehouse!`, { prodId: prod.id, from: highestBondStaff(shop)?.name });
+                addShopStaffMsg(`Boss! Mist System paused for ${prod.name} — out of Nutrient in Warehouse!`, { prodId: prod.id, from: (shop.staff.find(s => s.id === job.staffId) || highestBondStaff(shop))?.name });
                 keepJobs.push(job);
                 continue;
               }
@@ -4173,12 +4250,14 @@
             at: now
           };
           const shelfCap = shopShelfCap(shop);
+          const taskObj = job.taskId ? (shop.staffTasks || []).find(t => t.id === job.taskId) : null;
+          const outChannel = job.channel || taskObj?.channel || 'offline';
           const putOnShelf = (shop.display || []).length < shelfCap;
           if (putOnShelf) {
             if (!shop.display.length) shop.lastSaleCheck = now;
-            shop.display.push({ ...finished, channel: 'offline' });
+            shop.display.push({ ...finished, channel: outChannel });
           } else {
-            shop.warehousePlants.push(finished);
+            shop.warehousePlants.push({ ...finished, channel: outChannel });
           }
           if (job.taskId) {
             const task = (shop.staffTasks || []).find(t => t.id === job.taskId);
@@ -4215,8 +4294,13 @@
       if (job.status !== 'waiting') continue;
       const prod = biz.products.find(p => p.id === job.prodId);
       const tid = prod?.steps?.[job.stepIdx]?.tool;
-      if (!tid || !shop.tools?.[tid]) continue;
-      if (shopMachineActiveCount(shop, tid, job.id) < shopMachineCap(shop, tid)) {
+      if (!tid) continue;
+      const staffObj = shop.staff.find(s => s.id === job.staffId);
+      const slotId = job.machineSlot || pickStaffMachineSlot(shop, staffObj, tid);
+      job.machineSlot = slotId;
+      const slotOwned = slotId.length === 3 ? !!shop.f2Tools?.[slotId] : !!shop.tools?.[slotId];
+      if (!slotOwned) continue;
+      if (shopMachineActiveCount(shop, slotId, job.id) < shopMachineCap(shop, slotId)) {
         if (tid === 't2' && job.useNutrient && !job.nutrientApplied) {
           if ((shop.stock.nutrient || 0) >= 1) {
             shop.stock.nutrient -= 1;
@@ -4228,32 +4312,44 @@
         }
         job.status = 'active';
         job.stageStart = now;
-        job.stageEnd = now + shopStepDurMs(shop, prod, job.stepIdx);
+        job.stageEnd = now + shopStepDurMs(shop, prod, job.stepIdx, slotId);
       }
     }
 
-    // 3. Assigned Staff Tasks (staff do ALL crafting automatically while on shift!)
+    // 3. Assigned Staff Tasks (staff stay patient on THEIR own slot — NO stealing teammate's machine!)
     const onShift = shopStaffOnShift(shop, new Date(now).getHours());
     const onShiftIds = new Set(onShift.map(s => s.id));
-    for (const task of (shop.staffTasks || [])) {
-      if (task.status === 'Completed' || task.done >= task.qty) continue;
-      if (!onShiftIds.has(task.staffId)) continue;
+    const activeTasks = (shop.staffTasks || []).filter(t => t.status !== 'Completed' && t.done < t.qty && onShiftIds.has(t.staffId));
+    for (const task of activeTasks) {
       const prod = biz.products.find(p => p.id === task.prodId);
       if (!prod || !isShopItemUnlocked(shop, prod)) continue;
       const inFlight = shop.crafting.filter(j => j.taskId === task.id).length;
       const remaining = task.qty - (task.done || 0) - inFlight;
       if (remaining <= 0) continue;
+      const staffObj = shop.staff.find(s => s.id === task.staffId);
       const firstTool = prod.steps[0].tool;
-      if (!shop.tools?.[firstTool]) continue;
-      const cap = shopMachineCap(shop, firstTool);
-      const busy = shopMachineActiveCount(shop, firstTool);
+      const slotId = pickStaffMachineSlot(shop, staffObj, firstTool);
+      const slotOwned = slotId.length === 3 ? !!shop.f2Tools?.[slotId] : !!shop.tools?.[slotId];
+      if (!slotOwned) continue;
+      const cap = shopMachineCap(shop, slotId);
+      const busy = shopMachineActiveCount(shop, slotId);
+      // Fair slot cap per staff sharing this exact machine slot (no greedy hogging!)
+      const sharers = activeTasks.filter(t2 => {
+        const p2 = biz.products.find(x => x.id === t2.prodId);
+        if (!p2) return false;
+        const s2 = shop.staff.find(x => x.id === t2.staffId);
+        return pickStaffMachineSlot(shop, s2, p2.steps[0].tool) === slotId;
+      }).length;
+      const myActive = shop.crafting.filter(j => j.taskId === task.id && j.status === 'active' && (j.machineSlot || firstTool) === slotId).length;
+      const myCap = Math.max(1, Math.floor(cap / Math.max(1, sharers)));
       const missing = checkShopMissingMats(shop, prod, remaining);
       const missingOne = checkShopMissingMats(shop, prod, 1);
       const needNut = task.useNutrient ? Math.max(0, remaining - (shop.stock.nutrient || 0)) : 0;
-      if ((!catchUp && (missing.length || needNut > 0)) && (!task.alertedAt || now - task.alertedAt > 300000)) {
+      // Fix: ONLY the assigned staff asks for stock, and NEVER duplicate pending restock requests!
+      const alreadyPending = (shop.staffMsgs || []).some(m => m.restockReq && !m.restocked && !m.cancelled && m.restockReq.taskId === task.id);
+      if ((!catchUp && (missing.length || needNut > 0)) && !alreadyPending && (!task.alertedAt || now - task.alertedAt > 300000)) {
         task.alertedAt = now;
-        // Highest-Bond staff sends out-of-stock message to Boss
-        const messenger = highestBondStaff(shop) || shop.staff.find(s => s.id === task.staffId);
+        const messenger = staffObj || highestBondStaff(shop);
         const items = missing.map(m => ({ id: m.id, name: m.name, qty: m.short, price: m.price }));
         if (needNut > 0) {
           const nDef = biz.materials.find(x => x.id === 'nutrient');
@@ -4266,8 +4362,11 @@
           { prodId: task.prodId, from: messenger?.name, restockReq: { taskId: task.id, prodId: task.prodId, items, totalCost } }
         );
       }
-      if (!missingOne.length && busy < cap) {
-        startShopCraft(task.prodId, { silent: true, viaStaff: true, staffId: task.staffId, taskId: task.id, useNutrient: task.useNutrient });
+      if (!missingOne.length && busy < cap && myActive < myCap) {
+        startShopCraft(task.prodId, { silent: true, viaStaff: true, staffId: task.staffId, taskId: task.id, machineSlot: slotId, channel: task.channel || 'offline', useNutrient: task.useNutrient });
+        task.status = 'Working';
+      } else if (!missingOne.length && busy >= cap) {
+        task.status = 'Waiting';
       }
     }
 
@@ -4776,10 +4875,49 @@
     studioPage();
   }
 
+  async function upgradeShopF2Tool(tid) {
+    if (!A.shop || !A.shop.floor2Bought) return;
+    migrateShop(A.shop);
+    const cur = A.shop.f2Tools?.[tid] || 1;
+    if (cur >= 5) return;
+    const cost = Math.ceil(AtriaData.SHOP_TOOL_UPGRADE_COSTS[cur + 1] * 6 / 5);
+    const r = await Atlo.spend(cost, 'shopf2tool:' + tid + ':' + (cur + 1) + ':' + Date.now(), `Floor 2 machine ${tid} upgraded to Lv.${cur + 1}`);
+    if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
+    A.shop.f2Tools[tid] = cur + 1;
+    keep(); updateHud(); sfx('donePrint');
+    showToast(`Lantai 2 (${tid.toUpperCase()}) upgraded to Lv.${cur + 1} (Slots: ${shopMachineCap(A.shop, tid)})!`);
+    studioPage();
+  }
+  async function buyShopFloor2() {
+    if (!A.shop) return false;
+    migrateShop(A.shop);
+    if (A.shop.lvl < 5) return showToast('Upgrade ruko ke Lv.5 dulu untuk buka Lantai 2!');
+    if (A.shop.floor2Bought) return showToast('Lantai 2 sudah dibeli!');
+    const price = AtriaData.SHOP_FLOOR2_PRICE || AtriaData.SHOP_PRICE || 300;
+    const r = await Atlo.spend(price, 'shopfloor2:' + Date.now(), `Purchased Floor 2 for ${A.shop.name}`);
+    if (!r.ok) return showToast(`Need ${fmtAtlo(price)} ATLO.`);
+    A.shop.floor2Bought = true;
+    A.shop.f2Tools = { t1a: 1, t1b: 1, t2a: 1, t2b: 1, t3a: 1, t3b: 1 };
+    keep(); updateHud(); sfx('donePrint');
+    showToast(`Lantai 2 ${A.shop.name} dibuka! 6 mesin baru + 3 slot karyawan tambahan siap dipakai.`);
+    studioPage();
+    return true;
+  }
+  function setShopViewFloor(fl) {
+    if (!A.shop) return;
+    migrateShop(A.shop);
+    if (fl === 2 && !A.shop.floor2Bought) return showToast(`Beli Lantai 2 dulu (${fmtAtlo(AtriaData.SHOP_FLOOR2_PRICE || 300)} ATLO)!`);
+    A.shop.viewFloor = fl === 2 ? 2 : 1;
+    keep(); sfx('tap');
+    studioPage();
+  }
+
   async function hireShopStaff(cand) {
     if (!A.shop) return;
+    migrateShop(A.shop);
     A.shop.staff = A.shop.staff || [];
-    if (A.shop.staff.length >= A.shop.lvl) return showToast('Upgrade shopfront level to hire more staff.');
+    const maxCap = shopStaffCap(A.shop);
+    if (A.shop.staff.length >= maxCap) return showToast(A.shop.floor2Bought ? `Max ${maxCap} karyawan (3 per lantai)!` : 'Upgrade ruko (max 3 di Lantai 1) atau beli Lantai 2 di Lv.5!');
     const isFree = A.shop.staff.length === 0;
     const cost = isFree ? 0 : AtriaData.SHOP_STAFF_HIRE_BASE + (A.shop.staff.length - 1) * 140;
     if (cost > 0) {
@@ -4789,6 +4927,8 @@
     const chosen = isFree
       ? { name: STAFF_NAMES[0], gender: 'm', hairStyle: 'short', hairColor: '#2d2420', perk: 'none' }
       : (cand || getHireCandidates()[0]);
+    const f1Count = A.shop.staff.filter(s => (s.floor || 1) !== 2).length;
+    const floor = (A.shop.floor2Bought && f1Count >= 3) ? 2 : 1;
     A.shop.staff.push({
       id: 'st_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4),
       name: chosen.name,
@@ -4798,6 +4938,7 @@
       perk: isFree ? 'none' : (chosen.perk || 'speed'),
       bond: 0,
       lvl: 1,
+      floor,
       status: 'Idle',
       shiftStart: 8,
       shiftEnd: 20,
@@ -5075,12 +5216,35 @@
     }
     if (A.location === 'shop' && A.shop) {
       migrateShop(A.shop);
+      const isF2 = A.shop.viewFloor === 2 && A.shop.floor2Bought;
+      if (isF2) {
+        // Left or center bottom door -> return to Floor 1
+        if ((x >= 6 && x <= 44 && y >= 122 && y <= 140) || (x >= 94 && x <= 132 && y >= 120 && y <= 140)) {
+          sfx('tap');
+          return setShopViewFloor(1);
+        }
+        // 6 lined-up machines (2 of each type)
+        const f2Xs = [['t1a', 10], ['t1b', 46], ['t2a', 82], ['t2b', 118], ['t3a', 154], ['t3b', 190]];
+        for (const [tid, mx] of f2Xs) {
+          if (x >= mx - 2 && x <= mx + 28 && y >= 40 && y <= 86) {
+            sfx('tap');
+            return AtriaUI.openMachineMonitor(tid);
+          }
+        }
+        return;
+      }
       const supplyReady = (A.shop.supplyOrders || []).some(o => o.end <= Date.now());
       // 1. Bottom-center door: sign AT-GO Supply receipt or open Door menu
       if (x >= 94 && x <= 132 && y >= 112 && y <= 140) {
         sfx('tap');
         if (supplyReady) return AtriaUI.openShopDelivery();
         return AtriaUI.openDoor();
+      }
+      // 1b. Left Floor 2 door box (Ruko Lv.5+)
+      if (A.shop.lvl >= 5 && x >= 6 && x <= 44 && y >= 122 && y <= 140) {
+        sfx('tap');
+        if (!A.shop.floor2Bought) return AtriaUI.confirmBuyFloor2();
+        return setShopViewFloor(2);
       }
       // 2. Cash Register desk (left side) -> Register (2 apps: Finance & Supply)
       if (x >= 12 && x <= 64 && y >= 42 && y <= 84) {
@@ -5105,8 +5269,8 @@
         sfx('tap');
         return AtriaUI.openMachineMonitor('t3');
       }
-      // 4b. Warehouse Crates (bottom-left) -> Dedicated WAREHOUSE modal!
-      if (x >= 6 && x <= 44 && y >= 104 && y <= 134) {
+      // 4b. Warehouse Crates (bottom-left, shifted up slightly at Lv.5 to clear 2F door!)
+      if (x >= 6 && x <= 44 && y >= 96 && y <= (A.shop.lvl >= 5 ? 122 : 134)) {
         sfx('tap');
         return AtriaUI.openWarehouse();
       }
@@ -5495,26 +5659,37 @@
       migrateShop(A.shop);
       const supplyReady = (A.shop.supplyOrders || []).filter(o => o.end <= Date.now()).length;
       const biz = AtriaData.SHOP_BIZ[A.shop.biz];
-      const activeTools = (A.shop.crafting || []).filter(j => j.status === 'active').map(j => {
+      const isF2 = A.shop.viewFloor === 2 && A.shop.floor2Bought;
+      const activeJobsNow = (A.shop.crafting || []).filter(j => j.status === 'active');
+      const activeTools = activeJobsNow.map(j => {
+        if (j.machineSlot) return j.machineSlot;
         const p = biz?.products.find(x => x.id === j.prodId);
         return p?.steps?.[j.stepIdx]?.tool;
       }).filter(Boolean);
       const onShift = shopStaffOnShift(A.shop);
-    const staffPos = onShift.map((s, idx) => {
-      if (onShift.length === 1) {
-        return { x: shopStaffWalker.x, y: 88, moving: shopStaffWalker.pause <= 0, station: activeTools[0] || '', staff: s };
-      }
-      const stId = s.station && MACHINE_X[s.station] ? s.station : ['t1', 't2', 't3'][idx % 3];
-      const wobble = (frame % 8 < 4 ? -2 : 2) * (idx % 2 ? -1 : 1);
-      return { x: MACHINE_X[stId] + wobble, y: 88, moving: activeTools.includes(stId) && frame % 2 === 0, station: stId, staff: s };
-    });
-    return AtriaArt.paintShopInterior(cv, A, {
-      frame, walkX: clamp(walkX, 54, 152), walkDir: walkPause <= 0 ? walkDir : 0, emote,
-      activeTools, supplyReady, staffPos, customers: shopCustList,
-      atriaSit: atriaShopSit, atriaSitX: 176,
-      regNotif: A.shop.staffUnread || 0,
-      inSalon: !!A.salon
-    });
+      const f2XMap = { t1a: 23, t1b: 59, t2a: 95, t2b: 131, t3a: 167, t3b: 203 };
+      const floorStaff = onShift.filter(s => isF2 ? (s.floor || 1) === 2 : (s.floor || 1) !== 2);
+      const staffPos = floorStaff.map((s, idx) => {
+        if (isF2) {
+          const stId = s.station && f2XMap[s.station] ? s.station : ['t1a', 't2a', 't3a'][idx % 3];
+          const wobble = (frame % 8 < 4 ? -2 : 2) * (idx % 2 ? -1 : 1);
+          return { x: f2XMap[stId] + wobble, y: 88, moving: activeTools.includes(stId) && frame % 2 === 0, station: stId, staff: s };
+        }
+        if (floorStaff.length === 1) {
+          return { x: shopStaffWalker.x, y: 88, moving: shopStaffWalker.pause <= 0, station: activeTools[0] || '', staff: s };
+        }
+        const stId = s.station && MACHINE_X[s.station] ? s.station : ['t1', 't2', 't3'][idx % 3];
+        const wobble = (frame % 8 < 4 ? -2 : 2) * (idx % 2 ? -1 : 1);
+        return { x: MACHINE_X[stId] + wobble, y: 88, moving: activeTools.includes(stId) && frame % 2 === 0, station: stId, staff: s };
+      });
+      return AtriaArt.paintShopInterior(cv, A, {
+        frame, walkX: clamp(walkX, 54, 152), walkDir: walkPause <= 0 ? walkDir : 0, emote,
+        viewFloor: isF2 ? 2 : 1,
+        activeTools, supplyReady: isF2 ? 0 : supplyReady, staffPos, customers: isF2 ? [] : shopCustList,
+        atriaSit: !isF2 && atriaShopSit, atriaSitX: 176,
+        regNotif: isF2 ? 0 : (A.shop.staffUnread || 0),
+        inSalon: !!A.salon
+      });
     }
     const sc = sceneState();
     const moving = (sc.pose === 'idle' || sc.pose === 'sweep') && walkPause <= 0;
@@ -6155,11 +6330,11 @@
     addSupplyCart, updateSupplyCartQty, checkoutSupplyCart, claimShopDelivery,
     orderShopSupply, claimShopTruck, migrateShop, startShopCraft, toggleShopDisplayChannel,
     shopGradeDist, shopDecorBuffs, shopDecorBonusPct, shopStaffOnShift, setStaffShift, buyShopStyle,
-    shopWarehouseUsed, shopWarehouseCap, shopPendingUnits, shopCartUnits, shopShelfCap, shopMachineCap, shopMachineActiveCount,
+    shopWarehouseUsed, shopWarehouseCap, shopPendingUnits, shopCartUnits, shopShelfCap, shopStaffCap, shopMachineCap, shopMachineActiveCount, pickStaffMachineSlot,
     isShopItemUnlocked, getShopReqMats, checkShopMissingMats, setShopTarget, clearShopTarget, buyMissingForTarget, upgradeShopShelf,
-    assignStaffTask, cancelStaffTask, cancelStaffTaskFromMsg, approveStaffRestock, bossPayRestock, resolveIdleSuggestion, highestBondStaff, greetStaffGroup, giftStaffGroup, getHireCandidates, movePlantToShowcase, removePlantFromShowcase, fmtDurHM,
+    assignStaffTask, cancelStaffTask, cancelStaffTaskFromMsg, approveStaffRestock, bossPayRestock, resolveIdleSuggestion, reassignIdleTask, highestBondStaff, greetStaffGroup, giftStaffGroup, getHireCandidates, movePlantToShowcase, removePlantFromShowcase, fmtDurHM,
     setStaffWage, staffShiftHours, staffAvgWageHr, staffWagePaceMult, shopCloseHour, currentShiftKey, currentShiftToken, hasTreatBuff, staffActiveBuffs, setShiftConfig, setStaffShiftType, stampDailyReport, rollClientTipPct, maybeSpawnLoginGift,
-    toggleShopProduct, upgradeShopLevel, upgradeShopTool, hireShopStaff, upgradeShopStaff, settleShopDay
+    toggleShopProduct, upgradeShopLevel, upgradeShopTool, upgradeShopF2Tool, buyShopFloor2, setShopViewFloor, hireShopStaff, upgradeShopStaff, settleShopDay
   };
 
   Object.assign(window, {
