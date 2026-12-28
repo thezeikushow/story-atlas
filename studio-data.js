@@ -318,6 +318,11 @@ const AtriaData = (() => {
   const SHOP_PRICE = 300;
   const SHOP_FLOOR2_PRICE = 300; // Same price as buying Floor 1
   const SHOP_FLOOR2_TOOLS = ['t1a', 't1b', 't2a', 't2b', 't3a', 't3b'];
+  const SHOP_F2_DECORS = [
+    { id: 'f2_coffee', name: 'Mesin Kopi Staff',    price: 90,  effPct: 6, desc: 'Boost kecepatan staff Lantai 2 +6%' },
+    { id: 'f2_sofa',   name: 'Sofa Istirahat (Kiri)', price: 110, effPct: 8, desc: 'Boost kecepatan staff Lantai 2 +8%' },
+    { id: 'f2_plant',  name: 'Sudut Tanaman Lt.2',  price: 75,  effPct: 5, desc: 'Boost kecepatan staff Lantai 2 +5%' }
+  ];
   const SHOP_STAFF_PER_FLOOR = 3;
   const baseToolId = tid => (tid || 't1').slice(0, 2);
   const SHOP_RENAME_TAX = 120;
@@ -1350,7 +1355,7 @@ const AtriaData = (() => {
     ING_STACK_MAX, SPOOL_STACK_MAX, SEAS_USE_PCT,
     HEART_SIZE, MAX_HEARTS, BOND_MAX, BOND_STAGES, BOND_REWARDS, CLIENT_PERKS, ENGAGEMENT_RING,
     DATE_SPOTS, REST_MENU, SCENE_TALKS,
-    SHOP_PRICE, SHOP_FLOOR2_PRICE, SHOP_FLOOR2_TOOLS, SHOP_STAFF_PER_FLOOR, baseToolId, SHOP_RENAME_TAX, SHOP_DEMOLISH_PRICE, SHOP_TRAVEL_SEC, SUPPLY_DELIV_MS,
+    SHOP_PRICE, SHOP_FLOOR2_PRICE, SHOP_FLOOR2_TOOLS, SHOP_F2_DECORS, SHOP_STAFF_PER_FLOOR, baseToolId, SHOP_RENAME_TAX, SHOP_DEMOLISH_PRICE, SHOP_TRAVEL_SEC, SUPPLY_DELIV_MS,
     SHOP_LEVEL_COSTS, SHOP_TOOL_UPGRADE_COSTS, SHOP_SHELF_UPGRADE_COSTS, SHOP_WAREHOUSE_CAP, SHOP_SHELF_CAP, SHOP_MACHINE_SLOT_CAP,
     SHOP_NUTRIENT_BUFF, SHOP_POT_TIERS, distinctMachineCount, requiredPotId,
     SHOP_STAFF_HIRE_BASE, SHOP_STAFF_UPGRADE_COSTS, SHOP_STAFF_WAGE_BASE, SHOP_STAFF_WAGE_HR_BASE,

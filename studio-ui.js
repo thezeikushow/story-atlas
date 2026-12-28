@@ -1037,6 +1037,15 @@ const AtriaUI = (() => {
         (shop.lvl >= 5 ? `<div class="fridge-sec">Lantai 2 (${shop.floor2Bought ? 'Aktif — 6 Mesin' : 'Terkunci'})</div>
           ${shop.floor2Bought
             ? `<div class="fridge-row"><div class="item-l">${AtriaArt.icon('house')}<div><b>Kelola Lantai 2</b><small>6 mesin berjejer (masing-masing tipe 2) · Tanpa PC &amp; pelanggan</small></div></div><button class="chip-btn" onclick="AtriaUI.setShopFloor(${shop.viewFloor === 2 ? 1 : 2})">${shop.viewFloor === 2 ? 'Ke Lt.1' : 'Ke Lt.2'}</button></div>` +
+              `<div class="fridge-sec">Dekorasi Boost Staff Lantai 2 (Kanan Bawah)</div>` +
+              (AtriaData.SHOP_F2_DECORS || []).map(d => {
+                const owned = !!shop.f2Decors?.[d.id];
+                return `<div class="fridge-row">
+                  <div class="item-l">${AtriaArt.icon('shelf')}<div><b>${c.esc(d.name)}</b><small>${c.esc(d.desc)}</small></div></div>
+                  ${owned ? '<span class="qty-b">Aktif ✓</span>' : `<button class="btn-solid" onclick="AtriaUI.buyShopF2Decor('${d.id}')">${c.fmtAtlo(d.price)}</button>`}
+                </div>`;
+              }).join('') +
+              `<div class="fridge-sec">Mesin Lantai 2 (Upgrade Masing-Masing)</div>` +
               (AtriaData.SHOP_FLOOR2_TOOLS || ['t1a', 't1b', 't2a', 't2b', 't3a', 't3b']).map(tid => {
                 const bt = toolDef(biz, tid.slice(0, 2));
                 const fLvl = shop.f2Tools?.[tid] || 1;
@@ -2902,6 +2911,7 @@ const AtriaUI = (() => {
     },
     setShopFloor: fl => { ctx().setShopViewFloor(fl); if (document.getElementById('shopMgmtVeil')) closeId('shopMgmtVeil'); },
     upShopF2Tool: async tid => { await ctx().upgradeShopF2Tool(tid); openShopMgmt('Upgrades'); },
+    buyShopF2Decor: async id => { await ctx().buyShopF2Decor(id); openShopMgmt('Upgrades'); },
     whToShelf: id => { ctx().movePlantToShowcase(id); if (document.getElementById('warehouseVeil')) openWarehouse(); },
     shelfToWh: id => { ctx().removePlantFromShowcase(id); openShopMgmt('Showcase'); },
     cancelTask: id => { ctx().cancelStaffTask(id); openShopMgmt('Staff'); },

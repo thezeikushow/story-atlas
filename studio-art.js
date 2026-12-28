@@ -3170,7 +3170,7 @@ const AtriaArt = (() => {
     px(g, 0, 62, W, 2, OUT);
     drawFloorPattern(g, 64, H - 64, fCol, fDef.pat);
 
-    // Check Floor 2 view (6 lined-up production machines ONLY — no PC, no boxes, no showcase, no customers!)
+    // Check Floor 2 view (6 lined-up production machines + cozy right-bottom staff break lounge facing LEFT!)
     if (opts.viewFloor === 2 && shop.floor2Bought) {
       drawLevelWindows(g, shop.lvl || 1, hf, season, ev, frame, 'city', true);
       const activeSetF2 = new Set(opts.activeTools || []);
@@ -3184,21 +3184,103 @@ const AtriaArt = (() => {
         drawShopMachine(g, shop.biz, baseTid, mx, 48, mLvl, activeSetF2.has(slotId), frame);
         drawMachineUpgrades(g, mx, 48, mLvl, activeSetF2.has(slotId), frame);
       }
+
+      // Center symmetrical woven rug framing the 6 machines & walkway (NO bottom-center brown door on Floor 2!)
+      drawWovenRug(g, 58, 98, 108, 34, '#8b6f78');
+      const f2Dec = shop.f2Decors || {};
+
+      // Left café nook below the 1F portrait door: Coffee Machine Bar + Corner Plant
+      if (f2Dec.f2_coffee) {
+        const cx = 11, cy = 119;
+        shd(g, cx - 1, cy + 16, 22, 3.5, 0.25);
+        rbox(g, cx, cy + 6, 20, 11, '#7c5338', OUT);
+        spx(g, cx + 1, cy + 7, 18, 1.5, '#c29774');
+        rbox(g, cx + 1, cy + 9, 8, 6, '#593b28', OUT);
+        rbox(g, cx + 11, cy + 9, 8, 6, '#593b28', OUT);
+        // Stainless espresso machine on top of mini bar
+        rbox(g, cx + 2, cy - 4, 14, 11, '#334155', OUT);
+        spx(g, cx + 3, cy - 3, 12, 1.4, '#cbd5e1');
+        spx(g, cx + 4, cy + 1, 7, 4, '#0f172a');
+        spx(g, cx + 6, cy + 2.4, 3, 2.6, '#fffaf2');
+        spx(g, cx + 12, cy - 1, 2, 1.5, frame % 2 ? '#4ade80' : '#f5cf78');
+        spx(g, cx + 7, cy - 5.5 - (frame % 3), 0.9, 1.8, 'rgba(255,250,240,0.72)');
+        spx(g, cx + 17, cy + 2, 2.5, 4, '#fffaf2');
+      } else {
+        // Starter water dispenser tucked below the door
+        const cx = 15, cy = 119;
+        shd(g, cx, cy + 15, 10, 3, 0.2);
+        rbox(g, cx, cy + 5, 10, 11, '#e2e8f0', OUT);
+        rbox(g, cx + 1, cy - 2, 8, 8, '#7dd3fc', '#2563eb');
+        spx(g, cx + 2, cy - 1, 2, 5, 'rgba(255,255,255,0.5)');
+        spx(g, cx + 3, cy + 8, 1.5, 1.5, '#ef4444'); spx(g, cx + 6, cy + 8, 1.5, 1.5, '#3b82f6');
+      }
+
+      // Lush Corner Monstera Plant beside coffee bar (completing left café nook!)
+      if (f2Dec.f2_plant) {
+        const px0 = 36, py0 = 119;
+        shd(g, px0, py0 + 16, 13, 3.2, 0.24);
+        rbox(g, px0 + 1, py0 + 8, 11, 9, '#bf734e', OUT);
+        spx(g, px0, py0 + 7.5, 13, 2, '#de8f68');
+        spx(g, px0 + 2.2, py0 + 9.5, 2, 6, '#e09a75');
+        disc(g, px0 + 4.5, py0 + 4, 4.5, '#3d7844');
+        disc(g, px0 + 8.5, py0 + 3, 4.5, '#4f8f54');
+        disc(g, px0 + 6.5, py0 + 1, 4, '#6bbd6f');
+        spx(g, px0 + 4.5, py0, 2, 1.5, '#a3e6a3');
+      }
+
+      // Right lounge nook: Coffee Table + steaming mug + Left-Facing Sofa tucked against right wall!
+      const tx = 178, ty = 109;
+      shd(g, tx - 1, ty + 14, 15, 3, 0.22);
+      spx(g, tx + 2, ty + 11, 2, 4, '#4e3322');
+      spx(g, tx + 10, ty + 11, 2, 4, '#4e3322');
+      rbox(g, tx, ty, 13, 12, '#a6764c', OUT);
+      spx(g, tx + 1, ty + 1, 11, 2, '#d9b084');
+      spx(g, tx + 2, ty + 5, 9, 0.6, '#6e4b30');
+      rbox(g, tx + 3, ty + 2, 4, 4, '#fffaf2', OUT);
+      spx(g, tx + 4, ty + 3, 2, 1.2, '#8b5a2b');
+      spx(g, tx + 4.5, ty + 0.2 - (frame % 2) * 0.5, 0.7, 1.4, 'rgba(255,250,240,0.68)');
+      spx(g, tx + 7.5, ty + 6.5, 3.8, 3.2, '#fef3c7');
+
+      if (f2Dec.f2_sofa) {
+        const sx = 198, sy = 99;
+        shd(g, sx - 1, sy + 29, 20, 4, 0.26);
+        spx(g, sx + 1, sy + 26, 2, 3, '#4e3322');
+        spx(g, sx + 15, sy + 26, 2, 3, '#4e3322');
+        rbox(g, sx, sy + 3, 12, 12, '#b55e50', OUT);
+        rbox(g, sx, sy + 15, 12, 12, '#b55e50', OUT);
+        spx(g, sx + 1.4, sy + 4.2, 2.2, 9.6, '#de8c7e');
+        spx(g, sx + 1.4, sy + 16.2, 2.2, 9.6, '#de8c7e');
+        rbox(g, sx + 10, sy + 2, 8, 26, '#c46f61', OUT);
+        spx(g, sx + 11.4, sy + 4, 2, 22, '#e39688');
+        spx(g, sx + 15.2, sy + 4, 1.6, 22, '#994a3d');
+        [sy + 9, sy + 15, sy + 21].forEach(by => spx(g, sx + 13.5, by, 1.1, 1.1, '#853e33'));
+        rbox(g, sx - 1, sy, 19, 4.8, '#a34d40', OUT);
+        spx(g, sx + 1, sy + 1, 15, 1.3, '#d47c6d');
+        rbox(g, sx - 1, sy + 25.2, 19, 4.8, '#a34d40', OUT);
+        spx(g, sx + 1, sy + 26.2, 15, 1.3, '#d47c6d');
+        rbox(g, sx + 5.5, sy + 5.5, 6, 7.5, '#f5cf78', OUT);
+        spx(g, sx + 6.5, sy + 6.8, 2.2, 4.8, '#fff1b8');
+      } else {
+        const sx = 202, sy = 102;
+        shd(g, sx, sy + 24, 14, 3, 0.2);
+        rbox(g, sx, sy, 10, 24, '#b88d63', OUT);
+        spx(g, sx + 1, sy + 1, 2, 22, '#d9b186');
+        rbox(g, sx + 9, sy, 5, 24, '#8f6544', OUT);
+      }
+
       // Floor 2 staff (max 3)
       const staffPosF2 = opts.staffPos || [];
       const roleColsF2 = { t1a: '#f5cf78', t1b: '#f5cf78', t2a: '#38bdf8', t2b: '#38bdf8', t3a: '#4ade80', t3b: '#4ade80' };
       staffPosF2.forEach(sp => {
         drawStaffSprite(g, shop.biz, Math.round(sp.x), Math.round(sp.y || 96), frame, !!sp.moving, roleColsF2[sp.station] || '', sp.staff);
       });
-      // Left door box matching bottom-center door (back to Floor 1)
-      rbox(g, 10, 128, 30, 8, '#334155', OUT);
-      spx(g, 12, 130, 26, 2, '#94a3b8');
-      g.fillStyle = '#fffaf2'; g.font = 'bold 6px monospace'; g.textAlign = 'center'; g.fillText('1F', 25, 134);
-      // Bottom-center doormat
-      rbox(g, 96, 131, 32, 6, '#9c6e4b', OUT);
-      px(g, 99, 133, 26, 2, '#c79972');
+
+      // ONLY door on Floor 2: vertical portrait left-center door (back to Floor 1)
+      box(g, 0, 80, 7, 30, '#334155', OUT);
+      px(g, 2, 83, 3, 24, '#94a3b8');
+      spx(g, 2, 92, 3, 6, '#f5cf78');
       if (!opts.inSalon) {
-        drawAtriaSprite(g, st, 'idle', 'happy', frame, opts.walkX || 110, opts.walkDir || 0, opts.emote || null, null);
+        drawAtriaSprite(g, st, 'idle', 'happy', frame, opts.walkX || 112, opts.walkDir || 0, opts.emote || null, null);
       }
       if (isNight) { g.fillStyle = 'rgba(12,16,36,0.20)'; g.fillRect(0, 0, W, H); }
       return;
@@ -3474,8 +3556,8 @@ const AtriaArt = (() => {
       else { spx(g, fx - 1.2, fy - 1.2, 1, 1, '#a78bfa'); spx(g, fx + 0.3, fy + 0.3, 1, 1, '#a78bfa'); spx(g, fx + 0.3, fy - 1.2, 1, 1, '#74e8ff'); spx(g, fx - 1.2, fy + 0.3, 1, 1, '#74e8ff'); }
     }
 
-    // 7. Backroom Warehouse Pallet & Textured Wooden Crates (shifted up at Lv.5 to clear Floor 2 door!)
-    const whX = 8, whY = (shop.lvl || 1) >= 5 ? 102 : 112;
+    // 7. Backroom Warehouse Pallet & Textured Wooden Crates (nudged right at Lv.5 to clear vertical left-center 2F door!)
+    const whX = (shop.lvl || 1) >= 5 ? 14 : 8, whY = 112;
     shd(g, whX - 1, whY + 18, 36, 4.5, 0.25);
     rbox(g, whX, whY, 34, 18, '#6e4e3a', OUT);
     spx(g, whX + 1, whY + 1, 32, 1.4, '#9c7356');
@@ -3534,12 +3616,11 @@ const AtriaArt = (() => {
       }
     }
 
-    // 12. Front doormat, Floor 2 Door Box (left, Lv.5+) & AT-GO Supply Package!
+    // 12. Vertical PORTRAIT left-center Floor 2 door (Lv.5+, same proportions as bottom-center door, different color!) & exit doormat!
     if ((shop.lvl || 1) >= 5) {
-      rbox(g, 10, 128, 30, 8, shop.floor2Bought ? '#2563eb' : '#475569', OUT);
-      spx(g, 12, 129.5, 26, 1.5, shop.floor2Bought ? '#93c5fd' : '#94a3b8');
-      g.fillStyle = '#fffaf2'; g.font = 'bold 6px monospace'; g.textAlign = 'center';
-      g.fillText(shop.floor2Bought ? '2F ^' : '2F ?', 25, 134);
+      box(g, 0, 84, 7, 32, shop.floor2Bought ? '#2563eb' : '#475569', OUT);
+      px(g, 2, 87, 3, 26, shop.floor2Bought ? '#93c5fd' : '#94a3b8');
+      spx(g, 2, 97, 3, 6, shop.floor2Bought ? '#f5cf78' : '#cbd5e1');
     }
     box(g, 96, 131, 32, 6, '#9c6e4b', OUT);
     px(g, 99, 133, 26, 2, '#c79972');

@@ -3349,6 +3349,7 @@
     if (shop.viewFloor !== 1 && shop.viewFloor !== 2) shop.viewFloor = 1;
     if (!shop.floor2Bought) shop.viewFloor = 1;
     shop.f2Tools = shop.f2Tools || { t1a: 1, t1b: 1, t2a: 1, t2b: 1, t3a: 1, t3b: 1 };
+    shop.f2Decors = shop.f2Decors || {};
     (AtriaData.SHOP_FLOOR2_TOOLS || ['t1a', 't1b', 't2a', 't2b', 't3a', 't3b']).forEach(k => {
       if (!shop.f2Tools[k]) shop.f2Tools[k] = 1;
     });
@@ -3767,9 +3768,11 @@
     const onShift = shopStaffOnShift(shop);
     const bondSpd = onShift.length ? Math.min(0.08, (onShift.reduce((s, x) => s + (x.bond || 0), 0) / onShift.length) / 100 * 0.08) : 0;
     const perkSpd = staffPerkBonus(shop, 'speed');
-    const decorEff = Math.min(0.35, (shopDecorBuffs(shop).staffEff || 0) / 100);
+    const isF2Slot = slotId && slotId.length === 3;
+    const f2Eff = isF2Slot ? (AtriaData.SHOP_F2_DECORS || []).reduce((sum, d) => sum + (shop.f2Decors?.[d.id] ? (d.effPct || 0) : 0), 0) : 0;
+    const decorEff = Math.min(0.45, ((shopDecorBuffs(shop).staffEff || 0) + f2Eff) / 100);
     const wageMult = onShift.length ? (onShift.reduce((s, x) => s + staffWagePaceMult(x), 0) / onShift.length) : 1;
-    const staffMult = onShift.length ? Math.max(0.50, (1 - onShift.reduce((s, x) => s + (x.lvl - 1) * 0.04, 0) - bondSpd - perkSpd - decorEff) * wageMult) : Math.max(0.75, 1.25 - decorEff);
+    const staffMult = onShift.length ? Math.max(0.48, (1 - onShift.reduce((s, x) => s + (x.lvl - 1) * 0.04, 0) - bondSpd - perkSpd - decorEff) * wageMult) : Math.max(0.70, 1.25 - decorEff);
     const toolMult = Math.max(0.70, 1 - (tLvl - 1) * 0.06);
     // Enforce 30-60 min bounds per machine stage for Botanique plants (even off-shift / upgraded)
     const minFloorMs = st.min >= 30 ? 30 * 60000 : 15000;
@@ -4903,6 +4906,20 @@
     studioPage();
     return true;
   }
+  async function buyShopF2Decor(id) {
+    if (!A.shop || !A.shop.floor2Bought) return false;
+    migrateShop(A.shop);
+    const item = (AtriaData.SHOP_F2_DECORS || []).find(d => d.id === id);
+    if (!item) return false;
+    if (A.shop.f2Decors[id]) return showToast(`${item.name} sudah terpasang!`);
+    const r = await Atlo.spend(item.price, 'f2decor:' + id + ':' + Date.now(), `Floor 2 decor: ${item.name}`);
+    if (!r.ok) return showToast(`Need ${fmtAtlo(item.price)} ATLO.`);
+    A.shop.f2Decors[id] = 1;
+    keep(); updateHud(); sfx('donePrint');
+    showToast(`${item.name} dipasang di Lantai 2 (+${item.effPct}% Staff Efficiency)!`);
+    studioPage();
+    return true;
+  }
   function setShopViewFloor(fl) {
     if (!A.shop) return;
     migrateShop(A.shop);
@@ -5218,8 +5235,8 @@
       migrateShop(A.shop);
       const isF2 = A.shop.viewFloor === 2 && A.shop.floor2Bought;
       if (isF2) {
-        // Left or center bottom door -> return to Floor 1
-        if ((x >= 6 && x <= 44 && y >= 122 && y <= 140) || (x >= 94 && x <= 132 && y >= 120 && y <= 140)) {
+        // ONLY door on Floor 2: left-center portrait door (vertical) -> return to Floor 1
+        if (x >= 0 && x <= 14 && y >= 76 && y <= 114) {
           sfx('tap');
           return setShopViewFloor(1);
         }
@@ -5231,6 +5248,11 @@
             return AtriaUI.openMachineMonitor(tid);
           }
         }
+        // Left café nook or right lounge -> open Floor 2 Upgrades / Decor
+        if ((x >= 8 && x <= 52 && y >= 112 && y <= 138) || (x >= 172 && x <= 224 && y >= 96 && y <= 136)) {
+          sfx('tap');
+          return AtriaUI.openShopMgmt('Upgrades');
+        }
         return;
       }
       const supplyReady = (A.shop.supplyOrders || []).some(o => o.end <= Date.now());
@@ -5240,8 +5262,8 @@
         if (supplyReady) return AtriaUI.openShopDelivery();
         return AtriaUI.openDoor();
       }
-      // 1b. Left Floor 2 door box (Ruko Lv.5+)
-      if (A.shop.lvl >= 5 && x >= 6 && x <= 44 && y >= 122 && y <= 140) {
+      // 1b. Left-center portrait Floor 2 door (Ruko Lv.5+)
+      if (A.shop.lvl >= 5 && x >= 0 && x <= 14 && y >= 78 && y <= 122) {
         sfx('tap');
         if (!A.shop.floor2Bought) return AtriaUI.confirmBuyFloor2();
         return setShopViewFloor(2);
@@ -5269,8 +5291,8 @@
         sfx('tap');
         return AtriaUI.openMachineMonitor('t3');
       }
-      // 4b. Warehouse Crates (bottom-left, shifted up slightly at Lv.5 to clear 2F door!)
-      if (x >= 6 && x <= 44 && y >= 96 && y <= (A.shop.lvl >= 5 ? 122 : 134)) {
+      // 4b. Warehouse Crates (bottom-left, nudged right at Lv.5 to clear vertical left-center 2F door!)
+      if (x >= 12 && x <= 50 && y >= 104 && y <= 134) {
         sfx('tap');
         return AtriaUI.openWarehouse();
       }
@@ -6334,7 +6356,7 @@
     isShopItemUnlocked, getShopReqMats, checkShopMissingMats, setShopTarget, clearShopTarget, buyMissingForTarget, upgradeShopShelf,
     assignStaffTask, cancelStaffTask, cancelStaffTaskFromMsg, approveStaffRestock, bossPayRestock, resolveIdleSuggestion, reassignIdleTask, highestBondStaff, greetStaffGroup, giftStaffGroup, getHireCandidates, movePlantToShowcase, removePlantFromShowcase, fmtDurHM,
     setStaffWage, staffShiftHours, staffAvgWageHr, staffWagePaceMult, shopCloseHour, currentShiftKey, currentShiftToken, hasTreatBuff, staffActiveBuffs, setShiftConfig, setStaffShiftType, stampDailyReport, rollClientTipPct, maybeSpawnLoginGift,
-    toggleShopProduct, upgradeShopLevel, upgradeShopTool, upgradeShopF2Tool, buyShopFloor2, setShopViewFloor, hireShopStaff, upgradeShopStaff, settleShopDay
+    toggleShopProduct, upgradeShopLevel, upgradeShopTool, upgradeShopF2Tool, buyShopF2Decor, buyShopFloor2, setShopViewFloor, hireShopStaff, upgradeShopStaff, settleShopDay
   };
 
   Object.assign(window, {
