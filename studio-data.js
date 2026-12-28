@@ -221,18 +221,23 @@ const AtriaData = (() => {
     { id: 'mtl_ti',     name: 'Titanium Alloy',  price: 98,  score: 48, mult: 3.3, desc: 'Aerospace-grade strength.' }
   ];
   const METAL_PRODUCTS = [
-    { id: 'm_bracket', name: 'Titanium Bracket',    cat: 'Metal', machine: 'metal', unlock: 'shop', recipePrice: 90,  energy: 30, modelMin: 18, printMin: 120, matPct: 25, base: 145, diff: 18, desc: 'Sintered structural load bracket.' },
-    { id: 'm_sink',    name: 'Copper Heatsink',     cat: 'Metal', machine: 'metal', unlock: 'shop', recipePrice: 80,  energy: 26, modelMin: 15, printMin: 95,  matPct: 22, base: 125, diff: 14, desc: 'High-density thermal fin block.' },
-    { id: 'm_gear',    name: 'Steel Gear Assembly', cat: 'Metal', machine: 'metal', unlock: 'shop', recipePrice: 120, energy: 34, modelMin: 22, printMin: 150, matPct: 35, base: 185, diff: 22, desc: 'Precision sintered gearbox set.' },
-    { id: 'm_mount',   name: 'Alloy Drone Mount',   cat: 'Metal', machine: 'metal', unlock: 'shop', recipePrice: 150, energy: 38, modelMin: 25, printMin: 180, matPct: 40, base: 230, diff: 26, desc: 'Ultra-stiff FPV motor housing.' }
+    { id: 'm_bracket', name: 'Titanium Bracket',    cat: 'Metal', machine: 'metal', unlock: 'shop',   recipePrice: 90,  energy: 30, modelMin: 18, printMin: 120, matPct: 25, base: 145, diff: 18, desc: 'Sintered structural load bracket.' },
+    { id: 'm_sink',    name: 'Copper Heatsink',     cat: 'Metal', machine: 'metal', unlock: 'shop',   recipePrice: 80,  energy: 26, modelMin: 15, printMin: 95,  matPct: 22, base: 125, diff: 14, desc: 'High-density thermal fin block.' },
+    { id: 'm_gear',    name: 'Steel Gear Assembly', cat: 'Metal', machine: 'metal', unlock: 'shop',   recipePrice: 120, energy: 34, modelMin: 22, printMin: 150, matPct: 35, base: 185, diff: 22, desc: 'Precision sintered gearbox set.' },
+    { id: 'm_mount',   name: 'Alloy Drone Mount',   cat: 'Metal', machine: 'metal', unlock: 'shop',   recipePrice: 150, energy: 38, modelMin: 25, printMin: 180, matPct: 40, base: 230, diff: 26, desc: 'Ultra-stiff FPV motor housing.' },
+    { id: 'm_turbine', name: 'Micro Turbine Rotor', cat: 'Metal', machine: 'metal', unlock: 'client', recipePrice: 0,   energy: 40, modelMin: 26, printMin: 190, matPct: 42, base: 275, diff: 28, desc: 'Client-exclusive sintered jet impeller.' },
+    { id: 'm_exoskel', name: 'Exo-Joint Hinge',     cat: 'Metal', machine: 'metal', unlock: 'client', recipePrice: 0,   energy: 44, modelMin: 28, printMin: 210, matPct: 45, base: 320, diff: 30, desc: 'Client-exclusive titanium articulated joint.' }
   ];
 
   // --- Resin UV Blueprints (require Resin UV Printer & UV Resin bottles!) ---
   const RESIN_PRODUCTS = [
-    { id: 'r_mini',   name: 'Chibi Figurine',         cat: 'Resin', machine: 'resin', unlock: 'shop', recipePrice: 55,  energy: 22, modelMin: 12, printMin: 60,  matPct: 22, base: 95,  diff: 14, desc: 'Ultra-smooth collectible UV figurine.' },
-    { id: 'r_keycap', name: 'Crystal Artisan Keycap', cat: 'Resin', machine: 'resin', unlock: 'shop', recipePrice: 70,  energy: 24, modelMin: 14, printMin: 70,  matPct: 18, base: 118, diff: 16, desc: 'Translucent sculpted resin keycap.' },
-    { id: 'r_jewel',  name: 'Castable Ring Mold',     cat: 'Resin', machine: 'resin', unlock: 'shop', recipePrice: 95,  energy: 26, modelMin: 16, printMin: 85,  matPct: 26, base: 150, diff: 18, desc: 'Fine jewelry wax-cast UV pattern.' },
-    { id: 'r_lens',   name: 'Precision Optic Housing',cat: 'Resin', machine: 'resin', unlock: 'shop', recipePrice: 115, energy: 28, modelMin: 18, printMin: 100, matPct: 30, base: 185, diff: 20, desc: 'Smooth micro-lens enclosure body.' }
+    { id: 'r_mini',        name: 'Chibi Figurine',         cat: 'Resin', machine: 'resin', unlock: 'shop',   recipePrice: 55,  energy: 22, modelMin: 12, printMin: 60,  matPct: 22, base: 95,  diff: 14, desc: 'Ultra-smooth collectible UV figurine.' },
+    { id: 'r_keycap',      name: 'Crystal Artisan Keycap', cat: 'Resin', machine: 'resin', unlock: 'shop',   recipePrice: 70,  energy: 24, modelMin: 14, printMin: 70,  matPct: 18, base: 118, diff: 16, desc: 'Translucent sculpted resin keycap.' },
+    { id: 'r_jewel',       name: 'Castable Ring Mold',     cat: 'Resin', machine: 'resin', unlock: 'shop',   recipePrice: 95,  energy: 26, modelMin: 16, printMin: 85,  matPct: 26, base: 150, diff: 18, desc: 'Fine jewelry wax-cast UV pattern.' },
+    { id: 'r_lens',        name: 'Precision Optic Housing',cat: 'Resin', machine: 'resin', unlock: 'shop',   recipePrice: 115, energy: 28, modelMin: 18, printMin: 100, matPct: 30, base: 185, diff: 20, desc: 'Smooth micro-lens enclosure body.' },
+    { id: 'r_chibi_drake', name: 'Crystal Drake',          cat: 'Resin', machine: 'resin', unlock: 'client', recipePrice: 0,   energy: 30, modelMin: 20, printMin: 110, matPct: 32, base: 215, diff: 22, desc: 'Client-exclusive translucent dragon figure.' },
+    { id: 'r_watch_case',  name: 'Tourbillon Case',        cat: 'Resin', machine: 'resin', unlock: 'client', recipePrice: 0,   energy: 32, modelMin: 22, printMin: 125, matPct: 34, base: 245, diff: 24, desc: 'Client-exclusive luxury horology shell.' },
+    { id: 'r_crown',       name: 'Royal Tiara Mold',       cat: 'Resin', machine: 'resin', unlock: 'client', recipePrice: 0,   energy: 34, modelMin: 24, printMin: 135, matPct: 36, base: 280, diff: 26, desc: 'Client-exclusive filigree wax-cast mold.' }
   ];
 
   // --- Client Property-Purchase Congrats DMs (sent ONCE when buying a new property!) ---
@@ -316,6 +321,8 @@ const AtriaData = (() => {
 
   // --- Shopfront / Commercial Store Catalog (1 max, Lv.1-5, Full Pipeline + Grade D-S + Online/Offline!) ---
   const SHOP_PRICE = 300;
+  const SHOP_PRICES = [300, 5000, 10000]; // Ruko #1 = 300, #2 = 5K, #3 = 10K
+  const shopNextPrice = count => SHOP_PRICES[count] ?? 10000;
   const SHOP_FLOOR2_PRICE = 300; // Same price as buying Floor 1
   const SHOP_FLOOR2_TOOLS = ['t1a', 't1b', 't2a', 't2b', 't3a', 't3b'];
   const SHOP_F2_DECORS = [
@@ -1015,7 +1022,8 @@ const AtriaData = (() => {
   const CLIENTS = [
     {
       id: 'hana', name: 'Dr. Hana', job: 'Clinic Doctor', trait: 'Calm & Caring',
-      favFood: 'sup_sayur', gift: { type: 'model', id: 'medcase', bondReq: 90, label: 'Emergency Med Case blueprint' },
+      favFood: 'sup_sayur', gift: { type: 'model', id: 'medcase', bondReq: 210, label: 'Emergency Med Case blueprint' },
+      gift5: { type: 'model', id: 'r_chibi_drake', bondReq: 350, label: 'Crystal Drake (Resin) blueprint' },
       prefers: ['grip', 'medcase', 'stand', 'planter'],
       avatar: { hair: '#2e2630', skin: '#f5d8c6', shirt: '#eef3f7', acc: 'glasses', style: 'bun' },
       reasons: {
@@ -1042,6 +1050,7 @@ const AtriaData = (() => {
     {
       id: 'raka', name: 'Raka', job: 'Maker Lab Tech', trait: 'Energetic & Geeky',
       favFood: 'telur_balado', gift: null,
+      gift5: { type: 'model', id: 'm_turbine', bondReq: 350, label: 'Micro Turbine Rotor (Metal) blueprint' },
       prefers: ['cable', 'sensor', 'keycap', 'stand'],
       avatar: { hair: '#3b2c26', skin: '#e8c1a0', shirt: '#3a7d5c', acc: 'none', style: 'short' },
       reasons: {
@@ -1067,7 +1076,8 @@ const AtriaData = (() => {
     },
     {
       id: 'sera', name: 'Sera', job: 'Drone Club Captain', trait: 'Bold & Competitive',
-      favFood: 'ayam_panggang', gift: { type: 'model', id: 'gimbal', bondReq: 110, label: 'Micro Drone Gimbal blueprint' },
+      favFood: 'ayam_panggang', gift: { type: 'model', id: 'gimbal', bondReq: 210, label: 'Micro Drone Gimbal blueprint' },
+      gift5: { type: 'model', id: 'm_exoskel', bondReq: 350, label: 'Exo-Joint Hinge (Metal) blueprint' },
       prefers: ['drone', 'gimbal', 'sensor', 'cable'],
       avatar: { hair: '#7d2f3f', skin: '#f2d0be', shirt: '#2b3447', acc: 'bandana', style: 'pony' },
       reasons: {
@@ -1094,6 +1104,7 @@ const AtriaData = (() => {
     {
       id: 'kurose', name: 'Kurose', job: 'Startup Founder', trait: 'Formal & Analytical',
       favFood: 'tumis_jamur', gift: null,
+      gift5: { type: 'model', id: 'r_watch_case', bondReq: 350, label: 'Tourbillon Case (Resin) blueprint' },
       prefers: ['stand', 'sensor', 'lantern', 'keycap'],
       avatar: { hair: '#1d2230', skin: '#f3d9c8', shirt: '#2f3542', acc: 'glasses', style: 'slick' },
       reasons: {
@@ -1119,7 +1130,7 @@ const AtriaData = (() => {
     },
     {
       id: 'budi', name: 'Pak Budi', job: 'Repair Shop Owner', trait: 'Friendly & Nostalgic',
-      favFood: 'telur_dadar', gift: { type: 'recipe', id: 'soto_ayam', bondReq: 90, label: 'Soto Ayam secret recipe' },
+      favFood: 'telur_dadar', gift: { type: 'recipe', id: 'soto_ayam', bondReq: 210, label: 'Soto Ayam secret recipe' },
       prefers: ['grip', 'prosthetic', 'cable', 'stand'],
       avatar: { hair: '#737680', skin: '#d9b18f', shirt: '#8c6b4d', acc: 'glasses', style: 'short' },
       reasons: {
@@ -1146,6 +1157,7 @@ const AtriaData = (() => {
     {
       id: 'maya', name: 'Maya', job: 'Ergonomics Designer', trait: 'Thoughtful & Gentle',
       favFood: 'salad_segar', gift: null,
+      gift5: { type: 'model', id: 'r_crown', bondReq: 350, label: 'Royal Tiara Mold (Resin) blueprint' },
       prefers: ['grip', 'stand', 'planter', 'lantern'],
       avatar: { hair: '#5e3d35', skin: '#f5dac8', shirt: '#a8849e', acc: 'none', style: 'wavy' },
       reasons: {
@@ -1197,7 +1209,7 @@ const AtriaData = (() => {
     },
     {
       id: 'tama', name: 'Tama', job: 'Robotics Student', trait: 'Curious & Chaotic',
-      favFood: 'mie_goreng', gift: { type: 'model', id: 'gearbox', bondReq: 95, label: 'Servo Gearbox blueprint' },
+      favFood: 'mie_goreng', gift: { type: 'model', id: 'gearbox', bondReq: 210, label: 'Servo Gearbox blueprint' },
       prefers: ['drone', 'gearbox', 'sensor', 'cable'],
       avatar: { hair: '#2e2924', skin: '#e6bfa0', shirt: '#d98a4a', acc: 'none', style: 'messy' },
       reasons: {
@@ -1223,7 +1235,7 @@ const AtriaData = (() => {
     },
     {
       id: 'lita', name: 'Chef Lita', job: 'Bakery Owner', trait: 'Cheerful & Foodie',
-      favFood: 'ikan_bakar', gift: { type: 'recipe', id: 'ikan_bakar', bondReq: 80, label: 'Ikan Bakar coastal recipe' },
+      favFood: 'ikan_bakar', gift: { type: 'recipe', id: 'ikan_bakar', bondReq: 210, label: 'Ikan Bakar coastal recipe' },
       prefers: ['planter', 'stand', 'lantern', 'cable'],
       avatar: { hair: '#693c2e', skin: '#f2ccb4', shirt: '#d96b6b', acc: 'chefhat', style: 'pony' },
       reasons: {
@@ -1249,7 +1261,7 @@ const AtriaData = (() => {
     },
     {
       id: 'ardi', name: 'Capt. Ardi', job: 'Field Surveyor', trait: 'Stoic & Practical',
-      favFood: 'rendang_sapi', gift: { type: 'recipe', id: 'rendang_sapi', bondReq: 140, label: 'Rendang Sapi heirloom recipe' },
+      favFood: 'rendang_sapi', gift: { type: 'recipe', id: 'rendang_sapi', bondReq: 210, label: 'Rendang Sapi heirloom recipe' },
       prefers: ['sensor', 'prosthetic', 'drone', 'medcase'],
       avatar: { hair: '#262930', skin: '#cca180', shirt: '#4f634c', acc: 'none', style: 'short' },
       reasons: {
@@ -1355,7 +1367,7 @@ const AtriaData = (() => {
     ING_STACK_MAX, SPOOL_STACK_MAX, SEAS_USE_PCT,
     HEART_SIZE, MAX_HEARTS, BOND_MAX, BOND_STAGES, BOND_REWARDS, CLIENT_PERKS, ENGAGEMENT_RING,
     DATE_SPOTS, REST_MENU, SCENE_TALKS,
-    SHOP_PRICE, SHOP_FLOOR2_PRICE, SHOP_FLOOR2_TOOLS, SHOP_F2_DECORS, SHOP_STAFF_PER_FLOOR, baseToolId, SHOP_RENAME_TAX, SHOP_DEMOLISH_PRICE, SHOP_TRAVEL_SEC, SUPPLY_DELIV_MS,
+    SHOP_PRICE, SHOP_PRICES, shopNextPrice, SHOP_FLOOR2_PRICE, SHOP_FLOOR2_TOOLS, SHOP_F2_DECORS, SHOP_STAFF_PER_FLOOR, baseToolId, SHOP_RENAME_TAX, SHOP_DEMOLISH_PRICE, SHOP_TRAVEL_SEC, SUPPLY_DELIV_MS,
     SHOP_LEVEL_COSTS, SHOP_TOOL_UPGRADE_COSTS, SHOP_SHELF_UPGRADE_COSTS, SHOP_WAREHOUSE_CAP, SHOP_SHELF_CAP, SHOP_MACHINE_SLOT_CAP,
     SHOP_NUTRIENT_BUFF, SHOP_POT_TIERS, distinctMachineCount, requiredPotId,
     SHOP_STAFF_HIRE_BASE, SHOP_STAFF_UPGRADE_COSTS, SHOP_STAFF_WAGE_BASE, SHOP_STAFF_WAGE_HR_BASE,

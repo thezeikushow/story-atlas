@@ -435,8 +435,15 @@
     if (!Array.isArray(base.shops)) {
       base.shops = base.shop ? [base.shop] : [];
     }
-    if (base.shop && !base.shops.includes(base.shop)) base.shops.unshift(base.shop);
-    base.shops = base.shops.filter(Boolean);
+    if (base.shop) base.shops.push(base.shop);
+    const seenShop = new Set();
+    base.shops = base.shops.filter(s => {
+      if (!s) return false;
+      const k = s.id || (s.biz + '|' + s.name);
+      if (seenShop.has(k)) return false;
+      seenShop.add(k);
+      return true;
+    });
     if (typeof base.activeShopIdx !== 'number' || base.activeShopIdx < 0 || base.activeShopIdx >= base.shops.length) base.activeShopIdx = 0;
     base.shop = base.shops[base.activeShopIdx] || null;
     return base;
@@ -444,7 +451,7 @@
 
   let A = loadState();
   let tab = 'Studio', marketCat = 'Food', frame = 0, eatUntil = 0, toast = '', toastTimer = null;
-  let walkX = 112, walkDir = 1, walkPause = 0;
+  let walkX = 112, walkDir = 1, walkPause = 0, parkSit = false, beachSit = false;
   let tapEmote = '', emoteUntil = 0, tapCount = 0, lastTapAt = 0, quoteOverride = '', lastQuote = '';
   let eventShownCount = 0;
 
@@ -1051,18 +1058,22 @@
   function showToast(msg) {
     toast = msg;
     clearTimeout(toastTimer);
+    let el = document.getElementById('atriaToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'atriaToast';
+      el.className = 'atria-toast';
+      document.body.appendChild(el);
+    } else if (el.parentNode !== document.body) {
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.hidden = false;
     toastTimer = setTimeout(() => {
       toast = '';
-      const el = document.getElementById('atriaToast');
-      if (el) el.hidden = true;
+      const t = document.getElementById('atriaToast');
+      if (t) t.hidden = true;
     }, 3200);
-    const el = document.getElementById('atriaToast');
-    if (el) {
-      el.textContent = msg;
-      el.hidden = false;
-    } else if (page !== 'studio') {
-      console.log('[Atria]', msg);
-    }
   }
 
   // --- Grade Calculation (Resin & Metal prints have minimum Grade C — NO Grade D!) ---
@@ -1823,8 +1834,15 @@
   const ownedPropCount = () => Math.max(1, ROOMS.filter(r => r.price === 0 || !!A.own[r.id]).length);
   function ensureShops() {
     if (!Array.isArray(A.shops)) A.shops = A.shop ? [A.shop] : [];
-    if (A.shop && !A.shops.includes(A.shop)) A.shops.unshift(A.shop);
-    A.shops = A.shops.filter(Boolean);
+    if (A.shop) A.shops.push(A.shop);
+    const seen = new Set();
+    A.shops = A.shops.filter(s => {
+      if (!s) return false;
+      const k = s.id || (s.biz + '|' + s.name);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
     if (typeof A.activeShopIdx !== 'number' || A.activeShopIdx < 0 || A.activeShopIdx >= A.shops.length) A.activeShopIdx = 0;
     A.shop = A.shops[A.activeShopIdx] || null;
   }
@@ -2011,7 +2029,7 @@
 
   function clientState(cid) {
     if (!A.clients[cid]) {
-      A.clients[cid] = { bond: 15, lastChatDay: '', lastGiftDay: '', claimedGift: false, msgs: [], unread: 0 };
+      A.clients[cid] = { bond: 15, lastChatDay: '', lastGiftDay: '', claimedGift: false, claimedGift5: false, msgs: [], unread: 0 };
     }
     return A.clients[cid];
   }
@@ -2024,15 +2042,24 @@
   }
   function checkClientGift(cid) {
     const cli = AtriaData.CLIENTS.find(x => x.id === cid);
-    if (!cli || !cli.gift) return;
+    if (!cli) return;
     const cs = clientState(cid);
-    if (cs.claimedGift || cs.bond < cli.gift.bondReq) return;
-    cs.claimedGift = true;
-    if (cli.gift.type === 'model') A.unlockedModels[cli.gift.id] = 1;
-    else A.unlockedRecipes[cli.gift.id] = 1;
-    addClientMsg(cid, 'them', `Because we're close now, here's a special gift: ${cli.gift.label}!`);
-    sfx('donePrint');
-    showToast(`${cli.name} gifted ${cli.gift.label}!`);
+    if (cli.gift && !cs.claimedGift && cs.bond >= cli.gift.bondReq) {
+      cs.claimedGift = true;
+      if (cli.gift.type === 'model') A.unlockedModels[cli.gift.id] = 1;
+      else A.unlockedRecipes[cli.gift.id] = 1;
+      addClientMsg(cid, 'them', `Because we're close now (Bond Lv.3), here's a special gift: ${cli.gift.label}!`);
+      sfx('donePrint');
+      showToast(`${cli.name} gifted ${cli.gift.label}!`);
+    }
+    if (cli.gift5 && !cs.claimedGift5 && cs.bond >= cli.gift5.bondReq) {
+      cs.claimedGift5 = true;
+      if (cli.gift5.type === 'model') A.unlockedModels[cli.gift5.id] = 1;
+      else A.unlockedRecipes[cli.gift5.id] = 1;
+      addClientMsg(cid, 'them', `Best partner ever (Bond Lv.5)! Take my exclusive blueprint: ${cli.gift5.label}!`);
+      sfx('donePrint');
+      showToast(`${cli.name} gifted Lv.5 exclusive: ${cli.gift5.label}!`);
+    }
   }
   function pcNotifCount() {
     const pending = A.orders.filter(o => o.status === 'pending').length;
@@ -2594,6 +2621,14 @@
       if (!th || !item || A.roomOwn[rk]?.interact?.[id]) return null;
       return { cat, id: item.id, name: `${th.name}: ${item.name}`, price: item.price, once: true, roomKey: rk };
     }
+    if (cat === 'ShopWall' || cat === 'ShopFloor' || cat === 'ShopDecor') {
+      if (!A.shop) return null;
+      const lvlStyles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(A.shop.lvl || 1) : AtriaData.SHOP_DECOR_STYLES;
+      const key = cat === 'ShopWall' ? 'walls' : cat === 'ShopFloor' ? 'floors' : 'decors';
+      const item = (lvlStyles[key] || []).find(i => i.id === id);
+      if (!item || A.shop.own?.[key]?.[id] || item.price === 0) return null;
+      return { cat, id: item.id, name: `${A.shop.name}: ${item.name}`, price: item.price, once: true, shopId: A.shop.id };
+    }
     if (cat === 'RoomWall' || cat === 'RoomFloor' || cat === 'RoomDecor') {
       const rk = A.room || 'bedroom';
       const th = AtriaData.ROOM_THEMES[rk];
@@ -2787,6 +2822,18 @@
         if (A.roomOwn[rk]) {
           A.roomOwn[rk].interact = A.roomOwn[rk].interact || {};
           A.roomOwn[rk].interact[it.id] = 1;
+        }
+      } else if (it.cat === 'ShopWall' || it.cat === 'ShopFloor' || it.cat === 'ShopDecor') {
+        const sh = (A.shops || []).find(x => x.id === it.shopId) || A.shop;
+        if (sh) {
+          migrateShop(sh);
+          const key = it.cat === 'ShopWall' ? 'walls' : it.cat === 'ShopFloor' ? 'floors' : 'decors';
+          sh.own = sh.own || { walls: {}, floors: {}, decors: {} };
+          sh.own[key] = sh.own[key] || {};
+          sh.own[key][it.id] = 1;
+          sh.cfg = sh.cfg || {};
+          if (it.cat === 'ShopWall') sh.cfg.wall = it.id;
+          if (it.cat === 'ShopFloor') sh.cfg.floor = it.id;
         }
       } else if (it.cat === 'RoomWall' || it.cat === 'RoomFloor' || it.cat === 'RoomDecor') {
         const rk = it.roomKey || A.room || 'bedroom';
@@ -4646,8 +4693,9 @@
     }
     const biz = AtriaData.SHOP_BIZ[bizId];
     if (!biz) return false;
-    const r = await Atlo.spend(AtriaData.SHOP_PRICE, 'buyshop:' + Date.now(), `Purchased Shopfront: ${storeName} (${biz.name})`);
-    if (!r.ok) { showToast(`Need ${fmtAtlo(AtriaData.SHOP_PRICE)} ATLO (have ${fmtAtlo(r.balance)}).`); return false; }
+    const shopPrice = AtriaData.shopNextPrice ? AtriaData.shopNextPrice(A.shops.length) : AtriaData.SHOP_PRICE;
+    const r = await Atlo.spend(shopPrice, 'buyshop:' + Date.now(), `Purchased Shopfront: ${storeName} (${biz.name})`);
+    if (!r.ok) { showToast(`Need ${fmtAtlo(shopPrice)} ATLO (have ${fmtAtlo(r.balance)}).`); return false; }
     const starterStock = {};
     if (bizId === 'plants') {
       Object.assign(starterStock, {
@@ -5070,6 +5118,7 @@
     if (!tc.ok) return showToast(`${sp.name}: ${tc.reason}`);
     if (A.energy < sp.energyCost) return showToast(`Need ${sp.energyCost} Energy for a date at ${sp.name}!`);
     const now = Date.now();
+    parkSit = false; beachSit = false;
     A.lastDateDay = day();
     A.energy = clamp(A.energy - sp.energyCost);
     A.trip = { to: spotId, label: `TO ${sp.name.toUpperCase()}...`, start: now, dur: sp.travelSec * 1000, end: now + sp.travelSec * 1000, energyCost: sp.energyCost, ePaid: true };
@@ -5081,10 +5130,11 @@
   function returnHome() {
     const now = Date.now();
     if (A.location === 'home') return;
+    parkSit = false; beachSit = false;
     const durMs = AtriaData.MOVE_TRAVEL_SEC * 1000;
     A.trip = { to: 'home', label: 'GOING HOME...', start: now, dur: durMs, end: now + durMs };
     keep(); sfx('whoosh');
-    showToast('Heading back to Atria Studio (15s)...');
+    showToast(`Heading back to Atria Studio (${AtriaData.MOVE_TRAVEL_SEC}s)...`);
     studioPage();
   }
 
@@ -5171,8 +5221,9 @@
       const today = day();
       A.sceneUsedDay = A.sceneUsedDay || {};
       if (x >= 16 && x <= 66 && y >= 76 && y <= 112) {
-        quoteOverride = 'Sitting on this park bench with you makes the whole day feel peaceful.';
-        tapEmote = '♪'; emoteUntil = Date.now() + 3500; sfx('tap');
+        parkSit = !parkSit;
+        quoteOverride = parkSit ? 'Sitting on this park bench with you makes the whole day feel peaceful.' : 'Let’s stroll around the park a little more!';
+        tapEmote = parkSit ? '♪' : '✦'; emoteUntil = Date.now() + 3500; sfx('tap');
         return studioPage();
       }
       if (x >= 88 && x <= 140 && y >= 62 && y <= 104) {
@@ -5195,7 +5246,13 @@
     if (A.location === 'beach') {
       const today = day();
       A.sceneUsedDay = A.sceneUsedDay || {};
-      if (x >= 44 && x <= 72 && y >= 108 && y <= 130) {
+      if (x >= 32 && x <= 74 && y >= 82 && y <= 116) {
+        beachSit = !beachSit;
+        quoteOverride = beachSit ? 'Lounging under this beach umbrella with the ocean breeze… perfect.' : 'Let’s walk along the warm sand!';
+        tapEmote = beachSit ? '♥' : '♪'; emoteUntil = Date.now() + 3500; sfx('tap');
+        return studioPage();
+      }
+      if (x >= 44 && x <= 72 && y >= 116 && y <= 134) {
         if (A.sceneUsedDay.beach_shell !== today) {
           A.sceneUsedDay.beach_shell = today;
           A.bond = clamp(A.bond + 2, 20, BOND_MAX); checkBondRewards(); keep();
@@ -5656,11 +5713,6 @@
     if (A.moving) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: 'ON THE WAY...', emote: Date.now() < emoteUntil ? tapEmote : '' });
     if (A.trip) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: A.trip.label || 'ON THE WAY...', emote: Date.now() < emoteUntil ? tapEmote : '' });
     const emote = Date.now() < emoteUntil ? tapEmote : '';
-    if (A.location === 'deedlot') {
-      if (x >= 94 && x <= 132 && y >= 112) { sfx('tap'); return AtriaUI.returnHome(); }
-      if (A.deed && !A.deed.signed) { sfx('tap'); return AtriaUI.deedContract(); }
-      return;
-    }
     if (A.location === 'salon') {
       return AtriaArt.paintSalon(cv, A, { frame });
     }
@@ -5674,9 +5726,9 @@
       if (A.deed && !A.deed.signed && walk > 4 && !document.getElementById('deedVeil')) if (typeof AtriaUI !== 'undefined') AtriaUI.deedContract();
       return AtriaArt.paintDeedRoom(cv, A, { frame, walk });
     }
-    if (A.location === 'park') return AtriaArt.paintPark(cv, A, { frame, emote });
+    if (A.location === 'park') return AtriaArt.paintPark(cv, A, { frame, emote, pose: parkSit ? 'sit' : 'idle', walkX: parkSit ? 41 : 76 });
     if (A.location === 'restaurant') return AtriaArt.paintRestaurant(cv, A, { frame, emote });
-    if (A.location === 'beach') return AtriaArt.paintBeach(cv, A, { frame, emote });
+    if (A.location === 'beach') return AtriaArt.paintBeach(cv, A, { frame, emote, pose: beachSit ? 'sit' : 'idle', walkX: beachSit ? 50 : 94 });
     if (A.location === 'shop' && A.shop) {
       migrateShop(A.shop);
       const supplyReady = (A.shop.supplyOrders || []).filter(o => o.end <= Date.now()).length;
@@ -6041,31 +6093,34 @@
       const shCap = shopShelfCap(A.shop);
       const nextLvl = A.shop.lvl < 5 ? AtriaData.SHOP_LEVEL_COSTS[A.shop.lvl + 1] : 0;
       const shCost = shLvl < 5 ? AtriaData.SHOP_SHELF_UPGRADE_COSTS[shLvl + 1] : 0;
-      const styles = AtriaData.SHOP_DECOR_STYLES;
+      const styles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(A.shop.lvl || 1) : AtriaData.SHOP_DECOR_STYLES;
+      const buffs = shopDecorBuffs ? shopDecorBuffs(A.shop) : { demand: 0, price: 0, staffEff: 0 };
+      const bText = it => AtriaData.shopBuffText ? AtriaData.shopBuffText(it.buff) : (it.bonusPct ? `Demand & price +${it.bonusPct}%` : 'Default');
       return `
         ${shopRow}
         <h3>Shop Equipment &amp; Upgrades</h3>
-        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('warehouse')}<span><b>Shopfront &amp; Warehouse</b> (Lv.${A.shop.lvl}/5)<br><small>Storage ${shopWarehouseUsed(A.shop)}/${shopWarehouseCap(A.shop)} · Staff cap ${A.shop.lvl}</small></span></div>${nextLvl ? `<button class="btn-solid" onclick="AtriaUI.upShopLvl()">${fmtAtlo(nextLvl)}</button>` : '<small>MAX</small>'}</div>
+        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('warehouse')}<span><b>Shopfront &amp; Warehouse</b> (Lv.${A.shop.lvl}/5)<br><small>Storage ${shopWarehouseUsed(A.shop)}/${shopWarehouseCap(A.shop)} · Staff cap ${shopStaffCap(A.shop)}</small></span></div>${nextLvl ? `<button class="btn-solid" onclick="AtriaUI.upShopLvl()">${fmtAtlo(nextLvl)}</button>` : '<small>MAX</small>'}</div>
         <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('shelf')}<span><b>Showcase Shelf</b> (Lv.${shLvl}/5)<br><small>${A.shop.display.length}/${shCap} slots · Unlocks new items at Lv.3 &amp; Lv.5</small></span></div>${shCost ? `<button class="btn-solid" onclick="AtriaUI.upShopShelf()">${fmtAtlo(shCost)}</button>` : '<small>MAX</small>'}</div>
         ${biz.tools.map(t => {
           const lvl = A.shop.tools?.[t.id] || 0;
           const cost = lvl && lvl < 5 ? Math.ceil(AtriaData.SHOP_TOOL_UPGRADE_COSTS[lvl + 1] * 6 / 5) : 0;
-          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(t.icon || 'shop_' + t.id)}<span><b>${esc(t.name)}</b> ${lvl ? `(Lv.${lvl}/5)` : '(Not Owned)'}<br><small>${lvl ? `Capacity: ${shopMachineCap(A.shop, t.id)} simultaneous plants` : `Buy in Supply (Shop Lv.${t.unlockLvl})`}</small></span></div>${!lvl ? `<button class="chip-btn" onclick="AtriaUI.openAtloSupply('Shop')">Supply</button>` : cost ? `<button class="btn-solid" onclick="AtriaUI.upShopTool('${t.id}')">${fmtAtlo(cost)}</button>` : '<small>MAX</small>'}</div>`;
+          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(t.icon || 'shop_' + t.id)}<span><b>${esc(t.name)}</b> ${lvl ? `(Lv.${lvl}/5)` : '(Not Owned)'}<br><small>${lvl ? `Capacity: ${shopMachineCap(A.shop, t.id)} simultaneous slots` : `Buy in Supply (Shop Lv.${t.unlockLvl})`}</small></span></div>${!lvl ? `<button class="chip-btn" onclick="AtriaUI.openAtloSupply('Shop')">Supply</button>` : cost ? `<button class="btn-solid" onclick="AtriaUI.upShopTool('${t.id}')">${fmtAtlo(cost)}</button>` : '<small>MAX</small>'}</div>`;
         }).join('')}
-        <h3>Wallpapers (profit boost)</h3>
+        <p class="sub" style="margin:6px 0">Buff aktif: Demand <b>+${buffs.demand}%</b> · Price <b>+${buffs.price}%</b> · Staff Eff <b>+${buffs.staffEff}%</b>. Pembelian dekor hanya di <b>Marketplace Atlobook</b>.</p>
+        <h3>Wallpapers</h3>
         ${styles.walls.map(w => {
-          const owned = !!A.shop.own?.walls?.[w.id], on = A.shop.cfg?.wall === w.id;
-          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.wallIcon(w)}<span><b>${esc(w.name)}</b><br><small>${w.bonusPct ? `Demand &amp; price +${w.bonusPct}%` : 'Default (no bonus)'}</small></span></div>${on ? '<small class="wd-on">Active</small>' : `<button class="${owned ? 'chip-btn' : 'btn-solid'}" onclick="AtriaUI.shopStyle('wall','${w.id}')">${owned ? 'Apply' : fmtAtlo(w.price)}</button>`}</div>`;
+          const owned = !!A.shop.own?.walls?.[w.id] || w.price === 0, on = A.shop.cfg?.wall === w.id;
+          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.wallIcon(w)}<span><b>${esc(w.name)}</b><br><small>${bText(w)}</small></span></div>${on ? '<small class="wd-on">Active</small>' : owned ? `<button class="chip-btn" onclick="AtriaUI.shopStyle('wall','${w.id}')">Apply</button>` : `<button class="chip-btn" onclick="AtriaUI.openAtlobook('__mkt__')">Marketplace</button>`}</div>`;
         }).join('')}
-        <h3>Floors (profit boost)</h3>
+        <h3>Floors</h3>
         ${styles.floors.map(f => {
-          const owned = !!A.shop.own?.floors?.[f.id], on = A.shop.cfg?.floor === f.id;
-          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.floorIcon(f)}<span><b>${esc(f.name)}</b><br><small>${f.bonusPct ? `Demand &amp; price +${f.bonusPct}%` : 'Default (no bonus)'}</small></span></div>${on ? '<small class="wd-on">Active</small>' : `<button class="${owned ? 'chip-btn' : 'btn-solid'}" onclick="AtriaUI.shopStyle('floor','${f.id}')">${owned ? 'Apply' : fmtAtlo(f.price)}</button>`}</div>`;
+          const owned = !!A.shop.own?.floors?.[f.id] || f.price === 0, on = A.shop.cfg?.floor === f.id;
+          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.floorIcon(f)}<span><b>${esc(f.name)}</b><br><small>${bText(f)}</small></span></div>${on ? '<small class="wd-on">Active</small>' : owned ? `<button class="chip-btn" onclick="AtriaUI.shopStyle('floor','${f.id}')">Apply</button>` : `<button class="chip-btn" onclick="AtriaUI.openAtlobook('__mkt__')">Marketplace</button>`}</div>`;
         }).join('')}
-        <h3>Shop Decor (profit boost)</h3>
+        <h3>Shop Decor</h3>
         ${styles.decors.map(d => {
           const owned = !!A.shop.own?.decors?.[d.id];
-          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.decorIcon(d)}<span><b>${esc(d.name)}</b><br><small>Demand &amp; price +${d.bonusPct}%</small></span></div>${owned ? '<small class="wd-on">Owned</small>' : `<button class="btn-solid" onclick="AtriaUI.shopStyle('decor','${d.id}')">${fmtAtlo(d.price)}</button>`}</div>`;
+          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.decorIcon(d)}<span><b>${esc(d.name)}</b><br><small>${bText(d)}</small></span></div>${owned ? '<small class="wd-on">Owned</small>' : `<button class="chip-btn" onclick="AtriaUI.openAtlobook('__mkt__')">Marketplace</button>`}</div>`;
         }).join('')}
       `;
     };
@@ -6127,9 +6182,9 @@
       const sp = AtriaData.DATE_SPOTS.find(x => x.id === loc);
       const topics = AtriaData.SCENE_TALKS[loc] || [];
       const canPropose = loc === 'restaurant' && !!A.own.engagementRing && !A.married;
-      const hint = loc === 'park' ? 'Tap bench, fountain (+2 Bond), or tree!' : loc === 'beach' ? 'Tap seashell (+2 Bond), sandcastle, or pier!' : 'Order an exclusive dine-in dish (1x/day, cutscene)!';
+      const hint = loc === 'park' ? 'Tap bench (sit), fountain (+2 Bond), or tree!' : loc === 'beach' ? 'Tap beach chair (sit), seashell (+2 Bond), sandcastle, or pier!' : 'Order an exclusive dine-in dish (1x/day, cutscene)!';
       return `<div class="scene-panel">
-        <div class="scene-top"><div><b>${esc(sp?.name || loc)}</b><small>${hint}</small></div><button class="chip-btn" onclick="returnHome()">Balik ke &quot;${esc((ROOMS.find(r => r.id === A.room) || {}).name || 'Studio')}&quot;</button></div>
+        <div class="scene-top"><div><b>${esc(sp?.name || loc)}</b><small>${hint}</small></div><button class="chip-btn" onclick="returnHome()" style="display:inline-flex;align-items:center;gap:5px">${AtriaArt.ICONS.car}<span>Balik ke &quot;${esc((ROOMS.find(r => r.id === A.room) || {}).name || 'Studio')}&quot;</span></button></div>
         <div class="talk-chips">${topics.map(t => `<button onclick="talkAtScene('${t.id}')">${esc(t.label)}</button>`).join('')}</div>
         <div class="scene-acts">
           ${loc === 'restaurant' ? `<button class="btn-solid" onclick="AtriaUI.openRestMenu()">Exclusive Menu</button>` : ''}
@@ -6153,7 +6208,6 @@
         <canvas id="room" width="${AtriaArt.W * 3}" height="${AtriaArt.H * 3}" onclick="onRoomTap(event)"></canvas>
       </div>
       <p class="atria-quote">“${dialogueLine(sc)}”</p>
-      <div id="atriaToast" class="atria-toast" ${toast ? '' : 'hidden'}>${esc(toast)}</div>
       <div class="atria-bars">
         ${bar('Energy', A.energy, '#e09a3d')}
         ${bondBar}

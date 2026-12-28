@@ -73,9 +73,10 @@ const AtriaUI = (() => {
     }).join('');
 
     const inShopNow = c.A.location === 'shop';
+    const nextShopPrice = AtriaData.shopNextPrice ? AtriaData.shopNextPrice((c.A.shops || []).length) : AtriaData.SHOP_PRICE;
     const shopRow = inShopNow || c.A.location === 'salon'
       ? `<button class="door-row" onclick="AtriaUI.closeTop();window.__atriaCtx.returnHome()">
-          ${AtriaArt.icon(c.A.room || 'bedroom')}
+          ${AtriaArt.ICONS.car}
           <div><b>Balik ke "${c.esc((c.ROOMS.find(r => r.id === c.A.room) || {}).name || 'Studio')}"</b></div>
           <span class="qty-b">Home</span>
         </button>`
@@ -87,8 +88,8 @@ const AtriaUI = (() => {
           </button>`
         : `<button class="door-row" onclick="AtriaUI.openShopBizPicker()">
             ${AtriaArt.icon('shopfront')}
-            <div><b>Buy Shopfront</b><small>Open 1 passive-income store (Lv.1-5) · ${c.fmtAtlo(AtriaData.SHOP_PRICE)} ATLO</small></div>
-            <span class="qty-b">${c.fmtAtlo(AtriaData.SHOP_PRICE)}</span>
+            <div><b>Buy Shopfront</b><small>Open passive-income store (Lv.1-5) · ${c.fmtAtlo(nextShopPrice)} ATLO</small></div>
+            <span class="qty-b">${c.fmtAtlo(nextShopPrice)}</span>
           </button>`;
 
     const roomRows = otherRooms.map(r => {
@@ -121,6 +122,7 @@ const AtriaUI = (() => {
   function openShopBizPicker() {
     const c = ctx();
     const ruko = c.rukoUnlockInfo ? c.rukoUnlockInfo() : { used: c.A.shop ? 1 : 0, max: 1 };
+    const nextShopPrice = AtriaData.shopNextPrice ? AtriaData.shopNextPrice(ruko.used) : AtriaData.SHOP_PRICE;
     const list = Object.values(AtriaData.SHOP_BIZ).map(b => `
       <button class="biz-card" onclick="AtriaUI.openBizProspect('${b.id}')">
         ${AtriaArt.icon(b.id)}
@@ -130,7 +132,7 @@ const AtriaUI = (() => {
     makeVeil('shopBizVeil', `
       <div class="fridge-card">
         <div class="ship-top">
-          <div class="fridge-title">${AtriaArt.icon('shopfront')}<div><h3>Open a Shopfront</h3><small>Price: ${c.fmtAtlo(AtriaData.SHOP_PRICE)} ATLO · Slot Ruko ${ruko.used}/${ruko.max}</small></div></div>
+          <div class="fridge-title">${AtriaArt.icon('shopfront')}<div><h3>Open a Shopfront</h3><small>Price: ${c.fmtAtlo(nextShopPrice)} ATLO · Slot Ruko ${ruko.used}/${ruko.max}</small></div></div>
           <button class="ship-x" id="bizClose">x</button>
         </div>
         <p class="sub" style="margin:0">Pilih jenis bisnis &amp; beri nama toko. Setiap ruko berjalan terpisah (ganti akun di <b>Atlo Finance</b>).</p>
@@ -143,6 +145,7 @@ const AtriaUI = (() => {
     const c = ctx();
     const b = AtriaData.SHOP_BIZ[bizId];
     if (!b) return;
+    const nextShopPrice = AtriaData.shopNextPrice ? AtriaData.shopNextPrice((c.A.shops || []).length) : AtriaData.SHOP_PRICE;
     makeVeil('confirmVeil', `
       <div class="mini-card" style="text-align:left">
         <div class="item-l" style="margin-bottom:8px">${AtriaArt.icon(b.id)}<div><h3 style="margin:0">${c.esc(b.name)}</h3><small>${c.esc(b.short)}</small></div></div>
@@ -152,7 +155,7 @@ const AtriaUI = (() => {
         <p class="sub" style="margin:4px 0"><b>Base rent:</b> ${c.fmtAtlo(b.rentBase)} ATLO / day</p>
         <div class="field"><label>Store Name</label><input id="shopNameInp" maxlength="20" placeholder="e.g. Atria ${c.esc(b.name)}" value="Atria ${c.esc(b.name)}"></div>
         <div class="confirm-acts confirm-stack">
-          <button class="btn-solid" id="bizPickYes">Start This Business (${c.fmtAtlo(AtriaData.SHOP_PRICE)} ATLO)</button>
+          <button class="btn-solid" id="bizPickYes">Start This Business (${c.fmtAtlo(nextShopPrice)} ATLO)</button>
           <button class="chip-btn" id="bizPickNo">Cancel</button>
         </div>
       </div>`);
@@ -167,10 +170,11 @@ const AtriaUI = (() => {
     const c = ctx();
     const b = AtriaData.SHOP_BIZ[bizId];
     if (!b) return;
+    const nextShopPrice = AtriaData.shopNextPrice ? AtriaData.shopNextPrice((c.A.shops || []).length) : AtriaData.SHOP_PRICE;
     makeVeil('confirmVeil', `
       <div class="mini-card">
         <h3>Confirm Business?</h3>
-        <p class="sub">Open <b>${c.esc(storeName)}</b> (${c.esc(b.name)}) for <b>${c.fmtAtlo(AtriaData.SHOP_PRICE)} ATLO</b>?<br>Includes <b>1 FREE starter employee</b> and starter materials!<br><br><b>Warning:</b> To change business type later, you must purchase the <b>Demolish Service</b> in <b>Atlo Finance</b> and restart from <b>Level 0</b>.</p>
+        <p class="sub">Open <b>${c.esc(storeName)}</b> (${c.esc(b.name)}) for <b>${c.fmtAtlo(nextShopPrice)} ATLO</b>?<br>Includes <b>1 FREE starter employee</b> and starter materials!<br><br><b>Warning:</b> To change business type later, you must purchase the <b>Demolish Service</b> in <b>Atlo Finance</b> and restart from <b>Level 0</b>.</p>
         <div class="confirm-acts confirm-stack">
           <button class="btn-solid" id="bizDblYes">Yes, Open ${c.esc(b.name)}</button>
           <button class="chip-btn" id="bizDblNo">Cancel</button>
@@ -1066,10 +1070,10 @@ const AtriaUI = (() => {
         const bTxt = AtriaData.shopBuffText ? AtriaData.shopBuffText(it.buff) : 'Default style';
         return `<div class="fridge-row">
           <div class="item-l"><img src="${AtriaArt.sceneThumb('s' + kind, it.id, c.A)}" style="width:72px;height:52px;object-fit:cover;border-radius:6px;image-rendering:pixelated;flex:none"><div><b>${c.esc(it.name)}</b><small>${bTxt}</small></div></div>
-          ${eq ? '<span class="qty-b">Active</span>' : owned ? `<button class="chip-btn" onclick="AtriaUI.shopStyle('${kind}','${it.id}')">Apply</button>` : `<button class="btn-solid" onclick="AtriaUI.shopStyle('${kind}','${it.id}')">${c.fmtAtlo(it.price)}</button>`}
+          ${eq ? '<span class="qty-b">Active</span>' : owned ? `<button class="chip-btn" onclick="AtriaUI.shopStyle('${kind}','${it.id}')">Apply</button>` : `<button class="chip-btn" onclick="AtriaUI.closeTop();AtriaUI.openAtlobook('__mkt__')">Marketplace</button>`}
         </div>`;
       }).join('');
-      body = `<small class="atlo-note">Tema Ruko Lv.${shop.lvl} (${styles.roomName || 'Shop'}) · Demand <b>+${buffs.demand}%</b> · Price <b>+${buffs.price}%</b> · Staff Eff <b>+${buffs.staffEff}%</b></small>` +
+      body = `<small class="atlo-note">Tema Ruko Lv.${shop.lvl} (${styles.roomName || 'Shop'}) · Demand <b>+${buffs.demand}%</b> · Price <b>+${buffs.price}%</b> · Staff Eff <b>+${buffs.staffEff}%</b> · Beli dekor hanya di <b>Marketplace Atlobook</b></small>` +
         mkSec('Wallpapers', 'wall', styles.walls) +
         mkSec('Floors', 'floor', styles.floors) +
         mkSec('Shop Decor', 'decor', styles.decors);
@@ -1331,7 +1335,7 @@ const AtriaUI = (() => {
           <button class="chip-btn" id="confMoveNo">Cancel</button>
         </div>
       </div>`);
-    document.getElementById('confMoveYes').onclick = () => { closeId('confirmVeil'); c.startMoveRoom(targetId); };
+    document.getElementById('confMoveYes').onclick = () => { closeId('confirmVeil'); closeId('doorVeil'); c.startMoveRoom(targetId); };
     document.getElementById('confMoveNo').onclick = () => closeId('confirmVeil');
   }
 
@@ -2201,7 +2205,7 @@ const AtriaUI = (() => {
     // Resin UV Printer & Metal 3D Printer ALWAYS visible in Marketplace (locked note if Room Lv is lower)
     if (!c.A.own.resinPrinter) addAlways('Teknologi', 'Upgrades', 'resinPrinter', 'Resin UV Printer', 240, () => thumb('resin', 'resinPrinter', 1), rLvl < 2 ? 'Butuh Properti Lv.2+' : '');
     if (!c.A.own.metalPrinter) addAlways('Teknologi', 'Upgrades', 'metalPrinter', 'Metal 3D Printer', 380, () => thumb('metal', 'metalPrinter', 1), rLvl < 4 ? 'Butuh Properti Lv.4+' : '');
-    // Printer Top Attachments ALWAYS visible in Marketplace
+    // Printer Top Attachments ALWAYS visible in Marketplace (with real pixel art photos!)
     (AtriaData.PRINTER_ATTACHMENTS || []).forEach(a => {
       if (c.A.ownAddons?.[a.id]) return;
       const hostLock = a.host === 'resin' && !c.A.own.resinPrinter
@@ -2209,15 +2213,25 @@ const AtriaUI = (() => {
         : a.host === 'metal' && !c.A.own.metalPrinter
           ? 'Butuh Metal 3D Printer'
           : '';
-      addAlways('Teknologi', 'Addon', a.id, `${a.name} (${a.host.toUpperCase()})`, a.price, () => AtriaArt.icon(a.id), hostLock);
+      addAlways('Teknologi', 'Addon', a.id, `${a.name} (${a.host.toUpperCase()})`, a.price, () => thumb('addon', a.id, 1) || AtriaArt.icon(a.id), hostLock);
     });
     add('Furniture', 'Upgrades', 'chair', 'chair');
     add('Furniture', 'Upgrades', 'fridge', 'fridge', (c.A.fridgeLvl || 1) + 1);
     add('Furniture', 'Upgrades', 'kitchen', 'kitchen', (c.A.kitchenLvl || 1) + 1);
     AtriaData.COOKWARE.forEach(x => add('Furniture', 'Cookware', x.id, 'cook'));
-    const rk = c.A.room || 'bedroom', th = AtriaData.ROOM_THEMES[rk] || AtriaData.ROOM_THEMES.bedroom;
-    [['walls', 'RoomWall'], ['floors', 'RoomFloor'], ['decors', 'RoomDecor']].forEach(([k, sc]) => th[k].filter(x => x.price > 0 || k === 'decors').forEach(x => add('Decor', sc, x.id, { RoomWall: 'wall', RoomFloor: 'floor', RoomDecor: 'decor' }[sc])));
-    AtriaData.INTERACTIVES.forEach(x => add('Decor', 'RoomInteract', x.id, 'interact'));
+    if (c.A.location === 'shop' && c.A.shop) {
+      const st = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(c.A.shop.lvl || 1) : AtriaData.SHOP_DECOR_STYLES;
+      [['walls', 'ShopWall', 'swall'], ['floors', 'ShopFloor', 'sfloor'], ['decors', 'ShopDecor', 'sdecor']].forEach(([k, sc, thk]) => {
+        (st[k] || []).filter(x => x.price > 0).forEach(x => {
+          const r = c.resolveShopItem(sc, x.id);
+          if (r) out.push({ key: sc + ':' + x.id, cat: 'Decor', shopCat: sc, id: x.id, name: `${x.name}`, price: r.price, img: () => `<img src="${AtriaArt.sceneThumb(thk, x.id, c.A)}" style="width:100%;height:100%;object-fit:cover;image-rendering:pixelated">` });
+        });
+      });
+    } else {
+      const rk = c.A.room || 'bedroom', th = AtriaData.ROOM_THEMES[rk] || AtriaData.ROOM_THEMES.bedroom;
+      [['walls', 'RoomWall'], ['floors', 'RoomFloor'], ['decors', 'RoomDecor']].forEach(([k, sc]) => th[k].filter(x => x.price > 0 || k === 'decors').forEach(x => add('Decor', sc, x.id, { RoomWall: 'wall', RoomFloor: 'floor', RoomDecor: 'decor' }[sc])));
+      AtriaData.INTERACTIVES.forEach(x => add('Decor', 'RoomInteract', x.id, 'interact'));
+    }
     const shop = c.A.shop, cost = AtriaData.SHOP_TOOL_UPGRADE_COSTS;
     if (shop) {
       for (const [tid, lvl] of Object.entries(shop.tools || {})) if (lvl && cost[lvl + 1]) out.push({ key: 'tool:' + tid, cat: 'Teknologi', tool: tid, name: `Mesin toko ${tid.toUpperCase()} → Lv.${lvl + 1}`, price: Math.ceil(cost[lvl + 1] * 6 / 5), img: () => thumb('shop', tid, lvl + 1) });
@@ -2318,6 +2332,8 @@ const AtriaUI = (() => {
   }
   const deedScene = () => goToDeed();
   function goTo(to, label) {
+    closeId('confirmVeil');
+    closeId('doorVeil');
     const c = ctx(), now = Date.now(), dur = AtriaData.MOVE_TRAVEL_SEC * 1000;
     c.A.trip = { to, label, start: now, dur, end: now + dur };
     c.keep(); c.tick();
@@ -2326,6 +2342,12 @@ const AtriaUI = (() => {
     const id = item.id || item.tool || 'shelf';
     const ad = (AtriaData.PRINTER_ATTACHMENTS || []).find(a => a.id === id);
     if (ad) return `[${ad.host.toUpperCase()} Top] ${ad.desc}`;
+    if (item.shopCat === 'ShopWall' || item.shopCat === 'ShopFloor' || item.shopCat === 'ShopDecor') {
+      const st = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(c.A.shop?.lvl || 1) : AtriaData.SHOP_DECOR_STYLES;
+      const key = item.shopCat === 'ShopWall' ? 'walls' : item.shopCat === 'ShopFloor' ? 'floors' : 'decors';
+      const it = (st[key] || []).find(y => y.id === id);
+      if (it) return (AtriaData.shopBuffText ? AtriaData.shopBuffText(it.buff) : 'Shop style') + ' · Ruko';
+    }
     for (const th of Object.values(AtriaData.ROOM_THEMES || {})) {
       const rw = (th.walls || []).find(y => y.id === id);
       if (rw) return rw.buff ? `${c.buffTextPct(rw.buff)} · Wallpaper` : 'Default (tanpa buff)';
@@ -2547,7 +2569,15 @@ const AtriaUI = (() => {
     let inner = '';
 
     if (!bookClientId || bookClientId === '__msg__' || bookClientId === '__mkt__') {
-      const shops = Array.isArray(c.A.shops) && c.A.shops.length ? c.A.shops : (c.A.shop ? [c.A.shop] : []);
+      if (c.ensureShops) c.ensureShops();
+      const seenSh = new Set();
+      const shops = (Array.isArray(c.A.shops) && c.A.shops.length ? c.A.shops : (c.A.shop ? [c.A.shop] : [])).filter(sh => {
+        if (!sh) return false;
+        const k = sh.id || (sh.biz + '|' + sh.name);
+        if (seenSh.has(k)) return false;
+        seenSh.add(k);
+        return true;
+      });
       const totalUnread = shops.reduce((s, sh) => s + (sh.staffUnread || 0), 0);
       const staffBanner = shops.length ? `<div class="fb-sec">Shop Group Chats (${shops.length}) ${totalUnread ? `<i class="pc-badge inline">${totalUnread}</i>` : ''}</div>` +
         shops.map((sh, idx) => `
