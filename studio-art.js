@@ -1527,11 +1527,15 @@ const AtriaArt = (() => {
     ash:       ['#3b3d47', '#636775', '#8f94a6']
   };
   const TOP_PAL = {
-    sage: ['#445e4b', '#6d9477', '#9bc2a5'],
-    plum: ['#412b4a', '#6b4978', '#9970a8'],
+    sage:    ['#445e4b', '#6d9477', '#9bc2a5'],
+    casual:  ['#426487', '#6794bf', '#a3c9eb'],
+    pajama:  ['#735887', '#a887bd', '#e3c9f0'],
+    sport:   ['#9e3b38', '#d95d54', '#f79c8f'],
+    formal:  ['#1d2438', '#2f3a59', '#52628a'],
+    plum:    ['#412b4a', '#6b4978', '#9970a8'],
     mustard: ['#694c1f', '#ab7e35', '#deba64'],
-    ink: ['#1b1e26', '#323747', '#545d73'],
-    apron: ['#634a38', '#a37b5e', '#f2e8dc']
+    ink:     ['#1b1e26', '#323747', '#545d73'],
+    apron:   ['#634a38', '#a37b5e', '#f2e8dc']
   };
 
   // Crisp pixel speech bubble with centered downward pointer (clean, no diagonal tail!)
@@ -1662,8 +1666,8 @@ const AtriaArt = (() => {
   const ATRIA_BODY_IDLE = [
     '............TCCTttttTCCT............', '..........TTvnCnnCCnnCnvTT..........', sym18('.........TTvvaCCnC'), sym18('........Tvvvyvvvav'),
     sym18('........TvaTgvvvav'), sym18('........TvaTgvvvav'), sym18('........TvgTgavvva'), sym18('........TvgTgavvva'),
-    sym18('........TCnTgagvva'), sym18('........SfsSTggggg'), '.........SS.PPjjjj5jjjjPP.SS........', sym18('............Ppjzjp'),
-    sym18('............Ppjzjp'), sym18('............Ppjzjp'), sym18('............Ppjzp.'), sym18('............Ppjzp.'),
+    sym18('........TCnTgagvva'), sym18('........SfsSTggggg'), sym18('.........SS.Tgvvag'), sym18('...........TTgvagg'),
+    sym18('...........TTggggg'), sym18('............PPpppp'), sym18('............Ppjzp.'), sym18('............Ppjzp.'),
     sym18('............Ppjjj.'), sym18('............Ppjzp.'), sym18('............Ppzjp.'), sym18('............Ppjzp.'),
     sym18('............Pjzzj.'), sym18('............KccK..'), sym18('...........Kx1xK..'), sym18('..........Kxx1xK..'),
     sym18('..........KooooK..'), sym18('.........~~KKKK~~~')
@@ -1679,13 +1683,14 @@ const AtriaArt = (() => {
   Object.entries({
     2: sym18('........TTvvvaCCnC'), 3: sym18('.......Tvvvyvvvavv'), 4: sym18('......TvavTvvvvavv'), 5: sym18('......TvaTTgvvvavv'),
     6: sym18('.....TvagTTgavvvvv'), 7: sym18('.....TvgT.Tgavvvav'), 8: sym18('.....TCnT.Tgagvvaa'), 9: sym18('.....SfsS..TTggggg'),
-    10: '......SS...PPjjjj5jjjjPP...SS.......'
+    10: sym18('......SS...TTgvagg'), 11: sym18('...........TTggggg'), 12: sym18('............PPpppp')
   }).forEach(([i, s]) => { ATRIA_BODY_ANGRY[i] = s; });
   const ATRIA_BODY_STRETCH = [...ATRIA_BODY_IDLE];
   Object.entries({
     0: sym18('....SfsS....TCCTtt'), 1: sym18('....TCnT..TTvnCnnC'), 2: sym18('.....TvgTTTvvaCCnC'), 3: sym18('......Tvaavvyvvvav'),
     4: sym18('.......Tgvvavvvvav'), 5: sym18('........Tggvvvavvv'), 6: sym18('..........Tgavvvav'), 7: sym18('..........Tgavvvav'),
-    8: sym18('..........Tgagvvag'), 9: sym18('...........TTggggg'), 10: '...........PPjjjj5jjjjPP............'
+    8: sym18('..........Tgagvvag'), 9: sym18('...........TTggggg'), 10: sym18('...........TTgvagg'), 11: sym18('...........TTggggg'),
+    12: sym18('............PPpppp')
   }).forEach(([i, s]) => { ATRIA_BODY_STRETCH[i] = s; });
 
   function atriaPalette(st) {
@@ -1774,6 +1779,52 @@ const AtriaArt = (() => {
         g.fillRect(ox + (16 + look) * ps, oy + 17 * ps, 4 * ps, 1 * ps);
         g.fillStyle = 'rgba(185,235,255,0.28)';
         g.fillRect(ox + (11 + look) * ps, oy + 16 * ps, 4 * ps, 4 * ps); g.fillRect(ox + (21 + look) * ps, oy + 16 * ps, 4 * ps, 4 * ps);
+      } else if (st.acc === 'cap') {
+        // Cute rounded navy studio baseball cap
+        g.fillStyle = '#1d2438'; g.fillRect(ox + 9 * ps, oy + 4 * ps, 18 * ps, 2 * ps);
+        g.fillStyle = '#1d2438'; g.fillRect(ox + 7 * ps, oy + 6 * ps, 22 * ps, 4 * ps);
+        g.fillStyle = '#2e4a7d'; g.fillRect(ox + 9 * ps, oy + 5 * ps, 18 * ps, 4 * ps);
+        g.fillStyle = '#2e4a7d'; g.fillRect(ox + 8 * ps, oy + 6 * ps, 20 * ps, 3 * ps);
+        g.fillStyle = '#5a82c4'; g.fillRect(ox + 10 * ps, oy + 5 * ps, 10 * ps, 1 * ps);
+        g.fillStyle = '#5a82c4'; g.fillRect(ox + 9 * ps, oy + 6 * ps, 6 * ps, 1 * ps);
+        g.fillStyle = '#f5cf78'; g.fillRect(ox + 17 * ps, oy + 3 * ps, 2 * ps, 1 * ps);
+        if (!isBack) {
+          g.fillStyle = '#1d2438'; g.fillRect(ox + (8 + look) * ps, oy + 9 * ps, 20 * ps, 2 * ps);
+          g.fillStyle = '#3b5f9e'; g.fillRect(ox + (10 + look) * ps, oy + 9 * ps, 16 * ps, 1 * ps);
+        }
+      } else if (st.acc === 'bow') {
+        // Cute coral-red ribbon bow pinned on top-right hair
+        g.fillStyle = '#56242c'; g.fillRect(ox + 21 * ps, oy + 4 * ps, 8 * ps, 5 * ps);
+        g.fillStyle = '#e05a6d'; g.fillRect(ox + 22 * ps, oy + 5 * ps, 2 * ps, 3 * ps);
+        g.fillStyle = '#e05a6d'; g.fillRect(ox + 26 * ps, oy + 5 * ps, 2 * ps, 3 * ps);
+        g.fillStyle = '#ff9aa8'; g.fillRect(ox + 24 * ps, oy + 5 * ps, 2 * ps, 2 * ps);
+      }
+    };
+    const drawOutfitDetails = (ox, oy) => {
+      const top = st.top;
+      if (top === 'formal') {
+        // Crisp white shirt V-front + red tie + gold blazer buttons
+        g.fillStyle = '#f8fafc'; g.fillRect(ox + 15 * ps, oy + 27 * ps, 6 * ps, 5 * ps);
+        g.fillStyle = '#f8fafc'; g.fillRect(ox + 16 * ps, oy + 32 * ps, 4 * ps, 4 * ps);
+        g.fillStyle = '#c9404b'; g.fillRect(ox + 17 * ps, oy + 28 * ps, 2 * ps, 7 * ps);
+        g.fillStyle = '#f2c14e'; g.fillRect(ox + 14 * ps, oy + 34 * ps, 1 * ps, 1 * ps);
+        g.fillRect(ox + 21 * ps, oy + 34 * ps, 1 * ps, 1 * ps);
+      } else if (top === 'sport') {
+        // White jersey V-trim & athletic chest stripe
+        g.fillStyle = '#fffaf2'; g.fillRect(ox + 13 * ps, oy + 30 * ps, 10 * ps, 2 * ps);
+        g.fillStyle = '#fffaf2'; g.fillRect(ox + 14 * ps, oy + 27 * ps, 8 * ps, 1 * ps);
+        g.fillStyle = '#fde047'; g.fillRect(ox + 16 * ps, oy + 31 * ps, 4 * ps, 1 * ps);
+      } else if (top === 'pajama') {
+        // Cozy vertical stripes + tiny pearl buttons
+        g.fillStyle = 'rgba(255,250,255,0.45)';
+        for (const bx of [13, 16, 19, 22]) g.fillRect(ox + bx * ps, oy + 28 * ps, 1 * ps, 9 * ps);
+        g.fillStyle = '#fffdf8';
+        for (const by of [29, 32, 35]) g.fillRect(ox + 17 * ps, oy + by * ps, 2 * ps, 1 * ps);
+      } else if (top === 'casual') {
+        // Relaxed cream chest stripe + tiny pocket
+        g.fillStyle = '#fff7e8'; g.fillRect(ox + 13 * ps, oy + 30 * ps, 10 * ps, 2 * ps);
+        g.fillStyle = '#38587a'; g.fillRect(ox + 20 * ps, oy + 33 * ps, 3 * ps, 2 * ps);
+        g.fillStyle = '#fff7e8'; g.fillRect(ox + 20 * ps, oy + 33 * ps, 3 * ps, 1 * ps);
       }
     };
 
@@ -1854,6 +1905,7 @@ const AtriaArt = (() => {
     if (['long', 'wavy', 'hime', 'wolf'].includes(st.hair)) drawHairExtras(g, st.hair, pal, ox, oy, ps, false);
     // Walk cycle shifts legs cleanly by 1 sprite pixel
     pxGrid(g, bodyLines, pal, ox, oy + 26 * ps, ps, isMoving ? (rx, ry) => (ry >= 14 && ry <= 24 ? (rx < 18 ? -step : step) : 0) : null);
+    drawOutfitDetails(ox, oy);
     pxGrid(g, headLines, pal, ox + look * ps * 0.5, oy, ps);
     if (!['long', 'wavy', 'hime', 'wolf'].includes(st.hair)) drawHairExtras(g, st.hair, pal, ox, oy, ps, false);
     drawAcc(ox + look * ps * 0.5, oy, false);
@@ -3042,6 +3094,10 @@ const AtriaArt = (() => {
       studio3d: R(3,3,10,10,'#3b4252')+R(4,4,8,8,'#63c5e8')+R(6,6,4,4,'#fff'),
       // Outfits
       sage: R(3,4,10,9,'#6d9477')+R(1,5,3,6,'#6d9477')+R(12,5,3,6,'#6d9477')+R(5,3,6,2,'#9bc2a5'),
+      casual: R(3,4,10,9,'#6794bf')+R(1,5,3,5,'#6794bf')+R(12,5,3,5,'#6794bf')+R(3,7,10,2,'#fff7e8')+R(5,3,6,2,'#a3c9eb'),
+      pajama: R(3,4,10,9,'#a887bd')+R(1,5,3,6,'#a887bd')+R(12,5,3,6,'#a887bd')+R(5,4,1,9,'#e3c9f0')+R(8,4,1,9,'#e3c9f0')+R(11,4,1,9,'#e3c9f0')+R(7,5,2,1,'#fffdf8')+R(7,8,2,1,'#fffdf8'),
+      sport: R(3,4,10,9,'#d95d54')+R(1,5,3,5,'#d95d54')+R(12,5,3,5,'#d95d54')+R(3,7,10,2,'#fffaf2')+R(6,8,4,1,'#fde047')+R(5,3,6,2,'#f79c8f'),
+      formal: R(3,4,10,9,'#2f3a59')+R(1,5,3,6,'#2f3a59')+R(12,5,3,6,'#2f3a59')+R(6,4,4,6,'#f8fafc')+R(7,5,2,5,'#c9404b')+R(5,9,1,1,'#f2c14e')+R(10,9,1,1,'#f2c14e'),
       plum: R(3,4,10,9,'#6b4978')+R(1,5,3,6,'#6b4978')+R(12,5,3,6,'#6b4978')+R(5,3,6,2,'#9970a8'),
       mustard: R(3,4,10,9,'#ab7e35')+R(7,4,2,9,'#f5ebd6')+R(1,5,3,6,'#ab7e35')+R(12,5,3,6,'#ab7e35'),
       ink: R(3,4,10,9,'#323747')+R(1,5,3,6,'#323747')+R(12,5,3,6,'#323747')+R(5,6,6,2,'#59c7de'),
@@ -3050,6 +3106,8 @@ const AtriaArt = (() => {
       none: R(4,7,8,2,'#b8aba0'),
       glasses: R(2,6,5,4,'#9cd9ff')+R(9,6,5,4,'#9cd9ff')+R(2,6,5,1,'#242730')+R(9,6,5,1,'#242730')+R(7,7,2,1,'#242730'),
       headphones: R(3,3,10,2,'#323845')+R(2,5,3,6,'#d97566')+R(11,5,3,6,'#d97566'),
+      cap: R(3,5,10,5,'#2e4a7d')+R(2,9,12,2,'#1d2438')+R(4,6,6,1,'#5a82c4')+R(7,4,2,1,'#f5cf78'),
+      bow: R(2,5,5,6,'#e05a6d')+R(9,5,5,6,'#e05a6d')+R(6,6,4,4,'#ff9aa8')+R(5,7,1,2,'#56242c')+R(10,7,1,2,'#56242c'),
       // Rooms
       bedroom: R(2,3,12,10,'#ecd9b7')+R(2,9,12,4,'#ba8d61')+R(4,5,4,4,'#7aaee0')+R(8,8,5,4,'#bf645a'),
       workshop: R(2,3,12,10,'#cfd4d9')+R(2,9,12,4,'#7d756d')+R(3,5,6,3,'#585f6e')+R(10,6,3,4,'#59c7de'),

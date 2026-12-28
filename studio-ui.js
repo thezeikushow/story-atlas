@@ -1723,7 +1723,6 @@ const AtriaUI = (() => {
     const c = ctx();
     if (c.A.location === 'shop') return c.showToast('Go home through the front door to access Atlopedia. Use Supply for the shop.');
     if (cat === 'Property') return openAtlobook('__mkt__');
-    if (cat === 'Style') return goSalon();
     if (cat) { shopCat = cat; shopMarket = !!MARKET_CATS[cat]; }
     else if (!document.getElementById('shopVeil')) { shopMarket = false; if (MARKET_CATS[shopCat]) shopCat = 'Food'; }
     if (!shopMarket && shopTab === 'Sell') shopTab = 'Shop';
@@ -1846,15 +1845,15 @@ const AtriaUI = (() => {
           addonCards;
       } else if (shopCat === 'Style') {
         const ringEligible = Math.round(c.A.bond) >= AtriaData.BOND_MAX && !c.A.own.engagementRing && !c.A.married;
-        body = `<small class="atlo-note">Delivery: 1 Mnt · Salon applies new hairstyles!</small>` +
+        body = `<small class="atlo-note">Delivery: 1 Mnt · Outfits & accessories give passive buffs when worn! Hairstyles are applied at Salon.</small>` +
           (ringEligible ? `<div class="fridge-sec">Special — 5 Hearts Unlocked!</div>` +
             card(AtriaData.ENGAGEMENT_RING.id, AtriaData.ENGAGEMENT_RING.name, AtriaData.ENGAGEMENT_RING.desc, AtriaData.ENGAGEMENT_RING.price, 'Owned OK', `AtriaUI.shopAdd('StyleRing','engagementRing')`, false, 'StyleRing', 'engagementRing') : '') +
-          `<div class="fridge-sec">Hairstyles</div>` +
-          c.HAIR.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, `Salon time: ${x.salonSec}s · +${x.bond} Bond`, x.price, 'Owned OK', `AtriaUI.shopAdd('Hair','${x.id}')`, !!c.A.own[x.id], 'Hair', x.id)).join('') +
-          `<div class="fridge-sec">Outfits</div>` +
-          c.TOPS.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, `Studio outfit · ${c.buffTextPct(AtriaData.OUTFIT_BUFFS[x.id])}`, x.price, 'Owned OK', `AtriaUI.shopAdd('Tops','${x.id}')`, !!c.A.own[x.id], 'Tops', x.id)).join('') +
-          `<div class="fridge-sec">Accessories</div>` +
-          c.ACCS.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, 'Studio accessory', x.price, 'Owned OK', `AtriaUI.shopAdd('Acc','${x.id}')`, !!c.A.own[x.id], 'Acc', x.id)).join('');
+          `<div class="fridge-sec">Outfits (Passive Buff)</div>` +
+          c.TOPS.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, `${c.buffTextPct(AtriaData.OUTFIT_BUFFS[x.id])} · Studio outfit`, x.price, 'Owned OK', `AtriaUI.shopAdd('Tops','${x.id}')`, !!c.A.own[x.id], 'Tops', x.id)).join('') +
+          `<div class="fridge-sec">Accessories (Passive Buff)</div>` +
+          c.ACCS.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, `${c.buffTextPct(AtriaData.ACC_BUFFS?.[x.id])} · Studio accessory`, x.price, 'Owned OK', `AtriaUI.shopAdd('Acc','${x.id}')`, !!c.A.own[x.id], 'Acc', x.id)).join('') +
+          `<div class="fridge-sec">Hairstyles (Applied at Salon)</div>` +
+          c.HAIR.filter(x => x.price > 0 && match(x.name)).map(x => card(x.id, x.name, `Salon time: ${x.salonSec}s · +${x.bond} Bond`, x.price, 'Owned OK', `AtriaUI.shopAdd('Hair','${x.id}')`, !!c.A.own[x.id], 'Hair', x.id)).join('');
       } else if (shopCat === 'Property' || shopCat === 'Room') {
         const rk = c.A.room || 'bedroom';
         const th = AtriaData.ROOM_THEMES[rk] || AtriaData.ROOM_THEMES.bedroom;
@@ -1971,7 +1970,7 @@ const AtriaUI = (() => {
         </div>
         ${shopTab === 'Shop' ? `
           <input class="atlo-search" id="shopSearch" placeholder="Search…" value="${c.esc(shopQuery)}">
-          <div class="chips atlo-cats">${SHOP_CATS.filter(ct => ct !== 'Property' && ct !== 'Style' && !!MARKET_CATS[ct] === shopMarket).map(ct => `<button class="${shopCat === ct ? 'on' : ''}" onclick="AtriaUI.shopSetCat('${ct}')">${MARKET_CATS[ct] || ct}</button>`).join('')}</div>` : ''}
+          <div class="chips atlo-cats">${SHOP_CATS.filter(ct => ct !== 'Property' && !!MARKET_CATS[ct] === shopMarket).map(ct => `<button class="${shopCat === ct ? 'on' : ''}" onclick="AtriaUI.shopSetCat('${ct}')">${MARKET_CATS[ct] || ct}</button>`).join('')}</div>` : ''}
         <div class="atlo-body">${body || '<p class="muted" style="text-align:center;padding:18px">No matching items.</p>'}</div>
         ${cartFooter}
       </div>`);

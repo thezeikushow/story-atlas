@@ -122,6 +122,10 @@
 
   const TOPS = [
     { id: 'sage',    name: 'Sage Hoodie',      price: 0 },
+    { id: 'casual',  name: 'Casual Tee',       price: 55 },
+    { id: 'pajama',  name: 'Cozy Pajama',      price: 85 },
+    { id: 'sport',   name: 'Sport Jersey',     price: 95 },
+    { id: 'formal',  name: 'Formal Blazer',    price: 140 },
     { id: 'plum',    name: 'Plum Hoodie',      price: 60 },
     { id: 'mustard', name: 'Mustard Cardigan', price: 78 },
     { id: 'apron',   name: 'Maker Apron',      price: 98 },
@@ -129,9 +133,11 @@
   ];
 
   const ACCS = [
-    { id: 'none', name: 'None', price: 0 },
-    { id: 'glasses', name: 'Studio Glasses', price: 45 },
-    { id: 'headphones', name: 'Headphones', price: 75 }
+    { id: 'none',       name: 'None',           price: 0 },
+    { id: 'glasses',    name: 'Studio Glasses', price: 45 },
+    { id: 'headphones', name: 'Headphones',     price: 75 },
+    { id: 'cap',        name: 'Studio Cap',     price: 55 },
+    { id: 'bow',        name: 'Ribbon Bow',     price: 65 }
   ];
 
   const ROOMS = [
@@ -932,6 +938,7 @@
       th.decors.forEach(d => { if (rOwn.decors[d.id]) add(d.buff); });
     }
     add(AtriaData.OUTFIT_BUFFS[A.top]);
+    add(AtriaData.ACC_BUFFS?.[A.acc]);
     return Math.max(0.55, mult);
   };
 
@@ -5655,8 +5662,9 @@
         on ? 'Currently wearing' : `Salon: ${it.salonSec}s · +${it.bond} Bond${owned ? '' : ` · ${it.price} ATLO`}`) +
       colorRows +
       group('Outfit (passive buff)', 'top', TOPS, 'Style', (it, owned, on) =>
-        `${buffTextPct(AtriaData.OUTFIT_BUFFS[it.id])} · ${on ? 'Wearing' : owned ? 'Owned' : `${it.price} ATLO`}`) +
-      group('Accessory', 'acc', ACCS, 'Style') +
+        `${buffTextPct(AtriaData.OUTFIT_BUFFS[it.id])} · ${on ? 'Wearing' : owned ? 'Owned' : `${it.price} ATLO in Atlopedia`}`) +
+      group('Accessory (passive buff)', 'acc', ACCS, 'Style', (it, owned, on) =>
+        `${buffTextPct(AtriaData.ACC_BUFFS?.[it.id])} · ${on ? 'Wearing' : owned ? 'Owned' : `${it.price} ATLO in Atlopedia`}`) +
       group('Room Background (car trip to move)', 'room', ROOMS, 'Room', (it, owned, on) =>
         `Lv.${AtriaData.ROOM_LVL[it.id] || 1} · ${on ? 'Current room' : owned ? `Travel: ${AtriaData.MOVE_TRAVEL_SEC}s` : `${it.price} ATLO in Marketplace`}`)
     );

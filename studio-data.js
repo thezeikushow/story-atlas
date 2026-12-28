@@ -192,13 +192,24 @@ const AtriaData = (() => {
     });
   });
 
-  // --- Outfit passive buffs (default 'sage' has NO buff! Higher buff = higher price) ---
+  // --- Outfit & Accessory passive buffs (defaults 'sage'/'none' have NO buff!) ---
   const OUTFIT_BUFFS = {
     sage:    null,
+    casual:  { stat: 'energy', pct: 3 },
+    pajama:  { stat: 'energy', pct: 5 },
+    sport:   { stat: 'print',  pct: 4 },
+    formal:  { stat: 'all',    pct: 5 },
     plum:    { stat: 'energy', pct: 2 },
     mustard: { stat: 'model',  pct: 3 },
     apron:   { stat: 'all',    pct: 4 },
     ink:     { stat: 'print',  pct: 5 }
+  };
+  const ACC_BUFFS = {
+    none:       null,
+    glasses:    { stat: 'model',  pct: 2 },
+    headphones: { stat: 'print',  pct: 2 },
+    cap:        { stat: 'energy', pct: 2 },
+    bow:        { stat: 'all',    pct: 2 }
   };
 
   // --- Metal 3D Printer (Room Lv.4+ — separate powders & recipes from plastic! 5 materials!) ---
@@ -1319,7 +1330,7 @@ const AtriaData = (() => {
     SHOP_STAFF_BOND_L1, SHOP_STAFF_TREAT_PRICE, SHOP_TREAT_BUFF, SHOP_STAFF_PERKS, SHOP_STAFF_POOL, SHOP_STAFF_LINES,
     SHOP_CUSTOMER_ARCHETYPES, SHOP_DECOR_STYLES, SHOP_CUSTOMER_LINES, SHOP_BIZ,
     FRIDGE_TIERS, KITCHEN_TIERS, INTERACTIVES,
-    ROOM_LVL, ROOM_THEMES, RESINS, RESIN_PRODUCTS, METALS, METAL_PRODUCTS, PRINTER_ATTACHMENTS, PC_THEMES, OUTFIT_BUFFS, MOVE_CONGRATS, MOVE_TRAVEL_SEC, moveTravelMin,
+    ROOM_LVL, ROOM_THEMES, RESINS, RESIN_PRODUCTS, METALS, METAL_PRODUCTS, PRINTER_ATTACHMENTS, PC_THEMES, OUTFIT_BUFFS, ACC_BUFFS, MOVE_CONGRATS, MOVE_TRAVEL_SEC, moveTravelMin,
     HAIR, PRODUCTS, COOKWARE, INGREDIENTS, SEASONINGS, RECIPES, CLIENTS, clientAvatar
   };
 })();
