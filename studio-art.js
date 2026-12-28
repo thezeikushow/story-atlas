@@ -32,6 +32,44 @@ const AtriaArt = (() => {
     px(g, x, y, w, h, out);
     px(g, x + 1, y + 1, w - 2, h - 2, fill);
   }
+  // Crisp rounded-corner pixel box helper (clips 4 outer corners for organic cozy furniture!)
+  function rbox(g, x, y, w, h, fill, out = OUT) {
+    px(g, x + 1, y, w - 2, h, out);
+    px(g, x, y + 1, w, h - 2, out);
+    px(g, x + 1, y + 1, w - 2, h - 2, fill);
+  }
+  function spx(g, x, y, w, h, c) {
+    const u = activeCanvasScale >= 3 ? (1 / 3) : 1;
+    g.fillStyle = c;
+    g.fillRect(x, y, Math.max(u, w), Math.max(u, h));
+  }
+  // Cozy woven rug with side tassels, subtle border trim & diamond motif
+  function drawWovenRug(g, x, y, w, h, baseCol) {
+    const dark = mix(baseCol, '#2e1c1a', 0.34);
+    const mid = mix(baseCol, '#faf0de', 0.24);
+    const cream = mix(baseCol, '#fff7e8', 0.56);
+    const trim = mix(baseCol, '#f0d8a8', 0.35);
+    shd(g, x, y + h - 1, w, 2, 0.14);
+    for (let fy = y + 2; fy < y + h - 2; fy += 4) {
+      spx(g, x - 2, fy, 2, 2, '#f2e6d0');
+      spx(g, x + w, fy, 2, 2, '#f2e6d0');
+    }
+    rbox(g, x, y, w, h, baseCol, dark);
+    px(g, x + 3, y + 3, w - 6, h - 6, cream);
+    px(g, x + 4, y + 4, w - 8, h - 8, mid);
+    // Dashed stitched inner border
+    for (let dx = x + 6; dx < x + w - 7; dx += 4) {
+      spx(g, dx, y + 5, 2, 1, trim);
+      spx(g, dx, y + h - 6, 2, 1, trim);
+    }
+    // Center cozy diamond motif
+    const cx = Math.round(x + w / 2), cy = Math.round(y + h / 2);
+    for (let k = -4; k <= 4; k++) {
+      const span = 5 - Math.abs(k);
+      spx(g, cx - span * 2, cy + k, span * 4, 1, cream);
+    }
+    spx(g, cx - 2, cy - 1, 4, 2, baseCol);
+  }
   function disc(g, cx, cy, r, c) {
     g.fillStyle = c;
     const rr = r * r;
@@ -338,10 +376,9 @@ const AtriaArt = (() => {
         for (let rx = calX + 3; rx < calX + 15; rx += 3) dot(g, rx, ry, '#8f7b6a');
     }
 
-    // Cozy rug on floor
+    // Cozy woven rug with tassels & diamond motif
     const rCol = room === 'living' ? '#c26f61' : room === 'workshop' ? '#56647a' : room === 'garden' ? '#709475' : '#80a196';
-    box(g, 56, 98, 112, 30, rCol, OUT);
-    px(g, 60, 102, 104, 22, mix(rCol, '#faf0de', 0.32));
+    drawWovenRug(g, 56, 98, 112, 30, rCol);
   }
 
   // Room-locked decor! Each room shows ONLY its own owned decor items!
@@ -401,19 +438,53 @@ const AtriaArt = (() => {
     const id = ev.id;
     if (id === 'christmas') {
       const tx = 204, ty = 118;
-      box(g, tx - 3, ty, 6, 8, '#63412b', OUT);
-      for (let i = 0; i < 3; i++) {
-        const w = 18 - i * 4;
-        box(g, tx - w / 2, ty - 8 - i * 7, w, 9, '#337d4e', OUT);
-      }
-      px(g, tx - 1, ty - 26, 3, 3, '#ffe066');
-      dot(g, tx - 4, ty - 10, frame % 2 ? '#ff6b6b' : '#ffe066');
-      dot(g, tx + 3, ty - 14, frame % 2 ? '#74e8ff' : '#ff6b6b');
+      shd(g, tx - 11, ty + 6, 22, 4, 0.22);
+      // Warm terracotta/wooden pot with golden rim
+      rbox(g, tx - 5, ty + 1, 10, 7, '#a85d3b', '#4d271c');
+      px(g, tx - 6, ty, 12, 2, '#c97852');
+      px(g, tx - 4, ty + 2, 2, 5, '#c97852');
+      // Layered scalloped pine boughs (4 rich shades!)
+      const pOut = '#1b3626', pDark = '#234d34', pMid = '#327348', pHi = '#4fa164';
+      const tier = (cy, hw, th) => {
+        for (let r = 0; r < th; r++) {
+          const w = Math.max(2, Math.round((hw * (r + 1)) / th) * 2);
+          px(g, tx - (w >> 1) - 1, cy + r, w + 2, 1, pOut);
+          px(g, tx - (w >> 1), cy + r, w, 1, r < 2 ? pHi : r >= th - 2 ? pDark : pMid);
+        }
+        // Highlight tips along left edge
+        for (let k = -hw + 2; k <= hw - 2; k += 4) spx(g, tx + k, cy + th - 1, 2, 1, pDark);
+      };
+      tier(ty - 24, 5, 8);
+      tier(ty - 18, 8, 9);
+      tier(ty - 11, 11, 11);
+      // Garland tinsel sweeps
+      for (let i = 0; i < 6; i++) spx(g, tx - 5 + i * 2, ty - 11 + (i % 2), 1.5, 1, '#f7d872');
+      for (let i = 0; i < 8; i++) spx(g, tx - 8 + i * 2, ty - 4 + (i % 2), 1.5, 1, '#f7d872');
+      // Glowing star topper with soft halo
+      disc(g, tx, ty - 26, 4, 'rgba(255,224,102,0.28)');
+      px(g, tx - 1, ty - 28, 3, 5, '#ffd452');
+      px(g, tx - 2, ty - 27, 5, 2, '#ffd452');
+      spx(g, tx, ty - 26, 1, 1, '#fffbe0');
+      // Blinking ornaments & fairy bulbs
+      const blink = frame % 2 === 0;
+      const orn = [[-5, -5, '#e85d5d'], [4, -4, '#ffd452'], [-2, -1, '#63c5e8'], [6, -1, '#ff99b8'], [-4, -12, '#ffd452'], [3, -13, '#e85d5d'], [0, -19, '#63c5e8']];
+      orn.forEach(([ox, oy, oc], idx) => {
+        spx(g, tx + ox, ty + oy, 2, 2, (idx % 2 === 0 && blink) ? '#fff6cc' : oc);
+        spx(g, tx + ox, ty + oy, 1, 1, '#ffffff');
+      });
+      // Two cozy gift boxes tucked beside pot
+      rbox(g, tx - 13, ty + 2, 7, 6, '#d94f5c', '#592028');
+      px(g, tx - 10, ty + 2, 1, 6, '#f7d872'); px(g, tx - 13, ty + 4, 7, 1, '#f7d872');
+      rbox(g, tx + 6, ty + 3, 6, 5, '#4d7cb8', '#1e3252');
+      px(g, tx + 8, ty + 3, 1, 5, '#fff5e0');
     } else if (id === 'halloween') {
-      disc(g, 204, 116, 7, OUT); disc(g, 204, 116, 6, '#e37a2b');
+      shd(g, 196, 121, 16, 4, 0.22);
+      disc(g, 204, 116, 7, '#4d2312'); disc(g, 204, 116, 6, '#e37a2b');
+      px(g, 201, 111, 1, 10, '#c25a19'); px(g, 207, 111, 1, 10, '#c25a19');
       px(g, 203, 108, 2, 3, '#4f6938');
-      px(g, 201, 114, 2, 2, '#ffe066'); px(g, 206, 114, 2, 2, '#ffe066');
-      px(g, 201, 118, 6, 2, '#ffe066');
+      const glowC = frame % 2 ? '#ffe066' : '#ffb838';
+      px(g, 201, 114, 2, 2, glowC); px(g, 206, 114, 2, 2, glowC);
+      px(g, 201, 118, 6, 2, glowC);
       for (const [bx, by] of [[92, 14], [116, 18]]) {
         px(g, bx, by + (frame % 2), 6, 2, '#2d2438');
         dot(g, bx - 1, by + (frame % 2), '#2d2438'); dot(g, bx + 6, by + (frame % 2), '#2d2438');
@@ -452,38 +523,64 @@ const AtriaArt = (() => {
   }
   const wallBgColor = st => st.room === 'penthouse' ? '#242833' : '#ecd9b7';
 
-  // --- Cozy Vertical Bed (proper length downwards, headboard at top, lamp on side!) ---
+  // --- Cozy Vertical Bed (rounded headboard, plush pillow, folded duvet, wood grain & nightstand lamp!) ---
   function drawBed(g, st, isNight, sleeping) {
     const { room, decors } = resolveRoomTheme(st);
     const lux = room === 'penthouse';
     const quilt = decors.find(d => d.kind === 'quilt');
     const x = 6, y = 52;
-    shd(g, x, y + 48, 30, 6);
-    // Headboard at top against wall
-    box(g, x - 1, y - 2, 32, 8, lux ? '#241e1c' : '#593b28', OUT);
-    // Bed frame extending DOWN vertically
-    box(g, x, y + 4, 30, 48, lux ? '#3b2e28' : '#755039', OUT);
-    // Crisp sheet & mattress
-    box(g, x + 2, y + 6, 26, 42, '#f5eee4', OUT);
-    // Fluffy horizontal pillow at top!
-    box(g, x + 4, y + 8, 22, 10, '#fffbf5', OUT);
-    px(g, x + 6, y + 15, 18, 2, '#e3d9cc');
-    // Long cozy blanket / quilt covering lower 2/3 (uses room-specific quilt decor!)
-    const blk = quilt ? quilt.col : lux ? '#636873' : '#7294a6';
+    const wOut = lux ? '#171312' : '#40281d';
+    const wBase = lux ? '#332823' : '#7a523a';
+    const wHi = lux ? '#4d3e37' : '#9c6e4e';
+    const wDark = lux ? '#241c19' : '#5b3b28';
+    shd(g, x, y + 49, 30, 5, 0.22);
+    // Rounded wooden headboard with slatted panels & bevel highlight
+    rbox(g, x - 1, y - 3, 32, 9, wDark, wOut);
+    px(g, x + 1, y - 2, 28, 2, wHi);
+    for (let sx = x + 3; sx < x + 27; sx += 5) spx(g, sx, y + 1, 3, 3, wBase);
+    // Bed frame extending downwards with bevel rails
+    rbox(g, x, y + 4, 30, 48, wBase, wOut);
+    px(g, x + 1, y + 5, 2, 44, wHi);
+    px(g, x + 27, y + 5, 2, 44, wDark);
+    // Crisp mattress sheet
+    rbox(g, x + 2, y + 6, 26, 42, '#f5eee4', '#7a685b');
+    px(g, x + 3, y + 7, 24, 14, '#fffaf2');
+    // Plush shaded pillow with soft head dent
+    rbox(g, x + 4, y + 8, 22, 10, '#fffdf9', '#99897d');
+    px(g, x + 6, y + 15, 18, 2, '#e3d8cc');
+    px(g, x + 9, y + 11, 12, 3, '#f2eae0');
+    px(g, x + 6, y + 9, 5, 2, '#ffffff');
+    // Cozy duvet blanket with folded cuff & diagonal cloth creases
+    const blk = quilt ? quilt.col : lux ? '#5c6473' : '#6d94aa';
+    const blkDk = mix(blk, '#1c222e', 0.35);
+    const blkHi = mix(blk, '#fff9f0', 0.28);
     const blkY = sleeping ? y + 16 : y + 20;
     const blkH = sleeping ? 32 : 28;
-    box(g, x + 2, blkY, 26, blkH, blk, OUT);
-    px(g, x + 3, blkY + 1, 24, 3, lux ? '#cfd6e0' : '#f2e8dc');
+    rbox(g, x + 2, blkY, 26, blkH, blk, blkDk);
+    // Folded cream duvet lip
+    px(g, x + 3, blkY + 1, 24, 4, lux ? '#d9dfe8' : '#f5ede2');
+    px(g, x + 3, blkY + 5, 24, 1, mix('#9c8e82', blk, 0.45));
+    // Soft cloth shading & highlights
+    px(g, x + 4, blkY + 7, 4, blkH - 9, blkHi);
+    px(g, x + 16, blkY + 9, 3, blkH - 12, blkDk);
+    px(g, x + 22, blkY + 12, 3, blkH - 15, blkHi);
+    px(g, x + 3, blkY + blkH - 4, 24, 2, blkDk);
     if (quilt) {
       for (let r = 0; r < 2; r++)
         for (let c = 0; c < 3; c++)
-          px(g, x + 5 + c * 7, blkY + 7 + r * 9, 5, 6, (r + c) % 2 ? '#e3b45b' : '#f2ded4');
+          rbox(g, x + 5 + c * 7, blkY + 7 + r * 9, 5, 6, (r + c) % 2 ? '#e3b45b' : '#f2ded4', blkDk);
     }
-    // Compact nightstand & cozy lamp neatly beside headboard
-    box(g, x + 31, y + 2, 9, 14, lux ? '#2c2523' : '#694934', OUT);
-    if (quilt) {
-      box(g, x + 31, y - 3, 9, 9, isNight ? '#ffe082' : '#f0e1c6', OUT);
-      if (isNight) disc(g, x + 35, y + 2, 10, 'rgba(255,216,120,0.2)');
+    // Compact nightstand with drawer & warm bedside lamp
+    rbox(g, x + 31, y + 2, 9, 14, wBase, wOut);
+    px(g, x + 32, y + 3, 7, 2, wHi);
+    px(g, x + 32, y + 7, 7, 7, wDark);
+    spx(g, x + 35, y + 10, 2, 1, '#f0d07a');
+    if (quilt || isNight) {
+      const shadeCol = isNight ? '#ffe28a' : '#f0e1c6';
+      px(g, x + 35, y - 1, 1, 3, '#6e5846');
+      rbox(g, x + 32, y - 5, 7, 5, shadeCol, '#6b5340');
+      px(g, x + 33, y - 4, 5, 1, '#fff9db');
+      if (isNight) disc(g, x + 35, y - 1, 11, 'rgba(255,216,120,0.2)');
     }
   }
 
@@ -551,24 +648,48 @@ const AtriaArt = (() => {
   function drawDesk(g, st, modeling, frame, buffItem) {
     const lux = st.room === 'penthouse';
     const x = 48, y = 52;
-    shd(g, x, y + 24, 48, 5);
-    // Desk body (shifted left so Metal + Resin UV + FDM printers all fit neatly side-by-side!)
-    box(g, x, y, 48, 22, lux ? '#2f3542' : '#8c6445', OUT);
-    px(g, x + 2, y + 2, 44, 10, lux ? '#404859' : '#ad7f58');
-    // Drawers on front
-    box(g, x + 33, y + 12, 13, 9, lux ? '#242933' : '#755237', OUT);
-    px(g, x + 37, y + 16, 4, 1, '#e8c468');
+    const dOut = lux ? '#171920' : '#40281d';
+    const dBase = lux ? '#2f3542' : '#8c6445';
+    const dTop = lux ? '#464f63' : '#b5865e';
+    const dHi = lux ? '#5f6b85' : '#cfa174';
+    const dSh = lux ? '#232833' : '#6e4c34';
+    shd(g, x, y + 23, 48, 4, 0.22);
+    // Desk body with bevel top edge, subtle wood grain & recessed drawer
+    rbox(g, x, y, 48, 22, dBase, dOut);
+    px(g, x + 1, y + 1, 46, 10, dTop);
+    px(g, x + 2, y + 2, 44, 2, dHi);
+    px(g, x + 1, y + 11, 46, 1, dSh);
+    // Wood grain lines
+    spx(g, x + 6, y + 6, 14, 1, dBase);
+    spx(g, x + 25, y + 8, 10, 1, dBase);
+    // Recessed drawer on front right + brass handle
+    rbox(g, x + 33, y + 13, 13, 8, dSh, dOut);
+    px(g, x + 34, y + 14, 11, 1, dBase);
+    spx(g, x + 37, y + 17, 5, 1, '#f0ce70');
+    // Desk keyboard pad & mouse mat
+    rbox(g, x + 10, y + 8, 22, 3, '#333b4a', '#1b1f27');
+    px(g, x + 12, y + 9, 18, 1, '#6e7a91');
 
-    // Monitors sitting on desk
+    // Monitors sitting on desk (beveled frames + screen sheen + live UI lines!)
     const pcLvl = st.pcLvl || 1;
     const glow = modeling ? (frame % 2 ? '#78e6ff' : '#58c7e8') : '#4e83a3';
-    const scr = (dx, dy, w, h, col = '#4e83a3', rim = '#1e212a') => { box(g, x + dx, y + dy, w, h, rim, OUT); px(g, x + dx + 2, y + dy + 2, w - 4, h - 4, modeling ? glow : col); };
-    const foot = (dx, w) => px(g, x + dx, y + 6, w, 3, '#59606e');
-    const tower = led => { box(g, x + 39, y - 7, 8, 15, '#232833', OUT); px(g, x + 41, y - 4, 4, 1, led); px(g, x + 41, y - 1, 4, 1, led); };
+    const scr = (dx, dy, w, h, col = '#4e83a3', rim = '#222733') => {
+      rbox(g, x + dx, y + dy, w, h, rim, '#12151c');
+      const scCol = modeling ? glow : col;
+      px(g, x + dx + 2, y + dy + 2, w - 4, h - 4, scCol);
+      // Subtle diagonal screen glare & UI line
+      spx(g, x + dx + 3, y + dy + 3, Math.max(2, w - 8), 1, mix(scCol, '#ffffff', 0.4));
+      if (w >= 14) {
+        spx(g, x + dx + 3, y + dy + 5, Math.min(8, w - 8), 1, mix(scCol, '#0d1b2a', 0.35));
+        if (modeling) spx(g, x + dx + 3, y + dy + 7, (frame % 2 ? 6 : 10), 1, '#e0f7ff');
+      }
+    };
+    const foot = (dx, w) => { px(g, x + dx, y + 6, w, 2, '#59606e'); px(g, x + dx - 1, y + 7, w + 2, 1, '#323845'); };
+    const tower = led => { rbox(g, x + 39, y - 7, 8, 15, '#232833', '#12151c'); px(g, x + 41, y - 4, 4, 1, led); px(g, x + 41, y - 1, 4, 1, led); spx(g, x + 41, y + 3, 4, 3, '#171b24'); };
     const rgb = ['#ff6b9d', '#74e8ff', '#a288ff', '#7dffb2'][frame % 4];
     switch (Math.min(10, pcLvl)) {
       case 1: scr(11, -3, 21, 11); px(g, x + 8, y + 8, 27, 3, '#9aa3b2'); break;
-      case 2: box(g, x + 9, y - 9, 22, 17, '#d8cfb8', OUT); scr(12, -7, 16, 12, '#2f6b4f', '#b7ad94'); break;
+      case 2: rbox(g, x + 9, y - 9, 22, 17, '#d8cfb8', '#52493f'); scr(12, -7, 16, 12, '#2f6b4f', '#b7ad94'); break;
       case 3: foot(16, 8); scr(8, -8, 24, 15); tower('#6ee6a4'); break;
       case 4: foot(14, 12); scr(3, -9, 33, 16); tower(rgb); break;
       case 5: foot(8, 7); foot(27, 7); scr(1, -8, 20, 15); scr(22, -8, 20, 15, '#4a6e7c'); break;
@@ -578,28 +699,34 @@ const AtriaArt = (() => {
       case 9: foot(20, 8); scr(12, -20, 22, 11, '#5b4a8a'); scr(1, -8, 44, 15, '#3d5c7a'); px(g, x + 1, y + 11, 44, 2, rgb); break;
       default: foot(18, 12); scr(-4, -15, 54, 22, '#2b4a6f', '#f2c14e'); box(g, x + 14, y - 26 - (frame % 2), 18, 8, '#74e8ff66', '#74e8ff'); px(g, x - 2, y + 11, 50, 2, rgb);
     }
-    // Active buff product sits on the desk to the right of the laptop/monitor!
-    if (buffItem) {
-      drawDeskBuff(g, buffItem, x + 36, y + 1, frame);
-    }
-    // Notebook on left side of desk
-    box(g, x + 2, y + 4, 7, 6, '#e6dcc8', OUT);
+    if (buffItem) drawDeskBuff(g, buffItem, x + 36, y + 1, frame);
+    // Open cream notebook with ruled lines on left
+    rbox(g, x + 2, y + 3, 7, 7, '#f2e8d6', '#5e4f42');
+    spx(g, x + 5, y + 4, 1, 5, '#c4b8a8');
+    spx(g, x + 3, y + 5, 2, 1, '#8c7e70');
+    spx(g, x + 3, y + 7, 2, 1, '#8c7e70');
   }
 
-  // Upgradable Chair (visually improves Lv 1..4!)
+  // Upgradable Chair (rounded contoured backrest, padded seat & base casters!)
   function drawChair(g, st) {
     const lvl = st.chairLvl || 1;
     const cx = 64, cy = 78;
+    const out = lvl === 1 ? '#40281d' : '#1e2430';
     const col = lvl === 1 ? '#8c6445' : lvl === 2 ? '#5d85a6' : lvl === 3 ? '#3b4252' : '#b84f5c';
-    const hi = lvl === 1 ? '#b0825b' : lvl === 2 ? '#7ea8cc' : lvl === 3 ? '#5e6b82' : '#de6f7c';
-    shd(g, cx - 1, cy + 12, 18, 4);
-    box(g, cx, cy, 16, 12, col, OUT);
+    const hi = lvl === 1 ? '#ba8b63' : lvl === 2 ? '#8ab5d9' : lvl === 3 ? '#5e6b82' : '#e67c8a';
+    const dk = mix(col, '#1c181a', 0.3);
+    shd(g, cx, cy + 12, 16, 3, 0.22);
+    // Small base stem/feet
+    px(g, cx + 3, cy + 11, 2, 2, '#323845'); px(g, cx + 11, cy + 11, 2, 2, '#323845');
+    // Rounded backrest
+    rbox(g, cx, cy, 16, 12, col, out);
     px(g, cx + 2, cy + 2, 12, 3, hi);
+    px(g, cx + 2, cy + 9, 12, 2, dk);
     if (lvl >= 3) {
-      box(g, cx - 2, cy + 2, 3, 8, '#262933', OUT);
-      box(g, cx + 15, cy + 2, 3, 8, '#262933', OUT);
+      rbox(g, cx - 2, cy + 2, 3, 8, '#262933', '#12151c');
+      rbox(g, cx + 15, cy + 2, 3, 8, '#262933', '#12151c');
     }
-    if (lvl === 4) px(g, cx + 2, cy + 1, 12, 1, '#f2c85b');
+    if (lvl === 4) px(g, cx + 3, cy + 1, 10, 1, '#f2c85b');
   }
 
   // Helper: average remaining % across a spool/bottle/powder array (0..1)
@@ -789,125 +916,124 @@ const AtriaArt = (() => {
     drawMachineArt(g, st, 'fdm', frame, printing, readyCount > 0);
   }
 
-  // Upgradable Studio Fridge (Lv.1 retro mint -> Lv.2 steel dual-door -> Lv.3 smart glass fridge!)
+  // Upgradable Studio Fridge (rounded retro bevel, chrome handles, sheen, magnets & sticky note!)
   function drawFridge(g, st, fridgeCount, frame) {
     const lvl = st.fridgeLvl || 1;
     const x = 195, y = 38, w = 24, h = 44;
-    shd(g, x - 1, y + h - 1, w + 2, 5);
+    shd(g, x, y + h - 1, w, 4, 0.22);
+    const out = lvl === 3 ? '#141923' : '#40504e';
     const body = lvl === 3 ? '#26303d' : lvl === 2 ? '#d8dee6' : '#d8ebe5';
-    const shade = lvl === 3 ? '#1a222c' : lvl === 2 ? '#b4bec9' : '#b2cfc7';
-    const trim = lvl === 3 ? '#59c7de' : lvl === 2 ? '#eef3f7' : '#eef7f4';
-    box(g, x, y, w, h, body, OUT);
-    px(g, x + 1, y + 1, w - 2, 2, trim);
-    px(g, x + w - 4, y + 1, 3, h - 2, shade);
+    const shade = lvl === 3 ? '#1a222c' : lvl === 2 ? '#aeb9c7' : '#a8c9c0';
+    const trim = lvl === 3 ? '#59c7de' : lvl === 2 ? '#f4f8fc' : '#f2faf7';
+    rbox(g, x, y, w, h, body, out);
+    px(g, x + 2, y + 1, w - 4, 2, trim);
+    px(g, x + 2, y + 2, 2, h - 4, mix(body, '#ffffff', 0.35));
+    px(g, x + w - 4, y + 2, 3, h - 3, shade);
     if (lvl === 3) {
-      // Modern smart touchscreen panel!
-      px(g, x + 1, y + 15, w - 2, 2, OUT);
-      box(g, x + 7, y + 5, 10, 8, '#0f172a', '#475569');
+      px(g, x + 1, y + 15, w - 2, 2, out);
+      rbox(g, x + 7, y + 5, 10, 8, '#0f172a', '#475569');
       px(g, x + 8, y + 6, 8, 2, '#74e8ff');
       px(g, x + 8, y + 9, 5, 2, '#6ee6a4');
       px(g, x + 12, y + 17, 1, h - 19, '#111827');
     } else if (lvl === 2) {
-      px(g, x + 12, y + 1, 1, h - 2, OUT);
-      box(g, x + 9, y + 10, 2, 10, '#64748b', OUT);
-      box(g, x + 14, y + 10, 2, 10, '#64748b', OUT);
+      px(g, x + 12, y + 1, 1, h - 2, out);
+      rbox(g, x + 9, y + 10, 2, 10, '#64748b', '#1e293b');
+      rbox(g, x + 14, y + 10, 2, 10, '#64748b', '#1e293b');
     } else {
-      px(g, x + 1, y + 15, w - 2, 2, OUT);
-      px(g, x + 1, y + 14, w - 2, 1, shade);
-      box(g, x + 3, y + 5, 2, 7, '#cfd6e0', OUT);
-      box(g, x + 3, y + 20, 2, 12, '#cfd6e0', OUT);
-      dot(g, x + 10, y + 6, '#e86f6f');
-      dot(g, x + 14, y + 9, '#f2c85b');
-      box(g, x + 9, y + 22, 6, 6, '#fff8db', OUT);
-      px(g, x + 11, y + 21, 2, 2, '#69b5db');
+      px(g, x + 1, y + 15, w - 2, 2, out);
+      px(g, x + 2, y + 14, w - 4, 1, shade);
+      rbox(g, x + 3, y + 5, 2, 7, '#dce3ec', '#556070');
+      rbox(g, x + 3, y + 20, 2, 12, '#dce3ec', '#556070');
+      spx(g, x + 10, y + 6, 2, 2, '#e86f6f');
+      spx(g, x + 15, y + 9, 2, 2, '#f2c85b');
+      rbox(g, x + 9, y + 21, 7, 7, '#fff7d4', '#8f7d56');
+      spx(g, x + 12, y + 20, 2, 2, '#5ba6cf');
+      spx(g, x + 10, y + 24, 5, 1, '#b8a678');
+      spx(g, x + 10, y + 26, 4, 1, '#b8a678');
     }
-    if (fridgeCount > 0) {
-      px(g, x + w - 5, y + 4, 2, 2, frame % 4 < 2 ? '#6ee6a4' : '#40b878');
-    } else {
-      px(g, x + w - 5, y + 4, 2, 2, '#8b95a6');
-    }
-    px(g, x + 2, y + h, 4, 2, '#3d2c30');
-    px(g, x + w - 6, y + h, 4, 2, '#3d2c30');
+    px(g, x + w - 5, y + 4, 2, 2, fridgeCount > 0 ? (frame % 4 < 2 ? '#6ee6a4' : '#40b878') : '#8b95a6');
+    px(g, x + 2, y + h - 1, 4, 2, '#3d2c30');
+    px(g, x + w - 6, y + h - 1, 4, 2, '#3d2c30');
   }
 
-  // Clickable Kitchen Counter positioned BETWEEN the 3D Printer and the Fridge!
-  // Lv.1 wood -> Lv.2 stone tile -> Lv.3 white granite modern! Shows ONLY owned cookware!
+  // Clickable Kitchen Counter (beveled panels, lip overhang, rounded cookware & spice jars!)
   function drawKitchenCounter(g, st, cooking, frame) {
     const lvl = st.kitchenLvl || 1;
     const x = 144, y = 48, w = 48, h = 34;
-    shd(g, x, y + h - 1, w, 4);
+    shd(g, x, y + h - 1, w, 4, 0.22);
+    const out = lvl === 3 ? '#1e2430' : '#40281d';
     const baseCol = lvl === 3 ? '#3b4252' : lvl === 2 ? '#7c828c' : '#8c6240';
     const doorCol = lvl === 3 ? '#2c3240' : lvl === 2 ? '#616670' : '#6e4b30';
-    const topCol  = lvl === 3 ? '#f0f2f4' : lvl === 2 ? '#d9d4c7' : '#b88b61';
-    const topHi   = lvl === 3 ? '#ffffff' : lvl === 2 ? '#ede9df' : '#d1a67a';
+    const doorHi  = mix(doorCol, '#ffffff', 0.16);
+    const topCol  = lvl === 3 ? '#f0f2f4' : lvl === 2 ? '#d9d4c7' : '#bc9065';
+    const topHi   = lvl === 3 ? '#ffffff' : lvl === 2 ? '#f2eee4' : '#dab186';
 
-    // Cabinet body + 2 doors + drawer strip
-    box(g, x, y + 9, w, h - 9, baseCol, OUT);
-    box(g, x + 3, y + 12, 13, 18, doorCol, OUT);
-    box(g, x + 18, y + 12, 13, 18, doorCol, OUT);
-    box(g, x + 33, y + 12, 12, 18, doorCol, OUT);
-    // Cabinet handles (gold/steel at Lv.3!)
-    const hCol = lvl === 3 ? '#f5cf78' : lvl === 2 ? '#cbd5e1' : '#d9b589';
+    rbox(g, x, y + 9, w, h - 9, baseCol, out);
+    px(g, x + 1, y + 10, w - 2, 2, mix(baseCol, '#000000', 0.22));
+    for (const dx of [3, 18, 33]) {
+      const dw = dx === 33 ? 12 : 13;
+      rbox(g, x + dx, y + 12, dw, 18, doorCol, out);
+      px(g, x + dx + 1, y + 13, dw - 2, 1, doorHi);
+      spx(g, x + dx + 2, y + 15, dw - 4, 1, mix(doorCol, '#ffffff', 0.08));
+    }
+    const hCol = lvl === 3 ? '#f5cf78' : lvl === 2 ? '#cbd5e1' : '#e6c596';
     px(g, x + 12, y + 18, 2, 5, hCol);
     px(g, x + 27, y + 18, 2, 5, hCol);
     px(g, x + 41, y + 18, 2, 5, hCol);
 
-    // Countertop slab (Lv.3 = speckled WHITE GRANITE!)
-    box(g, x - 1, y, w + 2, 11, topCol, OUT);
+    rbox(g, x - 1, y, w + 2, 11, topCol, out);
     px(g, x + 1, y + 1, w - 2, 2, topHi);
+    px(g, x + 1, y + 9, w - 2, 1, mix(topCol, '#40281d', 0.25));
     if (lvl === 3) {
       for (let gx = x + 3; gx < x + w - 3; gx += 6) {
         dot(g, gx, y + 4, '#cfd6de');
         dot(g, gx + 2, y + 7, '#b8c2cc');
       }
     } else if (lvl === 2) {
-      for (let gx = x + 9; gx < x + w - 2; gx += 10) px(g, gx, y + 1, 1, 9, '#b5afa2');
+      for (let gx = x + 9; gx < x + w - 2; gx += 10) px(g, gx, y + 1, 1, 8, '#b5afa2');
     }
 
-    // Draw ONLY owned cookware neatly across the counter! Design upgrades with kitchenLvl!
     const cw = st.cookware || {};
-    const metal = lvl === 3 ? '#e2e8f0' : lvl === 2 ? '#94a3b8' : '#64748b';
-    const metalHi = lvl === 3 ? '#ffffff' : lvl === 2 ? '#cbd5e1' : '#94a3b8';
+    const metal = lvl === 3 ? '#e2e8f0' : lvl === 2 ? '#94a3b8' : '#738294';
+    const metalHi = lvl === 3 ? '#ffffff' : lvl === 2 ? '#cbd5e1' : '#a8b7c9';
     const grip = lvl === 3 ? '#f5cf78' : '#6b4431';
     const cookGlow = cooking && frame % 2 === 0;
 
     if (cw.panci) {
-      box(g, x + 2, y - 5, 8, 8, metal, OUT);
+      rbox(g, x + 2, y - 5, 8, 8, metal, '#2c3340');
       px(g, x + 3, y - 4, 6, 2, metalHi);
       px(g, x + 5, y - 7, 2, 2, grip);
-      if (cookGlow) dot(g, x + 6, y - 10, 'rgba(255,255,255,0.85)');
+      if (cookGlow) spx(g, x + 6, y - 10, 2, 2, 'rgba(255,255,255,0.85)');
     }
     if (cw.wajan) {
-      box(g, x + 11, y - 2, 7, 5, lvl === 3 ? '#1e293b' : '#334155', OUT);
+      rbox(g, x + 11, y - 2, 7, 5, lvl === 3 ? '#1e293b' : '#334155', '#12151c');
       px(g, x + 17, y - 2, 3, 2, grip);
-      if (cookGlow) dot(g, x + 14, y - 5, '#fbbf24');
+      if (cookGlow) spx(g, x + 14, y - 5, 2, 2, '#fbbf24');
     }
     if (cw.panggangan) {
-      box(g, x + 21, y - 3, 8, 6, lvl === 3 ? '#334155' : '#4a3d38', OUT);
+      rbox(g, x + 21, y - 3, 8, 6, lvl === 3 ? '#334155' : '#4a3d38', '#1a1514');
       px(g, x + 22, y - 1, 6, 1, cooking ? '#f97316' : '#64748b');
     }
     if (cw.oven) {
-      box(g, x + 30, y - 7, 9, 10, lvl === 3 ? '#f8fafc' : '#94a3b8', OUT);
+      rbox(g, x + 30, y - 7, 9, 10, lvl === 3 ? '#f8fafc' : '#94a3b8', '#2c3340');
       px(g, x + 32, y - 4, 5, 5, cooking ? '#f59e0b' : '#1e293b');
-      px(g, x + 32, y - 6, 1, 1, '#475569');
-      px(g, x + 35, y - 6, 1, 1, '#475569');
+      spx(g, x + 32, y - 6, 1.5, 1.5, '#475569');
+      spx(g, x + 35, y - 6, 1.5, 1.5, '#475569');
     }
     if (cw.pisau) {
-      box(g, x + 40, y - 3, 2, 6, lvl === 3 ? '#cbd5e1' : '#94a3b8', OUT);
+      box(g, x + 40, y - 3, 2, 6, lvl === 3 ? '#cbd5e1' : '#94a3b8', '#2c3340');
       px(g, x + 40, y - 6, 1, 3, grip);
     }
     if (cw.blender) {
-      box(g, x + 42, y - 8, 6, 11, lvl === 3 ? '#1e293b' : '#64748b', OUT);
+      rbox(g, x + 42, y - 8, 6, 11, lvl === 3 ? '#1e293b' : '#64748b', '#12151c');
       px(g, x + 43, y - 7, 4, 6, '#bae6fd');
       px(g, x + 44, y - 1, 2, 1, cooking ? '#ef4444' : '#6ee6a4');
     }
-
-    // Tiny spice/seasoning rack indicator on front edge of countertop
     const hasSeas = Object.keys(st.seasDur || {}).length > 0 || Object.keys(st.kitchenSpices || {}).length > 0;
     if (hasSeas) {
-      dot(g, x + 4, y + 6, '#e85b51');
-      dot(g, x + 7, y + 6, '#f5cf78');
-      dot(g, x + 10, y + 6, '#6ee6a4');
+      spx(g, x + 4, y + 5, 2, 2, '#e85b51');
+      spx(g, x + 7, y + 5, 2, 2, '#f5cf78');
+      spx(g, x + 10, y + 5, 2, 2, '#6ee6a4');
     }
   }
 
@@ -2239,9 +2365,9 @@ const AtriaArt = (() => {
     drawKitchenCounter(g, st, !!opts.cooking, frame);
     drawFridge(g, st, opts.fridgeCount || 0, frame);
     drawInteractives(g, st, frame);
-    // Subtle front doormat at bottom-center door position
-    box(g, 96, 131, 32, 6, '#9c6e4b', OUT);
-    px(g, 99, 133, 26, 2, '#c79972');
+    // Subtle woven front doormat at bottom-center door position
+    rbox(g, 96, 131, 32, 6, '#a87852', '#4a3122');
+    for (let dx = 99; dx < 125; dx += 4) spx(g, dx, 133, 2, 2, '#d4a67c');
     if (pose !== 'desk') drawChair(g, st);
     if (!opts.inSalon) {
       drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, opts.emote, opts.cravingId || null);

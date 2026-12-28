@@ -2493,7 +2493,7 @@ const AtriaUI = (() => {
           const cli = AtriaData.CLIENTS.find(x => x.id === o.clientId);
           return `<button class="fb-order" onclick="AtriaUI.openAtlobook('${o.clientId}')">
             ${AtriaData.clientAvatar(o.clientId)}
-            <div><b>${c.esc(cli.name)}</b> <span class="fb-tag ${o.status}">${o.status.toUpperCase()}</span><small>${c.esc(c.PROD_MAP[o.pid]?.name)} (${c.FIL_MAP[o.fil]?.name}) · <span data-end="${o.deadline}">${c.fmtTime(o.deadline - now)}</span></small></div>
+            <div><b>${c.esc(cli.name)}</b> <span class="fb-tag ${o.status}">${o.status.toUpperCase()}</span><small>${c.esc(c.ALL_PROD_MAP[o.pid]?.name)} (${c.MAT_MAP[o.fil]?.name}) · <span data-end="${o.deadline}">${c.fmtTime(o.deadline - now)}</span></small></div>
           </button>`;
         }).join('') : `<p class="muted" style="padding:4px 10px;font-size:12px">No active requests right now. Chat with clients while waiting!</p>`);
 
@@ -2578,7 +2578,7 @@ const AtriaUI = (() => {
       const ordCard = ord ? `
         <div class="fb-ordbox">
           <b>${ord.status === 'pending' ? 'New Project Request!' : 'Accepted Project'}</b>
-          <div class="item-l" style="margin:6px 0">${AtriaArt.icon(ord.pid)}<div><b>${c.esc(c.PROD_MAP[ord.pid]?.name)}</b><small>Required material: <b>${c.FIL_MAP[ord.fil]?.name}</b> · Price: Material+Quality · Random tip 5–15%!</small><small>Reason: “${c.esc(ord.reason)}”</small><small>Deadline: <span data-end="${ord.deadline}">${c.fmtTime(ord.deadline - now)}</span></small></div></div>
+          <div class="item-l" style="margin:6px 0">${AtriaArt.icon(ord.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[ord.pid]?.name)}</b><small>Required material: <b>${c.MAT_MAP[ord.fil]?.name}</b> · Price: Material+Quality · Random tip 5–15%!</small><small>Reason: “${c.esc(ord.reason)}”</small><small>Deadline: <span data-end="${ord.deadline}">${c.fmtTime(ord.deadline - now)}</span></small></div></div>
           ${ord.status === 'pending' ? `
             <div class="confirm-acts">
               <button class="chip-btn" onclick="AtriaUI.bkDecline('${ord.id}')">Decline (0 loss)</button>
@@ -2586,7 +2586,7 @@ const AtriaUI = (() => {
             </div>` : `
             <div class="confirm-acts">
               <button class="chip-btn" onclick="AtriaUI.openStudio3D()">Make on PC</button>
-              <button class="btn-solid" style="background:#1877f2;color:#fff" onclick="AtriaUI.bkDeliver('${ord.id}')" ${matchInv ? '' : 'disabled'}>${matchInv ? `Send (Grade ${matchInv.grade})` : `Need ${c.FIL_MAP[ord.fil]?.name} Print`}</button>
+              <button class="btn-solid" style="background:#1877f2;color:#fff" onclick="AtriaUI.bkDeliver('${ord.id}')" ${matchInv ? '' : 'disabled'}>${matchInv ? `Send (Grade ${matchInv.grade})` : `Need ${c.MAT_MAP[ord.fil]?.name} Print`}</button>
             </div>`}
         </div>` : '';
 

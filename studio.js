@@ -1574,7 +1574,7 @@
         if (o.status === 'accepted' && cli) {
           const cs = clientState(cli.id);
           cs.bond = clamp(cs.bond - 8, 1, BOND_MAX);
-          addClientMsg(cli.id, 'them', `Hey, looks like the deadline passed for ${PROD_MAP[o.pid]?.name}. Maybe next time.`);
+          addClientMsg(cli.id, 'them', `Hey, looks like the deadline passed for ${ALL_PROD_MAP[o.pid]?.name}. Maybe next time.`);
           showToast(`${cli.name}'s order expired (-8 Bond).`);
         }
       });
@@ -1602,8 +1602,9 @@
         const bp = A.blueprints.find(b => b.pid === o.pid);
         if (bp) {
           const p = ALL_PROD_MAP[bp.pid];
-          const pctNeed = addonMatPct('fdm', p?.matPct || 25);
-          const havePct = (A.spoolInv[o.fil] || []).reduce((s, v) => s + v, 0);
+          const host = isMetalMat(o.fil) ? 'metal' : isResinMat(o.fil) ? 'resin' : 'fdm';
+          const pctNeed = addonMatPct(host, p?.matPct || 25);
+          const havePct = (matPool(o.fil) || []).reduce((s, v) => s + v, 0);
           if (havePct >= pctNeed) queueOrPrint(bp.id, o.fil, { viaAI: true });
           return;
         }
@@ -1994,17 +1995,39 @@
     const pool = unlockedClients().filter(c => !busy.has(c.id));
     if (!pool.length) return;
     const cli = pool[Math.floor(Math.random() * pool.length)];
-    // Include ALL unlocked models so clients don't get stuck on just the 3 starters!
-    const allUnlocked = PRODUCTS.filter(p => isModelUnlocked(p.id)).map(p => p.id);
-    const prefUnlocked = (cli.prefers || []).filter(pid => PROD_MAP[pid] && isModelUnlocked(pid));
+    // Include ALL unlocked blueprints compatible with owned printers (FDM + Resin UV + Metal 3D)!
+    const ownsResin = !!A.own.resinPrinter || Object.values(A.roomsData || {}).some(rd => !!rd?.resinPrinter);
+    const ownsMetal = !!A.own.metalPrinter || Object.values(A.roomsData || {}).some(rd => !!rd?.metalPrinter);
+    const fdmUnlocked = PRODUCTS.filter(p => isModelUnlocked(p.id)).map(p => p.id);
+    const resinUnlocked = ownsResin ? (AtriaData.RESIN_PRODUCTS || []).filter(p => isModelUnlocked(p.id)).map(p => p.id) : [];
+    const metalUnlocked = ownsMetal ? AtriaData.METAL_PRODUCTS.filter(p => isModelUnlocked(p.id)).map(p => p.id) : [];
+    const specialPool = [...resinUnlocked, ...metalUnlocked];
+    const allUnlocked = [...fdmUnlocked, ...specialPool];
+    const prefUnlocked = (cli.prefers || []).filter(pid => ALL_PROD_MAP[pid] && isModelUnlocked(pid) && (ALL_PROD_MAP[pid].machine === 'resin' ? ownsResin : ALL_PROD_MAP[pid].machine === 'metal' ? ownsMetal : true));
     const usePool = allUnlocked.length ? allUnlocked : ['stand'];
-    // 45% chance client picks from their favorites (if unlocked), 55% from ANY unlocked recipe
-    const pid = (prefUnlocked.length && Math.random() < 0.45)
-      ? prefUnlocked[Math.floor(Math.random() * prefUnlocked.length)]
-      : usePool[Math.floor(Math.random() * usePool.length)];
-    const prod = PROD_MAP[pid] || PRODUCTS[0];
-    const maxFil = A.printerLvl >= 4 ? 5 : A.printerLvl >= 3 ? 4 : A.printerLvl >= 2 ? 3 : 2;
-    const fil = FILAMENTS[Math.floor(Math.random() * Math.min(FILAMENTS.length, maxFil))];
+    // Give Resin & Metal blueprints a solid chance when owned & unlocked; otherwise pick client favorite or any unlocked!
+    let pid;
+    if (specialPool.length && Math.random() < 0.45) {
+      pid = specialPool[Math.floor(Math.random() * specialPool.length)];
+    } else if (prefUnlocked.length && Math.random() < 0.45) {
+      pid = prefUnlocked[Math.floor(Math.random() * prefUnlocked.length)];
+    } else {
+      pid = usePool[Math.floor(Math.random() * usePool.length)];
+    }
+    const prod = ALL_PROD_MAP[pid] || PRODUCTS[0];
+    let fil;
+    if (prod.machine === 'metal') {
+      const mLvl = A.metalLvl || 1;
+      const maxM = mLvl >= 4 ? 5 : mLvl >= 3 ? 4 : mLvl >= 2 ? 3 : 2;
+      fil = AtriaData.METALS[Math.floor(Math.random() * Math.min(AtriaData.METALS.length, maxM))];
+    } else if (prod.machine === 'resin') {
+      const rLvl = A.resinLvl || 1;
+      const maxR = rLvl >= 4 ? 5 : rLvl >= 3 ? 4 : rLvl >= 2 ? 3 : 2;
+      fil = AtriaData.RESINS[Math.floor(Math.random() * Math.min(AtriaData.RESINS.length, maxR))];
+    } else {
+      const maxFil = A.printerLvl >= 4 ? 5 : A.printerLvl >= 3 ? 4 : A.printerLvl >= 2 ? 3 : 2;
+      fil = FILAMENTS[Math.floor(Math.random() * Math.min(FILAMENTS.length, maxFil))];
+    }
     const reason = (cli.reasons && cli.reasons[pid]) || `Need a custom ${prod.name} for my work.`;
     const basePay = Math.round(prod.base * fil.mult * 1.15);
     const deadlineMs = (6 + Math.floor(Math.random() * 12)) * 36e5;
@@ -2018,7 +2041,7 @@
     const o = A.orders.find(x => x.id === oid);
     if (!o || o.status !== 'pending') return;
     o.status = 'accepted';
-    addClientMsg(o.clientId, 'me', `Accepted! I'll make your ${PROD_MAP[o.pid]?.name} in ${FIL_MAP[o.fil]?.name}.`);
+    addClientMsg(o.clientId, 'me', `Accepted! I'll make your ${ALL_PROD_MAP[o.pid]?.name} in ${MAT_MAP[o.fil]?.name}.`);
     keep();
     sfx('tap');
     showToast('Project accepted! Check the PC → 3D Studio to craft it.');
@@ -2038,7 +2061,7 @@
     const o = A.orders.find(x => x.id === oid && x.status === 'accepted');
     if (!o) return;
     const item = A.inventory.find(it => it.pid === o.pid && it.fil === o.fil);
-    if (!item) return showToast(`Need a finished ${PROD_MAP[o.pid]?.name} printed with ${FIL_MAP[o.fil]?.name}!`);
+    if (!item) return showToast(`Need a finished ${ALL_PROD_MAP[o.pid]?.name} printed with ${MAT_MAP[o.fil]?.name}!`);
     const cli = AtriaData.CLIENTS.find(x => x.id === o.clientId);
     const cs = clientState(o.clientId);
     const baseByQualityMat = salePrice(o.pid, o.fil, item.grade);
@@ -2059,7 +2082,7 @@
     const tier = clientBondTier(cs.bond);
     addClientMsg(o.clientId, 'them', cli.thanks[tier]);
     checkClientGift(o.clientId);
-    pay(totalWithPerk - aiFee, 'client:' + o.id, `${aiFee ? `[AI, token -${aiFee}] ` : ''}${cli.name}: ${PROD_MAP[o.pid]?.name} (${FIL_MAP[o.fil]?.name}, Grade ${item.grade}, +${tip} tip [${tipPct}%]${perkBonus ? ` +${perkBonus} ${perk.title}` : ''})`);
+    pay(totalWithPerk - aiFee, 'client:' + o.id, `${aiFee ? `[AI, token -${aiFee}] ` : ''}${cli.name}: ${ALL_PROD_MAP[o.pid]?.name} (${MAT_MAP[o.fil]?.name}, Grade ${item.grade}, +${tip} tip [${tipPct}%]${perkBonus ? ` +${perkBonus} ${perk.title}` : ''})`);
     sfx('coin');
     showToast(`Delivered to ${cli.name}! +${totalWithPerk} ATLO (tip ${tipPct}%: +${tip})${perkBonus ? ` (+${perk.bonusPct}% ${perk.title})` : ''}`);
     checkMissions();
@@ -5466,7 +5489,7 @@
       : `<div class="job-card muted-card"><span>PC idle — tap the PC monitor to model or check DMs</span><button class="chip-btn" onclick="AtriaUI.openPC()">Open PC</button></div>`;
 
     const printHtml = A.printJobs.length
-      ? A.printJobs.map(j => `<div class="job-card" onclick="AtriaUI.openPrinter()" style="cursor:pointer"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Printing: ${ALL_PROD_MAP[j.pid]?.name}</b><small>${FIL_MAP[j.fil]?.name} · Queue ${A.printQueue.length}/${maxQueueLen()} · <span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div></div>`).join('')
+      ? A.printJobs.map(j => `<div class="job-card" onclick="AtriaUI.openPrinter()" style="cursor:pointer"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Printing: ${ALL_PROD_MAP[j.pid]?.name}</b><small>${MAT_MAP[j.fil]?.name} · Queue ${A.printQueue.length}/${maxQueueLen()} · <span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div></div>`).join('')
       : `<div class="job-card muted-card"><span>Printer idle (0/${maxSlots} slots · Q ${A.printQueue.length}/${maxQueueLen()})</span><button class="chip-btn" onclick="AtriaUI.openPrinter()">Printer</button></div>`;
 
     const invHtml = A.inventory.length
@@ -5487,7 +5510,7 @@
     const ordSummary = A.orders.length
       ? A.orders.map(o => {
           const cli = AtriaData.CLIENTS.find(c => c.id === o.clientId);
-          return `<div class="row2 market-card" onclick="AtriaUI.openAtlobook('${o.clientId}')" style="cursor:pointer"><div class="item-l">${AtriaData.clientAvatar(o.clientId)}<span><b>${esc(cli.name)}</b> <span class="fb-tag ${o.status}">${o.status.toUpperCase()}</span><br><small>${PROD_MAP[o.pid]?.name} (${FIL_MAP[o.fil]?.name}) · <span data-end="${o.deadline}">${fmtTime(o.deadline - now)}</span></small></span></div><button class="chip-btn">DM</button></div>`;
+          return `<div class="row2 market-card" onclick="AtriaUI.openAtlobook('${o.clientId}')" style="cursor:pointer"><div class="item-l">${AtriaData.clientAvatar(o.clientId)}<span><b>${esc(cli.name)}</b> <span class="fb-tag ${o.status}">${o.status.toUpperCase()}</span><br><small>${ALL_PROD_MAP[o.pid]?.name} (${MAT_MAP[o.fil]?.name}) · <span data-end="${o.deadline}">${fmtTime(o.deadline - now)}</span></small></span></div><button class="chip-btn">DM</button></div>`;
         }).join('')
       : `<p class="muted">No active Atlobook requests yet (max 3 at once).</p>`;
 
