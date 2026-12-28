@@ -1528,6 +1528,15 @@ const AtriaArt = (() => {
   }
 
   // --- Shopfront Interior (Home-Quality Cozy Pixel Art, NO Text, Bespoke Animated Machines!) ---
+  // Bagian tambahan mesin toko per level: tiap level mengubah siluet, menumpuk dari level sebelumnya
+  function drawMachineUpgrades(g, x, y, lvl, active, frame) {
+    const acc = ['#d6c1a8', '#cbd5e1', '#59c7de', '#6ee6a4', '#f5cf78'][Math.min(5, lvl) - 1];
+    if (lvl >= 2) { box(g, x + 25, y + 12, 6, 10, '#334155', OUT); px(g, x + 27, y + 14, 2, 2, active && frame % 2 ? '#fde047' : acc); px(g, x + 27, y + 18, 2, 2, '#ff6b6b'); }
+    if (lvl >= 3) { px(g, x - 3, y + 6, 2, 24, '#9aa3b2'); px(g, x - 3, y + 6, 5, 2, '#9aa3b2'); box(g, x + 5, y - 6, 16, 6, '#1f2937', OUT); px(g, x + 8, y - 4, 10, 2, acc); }
+    if (lvl >= 4) { box(g, x - 7, y + 16, 7, 16, '#64748b', OUT); px(g, x - 5, y + 19, 3, 9, active ? '#74e8ff' : '#38bdf8'); box(g, x - 8, y + 32, 40, 3, '#475569', OUT); }
+    if (lvl >= 5) { box(g, x + 7, y - 11, 12, 5, '#f5cf78', OUT); [9, 13, 16].forEach(d => px(g, x + d, y - 13, 2, 3, '#f5cf78')); px(g, x - 6, y + 33, 36, 1, frame % 2 ? '#fff7c2' : '#74e8ff'); }
+  }
+
   function drawShopMachine(g, bizId, tid, x, y, lvl, active, frame) {
     shd(g, x, y + 32, 26, 4);
     const tierCol = lvl >= 5 ? '#1e293b' : lvl >= 4 ? '#334155' : lvl >= 3 ? '#475569' : lvl >= 2 ? '#6b7280' : '#8f725a';
@@ -1854,6 +1863,7 @@ const AtriaArt = (() => {
         continue;
       }
       drawShopMachine(g, shop.biz, slot.id, slot.x, 48, shop.tools[slot.id], activeSet.has(slot.id), frame);
+      drawMachineUpgrades(g, slot.x, 48, shop.tools[slot.id], activeSet.has(slot.id), frame);
     }
 
     // 6. Upgradeable Display Shelf Showcase (right side x=188..220, y=34..84 — NO text!)
