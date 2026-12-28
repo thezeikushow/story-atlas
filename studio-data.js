@@ -309,7 +309,7 @@ const AtriaData = (() => {
   const SHOP_DEMOLISH_PRICE = 250;
   const SHOP_TRAVEL_SEC = 5;
   const SUPPLY_DELIV_MS = 10 * 60000; // 10 minutes
-  const SHOP_LEVEL_COSTS = [0, 0, 800, 1600, 2800, 4500]; // Upgrade to Lv.2..5
+  const SHOP_LEVEL_COSTS = [0, 0, 500, 1000, 7000, 20000]; // Upgrade to Lv.2..5
   const SHOP_TOOL_UPGRADE_COSTS = [0, 0, 180, 360, 620, 980];
   const SHOP_SHELF_UPGRADE_COSTS = [0, 0, 160, 340, 620, 1000];
   const SHOP_WAREHOUSE_CAP = [0, 80, 140, 220, 320, 460]; // Total raw units per shop level
@@ -328,7 +328,8 @@ const AtriaData = (() => {
   const SHOP_STAFF_WAGE_BASE = 22;
   const SHOP_STAFF_WAGE_HR_BASE = 2; // Avg hourly wage per staff level (ATLO/hr)
   const SHOP_STAFF_BOND_L1 = 35; // Starter employee unlocks perk after Bond Lv.1 (35)!
-  const SHOP_STAFF_TREAT_PRICE = 25; // Group snack/coffee box gift (1x/day)
+  const SHOP_STAFF_TREAT_PRICE = 25; // Group snack/coffee box gift (1x/shift — grants shift buff!)
+  const SHOP_TREAT_BUFF = { speedPct: 12, trafficPct: 10, qualityPts: 6 };
   const SHOP_STAFF_PERKS = {
     none:    { id: 'none',    label: 'Rookie',  desc: 'Unlocks a perk after Bond Lv.1 (35).' },
     speed:   { id: 'speed',   label: 'Speedy',  desc: 'Work speed +8% (scales modestly with Bond).' },
@@ -1315,7 +1316,7 @@ const AtriaData = (() => {
     SHOP_NUTRIENT_BUFF, SHOP_POT_TIERS, distinctMachineCount, requiredPotId,
     SHOP_STAFF_HIRE_BASE, SHOP_STAFF_UPGRADE_COSTS, SHOP_STAFF_WAGE_BASE, SHOP_STAFF_WAGE_HR_BASE,
     TRAVEL_LINES, DRIVE_POKE_LINES,
-    SHOP_STAFF_BOND_L1, SHOP_STAFF_TREAT_PRICE, SHOP_STAFF_PERKS, SHOP_STAFF_POOL, SHOP_STAFF_LINES,
+    SHOP_STAFF_BOND_L1, SHOP_STAFF_TREAT_PRICE, SHOP_TREAT_BUFF, SHOP_STAFF_PERKS, SHOP_STAFF_POOL, SHOP_STAFF_LINES,
     SHOP_CUSTOMER_ARCHETYPES, SHOP_DECOR_STYLES, SHOP_CUSTOMER_LINES, SHOP_BIZ,
     FRIDGE_TIERS, KITCHEN_TIERS, INTERACTIVES,
     ROOM_LVL, ROOM_THEMES, RESINS, RESIN_PRODUCTS, METALS, METAL_PRODUCTS, PRINTER_ATTACHMENTS, PC_THEMES, OUTFIT_BUFFS, MOVE_CONGRATS, MOVE_TRAVEL_SEC, moveTravelMin,

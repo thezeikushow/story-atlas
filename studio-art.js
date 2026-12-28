@@ -88,7 +88,7 @@ const AtriaArt = (() => {
     return SKY_MODES[timePhase(hf)];
   }
 
-  function drawSky(g, x, y, w, h, hf, season, ev, frame, mode) {
+  function drawSky(g, x, y, w, h, hf, season, ev, frame, mode, span) {
     const sky = skyGradient(hf);
     const band = Math.max(1, Math.ceil(h / 7));
     for (let i = 0; i < 7; i++) {
@@ -106,16 +106,30 @@ const AtriaArt = (() => {
         dot(g, sx, sy, (frame + i) % 4 === 0 ? '#a8b8e0' : '#fff8d4');
       }
     }
-    if (isDay) {
-      const cx = x + 5 + sunT * (w - 10), cy = y + h - 7 - Math.sin(sunT * Math.PI) * (h - 14);
-      disc(g, cx, cy, 5, 'rgba(255,235,165,0.3)');
-      disc(g, cx, cy, 3, '#fff09e');
-      dot(g, cx - 1, cy - 1, '#fffde6');
-    } else {
-      const cx = x + 6 + nightT * (w - 12), cy = y + h - 9 - Math.sin(nightT * Math.PI) * (h - 16);
-      disc(g, cx, cy, 3, '#f5efc6');
-      disc(g, cx + 1, cy - 1, 2, sky[0]);
+    // Single sun/moon arcing from the leftmost window edge to the rightmost window edge (clipped per glass pane)
+    const sx0 = span ? span.x : x;
+    const sw0 = span ? span.w : w;
+    if (g.save && g.beginPath && g.rect && g.clip) {
+      g.save();
+      g.beginPath();
+      g.rect(x, y, w, h);
+      g.clip();
     }
+    if (isDay) {
+      const cx = sx0 + 5 + sunT * (sw0 - 10), cy = y + h - 7 - Math.sin(sunT * Math.PI) * (h - 14);
+      if (cx + 6 >= x && cx - 6 <= x + w) {
+        disc(g, cx, cy, 5, 'rgba(255,235,165,0.3)');
+        disc(g, cx, cy, 3, '#fff09e');
+        dot(g, cx - 1, cy - 1, '#fffde6');
+      }
+    } else {
+      const cx = sx0 + 6 + nightT * (sw0 - 12), cy = y + h - 9 - Math.sin(nightT * Math.PI) * (h - 16);
+      if (cx + 5 >= x && cx - 5 <= x + w) {
+        disc(g, cx, cy, 3, '#f5efc6');
+        disc(g, cx + 1, cy - 1, 2, sky[0]);
+      }
+    }
+    if (g.restore) g.restore();
     // Horizon
     if (mode === 'penthouse') {
       for (let bx = 0; bx < w; bx += 11) {
@@ -234,16 +248,16 @@ const AtriaArt = (() => {
   }
 
   // --- Shared Room & Shopfront Windows by Property Level (Lv.1-5) ---
-  function drawSingleWindow(g, x, y, w, h, hf, season, ev, frame, mode, apt) {
+  function drawSingleWindow(g, x, y, w, h, hf, season, ev, frame, mode, apt, span) {
     if (apt) {
       box(g, x, y, w, h, '#1f232b', '#12151a');
-      drawSky(g, x + 2, y + 2, w - 4, h - 4, hf, season, ev, frame, mode);
+      drawSky(g, x + 2, y + 2, w - 4, h - 4, hf, season, ev, frame, mode, span);
       const step = Math.max(38, Math.floor((w - 4) / 4));
       for (let mx = x + step; mx < x + w - 12; mx += step) px(g, mx, y + 2, 2, h - 4, '#20242d');
       return;
     }
     box(g, x, y, w, h, '#6e4e3a', OUT);
-    drawSky(g, x + 2, y + 2, w - 4, h - 4, hf, season, ev, frame, mode);
+    drawSky(g, x + 2, y + 2, w - 4, h - 4, hf, season, ev, frame, mode, span);
     px(g, x + Math.floor(w / 2), y + 2, 2, h - 4, '#6e4e3a');
     px(g, x + 2, y + Math.floor(h / 2), w - 4, 2, '#6e4e3a');
     box(g, x - 2, y + h - 1, w + 4, 5, '#8f674b', OUT);
@@ -251,8 +265,9 @@ const AtriaArt = (() => {
   function drawLevelWindows(g, lvl, hf, season, ev, frame, mode, isShop) {
     const winW = isShop ? 42 : 44;
     if (lvl >= 5) {
-      drawSingleWindow(g, isShop ? 14 : 18, 6, isShop ? 196 : 188, isShop ? 48 : 52, hf, season, ev, frame, 'penthouse', true);
-      return [{ x: isShop ? 14 : 18, w: isShop ? 196 : 188 }];
+      const x = isShop ? 14 : 18, w = isShop ? 196 : 188;
+      drawSingleWindow(g, x, 6, w, isShop ? 48 : 52, hf, season, ev, frame, 'penthouse', true, { x: x + 2, w: w - 4 });
+      return [{ x, w }];
     }
     const list = lvl === 4
       ? [{ x: 12, y: 8, w: 84, h: 42 }, { x: 128, y: 8, w: 84, h: 42 }]
@@ -261,7 +276,9 @@ const AtriaArt = (() => {
         : lvl === 2
           ? [{ x: 12, y: 10, w: winW, h: 34 }, { x: W - 12 - winW, y: 10, w: winW, h: 34 }]
           : [{ x: 12, y: 10, w: winW, h: 34 }];
-    list.forEach(w => drawSingleWindow(g, w.x, w.y, w.w, w.h, hf, season, ev, frame, mode, false));
+    const first = list[0], last = list[list.length - 1];
+    const span = { x: first.x + 2, w: (last.x + last.w - 2) - (first.x + 2) };
+    list.forEach(w => drawSingleWindow(g, w.x, w.y, w.w, w.h, hf, season, ev, frame, mode, false, span));
     return list;
   }
 

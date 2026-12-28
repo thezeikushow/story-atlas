@@ -137,9 +137,9 @@
   const ROOMS = [
     { id: 'bedroom',   name: 'Cozy Bedroom',         price: 0 },
     { id: 'workshop',  name: 'Maker Workshop',       price: 500 },
-    { id: 'living',    name: 'Warm Living',          price: 750 },
-    { id: 'garden',    name: 'Garden Veranda',       price: 1050 },
-    { id: 'penthouse', name: 'Skyscraper Penthouse', price: 1500 }
+    { id: 'living',    name: 'Warm Living',          price: 1000 },
+    { id: 'garden',    name: 'Garden Veranda',       price: 7000 },
+    { id: 'penthouse', name: 'Skyscraper Penthouse', price: 20000 }
   ];
 
   const DECOR = [
@@ -346,7 +346,17 @@
     base.selectedMetal = base.selectedMetal || 'mtl_alu';
     base.moving = base.moving || null;
     base.propCongratsSent = base.propCongratsSent || {};
-    // Per-room independent equipment & job queues (printers keep running even when you move away!)
+    // Per-room independent equipment, materials & job queues (printers & materials NEVER mix across rooms!)
+    const mkEmptyMats = () => ({
+      spoolInv: Object.fromEntries(FILAMENTS.map(f => [f.id, []])),
+      resinInv: Object.fromEntries(AtriaData.RESINS.map(r => [r.id, []])),
+      metalInv: Object.fromEntries(AtriaData.METALS.map(m => [m.id, []]))
+    });
+    const cloneMats = src => ({
+      spoolInv: Object.fromEntries(FILAMENTS.map(f => [f.id, Array.isArray(src.spoolInv?.[f.id]) ? [...src.spoolInv[f.id]] : []])),
+      resinInv: Object.fromEntries(AtriaData.RESINS.map(r => [r.id, Array.isArray(src.resinInv?.[r.id]) ? [...src.resinInv[r.id]] : []])),
+      metalInv: Object.fromEntries(AtriaData.METALS.map(m => [m.id, Array.isArray(src.metalInv?.[m.id]) ? [...src.metalInv[m.id]] : []]))
+    });
     base.roomsData = base.roomsData || {};
     const curRk = base.room || 'bedroom';
     if (!base.roomsData[curRk]) {
@@ -370,9 +380,17 @@
         printQueue: [...(base.printQueue || [])],
         resinJobs: [...(base.resinJobs || [])],
         resinWash: [...(base.resinWash || [])],
-        metalJobs: [...(base.metalJobs || [])]
+        metalJobs: [...(base.metalJobs || [])],
+        ...cloneMats(base)
       };
+    } else if (!base.roomsData[curRk].spoolInv) {
+      // Legacy migration: keep current global materials in the room you're currently occupying
+      Object.assign(base.roomsData[curRk], cloneMats(base));
     }
+    Object.keys(base.roomsData).forEach(rk => {
+      if (rk === curRk) return;
+      if (!base.roomsData[rk].spoolInv) Object.assign(base.roomsData[rk], mkEmptyMats());
+    });
     base.selectedResin = base.selectedResin || 'resin_std';
     base.pcTheme = base.pcTheme || 'ocean';
     base.resinLvl = base.resinLvl || 1;
@@ -953,12 +971,25 @@
     const nightMult = isNightSleepHour() ? 1.1 : 1.0;
     return Math.max(5, Math.round(prod.energy * (CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1]).energyMult * buffMult('energy') * nightMult));
   };
-  const modelDurMs = prod => {
+  // --- AI Assistant Stats (PC Lv.6+: time penalty drops +20% -> +5%, fee drops 10% -> 5%) ---
+  const AI_STATS = {
+    6:  { timePct: 20, feePct: 10 },
+    7:  { timePct: 16, feePct: 9 },
+    8:  { timePct: 12, feePct: 8 },
+    9:  { timePct: 8,  feePct: 6 },
+    10: { timePct: 5,  feePct: 5 }
+  };
+  const aiStats = (lvl = A.pcLvl) => AI_STATS[clamp(lvl || 1, 6, 10)] || AI_STATS[6];
+  const modelDurMs = (prod, viaAI = false) => {
     const pc = PC_TIERS[A.pcLvl] || PC_TIERS[1];
     const ch = CHAIR_TIERS[A.chairLvl] || CHAIR_TIERS[1];
-    return Math.max(60000, Math.round(prod.modelMin * 60000 * pc.mult * ch.speedMult * buffMult('model')));
+    const aiMult = viaAI ? (1 + aiStats(A.pcLvl).timePct / 100) : 1;
+    return Math.max(60000, Math.round(prod.modelMin * 60000 * pc.mult * ch.speedMult * buffMult('model') * aiMult));
   };
-  const printDurMs = prod => Math.max(120000, Math.round(prod.printMin * 60000 * (PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1]).mult * buffMult('print') * addonSpeedMult('fdm')));
+  const printDurMs = (prod, viaAI = false) => {
+    const aiMult = viaAI ? (1 + aiStats(A.pcLvl).timePct / 100) : 1;
+    return Math.max(120000, Math.round(prod.printMin * 60000 * (PRINTER_TIERS[A.printerLvl] || PRINTER_TIERS[1]).mult * buffMult('print') * addonSpeedMult('fdm') * aiMult));
+  };
   const addonById = id => (AtriaData.PRINTER_ATTACHMENTS || []).find(a => a.id === id) || null;
   const activeAddon = host => {
     const id = A.printerAddon?.[host];
@@ -1030,12 +1061,23 @@
   const matPool = id => isMetalMat(id) ? A.metalInv[id] : isResinMat(id) ? A.resinInv[id] : A.spoolInv[id];
   const syncSpoolCount = id => { if (FIL_MAP[id]) A.spools[id] = (A.spoolInv[id] || []).length; };
   const roomLevel = () => AtriaData.ROOM_LVL[A.room] || 1;
+  const freshMatInv = () => ({
+    spoolInv: Object.fromEntries(FILAMENTS.map(f => [f.id, []])),
+    resinInv: Object.fromEntries(AtriaData.RESINS.map(r => [r.id, []])),
+    metalInv: Object.fromEntries(AtriaData.METALS.map(m => [m.id, []]))
+  });
+  const cloneMatInv = (src = {}) => ({
+    spoolInv: Object.fromEntries(FILAMENTS.map(f => [f.id, Array.isArray(src.spoolInv?.[f.id]) ? [...src.spoolInv[f.id]] : []])),
+    resinInv: Object.fromEntries(AtriaData.RESINS.map(r => [r.id, Array.isArray(src.resinInv?.[r.id]) ? [...src.resinInv[r.id]] : []])),
+    metalInv: Object.fromEntries(AtriaData.METALS.map(m => [m.id, Array.isArray(src.metalInv?.[m.id]) ? [...src.metalInv[m.id]] : []]))
+  });
   const freshRoomData = () => ({
     pcLvl: 1, printerLvl: 1, resinLvl: 1, metalLvl: 1, printerType: 'fdm', chairLvl: 1, slot2: 0, fridgeLvl: 1, kitchenLvl: 1,
     resinPrinter: 0, ultraclean: 0, metalPrinter: 0,
     cookware: { panci: 1, wajan: 1 }, // 2 basic kitchen tools on new property!
     modelJobs: [], blueprints: [], printJobs: [], printQueue: [],
-    resinJobs: [], resinWash: [], metalJobs: []
+    resinJobs: [], resinWash: [], metalJobs: [],
+    ...freshMatInv()
   });
   function saveActiveRoom() {
     const rk = A.room || 'bedroom';
@@ -1049,7 +1091,8 @@
       cookware: { ...(A.cookware || {}) },
       modelJobs: A.modelJobs, blueprints: A.blueprints,
       printJobs: A.printJobs, printQueue: A.printQueue,
-      resinJobs: A.resinJobs, resinWash: A.resinWash, metalJobs: A.metalJobs
+      resinJobs: A.resinJobs, resinWash: A.resinWash, metalJobs: A.metalJobs,
+      ...cloneMatInv(A)
     };
   }
   function loadActiveRoom(rk) {
@@ -1078,6 +1121,11 @@
     A.resinJobs = rd.resinJobs || [];
     A.resinWash = rd.resinWash || [];
     A.metalJobs = rd.metalJobs || [];
+    const mats = rd.spoolInv ? cloneMatInv(rd) : freshMatInv();
+    A.spoolInv = mats.spoolInv;
+    A.resinInv = mats.resinInv;
+    A.metalInv = mats.metalInv;
+    FILAMENTS.forEach(f => syncSpoolCount(f.id));
   }
 
   function setPrinterType(type) {
@@ -1364,7 +1412,7 @@
       let usedE = 0;
       doneModels.forEach(j => {
         if (j.eCost && !j.ePaid) { A.energy = clamp(A.energy - j.eCost); usedE += j.eCost; }
-        A.blueprints.push({ id: 'bp_' + j.id, pid: j.pid, at: now });
+        A.blueprints.push({ id: 'bp_' + j.id, pid: j.pid, at: now, byAI: !!j.byAI });
       });
       sfx('doneModel');
       showToast(`3D model ready: ${doneModels.map(j => ALL_PROD_MAP[j.pid]?.name).join(', ')}${usedE ? ` (-${usedE} Energy)` : ''}`);
@@ -1385,7 +1433,7 @@
         ready.forEach(j => {
           const grade = j.grade || rollGrade(j.id + ':' + j.end + ':' + j.pid + ':' + j.fil, j.pid, j.fil);
           if (grade === 'S') A.total.gradeS = (A.total.gradeS || 0) + 1;
-          A.inventory.push({ id: 'it_' + j.id, pid: j.pid, fil: j.fil, grade, at: now });
+          A.inventory.push({ id: 'it_' + j.id, pid: j.pid, fil: j.fil, grade, byAI: !!j.byAI, at: now });
         });
         sfx('donePrint');
         showToast(`Print finished! ${ready.length} item${ready.length > 1 ? 's' : ''} ready.`);
@@ -1402,9 +1450,9 @@
       const next = A.printQueue.shift();
       const prod = PROD_MAP[next.pid];
       if (!prod) continue;
-      const dur = printDurMs(prod);
+      const dur = printDurMs(prod, !!next.byAI);
       const from = freedAt.shift() || now;
-      A.printJobs.push({ id: next.id, pid: next.pid, fil: next.fil, pctUsed: next.pctUsed, start: from, dur, end: from + dur });
+      A.printJobs.push({ id: next.id, pid: next.pid, fil: next.fil, pctUsed: next.pctUsed, byAI: !!next.byAI, start: from, dur, end: from + dur });
       showToast(`Auto-printing queued ${prod.name}!`);
     }
 
@@ -1544,11 +1592,27 @@
         showToast(`Auction sold: ${m.name} +${net} ATLO (fee 5%)`);
       });
     }
-    // AI (PC Lv.5+): terima pesanan dan kirim kalau barangnya sudah ada
-    if (A.aiOn && A.pcLvl >= 5) {
+    // AI Assistant (PC Lv.6+): auto-accept, auto-model & auto-print incoming orders (delivery stays MANUAL from Printer!)
+    if (A.aiOn && A.pcLvl >= 6 && A.location !== 'shop' && !A.moving && !A.salon && !A.sleepLock && !isNightSleeping()) {
       A.orders.filter(o => o.status === 'pending').forEach(o => acceptOrder(o.id));
-      A.orders.filter(o => o.status === 'accepted' && A.inventory.some(it => it.pid === o.pid && it.fil === o.fil))
-        .forEach(o => deliverOrder(o.id, true));
+      A.orders.filter(o => o.status === 'accepted').forEach(o => {
+        if (A.inventory.some(it => it.pid === o.pid && it.fil === o.fil)) return;
+        if (A.printJobs.some(j => j.pid === o.pid && j.fil === o.fil)) return;
+        if (A.printQueue.some(q => q.pid === o.pid && q.fil === o.fil)) return;
+        const bp = A.blueprints.find(b => b.pid === o.pid);
+        if (bp) {
+          const p = ALL_PROD_MAP[bp.pid];
+          const pctNeed = addonMatPct('fdm', p?.matPct || 25);
+          const havePct = (A.spoolInv[o.fil] || []).reduce((s, v) => s + v, 0);
+          if (havePct >= pctNeed) queueOrPrint(bp.id, o.fil, { viaAI: true });
+          return;
+        }
+        if (A.modelJobs.some(j => j.pid === o.pid)) return;
+        if (A.modelJobs.length < maxModelSlots()) {
+          const p = ALL_PROD_MAP[o.pid];
+          if (p && A.energy >= modelCost(p)) startModel(o.pid, { viaAI: true });
+        }
+      });
     }
     const sold = A.market.filter(m => m.eta <= now);
     if (sold.length) {
@@ -1984,7 +2048,9 @@
     const perk = clientPerk(cs.bond);
     const perkBonus = Math.round(baseByQualityMat * (perk.bonusPct / 100));
     const totalWithPerk = total + perkBonus;
-    const aiFee = byAI ? Math.ceil(totalWithPerk / 10) : 0; // token AI 10% per item
+    const usedAI = !!(byAI || item.byAI);
+    const feePct = usedAI ? aiStats(A.pcLvl).feePct : 0;
+    const aiFee = usedAI ? Math.ceil(totalWithPerk * (feePct / 100)) : 0;
     A.inventory = A.inventory.filter(x => x.id !== item.id);
     A.orders = A.orders.filter(x => x.id !== oid);
     if (A.orders.length < maxClients()) A.nextOrderAt = Math.min(A.nextOrderAt || (Date.now() + 25000), Date.now() + 25000);
@@ -2089,7 +2155,7 @@
   }
 
   // --- 3D Modeling & Printing Actions ---
-  function startModel(prodId) {
+  function startModel(prodId, opts = {}) {
     tick();
     if (A.location === 'shop') return showToast('Go home through the front door to use your PC for 3D modeling.');
     if (A.moving) return showToast(`On the way to a new room (${fmtTime(A.moving.end - Date.now())} left)!`);
@@ -2103,16 +2169,17 @@
     if (A.energy < eCost) {
       return showToast(`Need ${eCost} Energy! Eat from the Fridge or buy Food in Atlopedia.`);
     }
-    const dur = modelDurMs(p);
+    const viaAI = !!opts.viaAI;
+    const dur = modelDurMs(p, viaAI);
     const now = Date.now();
     A.lounging = false;
     A.energy = clamp(A.energy - eCost);
-    A.modelJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, start: now, dur, end: now + dur, eCost, ePaid: true });
+    A.modelJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, start: now, dur, end: now + dur, eCost, ePaid: true, byAI: viaAI });
     markWorked();
     keep();
     updateHud();
     sfx('startModel');
-    showToast(`Atria started modeling ${p.name}! (-${eCost} Energy)`);
+    showToast(`${viaAI ? '[AI] ' : ''}Atria started modeling ${p.name}! (-${eCost} Energy${viaAI ? `, +${aiStats(A.pcLvl).timePct}% time` : ''})`);
     studioPage();
   }
 
@@ -2148,7 +2215,7 @@
     syncSpoolCount(matId);
   }
 
-  function queueOrPrint(bpId, matId) {
+  function queueOrPrint(bpId, matId, opts = {}) {
     tick();
     const bp = A.blueprints.find(b => b.id === bpId);
     if (!bp) return showToast('Model blueprint not found.');
@@ -2156,9 +2223,11 @@
     if (!m) return;
     const isResin = isResinMat(matId);
     const isMetal = isMetalMat(matId);
+    const viaAI = !!(opts.viaAI || bp.byAI);
     const p = ALL_PROD_MAP[bp.pid];
     if (!p) return showToast('Blueprint product not found.');
     if (p.machine === 'resin' && !isResin) return showToast(`${p.name} requires UV Resin & Resin UV Printer!`);
+    if (p.machine !== 'resin' && isResin) return showToast(`Use a Resin blueprint on the Resin UV Printer!`);
     if (p.machine === 'metal' && !isMetal) return showToast(`${p.name} requires Metal Powder & Metal 3D Printer!`);
     if (isMetal && p.machine !== 'metal') return showToast('Use a Metal Blueprint with Metal Powder.');
     const host = isMetal ? 'metal' : isResin ? 'resin' : 'fdm';
@@ -2175,15 +2244,16 @@
     }
     const now = Date.now();
     const id = now.toString(36) + Math.random().toString(36).slice(2, 5);
+    const aiMult = viaAI ? (1 + aiStats(A.pcLvl).timePct / 100) : 1;
     if (isMetal) {
       if (A.metalJobs.length >= 1) return showToast('Metal 3D Printer is busy!');
       takeMaterialPct(matId, pctNeed);
       A.blueprints = A.blueprints.filter(b => b.id !== bpId);
       const mMult = (PRINTER_TIERS[A.metalLvl || 1] || PRINTER_TIERS[1]).mult;
-      const dur = Math.max(120000, Math.round(p.printMin * 60000 * mMult * buffMult('print') * addonSpeedMult('metal')));
-      A.metalJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, start: now, dur, end: now + dur });
+      const dur = Math.max(120000, Math.round(p.printMin * 60000 * mMult * buffMult('print') * addonSpeedMult('metal') * aiMult));
+      A.metalJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, byAI: viaAI, start: now, dur, end: now + dur });
       sfx('startPrint');
-      showToast(`Metal printing ${p.name} (-${pctNeed}% ${m.name})!`);
+      showToast(`${viaAI ? '[AI] ' : ''}Metal printing ${p.name} (-${pctNeed}% ${m.name})!`);
       keep();
       return studioPage();
     }
@@ -2192,27 +2262,27 @@
       takeMaterialPct(matId, pctNeed);
       A.blueprints = A.blueprints.filter(b => b.id !== bpId);
       const rMult = (PRINTER_TIERS[A.resinLvl || 1] || PRINTER_TIERS[1]).mult;
-      const dur = Math.max(120000, Math.round(p.printMin * 60000 * 0.72 * rMult * buffMult('print') * addonSpeedMult('resin')));
-      A.resinJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, start: now, dur, end: now + dur });
+      const dur = Math.max(120000, Math.round(p.printMin * 60000 * 0.72 * rMult * buffMult('print') * addonSpeedMult('resin') * aiMult));
+      A.resinJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, byAI: viaAI, start: now, dur, end: now + dur });
       sfx('startPrint');
-      showToast(`UV printing ${p.name} (-${pctNeed}% ${m.name})!`);
+      showToast(`${viaAI ? '[AI] ' : ''}UV printing ${p.name} (-${pctNeed}% ${m.name})!`);
       keep();
       return studioPage();
     }
     const maxSlots = A.own.slot2 ? 2 : 1;
     if (A.printJobs.length < maxSlots && (A.inventory.length + A.printJobs.length) < STORAGE_MAX) {
-      const dur = printDurMs(p);
+      const dur = printDurMs(p, viaAI);
       takeMaterialPct(matId, pctNeed);
       A.blueprints = A.blueprints.filter(b => b.id !== bpId);
-      A.printJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, start: now, dur, end: now + dur });
+      A.printJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, byAI: viaAI, start: now, dur, end: now + dur });
       sfx('startPrint');
-      showToast(`Printing ${p.name} (-${pctNeed}% ${m.name})!`);
+      showToast(`${viaAI ? '[AI] ' : ''}Printing ${p.name} (-${pctNeed}% ${m.name})!`);
     } else if (A.printQueue.length < maxQueueLen()) {
       takeMaterialPct(matId, pctNeed);
       A.blueprints = A.blueprints.filter(b => b.id !== bpId);
-      A.printQueue.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed });
+      A.printQueue.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, byAI: viaAI });
       sfx('tap');
-      showToast(`Queued ${p.name} (-${pctNeed}% ${m.name}) · #${A.printQueue.length}/${maxQueueLen()}`);
+      showToast(`${viaAI ? '[AI] ' : ''}Queued ${p.name} (-${pctNeed}% ${m.name}) · #${A.printQueue.length}/${maxQueueLen()}`);
     } else {
       return showToast(`Print queue full (${A.printQueue.length}/${maxQueueLen()})! Upgrade PC for more queue.`);
     }
@@ -3160,11 +3230,17 @@
     shop.own = shop.own || { walls: { sw_cream: 1 }, floors: { sf_oak: 1 }, decors: {} };
     shop.cfg = shop.cfg || { wall: 'sw_cream', floor: 'sf_oak' };
     shop.clockedOutDay = shop.clockedOutDay || {};
+    shop.clockedOutShift = shop.clockedOutShift || {};
+    shop.lastShiftReportKey = shop.lastShiftReportKey || {};
+    shop.shiftCfg = shop.shiftCfg || { day: { start: 8, end: 18 }, night: { start: 18, end: 4 } };
+    if (!shop.shiftCfg.day) shop.shiftCfg.day = { start: 8, end: 18 };
+    if (!shop.shiftCfg.night) shop.shiftCfg.night = { start: 18, end: 4 };
     shop.pendingReports = shop.pendingReports || [];
     shop.staff = shop.staff || [];
     shop.staff.forEach(s => {
-      if (typeof s.shiftStart !== 'number') s.shiftStart = 8;
-      if (typeof s.shiftEnd !== 'number') s.shiftEnd = 20;
+      if (s.shift !== 'day' && s.shift !== 'night') s.shift = 'day';
+      if (typeof s.shiftStart !== 'number') s.shiftStart = shop.shiftCfg[s.shift].start;
+      if (typeof s.shiftEnd !== 'number') s.shiftEnd = shop.shiftCfg[s.shift].end;
       if (typeof s.wageHr !== 'number') s.wageHr = (AtriaData.SHOP_STAFF_WAGE_HR_BASE || 2) * (s.lvl || 1);
       if (!s.status) s.status = 'Idle';
       if (typeof s.bond !== 'number') s.bond = 0;
@@ -3212,10 +3288,82 @@
     if (!list.length) return null;
     return list.reduce((best, cur) => ((cur.bond || 0) > (best.bond || 0) ? cur : best), list[0]);
   }
+  function hrInRange(hr, a, b) {
+    return a <= b ? (hr >= a && hr < b) : (hr >= a || hr < b);
+  }
+  function currentShiftKey(shop, hr = new Date().getHours()) {
+    if (!shop?.shiftCfg) return 'day';
+    const d = shop.shiftCfg.day || { start: 8, end: 18 };
+    const n = shop.shiftCfg.night || { start: 18, end: 4 };
+    if (hrInRange(hr, d.start, d.end)) return 'day';
+    if (hrInRange(hr, n.start, n.end)) return 'night';
+    return 'off';
+  }
+  function currentShiftToken(shop, now = Date.now()) {
+    const dt = new Date(now);
+    const sk = currentShiftKey(shop, dt.getHours());
+    return `${day(dt)}_${sk}`;
+  }
+  function hasTreatBuff(shop, s, now = Date.now()) {
+    if (!shop || !s?.treatBuff) return false;
+    return s.treatBuff.shiftKey === currentShiftToken(shop, now);
+  }
+  function staffActiveBuffs(shop, s, now = Date.now()) {
+    const out = [];
+    if (!s) return out;
+    const b = s.bond || 0;
+    const scale = b >= 70 ? 1.5 : b >= 35 ? 1.2 : 1.0;
+    if (s.perk === 'speed') out.push({ kind: 'perk', label: `Perk: +${Math.round(8 * scale)}% waktu pengerjaan` });
+    else if (s.perk === 'quality') out.push({ kind: 'perk', label: `Perk: +${Math.round(5 * scale)} kualitas` });
+    else if (s.perk === 'traffic') out.push({ kind: 'perk', label: `Perk: +${Math.round(8 * scale)}% jumlah pembelian` });
+    if (b > 0) out.push({ kind: 'bond', label: `Bond: +${((b / 100) * 8).toFixed(1)}% speed` });
+    const pace = staffWagePaceMult(s);
+    if (pace < 0.99) out.push({ kind: 'treat', label: `Upah: +${Math.round((1 - pace) * 100)}% speed` });
+    else if (pace > 1.01) out.push({ kind: 'warn', label: `Upah rendah: -${Math.round((pace - 1) * 100)}% speed` });
+    if (hasTreatBuff(shop, s, now)) {
+      const tb = AtriaData.SHOP_TREAT_BUFF || { speedPct: 12, trafficPct: 10, qualityPts: 6 };
+      out.push({ kind: 'treat', label: `Treat: +${tb.speedPct}% pengerjaan · +${tb.trafficPct}% pembelian · +${tb.qualityPts} kualitas` });
+    }
+    return out;
+  }
+  function setShiftConfig(shiftKey, startHr, endHr) {
+    if (!A.shop || !['day', 'night'].includes(shiftKey)) return false;
+    migrateShop(A.shop);
+    const a = clamp(parseInt(startHr, 10) || 0, 0, 23);
+    const b = clamp(parseInt(endHr, 10) || 0, 0, 23);
+    A.shop.shiftCfg[shiftKey] = { start: a, end: b };
+    (A.shop.staff || []).forEach(s => {
+      if ((s.shift || 'day') === shiftKey) { s.shiftStart = a; s.shiftEnd = b; }
+    });
+    keep(); sfx('tap');
+    showToast(`Shift ${shiftKey === 'day' ? 'Siang' : 'Malam'}: ${String(a).padStart(2, '0')}:00–${String(b).padStart(2, '0')}:00`);
+    return true;
+  }
+  function setStaffShiftType(sid, shiftKey) {
+    if (!A.shop || !['day', 'night'].includes(shiftKey)) return false;
+    migrateShop(A.shop);
+    const s = (A.shop.staff || []).find(x => x.id === sid);
+    if (!s) return false;
+    s.shift = shiftKey;
+    const cfg = A.shop.shiftCfg[shiftKey];
+    s.shiftStart = cfg.start;
+    s.shiftEnd = cfg.end;
+    keep(); sfx('tap');
+    showToast(`${s.name} pindah ke Shift ${shiftKey === 'day' ? 'Siang' : 'Malam'}.`);
+    return true;
+  }
   function staffPerkBonus(shop, kind) {
     const onShift = shopStaffOnShift(shop);
+    const tb = AtriaData.SHOP_TREAT_BUFF || { speedPct: 12, trafficPct: 10, qualityPts: 6 };
     let total = 0;
+    let treatApplied = false;
     onShift.forEach(s => {
+      if (hasTreatBuff(shop, s) && !treatApplied) {
+        treatApplied = true;
+        if (kind === 'speed') total += tb.speedPct / 100;
+        else if (kind === 'quality') total += tb.qualityPts;
+        else if (kind === 'traffic') total += tb.trafficPct / 100;
+      }
       if (s.perk !== kind) return;
       const b = s.bond || 0;
       const scale = b >= 70 ? 1.5 : b >= 35 ? 1.2 : 1.0;
@@ -3223,7 +3371,7 @@
       else if (kind === 'quality') total += Math.round(5 * scale);
       else if (kind === 'traffic') total += 0.08 * scale;
     });
-    return kind === 'quality' ? Math.min(18, total) : Math.min(0.24, total);
+    return kind === 'quality' ? Math.min(24, total) : Math.min(0.36, total);
   }
   function grantStaffBond(shop, s, delta) {
     if (!shop || !s) return;
@@ -3259,23 +3407,28 @@
   async function giftStaffGroup() {
     if (!A.shop) return false;
     migrateShop(A.shop);
-    const today = day();
-    if (A.shop.lastGroupGiftDay === today) { showToast('Already sent a group treat today (1x/day).'); return false; }
+    const sk = currentShiftKey(A.shop);
+    const token = currentShiftToken(A.shop);
+    if (A.shop.lastGroupGiftShift === token) { showToast(`Already sent a treat for Shift ${sk === 'night' ? 'Malam' : 'Siang'}!`); return false; }
     if (!(A.shop.staff || []).length) { showToast('Hire a staff member first!'); return false; }
     const cost = AtriaData.SHOP_STAFF_TREAT_PRICE || 25;
-    const r = await Atlo.spend(cost, 'stafftreat:' + today, `Group treat for ${A.shop.name} staff`);
+    const r = await Atlo.spend(cost, 'stafftreat:' + token, `Shift treat for ${A.shop.name} (${sk})`);
     if (!r.ok) { showToast(`Need ${fmtAtlo(cost)} ATLO in Bank for group treats.`); return false; }
-    A.shop.lastGroupGiftDay = today;
-    A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: 'Boss (You)', text: 'Sent a snack & coffee box for everyone!', me: true, at: Date.now() });
-    A.shop.staff.forEach(s => {
+    A.shop.lastGroupGiftShift = token;
+    const tb = AtriaData.SHOP_TREAT_BUFF || { speedPct: 12, trafficPct: 10, qualityPts: 6 };
+    const shiftLabel = sk === 'night' ? 'Shift Malam' : sk === 'day' ? 'Shift Siang' : 'Off-shift';
+    A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: 'Boss (You)', text: `Sent a snack & coffee box for ${shiftLabel}! (+${tb.speedPct}% pengerjaan, +${tb.trafficPct}% pembelian, +${tb.qualityPts} kualitas)`, me: true, at: Date.now() });
+    const targetStaff = shopStaffOnShift(A.shop);
+    (targetStaff.length ? targetStaff : A.shop.staff).forEach(s => {
       grantStaffBond(A.shop, s, 10);
+      s.treatBuff = { shiftKey: token, ...tb };
       const pk = activeStaffPerkKey(s);
       const line = pickLine(AtriaData.SHOP_STAFF_LINES.gift[pk] || AtriaData.SHOP_STAFF_LINES.gift.none);
       A.shop.staffMsgs.push({ id: 'sm_' + Date.now() + '_' + s.id, from: s.name, text: line, at: Date.now() });
     });
     if (A.shop.staffMsgs.length > 40) A.shop.staffMsgs = A.shop.staffMsgs.slice(-40);
     keep(); updateHud(); sfx('coin');
-    showToast(`Sent group treat (-${cost} ATLO, +10 Bond to all staff)!`);
+    showToast(`Treat sent for ${shiftLabel} (-${cost} ATLO, +10 Bond + Shift Buff)!`);
     return true;
   }
   async function bossPayRestock(msgId) {
@@ -4144,46 +4297,46 @@
       }
     }
 
-    // 5. Staff Clock-out chats & Closing Daily Report (follows last staff member's shiftEnd!)
+    // 5. Staff Clock-out chats & Shift Change Financial Reports (Siang & Malam!)
     const curHr = new Date(now).getHours();
     const today = day(new Date(now));
-    const closeHr = shopCloseHour(shop);
-    shop.clockedOutDay = shop.clockedOutDay || {};
+    shop.clockedOutShift = shop.clockedOutShift || {};
+    shop.lastShiftReportKey = shop.lastShiftReportKey || {};
     shop.pendingReports = shop.pendingReports || [];
-    const closerPick = (shop.staff || [])
-      .filter(x => (typeof x.shiftEnd === 'number' ? x.shiftEnd : 20) === closeHr)
-      .sort((a, b) => (b.bond || 0) - (a.bond || 0))[0];
-    for (const s of (shop.staff || [])) {
-      const sEnd = typeof s.shiftEnd === 'number' ? s.shiftEnd : 20;
-      const sStart = typeof s.shiftStart === 'number' ? s.shiftStart : 8;
-      const passedEnd = sStart <= sEnd ? curHr >= sEnd : (curHr >= sEnd && curHr < sStart);
-      if (passedEnd && shop.clockedOutDay[s.id] !== today) {
-        shop.clockedOutDay[s.id] = today;
+    const activeShiftKeys = ['day', 'night'].filter(sk => (shop.staff || []).some(s => (s.shift || 'day') === sk));
+    for (const sk of activeShiftKeys) {
+      const members = (shop.staff || []).filter(s => (s.shift || 'day') === sk);
+      const sCfg = shop.shiftCfg?.[sk] || (sk === 'day' ? { start: 8, end: 18 } : { start: 18, end: 4 });
+      const passedEnd = sCfg.start <= sCfg.end ? curHr >= sCfg.end : (curHr >= sCfg.end && curHr < sCfg.start);
+      const rKey = `${today}_${sk}`;
+      if (!passedEnd || shop.lastShiftReportKey[sk] === today) continue;
+      shop.lastShiftReportKey[sk] = today;
+      const closer = [...members].sort((a, b) => (b.bond || 0) - (a.bond || 0))[0];
+      const rentShare = activeShiftKeys.length > 1 ? 0.5 : 1;
+      const rent = Math.round((biz.rentBase + (shop.lvl - 1) * 14) * rentShare);
+      const payrollItems = members.map(st => {
+        const hrs = staffShiftHours(st);
+        const wageHr = typeof st.wageHr === 'number' ? st.wageHr : staffAvgWageHr(st);
+        return { id: st.id, name: st.name, hrs, wageHr, pay: hrs * wageHr };
+      });
+      const payroll = payrollItems.reduce((sum, x) => sum + x.pay, 0);
+      const rev = shop.cash || 0;
+      const net = rev - rent - payroll;
+      const label = sk === 'night' ? 'Shift Malam' : 'Shift Siang';
+      const reportId = 'srep_' + rKey.replace(/\W/g, '');
+      const repObj = { id: reportId, date: `${today} · ${label}`, rev, rent, payroll, payrollItems, net, closerId: closer?.id, closerName: closer?.name || 'Staff', stamped: false };
+      shop.pendingReports.unshift(repObj);
+      shop.pendingReports = shop.pendingReports.slice(0, 14);
+      members.forEach(s => {
+        shop.clockedOutShift[s.id] = rKey;
         const tier = staffBondTier(s);
         const pk = activeStaffPerkKey(s);
         const lines = AtriaData.SHOP_STAFF_LINES.clockOut?.[tier]?.[pk] || AtriaData.SHOP_STAFF_LINES.clockOut.low.none;
-        const isCloser = s.id === closerPick?.id && shop.lastCloseReportDay !== today;
+        const isCloser = s.id === closer?.id;
         let msgTxt = pickLine(lines);
-        let reportId = null;
-        if (isCloser) {
-          shop.lastCloseReportDay = today;
-          const rent = biz.rentBase + (shop.lvl - 1) * 14;
-          const payrollItems = (shop.staff || []).map(st => {
-            const hrs = staffShiftHours(st);
-            const wageHr = typeof st.wageHr === 'number' ? st.wageHr : staffAvgWageHr(st);
-            return { id: st.id, name: st.name, hrs, wageHr, pay: hrs * wageHr };
-          });
-          const payroll = payrollItems.reduce((sum, x) => sum + x.pay, 0);
-          const rev = shop.cash || 0;
-          const net = rev - rent - payroll;
-          reportId = 'drep_' + today.replace(/\W/g, '');
-          const repObj = { id: reportId, date: today, rev, rent, payroll, payrollItems, net, closerId: s.id, closerName: s.name, stamped: false };
-          shop.pendingReports.unshift(repObj);
-          shop.pendingReports = shop.pendingReports.slice(0, 14);
-          msgTxt += ' ' + (AtriaData.SHOP_STAFF_LINES.closeShopLine?.[tier] || AtriaData.SHOP_STAFF_LINES.closeShopLine.low);
-        }
-        addShopStaffMsg(msgTxt, { from: s.name, reportId });
-      }
+        if (isCloser) msgTxt += ` [Pergantian ${label}] Laporan keuangan siap ditinjau.`;
+        addShopStaffMsg(msgTxt, { from: s.name, reportId: isCloser ? reportId : null });
+      });
     }
   }
 
@@ -5885,7 +6038,7 @@
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
     isModelUnlocked, maxQueueLen, maxModelSlots, maxClients, ownedPropCount, unlockedClients, startModel, queueOrPrint, cancelQueue,
     resolveShopItem,
-    startSalon, equipPrinterAddon, setPcTheme, addonById, activeAddon, addonSpeedMult, addonMatPct, printerUpgradeCost,
+    startSalon, equipPrinterAddon, setPcTheme, addonById, activeAddon, addonSpeedMult, addonMatPct, printerUpgradeCost, AI_STATS, aiStats,
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, pkgTypeOf, PKG_META, claimDelivery, applyHairDye,
     RESIN_MAP, RESIN_PROD_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, freshRoomData, sendPropertyCongrats, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle, setPrinterType, syncScrollLock,
     isSpiceIng, ingStock, fridgeSlotCount, fridgeSlotMax, kitchenCookMult,
@@ -5902,7 +6055,7 @@
     shopWarehouseUsed, shopWarehouseCap, shopPendingUnits, shopCartUnits, shopShelfCap, shopMachineCap, shopMachineActiveCount,
     isShopItemUnlocked, getShopReqMats, checkShopMissingMats, setShopTarget, clearShopTarget, buyMissingForTarget, upgradeShopShelf,
     assignStaffTask, cancelStaffTask, cancelStaffTaskFromMsg, approveStaffRestock, bossPayRestock, resolveIdleSuggestion, highestBondStaff, greetStaffGroup, giftStaffGroup, getHireCandidates, movePlantToShowcase, removePlantFromShowcase, fmtDurHM,
-    setStaffWage, staffShiftHours, staffAvgWageHr, staffWagePaceMult, shopCloseHour, stampDailyReport, rollClientTipPct, maybeSpawnLoginGift,
+    setStaffWage, staffShiftHours, staffAvgWageHr, staffWagePaceMult, shopCloseHour, currentShiftKey, currentShiftToken, hasTreatBuff, staffActiveBuffs, setShiftConfig, setStaffShiftType, stampDailyReport, rollClientTipPct, maybeSpawnLoginGift,
     toggleShopProduct, upgradeShopLevel, upgradeShopTool, hireShopStaff, upgradeShopStaff, settleShopDay
   };
 
