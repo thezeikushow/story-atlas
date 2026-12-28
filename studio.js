@@ -1546,6 +1546,12 @@
         showToast(`Auction sold: ${m.name} +${net} ATLO (fee 5%)`);
       });
     }
+    // AI (PC Lv.5+): terima pesanan dan kirim kalau barangnya sudah ada
+    if (A.aiOn && A.pcLvl >= 5) {
+      A.orders.filter(o => o.status === 'pending').forEach(o => acceptOrder(o.id));
+      A.orders.filter(o => o.status === 'accepted' && A.inventory.some(it => it.pid === o.pid && it.fil === o.fil))
+        .forEach(o => deliverOrder(o.id, true));
+    }
     const sold = A.market.filter(m => m.eta <= now);
     if (sold.length) {
       A.market = A.market.filter(m => m.eta > now);
@@ -1965,7 +1971,7 @@
     keep();
     showToast('Declined politely (0 Bond lost). A new client request will arrive shortly.');
   }
-  function deliverOrder(oid) {
+  function deliverOrder(oid, byAI) {
     tick();
     const o = A.orders.find(x => x.id === oid && x.status === 'accepted');
     if (!o) return;
@@ -1980,6 +1986,7 @@
     const perk = clientPerk(cs.bond);
     const perkBonus = Math.round(baseByQualityMat * (perk.bonusPct / 100));
     const totalWithPerk = total + perkBonus;
+    const aiFee = byAI ? Math.ceil(totalWithPerk / 10) : 0; // token AI 10% per item
     A.inventory = A.inventory.filter(x => x.id !== item.id);
     A.orders = A.orders.filter(x => x.id !== oid);
     if (A.orders.length < maxClients()) A.nextOrderAt = Math.min(A.nextOrderAt || (Date.now() + 25000), Date.now() + 25000);
@@ -1988,7 +1995,7 @@
     const tier = clientBondTier(cs.bond);
     addClientMsg(o.clientId, 'them', cli.thanks[tier]);
     checkClientGift(o.clientId);
-    pay(totalWithPerk, 'client:' + o.id, `${cli.name}: ${PROD_MAP[o.pid]?.name} (${FIL_MAP[o.fil]?.name}, Grade ${item.grade}, +${tip} tip [${tipPct}%]${perkBonus ? ` +${perkBonus} ${perk.title}` : ''})`);
+    pay(totalWithPerk - aiFee, 'client:' + o.id, `${aiFee ? `[AI, token -${aiFee}] ` : ''}${cli.name}: ${PROD_MAP[o.pid]?.name} (${FIL_MAP[o.fil]?.name}, Grade ${item.grade}, +${tip} tip [${tipPct}%]${perkBonus ? ` +${perkBonus} ${perk.title}` : ''})`);
     sfx('coin');
     showToast(`Delivered to ${cli.name}! +${totalWithPerk} ATLO (tip ${tipPct}%: +${tip})${perkBonus ? ` (+${perk.bonusPct}% ${perk.title})` : ''}`);
     checkMissions();

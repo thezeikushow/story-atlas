@@ -1443,6 +1443,7 @@ const AtriaUI = (() => {
       { id: 'shop', name: 'Atlopedia', icon: 'atlopedia', badge: '', fn: "AtriaUI.openAtlopedia('Food')" },
       { id: 'bank', name: 'Atlo Bank', icon: 'atlobank', badge: '', fn: 'AtriaUI.openAtloBank()' },
       { id: '3d',   name: '3D Studio', icon: 'studio3d', badge: modelActive ? String(modelActive) : qUsed ? String(qUsed) : '', fn: 'AtriaUI.openStudio3D()' },
+      ...(c.A.pcLvl >= 5 ? [{ id: 'ai', name: c.A.aiOn ? 'AI: ON' : 'AI: OFF', icon: 'studio3d', badge: '', fn: 'AtriaUI.toggleAI()' }] : []),
       { id: 'book', name: 'Atlobook',  icon: 'atlobook', badge: notif ? String(notif) : '', fn: 'AtriaUI.openAtlobook()' },
       { id: 'sup',  name: 'Atlo Supply', icon: 'atlosupply', badge: '', fn: 'AtriaUI.openAtloSupply()' },
       { id: 'fin',  name: 'Atlo Finance', icon: 'atlofinance', badge: '', fn: 'AtriaUI.openAtloFinance()' }
@@ -2263,6 +2264,12 @@ const AtriaUI = (() => {
     eqAddon: (host, id) => { ctx().equipPrinterAddon(host, id || null); openPrinter(); },
     openMachineMonitor, openWarehouse, whDetail: openWarehouseItemDetail, openAssignTask: openAssignTaskModal,
     likePost, sellUsed,
+    toggleAI: () => {
+      const c = ctx();
+      c.A.aiOn = !c.A.aiOn; c.keep(); c.tick();
+      c.showToast(c.A.aiOn ? 'AI is handling orders (token fee 10% per item).' : 'AI turned off.');
+      openPC();
+    },
     openMarket: () => { closeId('bookVeil'); shopTab = 'Shop'; openAtlopedia('Upgrades'); },
     openDailyReport: reportId => {
       const c = ctx();

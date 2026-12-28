@@ -506,20 +506,21 @@ const AtriaArt = (() => {
     // Monitors sitting on desk
     const pcLvl = st.pcLvl || 1;
     const glow = modeling ? (frame % 2 ? '#78e6ff' : '#58c7e8') : '#4e83a3';
-    if (pcLvl === 1) {
-      box(g, x + 11, y - 4, 21, 13, '#343a47', OUT);
-      px(g, x + 13, y - 2, 17, 9, modeling ? glow : '#587894');
-    } else if (pcLvl === 2) {
-      box(g, x + 4, y - 6, 17, 14, '#2b303a', OUT);
-      px(g, x + 6, y - 4, 13, 10, modeling ? glow : '#547b99');
-      box(g, x + 22, y - 6, 16, 14, '#2b303a', OUT);
-      px(g, x + 24, y - 4, 12, 10, modeling ? '#9df5c2' : '#4a6e7c');
-    } else {
-      box(g, x + 4, y - 8, 32, 16, '#1e212a', OUT);
-      px(g, x + 6, y - 6, 28, 12, modeling ? glow : '#3d5c7a');
-      if (modeling) px(g, x + 14 + (frame % 4), y - 2, 7, 5, '#ffffffcc');
-      const rgb = ['#ff6b9d', '#74e8ff', '#a288ff', '#7dffb2'];
-      px(g, x + 3, y + 12, 28, 2, rgb[frame % 4]);
+    const scr = (dx, dy, w, h, col = '#4e83a3', rim = '#1e212a') => { box(g, x + dx, y + dy, w, h, rim, OUT); px(g, x + dx + 2, y + dy + 2, w - 4, h - 4, modeling ? glow : col); };
+    const foot = (dx, w) => px(g, x + dx, y + 6, w, 3, '#59606e');
+    const tower = led => { box(g, x + 39, y - 7, 8, 15, '#232833', OUT); px(g, x + 41, y - 4, 4, 1, led); px(g, x + 41, y - 1, 4, 1, led); };
+    const rgb = ['#ff6b9d', '#74e8ff', '#a288ff', '#7dffb2'][frame % 4];
+    switch (Math.min(10, pcLvl)) {
+      case 1: scr(11, -3, 21, 11); px(g, x + 8, y + 8, 27, 3, '#9aa3b2'); break;
+      case 2: box(g, x + 9, y - 9, 22, 17, '#d8cfb8', OUT); scr(12, -7, 16, 12, '#2f6b4f', '#b7ad94'); break;
+      case 3: foot(16, 8); scr(8, -8, 24, 15); tower('#6ee6a4'); break;
+      case 4: foot(14, 12); scr(3, -9, 33, 16); tower(rgb); break;
+      case 5: foot(8, 7); foot(27, 7); scr(1, -8, 20, 15); scr(22, -8, 20, 15, '#4a6e7c'); break;
+      case 6: foot(14, 8); scr(1, -13, 11, 20, '#4a6e7c'); scr(13, -8, 25, 15); tower(rgb); break;
+      case 7: foot(17, 10); scr(2, -10, 8, 16); scr(9, -8, 28, 14); scr(36, -10, 8, 16); px(g, x + 4, y + 11, 38, 1, rgb); break;
+      case 8: foot(20, 8); scr(-2, -8, 15, 14); scr(14, -10, 20, 17, '#3d5c7a'); scr(35, -8, 15, 14); break;
+      case 9: foot(20, 8); scr(12, -20, 22, 11, '#5b4a8a'); scr(1, -8, 44, 15, '#3d5c7a'); px(g, x + 1, y + 11, 44, 2, rgb); break;
+      default: foot(18, 12); scr(-4, -15, 54, 22, '#2b4a6f', '#f2c14e'); box(g, x + 14, y - 26 - (frame % 2), 18, 8, '#74e8ff66', '#74e8ff'); px(g, x - 2, y + 11, 50, 2, rgb);
     }
     // Active buff product sits on the desk to the right of the laptop/monitor!
     if (buffItem) {
@@ -643,19 +644,7 @@ const AtriaArt = (() => {
     drawFillRoll(g, x + 20, y + 26, 5, 10, matFillRatio(mi.mtl_cobalt), '#38bdf8');
     drawFillRoll(g, x + 26, y + 26, 5, 10, matFillRatio(mi.mtl_ti),     '#f5cf78');
     // Heavy steel sintering chamber
-    const lvl = st.metalLvl || 1;
-    box(g, x + 1, y - 4, 34, 28, '#334155', OUT);
-    box(g, x + 4, y - 1, 28, 19, '#0f172a', OUT);
-    px(g, x + 2, y - 3, 32, 2, lvl >= 7 ? '#fde047' : '#f59e0b');
-    if (printing) {
-      const lx = x + 8 + (frame * 3) % 18;
-      px(g, lx, y, 1, 14, frame % 2 ? '#fde68a' : '#f59e0b');
-      px(g, x + 9, y + 13, 18, 3, '#fbbf24');
-    } else {
-      px(g, x + 9, y + 13, 18, 3, '#475569');
-    }
-    px(g, x + 8, y + 19, 20, 2, printing ? '#fbbf24' : '#64748b');
-    drawPrinterAddon(g, 'metal', st.printerAddon?.metal, lvl, frame);
+    drawMachineArt(g, st, 'metal', frame, printing, false);
   }
 
   function drawResinPrinter(g, st, printing, washCount, frame) {
@@ -670,17 +659,63 @@ const AtriaArt = (() => {
     drawFillRoll(g, x + 20, y + 26, 5, 10, matFillRatio(ri.resin_abs),   '#34d399');
     drawFillRoll(g, x + 26, y + 26, 5, 10, matFillRatio(ri.resin_cast),  '#fde68a');
     // UV Acrylic Hood (iconic purple/cyan glow!)
-    const lvl = st.resinLvl || 1;
-    box(g, x + 1, y - 4, 34, 28, '#2d2642', OUT);
-    box(g, x + 4, y - 1, 28, 18, printing ? (frame % 2 ? '#7b4be8' : '#5c34b8') : '#3d2f63', OUT);
-    px(g, x + 6, y + 1, 2, 12, 'rgba(200,220,255,0.4)');
-    const py = printing ? y + 4 + (frame % 5) : y + 3;
-    px(g, x + 11, py, 14, 2, '#cbd5e1');
-    px(g, x + 17, y, 2, py - y + 2, '#94a3b8');
-    px(g, x + 6, y + 13, 24, 2, printing ? '#90e0ff' : '#4c3e73');
-    box(g, x + 11, y + 17, 14, 5, '#151822', OUT);
-    px(g, x + 13, y + 19, 10, 1, printing ? '#74e8ff' : washCount > 0 ? '#f7c84d' : '#64748b');
-    drawPrinterAddon(g, 'resin', st.printerAddon?.resin, lvl, frame);
+    drawMachineArt(g, st, 'resin', frame, printing, washCount > 0);
+  }
+
+  // Desain mesin per level 1-10. PNG di assets/printer_<tipe>_lv<n>.png (36x28) tetap bisa menimpanya.
+  const machineImgs = {};
+  // [lebar, tinggi, rangka, aksen]
+  const MACHINE_LV = [[24,18,'#8a6a4a','#de8c52'],[30,24,'#6b7280','#e5b567'],[32,26,'#475569','#59c7de'],[32,28,'#3b4252','#59c7de'],[34,29,'#d8dee6','#38bdf8'],
+    [28,36,'#334155','#6ee6a4'],[34,30,'#29313d','#6ee6a4'],[40,31,'#1f2937','#a78bfa'],[36,34,'#eef2f7','#74e8ff'],[40,36,'#1f232b','#f2c14e']];
+  function drawMachineArt(g, st, type, frame, busy, ready) {
+    const lvl = Math.min(10, Math.max(1, (type === 'metal' ? st.metalLvl : type === 'resin' ? st.resinLvl : st.printerLvl) || 1));
+    const [w, h, body, acc] = MACHINE_LV[lvl - 1];
+    const x = 122 - (w >> 1), y = 68 - h;
+    const addon = () => { g.save(); g.translate(0, y - 40 - (lvl >= 7 ? 8 : 0)); drawPrinterAddon(g, type, st.printerAddon?.[type], lvl, frame); g.restore(); };
+    const src = `assets/printer_${type}_lv${lvl}.png`;
+    let im = machineImgs[src];
+    if (!im) { im = machineImgs[src] = new Image(); im.src = src; }
+    if (im.complete && im.naturalWidth) { g.drawImage(im, 104, 40, 36, 28); addon(); return; }
+    // rangka
+    if (lvl <= 3) {
+      box(g, x, y + h - 6, w, 6, body, OUT);
+      box(g, x + 2, y, 3, h - 5, body, OUT);
+      if (lvl >= 2) { box(g, x + w - 5, y, 3, h - 5, body, OUT); box(g, x + 2, y, w - 4, 3, body, OUT); }
+      if (lvl === 3) { box(g, x + w / 2 - 5, y - 7, 10, 7, '#de8759', OUT); px(g, x + w / 2 - 1, y - 5, 2, 3, '#151a24'); }
+    } else {
+      box(g, x, y, w, h, body, OUT);
+      box(g, x + 3, y + 3, w - 6, h - 10, type === 'resin' ? '#3d2f63' : '#151a24', OUT);
+    }
+    // isi chamber sesuai jenis
+    const iy = y + 4, ih = h - 12, cx = x + (w >> 1);
+    if (type === 'resin') {
+      const lift = busy ? frame % 5 : 0;
+      px(g, cx - 1, iy, 2, 5 + ih / 3 - lift, '#9aa3b2');
+      box(g, cx - 7, iy + 4 + ih / 3 - lift, 14, 3, '#cbd5e1', OUT);
+      px(g, x + 6, y + h - 12, w - 12, 4, busy && frame % 2 ? '#9b6bff' : '#6d46c9');
+    } else if (type === 'metal') {
+      px(g, x + 6, y + h - 12, w - 12, 4, '#8b95a6');
+      box(g, cx - 4, iy, 8, 4, '#64748b', OUT);
+      if (busy) { const lx = x + 8 + (frame * 3) % (w - 16); px(g, lx, iy + 4, 1, h - 16, '#ff5a5a'); dot(g, lx + 1, y + h - 13, '#fde047'); }
+    } else {
+      const gx = busy ? x + 6 + (frame * 3) % (w - 16) : cx - 3;
+      px(g, x + 5, iy + 3, w - 10, 1, '#9aa3b2');
+      box(g, gx, iy + 1, 5, 5, acc, OUT);
+      px(g, x + 6, y + h - 10, w - 12, 2, '#697282');
+      if (busy) px(g, cx - 5, y + h - 13 - frame % 4, 10, 3 + frame % 4, '#e6edf5');
+    }
+    if (ready) box(g, cx - 6, y + h - 15, 12, 5, '#f5d273', OUT);
+    // ciri khas level
+    px(g, x + 2, y + 1, w - 4, 1, acc);
+    px(g, x + 4, y + h - 4, w - 8, 2, busy ? acc : '#3a414f');
+    if (lvl === 4) px(g, x + w - 5, y + h / 2 - 3, 2, 7, '#eef3f7');
+    if (lvl === 5) { box(g, x + 6, y - 4, w - 12, 4, body, OUT); box(g, x + w - 13, y + h - 6, 10, 5, '#0f172a', OUT); px(g, x + w - 11, y + h - 4, 6, 1, acc); }
+    if (lvl === 6) { box(g, x + w, y + 8, 7, 11, acc, OUT); px(g, x + w + 2, y + 12, 3, 3, '#151a24'); box(g, x + 8, y - 3, w - 16, 3, acc, OUT); }
+    if (lvl === 7 || lvl >= 10) { box(g, x + 4, y - 8, w - 8, 8, '#475569', OUT); ['#ff6b9d', '#74e8ff', '#f2c14e', '#7dffb2'].forEach((c, i) => px(g, x + 7 + i * ((w - 14) / 4), y - 6, 4, 4, c)); }
+    if (lvl === 8) { px(g, cx - 1, y + 3, 3, h - 10, body); box(g, x + 4, y - 5, w - 8, 5, body, OUT); px(g, x + 6, y - 3, w - 12, 1, frame % 2 ? '#ffffff' : acc); }
+    if (lvl === 9) { box(g, x + 4, y - 3, w - 8, 3, body, OUT); box(g, x + 9, y - 6, w - 18, 3, body, OUT); px(g, cx, y - 12, 1, 6, '#9aa3b2'); dot(g, cx, y - 13, frame % 2 ? acc : '#ffffff'); px(g, x + 1, y + 4, 2, h - 10, acc); }
+    if (lvl === 10) { [x - 4, x + w].forEach(tx => { box(g, tx, y + 4, 4, h - 4, body, OUT); px(g, tx + 1, y + 6, 2, h - 10, frame % 2 ? '#fff3c4' : acc); }); px(g, cx - 8, y - 12 - (frame % 2), 16, 2, acc); }
+    addon();
   }
 
   function drawPrinter(g, st, printing, readyCount, frame) {
@@ -695,25 +730,7 @@ const AtriaArt = (() => {
     drawFillRoll(g, x + 14, y + 26, 5, 10, matFillRatio(si.petg),    '#7ac998');
     drawFillRoll(g, x + 20, y + 26, 5, 10, matFillRatio(si.silk),    '#e879f9');
     drawFillRoll(g, x + 26, y + 26, 5, 10, matFillRatio(si.carbon),  '#70798c');
-    const body = lvl <= 2 ? '#575e6b' : lvl <= 5 ? '#3a4e66' : lvl <= 8 ? '#29313d' : '#1f232b';
-    const accent = lvl <= 2 ? '#de8c52' : lvl <= 5 ? '#59c7de' : lvl <= 8 ? '#6ee6a4' : '#f2c14e';
-    box(g, x + 1, y - 4, 34, 28, body, OUT);
-    box(g, x + 4, y, 28, 19, '#151a24', OUT);
-    px(g, x + 2, y - 3, 32, 2, accent);
-    px(g, x + 6, y + 15, 24, 3, printing ? '#f0864f' : '#3a414f');
-    if (printing) {
-      const gx = x + 8 + Math.abs(((frame * 4) % 20) - 10);
-      px(g, x + 5, y + 7, 26, 1, '#9aa3b2');
-      box(g, gx, y + 5, 5, 6, accent, OUT);
-      px(g, x + 12, y + 15 - (3 + (frame % 4)), 12, 3 + (frame % 4), '#e6edf5');
-    } else if (readyCount > 0) {
-      box(g, x + 11, y + 9, 14, 7, '#f5d273', OUT);
-      if (frame % 2) dot(g, x + 27, y + 6, '#fff7c2');
-    } else {
-      px(g, x + 5, y + 6, 26, 1, '#697282');
-      box(g, x + 15, y + 4, 6, 6, '#8b95a6', OUT);
-    }
-    drawPrinterAddon(g, 'fdm', st.printerAddon?.fdm, lvl, frame);
+    drawMachineArt(g, st, 'fdm', frame, printing, readyCount > 0);
   }
 
   // Upgradable Studio Fridge (Lv.1 retro mint -> Lv.2 steel dual-door -> Lv.3 smart glass fridge!)
