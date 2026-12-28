@@ -1956,7 +1956,7 @@
     return 'cargo';
   };
   const deliveryDurMs = cat => {
-    if (['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Filaments', 'ModelRecipe', 'CookRecipe'].includes(cat)) return 10000;
+    if (['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Filaments', 'Resins', 'Metals', 'ModelRecipe', 'CookRecipe'].includes(cat)) return 10000;
     if (['Hair', 'Tops', 'Acc', 'Cookware', 'StyleRing'].includes(cat)) return 60000;
     return 180000;
   };
