@@ -345,6 +345,7 @@
     base.metalJobs = base.metalJobs || [];
     base.selectedMetal = base.selectedMetal || 'mtl_alu';
     base.moving = base.moving || null;
+    base.propCongratsSent = base.propCongratsSent || {};
     // Per-room independent equipment & job queues (printers keep running even when you move away!)
     base.roomsData = base.roomsData || {};
     const curRk = base.room || 'bedroom';
@@ -1019,9 +1020,10 @@
 
   // --- Grade Calculation (Resin & Metal prints have minimum Grade C — NO Grade D!) ---
   const RESIN_MAP = Object.fromEntries(AtriaData.RESINS.map(r => [r.id, r]));
+  const RESIN_PROD_MAP = Object.fromEntries((AtriaData.RESIN_PRODUCTS || []).map(p => [p.id, p]));
   const METAL_MAP = Object.fromEntries(AtriaData.METALS.map(m => [m.id, m]));
   const METAL_PROD_MAP = Object.fromEntries(AtriaData.METAL_PRODUCTS.map(p => [p.id, p]));
-  const ALL_PROD_MAP = { ...PROD_MAP, ...METAL_PROD_MAP };
+  const ALL_PROD_MAP = { ...PROD_MAP, ...RESIN_PROD_MAP, ...METAL_PROD_MAP };
   const MAT_MAP = { ...FIL_MAP, ...RESIN_MAP, ...METAL_MAP };
   const isResinMat = id => !!RESIN_MAP[id];
   const isMetalMat = id => !!METAL_MAP[id];
@@ -1244,8 +1246,9 @@
       A.location = tr.to || 'home';
       bgmStep = 0;
       if (tr.to === 'codlot' && A.cod) A.cod.arrived = Date.now();
+      if (tr.to === 'deedlot' && A.deed) A.deed.arrived = Date.now();
       if (tr.to === 'home') delete A.cod;
-      if (tr.to && tr.to !== 'home' && tr.to !== 'codlot' && tr.to !== 'salon') {
+      if (tr.to && tr.to !== 'home' && tr.to !== 'codlot' && tr.to !== 'deedlot' && tr.to !== 'salon') {
         const sp = AtriaData.DATE_SPOTS.find(x => x.id === tr.to);
         if (sp) {
           const eCost = typeof tr.energyCost === 'number' ? tr.energyCost : sp.energyCost;
@@ -1364,7 +1367,7 @@
         A.blueprints.push({ id: 'bp_' + j.id, pid: j.pid, at: now });
       });
       sfx('doneModel');
-      showToast(`3D model ready: ${doneModels.map(j => PROD_MAP[j.pid]?.name).join(', ')}${usedE ? ` (-${usedE} Energy)` : ''}`);
+      showToast(`3D model ready: ${doneModels.map(j => ALL_PROD_MAP[j.pid]?.name).join(', ')}${usedE ? ` (-${usedE} Energy)` : ''}`);
     }
 
     // Complete finished 3D printing jobs → finished inventory with locked grade (max 4 in storage)
@@ -1417,22 +1420,15 @@
       showToast(`UV resin print finished! Clean it in Ultrasound Cleaner.`);
     }
 
-    // Complete finished Room Move -> load destination room + housewarming DMs from clients with Bond >= 30!
+    // Complete finished Room Move -> load destination room (NO repeat congrats messages!)
     if (A.moving && A.moving.end <= now) {
       const dest = A.moving.to;
       A.moving = null;
       saveActiveRoom();
       loadActiveRoom(dest);
       const rName = (ROOMS.find(r => r.id === dest) || ROOMS[0]).name;
-      AtriaData.CLIENTS.forEach(cli => {
-        const cs = clientState(cli.id);
-        if (cs.bond >= 30) {
-          const tpl = AtriaData.MOVE_CONGRATS[cli.id] || 'Congrats on moving into {room}!';
-          addClientMsg(cli.id, 'them', tpl.replace('{room}', rName));
-        }
-      });
       sfx('donePrint');
-      showToast(`Arrived at ${rName}! Check Atlobook for congrats messages.`);
+      showToast(`Arrived at ${rName}!`);
     }
 
     // Complete finished Metal 3D prints -> finished Storage!
@@ -1560,11 +1556,11 @@
       sold.forEach(m => {
         A.total.sold += 1;
         const fee = Math.max(1, Math.round(m.price * 0.05));
-        pay(m.price - fee, 'market:' + m.id, `Marketplace sale: ${PROD_MAP[m.pid]?.name} (Grade ${m.grade}), auction fee 5% -${fee}`);
-        showToast(`Auction sold: ${PROD_MAP[m.pid]?.name} +${m.price - fee} ATLO (fee 5%: -${fee})`);
+        pay(m.price - fee, 'market:' + m.id, `Marketplace sale: ${ALL_PROD_MAP[m.pid]?.name} (Grade ${m.grade}), auction fee 5% -${fee}`);
+        showToast(`Auction sold: ${ALL_PROD_MAP[m.pid]?.name} +${m.price - fee} ATLO (fee 5%: -${fee})`);
       });
       sfx('coin');
-      showToast(`Marketplace buyer bought ${sold.map(m => PROD_MAP[m.pid]?.name).join(', ')}! +${sold.reduce((n, m) => n + m.price, 0)} ATLO`);
+      showToast(`Marketplace buyer bought ${sold.map(m => ALL_PROD_MAP[m.pid]?.name).join(', ')}! +${sold.reduce((n, m) => n + m.price, 0)} ATLO`);
     }
 
     keep();
@@ -2100,7 +2096,7 @@
     if (A.salon) return showToast(`Atria is at the salon (${fmtTime(A.salon.end - Date.now())} left) — cannot model right now!`);
     if (A.sleepLock) return showToast(`Atria is napping deeply — cannot disturb until 25 Energy (${fmtTime(sleepEtaMs(25))} left)!`);
     if (isNightSleeping()) return showToast('Atria is sleeping — wake her up first before modeling!');
-    const p = PROD_MAP[prodId];
+    const p = ALL_PROD_MAP[prodId];
     if (!p || !isModelUnlocked(prodId)) return showToast('Unlock this model recipe first!');
     if (A.modelJobs.length >= maxModelSlots()) return showToast(`PC busy (${A.modelJobs.length}/${maxModelSlots()} modeling slots). Upgrade PC for more!`);
     const eCost = modelCost(p);
@@ -2159,11 +2155,19 @@
     const m = MAT_MAP[matId];
     if (!m) return;
     const isResin = isResinMat(matId);
-    const p = PROD_MAP[bp.pid];
-    const host = isResin ? 'resin' : 'fdm';
+    const isMetal = isMetalMat(matId);
+    const p = ALL_PROD_MAP[bp.pid];
+    if (!p) return showToast('Blueprint product not found.');
+    if (p.machine === 'resin' && !isResin) return showToast(`${p.name} requires UV Resin & Resin UV Printer!`);
+    if (p.machine === 'metal' && !isMetal) return showToast(`${p.name} requires Metal Powder & Metal 3D Printer!`);
+    if (isMetal && p.machine !== 'metal') return showToast('Use a Metal Blueprint with Metal Powder.');
+    const host = isMetal ? 'metal' : isResin ? 'resin' : 'fdm';
     const pctNeed = addonMatPct(host, p.matPct || 25);
     if (isResin && !A.own.resinPrinter) {
       return showToast('Buy the Resin UV Printer first (requires Property Lv.2+).');
+    }
+    if (isMetal && !A.own.metalPrinter) {
+      return showToast('Buy the Metal 3D Printer first (requires Property Lv.4+).');
     }
     const totalPct = (matPool(matId) || []).reduce((s, v) => s + v, 0);
     if (totalPct < pctNeed) {
@@ -2171,6 +2175,18 @@
     }
     const now = Date.now();
     const id = now.toString(36) + Math.random().toString(36).slice(2, 5);
+    if (isMetal) {
+      if (A.metalJobs.length >= 1) return showToast('Metal 3D Printer is busy!');
+      takeMaterialPct(matId, pctNeed);
+      A.blueprints = A.blueprints.filter(b => b.id !== bpId);
+      const mMult = (PRINTER_TIERS[A.metalLvl || 1] || PRINTER_TIERS[1]).mult;
+      const dur = Math.max(120000, Math.round(p.printMin * 60000 * mMult * buffMult('print') * addonSpeedMult('metal')));
+      A.metalJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, start: now, dur, end: now + dur });
+      sfx('startPrint');
+      showToast(`Metal printing ${p.name} (-${pctNeed}% ${m.name})!`);
+      keep();
+      return studioPage();
+    }
     if (isResin) {
       if (A.resinJobs.length >= 1) return showToast('Resin UV Printer is busy!');
       takeMaterialPct(matId, pctNeed);
@@ -2214,17 +2230,20 @@
     showToast(`Removed ${PROD_MAP[q.pid]?.name} from queue (material % & blueprint refunded).`);
   }
   // --- Metal 3D Print Action (Room Lv.4+ separate recipes & powders!) ---
-  function startMetalPrint(metalProdId, metalMatId) {
+  function startMetalPrint(metalProdId, metalMatId, bpId) {
     tick();
     if (!A.own.metalPrinter) return showToast('Buy the Metal 3D Printer first (requires Property Lv.4+).');
     if (A.metalJobs.length >= 1) return showToast('Metal 3D Printer is busy!');
     const p = METAL_PROD_MAP[metalProdId];
     const m = METAL_MAP[metalMatId];
     if (!p || !m) return;
+    const bp = bpId ? A.blueprints.find(b => b.id === bpId) : A.blueprints.find(b => b.pid === metalProdId);
+    if (!bp) return showToast(`Model the ${p.name} blueprint first on PC!`);
     const pctNeed = addonMatPct('metal', p.matPct || 25);
     const totalPct = (A.metalInv[m.id] || []).reduce((s, v) => s + v, 0);
     if (totalPct < pctNeed) return showToast(`Need ${pctNeed}% ${m.name} (have ${totalPct}%).`);
     takeMaterialPct(m.id, pctNeed);
+    A.blueprints = A.blueprints.filter(b => b.id !== bp.id);
     const now = Date.now();
     const mMult = (PRINTER_TIERS[A.metalLvl || 1] || PRINTER_TIERS[1]).mult;
     const dur = Math.max(120000, Math.round(p.printMin * 60000 * mMult * buffMult('print') * addonSpeedMult('metal')));
@@ -2235,30 +2254,48 @@
     studioPage();
   }
 
-  // --- Room Move Travel ---
+  // --- Send Property Purchase Congrats DMs ONCE per newly bought property ---
+  function sendPropertyCongrats(roomId) {
+    A.propCongratsSent = A.propCongratsSent || {};
+    if (!roomId || A.propCongratsSent[roomId]) return;
+    A.propCongratsSent[roomId] = 1;
+    const rName = (ROOMS.find(r => r.id === roomId) || ROOMS[0]).name;
+    let sent = 0;
+    AtriaData.CLIENTS.forEach(cli => {
+      const cs = clientState(cli.id);
+      if (cs.bond >= 30) {
+        const tpl = AtriaData.MOVE_CONGRATS[cli.id] || 'Congrats on buying {room}!';
+        addClientMsg(cli.id, 'them', tpl.replace('{room}', rName));
+        sent++;
+      }
+    });
+    if (sent) showToast(`Congrats on buying ${rName}! Check Atlobook for client messages.`);
+  }
+
+  // --- Room Move Travel (fixed 5s!) ---
   function startMoveRoom(targetId) {
-    if (!A.own[targetId]) return showToast('Buy this room in Atlopedia first!');
+    if (!A.own[targetId]) return showToast('Buy this room in Marketplace first!');
     if (targetId === A.room) return showToast('Already in this room.');
     if (A.moving) return showToast('Already on the way!');
-    const min = AtriaData.moveTravelMin(A.room, targetId);
+    const durMs = AtriaData.MOVE_TRAVEL_SEC * 1000;
     const now = Date.now();
-    A.moving = { from: A.room, to: targetId, start: now, dur: min * 60000, end: now + min * 60000 };
+    A.moving = { from: A.room, to: targetId, start: now, dur: durMs, end: now + durMs };
     keep();
     sfx('whoosh');
-    showToast(`On the way to ${(ROOMS.find(r => r.id === targetId) || {}).name} (~${min} Mnt)!`);
+    showToast(`On the way to ${(ROOMS.find(r => r.id === targetId) || {}).name} (${AtriaData.MOVE_TRAVEL_SEC}s)!`);
     studioPage();
   }
 
   function washResinItem(washId) {
     tick();
-    if (!A.own.ultraclean && !A.ownAddons?.res_ultra) return showToast('Buy the Ultrasonic Cleaner attachment in Atlopedia → Upgrades first!');
+    if (!A.own.ultraclean && !A.ownAddons?.res_ultra) return showToast('Buy the Ultrasonic Cleaner attachment in Marketplace first!');
     const w = A.resinWash.find(x => x.id === washId);
     if (!w || w.washingEnd > 0) return;
     if (A.inventory.length >= STORAGE_MAX) return showToast(`Storage full (${STORAGE_MAX}/${STORAGE_MAX})!`);
     w.washingEnd = Date.now() + 15000;
     keep();
     sfx('startPrint');
-    showToast(`Cleaning ${PROD_MAP[w.pid]?.name} in Ultrasound tank (15s)…`);
+    showToast(`Cleaning ${ALL_PROD_MAP[w.pid]?.name} in Ultrasound tank (15s)…`);
   }
 
   function sellItem(itemId, orderId, viaMarket) {
@@ -2289,7 +2326,7 @@
     A.market.push({ id: item.id, pid: item.pid, fil: item.fil, grade: item.grade, price: salePrice(item.pid, item.fil, item.grade), eta });
     keep();
     sfx('whoosh');
-    showToast(`Listed ${PROD_MAP[item.pid]?.name} on Marketplace! Buyer arrives within 2h.`);
+    showToast(`Listed ${ALL_PROD_MAP[item.pid]?.name} on Marketplace! Buyer arrives within 2h.`);
     studioPage();
   }
 
@@ -2324,7 +2361,8 @@
       return (x && !A.cookware[id]) ? { cat, id: x.id, name: x.name, price: x.price, once: true } : null;
     }
     if (cat === 'ModelRecipe') {
-      const x = PRODUCTS.find(i => i.id === id && i.unlock === 'shop');
+      const pool = [...PRODUCTS, ...(AtriaData.RESIN_PRODUCTS || []), ...AtriaData.METAL_PRODUCTS];
+      const x = pool.find(i => i.id === id && i.unlock === 'shop');
       return (x && !A.unlockedModels[id]) ? { cat, id: x.id, name: x.name + ' Blueprint', price: x.recipePrice, once: true } : null;
     }
     if (cat === 'CookRecipe') {
@@ -2594,6 +2632,7 @@
       } else if (it.cat === 'Rooms') {
         A.own[it.id] = 1;
         if (!A.roomsData[it.id]) A.roomsData[it.id] = freshRoomData();
+        sendPropertyCongrats(it.id);
       } else if (it.cat === 'StyleRing') {
         A.own.engagementRing = 1;
       } else if (it.cat === 'RoomInteract') {
@@ -4629,7 +4668,8 @@
   function returnHome() {
     const now = Date.now();
     if (A.location === 'home') return;
-    A.trip = { to: 'home', label: 'GOING HOME...', start: now, dur: 15000, end: now + 15000 };
+    const durMs = AtriaData.MOVE_TRAVEL_SEC * 1000;
+    A.trip = { to: 'home', label: 'GOING HOME...', start: now, dur: durMs, end: now + durMs };
     keep(); sfx('whoosh');
     showToast('Heading back to Atria Studio (15s)...');
     studioPage();
@@ -4762,6 +4802,11 @@
         tapEmote = '♥'; emoteUntil = Date.now() + 3500; sfx('tap');
         return studioPage();
       }
+      return;
+    }
+    if (A.location === 'deedlot') {
+      if (x >= 94 && x <= 132 && y >= 112) { sfx('tap'); return AtriaUI.returnHome(); }
+      if (A.deed && !A.deed.signed) { sfx('tap'); return AtriaUI.deedContract(); }
       return;
     }
     if (A.location === 'salon') {
@@ -5150,7 +5195,7 @@
       return `Zzz… deep nap (2x regen, ${Math.round(A.energy)}/25 Energy · wakes ~${wakeAt}).`;
     }
     if (sc.pose === 'lounge') return 'Doom-scrolling in bed (1.5x regen)… tap me to chat!';
-    if (sc.modeling) return `Modeling ${PROD_MAP[A.modelJobs[0].pid]?.name} right now…`;
+    if (sc.modeling) return `Modeling ${ALL_PROD_MAP[A.modelJobs[0].pid]?.name} right now…`;
     if (A.energy < 5 && !isNightSleepHour()) return 'Exhausted… tap the bed so I can sleep.';
     if (sc.printing) return `Printer is humming! ${sc.readyCount ? sc.readyCount + ' finished on shelf.' : 'Watching the first layer.'}`;
     if (sc.pose === 'sleep') return bondTier() === 'high' ? 'Zzz… sweet dreams, love.' : 'Zzz… recharging for tomorrow.';
@@ -5170,6 +5215,11 @@
     if (A.moving) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: 'ON THE WAY...', emote: Date.now() < emoteUntil ? tapEmote : '' });
     if (A.trip) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: A.trip.label || 'ON THE WAY...', emote: Date.now() < emoteUntil ? tapEmote : '' });
     const emote = Date.now() < emoteUntil ? tapEmote : '';
+    if (A.location === 'deedlot') {
+      if (x >= 94 && x <= 132 && y >= 112) { sfx('tap'); return AtriaUI.returnHome(); }
+      if (A.deed && !A.deed.signed) { sfx('tap'); return AtriaUI.deedContract(); }
+      return;
+    }
     if (A.location === 'salon') {
       return AtriaArt.paintSalon(cv, A, { frame });
     }
@@ -5177,6 +5227,11 @@
       const walk = A.cod ? (Date.now() - A.cod.arrived) / 500 : 0;
       if (A.cod && !A.cod.paid && walk > 8 && !document.getElementById('codVeil')) if (typeof AtriaUI !== 'undefined') AtriaUI.codPhone();
       return AtriaArt.paintLot(cv, A, { frame, walk });
+    }
+    if (A.location === 'deedlot') {
+      const walk = A.deed ? (Date.now() - (A.deed.arrived || Date.now())) / 500 : 0;
+      if (A.deed && !A.deed.signed && walk > 4 && !document.getElementById('deedVeil')) if (typeof AtriaUI !== 'undefined') AtriaUI.deedContract();
+      return AtriaArt.paintDeedRoom(cv, A, { frame, walk });
     }
     if (A.location === 'park') return AtriaArt.paintPark(cv, A, { frame, emote });
     if (A.location === 'restaurant') return AtriaArt.paintRestaurant(cv, A, { frame, emote });
@@ -5254,11 +5309,11 @@
     const cookHtml = A.cooking ? `<div class="job-card" onclick="AtriaUI.openKitchen()" style="cursor:pointer"><div class="item-l">${AtriaArt.icon('kitchen')}<div><b>Cooking ${esc(A.cooking.name)}</b><small><span data-end="${A.cooking.end}">${fmtTime(A.cooking.end - now)}</span></small></div></div></div>` : '';
 
     const modelHtml = A.modelJobs.length
-      ? A.modelJobs.map(j => `<div class="job-card"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Modeling: ${PROD_MAP[j.pid]?.name}</b><small>PC Lv.${A.pcLvl} · <span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div></div>`).join('')
+      ? A.modelJobs.map(j => `<div class="job-card"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Modeling: ${ALL_PROD_MAP[j.pid]?.name}</b><small>PC Lv.${A.pcLvl} · <span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div></div>`).join('')
       : `<div class="job-card muted-card"><span>PC idle — tap the PC monitor to model or check DMs</span><button class="chip-btn" onclick="AtriaUI.openPC()">Open PC</button></div>`;
 
     const printHtml = A.printJobs.length
-      ? A.printJobs.map(j => `<div class="job-card" onclick="AtriaUI.openPrinter()" style="cursor:pointer"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Printing: ${PROD_MAP[j.pid]?.name}</b><small>${FIL_MAP[j.fil]?.name} · Queue ${A.printQueue.length}/${maxQueueLen()} · <span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div></div>`).join('')
+      ? A.printJobs.map(j => `<div class="job-card" onclick="AtriaUI.openPrinter()" style="cursor:pointer"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>Printing: ${ALL_PROD_MAP[j.pid]?.name}</b><small>${FIL_MAP[j.fil]?.name} · Queue ${A.printQueue.length}/${maxQueueLen()} · <span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div></div>`).join('')
       : `<div class="job-card muted-card"><span>Printer idle (0/${maxSlots} slots · Q ${A.printQueue.length}/${maxQueueLen()})</span><button class="chip-btn" onclick="AtriaUI.openPrinter()">Printer</button></div>`;
 
     const invHtml = A.inventory.length
@@ -5324,43 +5379,43 @@
         <div><b>Queue Cap</b><small>${maxQueueLen()} prints</small></div>
       </div>
       <h3>Studio Equipment</h3>
-      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>${pc.name}</b> (Lv.${A.pcLvl}/10)<br><small>Model/Q: ${maxModelSlots()}/${maxQueueLen()} · Clients: ${maxClients()} · +${pc.score} quality</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
-      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>${pr.name}</b> (Lv.${A.printerLvl}/4)<br><small>Print speed ${Math.round(pr.mult * 100)}% · +${pr.score} quality · ${maxSlots} slot${maxSlots > 1 ? 's' : ''}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>${pc.name}</b> (Lv.${A.pcLvl}/10)<br><small>Model/Q: ${maxModelSlots()}/${maxQueueLen()} · Clients: ${maxClients()} · +${pc.score} quality</small></span></div></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>${pr.name}</b> (Lv.${A.printerLvl}/10)<br><small>Print speed ${Math.round(pr.mult * 100)}% · +${pr.score} quality · ${maxSlots} slot${maxSlots > 1 ? 's' : ''}</small></span></div></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>Active Printer Slot</b> (${(A.printerType || 'fdm').toUpperCase()})<br><small>1 printer per room — switch owned machine anytime</small></span></div><div class="job-acts"><button class="${(A.printerType || 'fdm') === 'fdm' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('fdm')">FDM</button><button class="${A.printerType === 'resin' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('resin')" ${A.own.resinPrinter ? '' : 'disabled'}>UV</button><button class="${A.printerType === 'metal' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('metal')" ${A.own.metalPrinter ? '' : 'disabled'}>Metal</button></div></div>
-      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('resinPrinter')}<span><b>Resin UV Printer</b><br><small>${A.own.resinPrinter ? (A.own.ultraclean || A.ownAddons?.res_ultra ? 'Ready + Ultrasonic Cleaner ✓' : 'Owned · buy Ultrasonic Cleaner!') : (th.lvl >= 2 ? 'Available in Atlopedia!' : `Requires ${AtriaArt.ICONS.house} 2+`)}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
-      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('metalPrinter')}<span><b>Metal 3D Printer</b><br><small>${A.own.metalPrinter ? 'Ready (separate metal recipes!)' : (th.lvl >= 4 ? 'Available in Atlopedia!' : `Requires ${AtriaArt.ICONS.house} 4+`)}</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
-      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>${ch.name}</b> (Lv.${A.chairLvl || 1}/4)<br><small>Energy ${Math.round(ch.energyMult * 100)}% · Speed ${Math.round(ch.speedMult * 100)}%</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
-      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('fridge')}<span><b>${(AtriaData.FRIDGE_TIERS[A.fridgeLvl || 1] || AtriaData.FRIDGE_TIERS[1]).name}</b> (Lv.${A.fridgeLvl || 1}/3)<br><small>Slots: ${fridgeSlotCount()}/${fridgeSlotMax()} distinct items (stack 64)</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
-      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('kitchen')}<span><b>${(AtriaData.KITCHEN_TIERS[A.kitchenLvl || 1] || AtriaData.KITCHEN_TIERS[1]).name}</b> (Lv.${A.kitchenLvl || 1}/3)<br><small>Cook speed: -${Math.round((1 - kitchenCookMult()) * 100)}% (max 10%)</small></span></div><button class="chip-btn" onclick="AtriaUI.openAtlopedia('Upgrades')">Shop</button></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('resinPrinter')}<span><b>Resin UV Printer</b><br><small>${A.own.resinPrinter ? (A.own.ultraclean || A.ownAddons?.res_ultra ? 'Ready + Ultrasonic Cleaner ✓' : 'Owned · buy Ultrasonic Cleaner in Marketplace!') : (th.lvl >= 2 ? 'Available in Marketplace!' : `Requires ${AtriaArt.ICONS.house} 2+`)}</small></span></div>${A.own.resinPrinter ? '<small class="wd-on">Owned ✓</small>' : `<small class="muted">${th.lvl >= 2 ? '240 ATLO' : 'Locked'}</small>`}</div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('metalPrinter')}<span><b>Metal 3D Printer</b><br><small>${A.own.metalPrinter ? 'Ready (separate metal recipes!)' : (th.lvl >= 4 ? 'Available in Marketplace!' : `Requires ${AtriaArt.ICONS.house} 4+`)}</small></span></div>${A.own.metalPrinter ? '<small class="wd-on">Owned ✓</small>' : `<small class="muted">${th.lvl >= 4 ? '380 ATLO' : 'Locked'}</small>`}</div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>${ch.name}</b> (Lv.${A.chairLvl || 1}/4)<br><small>Energy ${Math.round(ch.energyMult * 100)}% · Speed ${Math.round(ch.speedMult * 100)}%</small></span></div></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('fridge')}<span><b>${(AtriaData.FRIDGE_TIERS[A.fridgeLvl || 1] || AtriaData.FRIDGE_TIERS[1]).name}</b> (Lv.${A.fridgeLvl || 1}/3)<br><small>Slots: ${fridgeSlotCount()}/${fridgeSlotMax()} distinct items (stack 64)</small></span></div></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('kitchen')}<span><b>${(AtriaData.KITCHEN_TIERS[A.kitchenLvl || 1] || AtriaData.KITCHEN_TIERS[1]).name}</b> (Lv.${A.kitchenLvl || 1}/3)<br><small>Cook speed: -${Math.round((1 - kitchenCookMult()) * 100)}% (max 10%)</small></span></div></div>
 
       <h3>${th.name} — Wallpaper (5 styles · passive buff)</h3>
       ${th.walls.map(w => {
         const owned = !!rOwn.walls[w.id], on = cfg.wall === w.id;
-        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.wallIcon(w)}<span><b>${w.name}</b><br><small>${buffTextPct(w.buff)} · ${on ? 'Applied' : owned ? 'Owned' : `${w.price} ATLO`}</small></span></div>${on ? '<small class="wd-on">Active ✓</small>' : owned ? `<button class="btn-solid" onclick="setRoomStyle('wall','${w.id}')">Use</button>` : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.wallIcon(w)}<span><b>${w.name}</b><br><small>${buffTextPct(w.buff)} · ${on ? 'Applied' : owned ? 'Owned' : `${w.price} ATLO`}</small></span></div>${on ? '<small class="wd-on">Active ✓</small>' : owned ? `<button class="btn-solid" onclick="setRoomStyle('wall','${w.id}')">Use</button>` : `<small class="muted">${w.price} ATLO</small>`}</div>`;
       }).join('')}
 
       <h3>${th.name} — Floor (5 styles · passive buff)</h3>
       ${th.floors.map(f => {
         const owned = !!rOwn.floors[f.id], on = cfg.floor === f.id;
-        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.floorIcon(f)}<span><b>${f.name}</b><br><small>${buffTextPct(f.buff)} · ${on ? 'Applied' : owned ? 'Owned' : `${f.price} ATLO`}</small></span></div>${on ? '<small class="wd-on">Active ✓</small>' : owned ? `<button class="btn-solid" onclick="setRoomStyle('floor','${f.id}')">Use</button>` : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.floorIcon(f)}<span><b>${f.name}</b><br><small>${buffTextPct(f.buff)} · ${on ? 'Applied' : owned ? 'Owned' : `${f.price} ATLO`}</small></span></div>${on ? '<small class="wd-on">Active ✓</small>' : owned ? `<button class="btn-solid" onclick="setRoomStyle('floor','${f.id}')">Use</button>` : `<small class="muted">${f.price} ATLO</small>`}</div>`;
       }).join('')}
 
       <h3>${th.name} — Decor (${ownedDecor.length}/5 · room-only)</h3>
       ${th.decors.map(d => {
         const owned = !!rOwn.decors[d.id];
-        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.decorIcon(d)}<span><b>${d.name}</b><br><small>${buffTextPct(d.buff)} · ${owned ? 'Placed (+6 pts)' : `${d.price} ATLO`}</small></span></div>${owned ? '<small class="wd-on">Owned ✓</small>' : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.decorIcon(d)}<span><b>${d.name}</b><br><small>${buffTextPct(d.buff)} · ${owned ? 'Placed (+6 pts)' : `${d.price} ATLO`}</small></span></div>${owned ? '<small class="wd-on">Owned ✓</small>' : `<small class="muted">${d.price} ATLO</small>`}</div>`;
       }).join('')}
 
       <h3>${th.name} — Interactive Decor</h3>
       ${AtriaData.INTERACTIVES.map(d => {
         const owned = !!(rOwn.interact && rOwn.interact[d.id]);
-        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(d.id)}<span><b>${d.name}</b><br><small>${esc(d.desc)} · ${owned ? 'Placed — tap on canvas!' : `${d.price} ATLO`}</small></span></div>${owned ? '<small class="wd-on">Placed ✓</small>' : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Room')">Shop</button>`}</div>`;
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(d.id)}<span><b>${d.name}</b><br><small>${esc(d.desc)} · ${owned ? 'Placed — tap on canvas!' : `${d.price} ATLO`}</small></span></div>${owned ? '<small class="wd-on">Placed ✓</small>' : `<small class="muted">${d.price} ATLO</small>`}</div>`;
       }).join('')}
 
       <h3>Kitchen Equipment (${ownedTools.length}/${AtriaData.COOKWARE.length})</h3>
       ${AtriaData.COOKWARE.map(t => {
         const owned = !!A.cookware[t.id];
-        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(t.id)}<span><b>${t.name}</b><br><small>${esc(t.desc)}</small></span></div>${owned ? `<button class="chip-btn" onclick="AtriaUI.openKitchen()">Open</button>` : `<button class="chip-btn" onclick="AtriaUI.openAtlopedia('Cookware')">Shop</button>`}</div>`;
+        return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(t.id)}<span><b>${t.name}</b><br><small>${esc(t.desc)}</small></span></div>${owned ? `<button class="chip-btn" onclick="AtriaUI.openKitchen()">Open</button>` : `<small class="muted">${t.price} ATLO</small>`}</div>`;
       }).join('')}
     `;
   }
@@ -5427,7 +5482,7 @@
         `${buffTextPct(AtriaData.OUTFIT_BUFFS[it.id])} · ${on ? 'Wearing' : owned ? 'Owned' : `${it.price} ATLO`}`) +
       group('Accessory', 'acc', ACCS, 'Style') +
       group('Room Background (car trip to move)', 'room', ROOMS, 'Room', (it, owned, on) =>
-        `Lv.${AtriaData.ROOM_LVL[it.id] || 1} · ${on ? 'Current room' : owned ? `Travel: ~${AtriaData.moveTravelMin(A.room, it.id)} Mnt` : `${it.price} ATLO in Atlopedia`}`)
+        `Lv.${AtriaData.ROOM_LVL[it.id] || 1} · ${on ? 'Current room' : owned ? `Travel: ${AtriaData.MOVE_TRAVEL_SEC}s` : `${it.price} ATLO in Marketplace`}`)
     );
   }
 
@@ -5547,17 +5602,17 @@
         <h3>Wallpapers (profit boost)</h3>
         ${styles.walls.map(w => {
           const owned = !!A.shop.own?.walls?.[w.id], on = A.shop.cfg?.wall === w.id;
-          return `<div class="row2 market-card"><div class="item-l"><span class="uni-swatch" style="background:${w.color};width:20px;height:20px;border-radius:4px"></span><span><b>${esc(w.name)}</b><br><small>${w.bonusPct ? `Demand &amp; price +${w.bonusPct}%` : 'Default (no bonus)'}</small></span></div>${on ? '<small class="wd-on">Active</small>' : `<button class="${owned ? 'chip-btn' : 'btn-solid'}" onclick="AtriaUI.shopStyle('wall','${w.id}')">${owned ? 'Apply' : fmtAtlo(w.price)}</button>`}</div>`;
+          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.wallIcon(w)}<span><b>${esc(w.name)}</b><br><small>${w.bonusPct ? `Demand &amp; price +${w.bonusPct}%` : 'Default (no bonus)'}</small></span></div>${on ? '<small class="wd-on">Active</small>' : `<button class="${owned ? 'chip-btn' : 'btn-solid'}" onclick="AtriaUI.shopStyle('wall','${w.id}')">${owned ? 'Apply' : fmtAtlo(w.price)}</button>`}</div>`;
         }).join('')}
         <h3>Floors (profit boost)</h3>
         ${styles.floors.map(f => {
           const owned = !!A.shop.own?.floors?.[f.id], on = A.shop.cfg?.floor === f.id;
-          return `<div class="row2 market-card"><div class="item-l"><span class="uni-swatch" style="background:${f.color};width:20px;height:20px;border-radius:4px"></span><span><b>${esc(f.name)}</b><br><small>${f.bonusPct ? `Demand &amp; price +${f.bonusPct}%` : 'Default (no bonus)'}</small></span></div>${on ? '<small class="wd-on">Active</small>' : `<button class="${owned ? 'chip-btn' : 'btn-solid'}" onclick="AtriaUI.shopStyle('floor','${f.id}')">${owned ? 'Apply' : fmtAtlo(f.price)}</button>`}</div>`;
+          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.floorIcon(f)}<span><b>${esc(f.name)}</b><br><small>${f.bonusPct ? `Demand &amp; price +${f.bonusPct}%` : 'Default (no bonus)'}</small></span></div>${on ? '<small class="wd-on">Active</small>' : `<button class="${owned ? 'chip-btn' : 'btn-solid'}" onclick="AtriaUI.shopStyle('floor','${f.id}')">${owned ? 'Apply' : fmtAtlo(f.price)}</button>`}</div>`;
         }).join('')}
         <h3>Shop Decor (profit boost)</h3>
         ${styles.decors.map(d => {
           const owned = !!A.shop.own?.decors?.[d.id];
-          return `<div class="row2 market-card"><div class="item-l"><span class="uni-swatch" style="background:${d.col};width:20px;height:20px;border-radius:4px"></span><span><b>${esc(d.name)}</b><br><small>Demand &amp; price +${d.bonusPct}%</small></span></div>${owned ? '<small class="wd-on">Owned</small>' : `<button class="btn-solid" onclick="AtriaUI.shopStyle('decor','${d.id}')">${fmtAtlo(d.price)}</button>`}</div>`;
+          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.decorIcon(d)}<span><b>${esc(d.name)}</b><br><small>Demand &amp; price +${d.bonusPct}%</small></span></div>${owned ? '<small class="wd-on">Owned</small>' : `<button class="btn-solid" onclick="AtriaUI.shopStyle('decor','${d.id}')">${fmtAtlo(d.price)}</button>`}</div>`;
         }).join('')}
       `;
     };
@@ -5832,7 +5887,7 @@
     resolveShopItem,
     startSalon, equipPrinterAddon, setPcTheme, addonById, activeAddon, addonSpeedMult, addonMatPct, printerUpgradeCost,
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, pkgTypeOf, PKG_META, claimDelivery, applyHairDye,
-    RESIN_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle, setPrinterType, syncScrollLock,
+    RESIN_MAP, RESIN_PROD_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, freshRoomData, sendPropertyCongrats, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle, setPrinterType, syncScrollLock,
     isSpiceIng, ingStock, fridgeSlotCount, fridgeSlotMax, kitchenCookMult,
     getConsumable, consume,
     findMatchingRecipe, startCooking,

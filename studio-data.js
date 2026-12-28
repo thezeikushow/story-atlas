@@ -145,11 +145,9 @@ const AtriaData = (() => {
     }
   };
 
-  // --- Room Move Travel Time (ordered 1..5; max 30 min) ---
-  const moveTravelMin = (fromId, toId) => {
-    const diff = Math.abs((ROOM_LVL[toId] || 1) - (ROOM_LVL[fromId] || 1));
-    return diff <= 0 ? 0 : diff === 1 ? 6 : diff === 2 ? 12 : diff === 3 ? 20 : 30;
-  };
+  // --- Room Move Travel Time (fixed 5s!) ---
+  const MOVE_TRAVEL_SEC = 5;
+  const moveTravelMin = (fromId, toId) => (fromId === toId ? 0 : 0);
 
   // --- Fridge Upgrade Tiers (distinct item slots; ingredients still stack max 64!) ---
   const FRIDGE_TIERS = [
@@ -212,24 +210,32 @@ const AtriaData = (() => {
     { id: 'mtl_ti',     name: 'Titanium Alloy',  price: 98,  score: 48, mult: 3.3, desc: 'Aerospace-grade strength.' }
   ];
   const METAL_PRODUCTS = [
-    { id: 'm_bracket', name: 'Titanium Bracket',    cat: 'Metal', energy: 30, modelMin: 18, printMin: 120, matPct: 25, base: 145, diff: 18, desc: 'Sintered structural load bracket.' },
-    { id: 'm_sink',    name: 'Copper Heatsink',     cat: 'Metal', energy: 26, modelMin: 15, printMin: 95,  matPct: 22, base: 125, diff: 14, desc: 'High-density thermal fin block.' },
-    { id: 'm_gear',    name: 'Steel Gear Assembly', cat: 'Metal', energy: 34, modelMin: 22, printMin: 150, matPct: 35, base: 185, diff: 22, desc: 'Precision sintered gearbox set.' },
-    { id: 'm_mount',   name: 'Alloy Drone Mount',   cat: 'Metal', energy: 38, modelMin: 25, printMin: 180, matPct: 40, base: 230, diff: 26, desc: 'Ultra-stiff FPV motor housing.' }
+    { id: 'm_bracket', name: 'Titanium Bracket',    cat: 'Metal', machine: 'metal', unlock: 'shop', recipePrice: 90,  energy: 30, modelMin: 18, printMin: 120, matPct: 25, base: 145, diff: 18, desc: 'Sintered structural load bracket.' },
+    { id: 'm_sink',    name: 'Copper Heatsink',     cat: 'Metal', machine: 'metal', unlock: 'shop', recipePrice: 80,  energy: 26, modelMin: 15, printMin: 95,  matPct: 22, base: 125, diff: 14, desc: 'High-density thermal fin block.' },
+    { id: 'm_gear',    name: 'Steel Gear Assembly', cat: 'Metal', machine: 'metal', unlock: 'shop', recipePrice: 120, energy: 34, modelMin: 22, printMin: 150, matPct: 35, base: 185, diff: 22, desc: 'Precision sintered gearbox set.' },
+    { id: 'm_mount',   name: 'Alloy Drone Mount',   cat: 'Metal', machine: 'metal', unlock: 'shop', recipePrice: 150, energy: 38, modelMin: 25, printMin: 180, matPct: 40, base: 230, diff: 26, desc: 'Ultra-stiff FPV motor housing.' }
   ];
 
-  // --- Client Housewarming DMs (sent automatically if Bond >= 30 when moving rooms!) ---
+  // --- Resin UV Blueprints (require Resin UV Printer & UV Resin bottles!) ---
+  const RESIN_PRODUCTS = [
+    { id: 'r_mini',   name: 'Chibi Figurine',         cat: 'Resin', machine: 'resin', unlock: 'shop', recipePrice: 55,  energy: 22, modelMin: 12, printMin: 60,  matPct: 22, base: 95,  diff: 14, desc: 'Ultra-smooth collectible UV figurine.' },
+    { id: 'r_keycap', name: 'Crystal Artisan Keycap', cat: 'Resin', machine: 'resin', unlock: 'shop', recipePrice: 70,  energy: 24, modelMin: 14, printMin: 70,  matPct: 18, base: 118, diff: 16, desc: 'Translucent sculpted resin keycap.' },
+    { id: 'r_jewel',  name: 'Castable Ring Mold',     cat: 'Resin', machine: 'resin', unlock: 'shop', recipePrice: 95,  energy: 26, modelMin: 16, printMin: 85,  matPct: 26, base: 150, diff: 18, desc: 'Fine jewelry wax-cast UV pattern.' },
+    { id: 'r_lens',   name: 'Precision Optic Housing',cat: 'Resin', machine: 'resin', unlock: 'shop', recipePrice: 115, energy: 28, modelMin: 18, printMin: 100, matPct: 30, base: 185, diff: 20, desc: 'Smooth micro-lens enclosure body.' }
+  ];
+
+  // --- Client Property-Purchase Congrats DMs (sent ONCE when buying a new property!) ---
   const MOVE_CONGRATS = {
-    hana:   'Congratulations on moving into {room}! Hope the new studio keeps you calm and healthy.',
-    raka:   'WHOA congrats on the move to {room}!! Huge upgrade — save me a tour!',
-    sera:   'Nice upgrade to {room}! Way more room for drone rigs now!',
-    kurose: 'Congratulations on relocating to {room}. A strong step forward for Atria Studio.',
-    budi:   'Wah selamat pindah ke {room}, nak! Semoga makin sukses dan berkah di tempat baru.',
-    maya:   'Congrats on moving to {room}! Wishing you cozy lighting and fresh creative energy.',
-    naru:   'C-congrats on moving to {room}! It sounds super cozy and inspiring…!',
-    tama:   'OHH congrats on {room}!! Can I visit the new studio after lab?!',
-    lita:   'Yay, happy housewarming in {room}! Sending warm virtual pastries to celebrate!',
-    ardi:   'Good move settling into {room}. Solid base for bigger work ahead.'
+    hana:   'Congratulations on buying {room}! Wishing you calm and healthy days in your new property.',
+    raka:   'WHOA congrats on buying {room}!! Huge upgrade — save me a tour!',
+    sera:   'Nice pickup on {room}! Way more room for drone rigs now!',
+    kurose: 'Congratulations on acquiring {room}. A strong step forward for Atria Studio.',
+    budi:   'Wah selamat atas properti baru {room}, nak! Semoga makin sukses dan berkah.',
+    maya:   'Congrats on your new property, {room}! Wishing you cozy lighting and fresh creative energy.',
+    naru:   'C-congrats on buying {room}! It sounds super cozy and inspiring…!',
+    tama:   'OHH congrats on buying {room}!! Can I visit the new studio after lab?!',
+    lita:   'Yay, congrats on the new keys to {room}! Sending warm virtual pastries to celebrate!',
+    ardi:   'Solid investment picking up {room}. Great base for bigger work ahead.'
   };
 
   // --- UV Resin Bottles (for Resin UV Printer — minimum Grade C, NO Grade D! 5 materials!) ---
@@ -290,18 +296,18 @@ const AtriaData = (() => {
   ];
   const ENGAGEMENT_RING = { id: 'engagementRing', name: 'Engagement Ring', price: 500, desc: 'Unlocks at 5 full hearts. Propose once in a lifetime at Fine Dining!' };
 
-  // --- Date Spots (unlocked via Door! Travel < 3 Mnt, 1x/day!) ---
+  // --- Date Spots (unlocked via Door! Fixed 5s travel, 1x/day!) ---
   const DATE_SPOTS = [
-    { id: 'park', name: 'Park', minBond: 0, travelSec: 45, energyCost: 20, bondGain: 10, timeRule: 'Sunrise - Sunset only (closed at night)', desc: 'Seasonal park stroll with bench, fountain & trees.' },
-    { id: 'restaurant', name: 'Fine Dining', minBond: 70, travelSec: 90, energyCost: 28, bondGain: 12, timeRule: 'Night dinner only (18:00 - 20:00)', desc: 'Candlelit luxury dining with exclusive cutscene menu.' },
-    { id: 'beach', name: 'Beach', minBond: 140, travelSec: 150, energyCost: 32, bondGain: 15, timeRule: 'Sunrise (05-07) or Sunset (17-18:45)', desc: 'Golden waves, seashells, sandcastles & lantern pier.' }
+    { id: 'park', name: 'Park', minBond: 0, travelSec: 5, energyCost: 20, bondGain: 10, timeRule: 'Sunrise - Sunset only (closed at night)', desc: 'Seasonal park stroll with bench, fountain & trees.' },
+    { id: 'restaurant', name: 'Fine Dining', minBond: 70, travelSec: 5, energyCost: 28, bondGain: 12, timeRule: 'Night dinner only (18:00 - 20:00)', desc: 'Candlelit luxury dining with exclusive cutscene menu.' },
+    { id: 'beach', name: 'Beach', minBond: 140, travelSec: 5, energyCost: 32, bondGain: 15, timeRule: 'Sunrise (05-07) or Sunset (17-18:45)', desc: 'Golden waves, seashells, sandcastles & lantern pier.' }
   ];
 
   // --- Shopfront / Commercial Store Catalog (1 max, Lv.1-5, Full Pipeline + Grade D-S + Online/Offline!) ---
   const SHOP_PRICE = 300;
   const SHOP_RENAME_TAX = 120;
   const SHOP_DEMOLISH_PRICE = 250;
-  const SHOP_TRAVEL_SEC = 20;
+  const SHOP_TRAVEL_SEC = 5;
   const SUPPLY_DELIV_MS = 10 * 60000; // 10 minutes
   const SHOP_LEVEL_COSTS = [0, 0, 800, 1600, 2800, 4500]; // Upgrade to Lv.2..5
   const SHOP_TOOL_UPGRADE_COSTS = [0, 0, 180, 360, 620, 980];
@@ -1312,7 +1318,7 @@ const AtriaData = (() => {
     SHOP_STAFF_BOND_L1, SHOP_STAFF_TREAT_PRICE, SHOP_STAFF_PERKS, SHOP_STAFF_POOL, SHOP_STAFF_LINES,
     SHOP_CUSTOMER_ARCHETYPES, SHOP_DECOR_STYLES, SHOP_CUSTOMER_LINES, SHOP_BIZ,
     FRIDGE_TIERS, KITCHEN_TIERS, INTERACTIVES,
-    ROOM_LVL, ROOM_THEMES, RESINS, METALS, METAL_PRODUCTS, PRINTER_ATTACHMENTS, PC_THEMES, OUTFIT_BUFFS, MOVE_CONGRATS, moveTravelMin,
+    ROOM_LVL, ROOM_THEMES, RESINS, RESIN_PRODUCTS, METALS, METAL_PRODUCTS, PRINTER_ATTACHMENTS, PC_THEMES, OUTFIT_BUFFS, MOVE_CONGRATS, MOVE_TRAVEL_SEC, moveTravelMin,
     HAIR, PRODUCTS, COOKWARE, INGREDIENTS, SEASONINGS, RECIPES, CLIENTS, clientAvatar
   };
 })();

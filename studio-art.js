@@ -233,8 +233,41 @@ const AtriaArt = (() => {
     return { room, wall, floor, decors };
   }
 
+  // --- Shared Room & Shopfront Windows by Property Level (Lv.1-5) ---
+  function drawSingleWindow(g, x, y, w, h, hf, season, ev, frame, mode, apt) {
+    if (apt) {
+      box(g, x, y, w, h, '#1f232b', '#12151a');
+      drawSky(g, x + 2, y + 2, w - 4, h - 4, hf, season, ev, frame, mode);
+      const step = Math.max(38, Math.floor((w - 4) / 4));
+      for (let mx = x + step; mx < x + w - 12; mx += step) px(g, mx, y + 2, 2, h - 4, '#20242d');
+      return;
+    }
+    box(g, x, y, w, h, '#6e4e3a', OUT);
+    drawSky(g, x + 2, y + 2, w - 4, h - 4, hf, season, ev, frame, mode);
+    px(g, x + Math.floor(w / 2), y + 2, 2, h - 4, '#6e4e3a');
+    px(g, x + 2, y + Math.floor(h / 2), w - 4, 2, '#6e4e3a');
+    box(g, x - 2, y + h - 1, w + 4, 5, '#8f674b', OUT);
+  }
+  function drawLevelWindows(g, lvl, hf, season, ev, frame, mode, isShop) {
+    const winW = isShop ? 42 : 44;
+    if (lvl >= 5) {
+      drawSingleWindow(g, isShop ? 14 : 18, 6, isShop ? 196 : 188, isShop ? 48 : 52, hf, season, ev, frame, 'penthouse', true);
+      return [{ x: isShop ? 14 : 18, w: isShop ? 196 : 188 }];
+    }
+    const list = lvl === 4
+      ? [{ x: 12, y: 8, w: 84, h: 42 }, { x: 128, y: 8, w: 84, h: 42 }]
+      : lvl === 3
+        ? [{ x: 12, y: 10, w: winW, h: 34 }, { x: Math.round((W - winW) / 2), y: 10, w: winW, h: 34 }, { x: W - 12 - winW, y: 10, w: winW, h: 34 }]
+        : lvl === 2
+          ? [{ x: 12, y: 10, w: winW, h: 34 }, { x: W - 12 - winW, y: 10, w: winW, h: 34 }]
+          : [{ x: 12, y: 10, w: winW, h: 34 }];
+    list.forEach(w => drawSingleWindow(g, w.x, w.y, w.w, w.h, hf, season, ev, frame, mode, false));
+    return list;
+  }
+
   function drawRoom(g, st, hf, season, ev, frame) {
     const { room, wall, floor } = resolveRoomTheme(st);
+    const lvl = (typeof AtriaData !== 'undefined' && AtriaData.ROOM_LVL?.[room]) || 1;
     const isNight = hf < 6.2 || hf > 18.8;
     const wCol = isNight ? mix(wall.color, '#1b1e2e', 0.42) : wall.color;
     const fCol = isNight ? mix(floor.color, '#191824', 0.35) : floor.color;
@@ -242,9 +275,7 @@ const AtriaArt = (() => {
     if (room === 'penthouse') {
       drawWallPattern(g, 0, 0, W, 62, wCol, wall.pat);
       for (let sx = 0; sx < 14; sx += 4) px(g, sx, 0, 2, 62, '#423026');
-      box(g, 18, 6, 188, 52, '#1f232b', '#12151a');
-      drawSky(g, 20, 8, 184, 48, hf, season, ev, frame, 'penthouse');
-      for (let mx = 66; mx < 200; mx += 46) px(g, mx, 8, 2, 48, '#20242d');
+      drawLevelWindows(g, 5, hf, season, ev, frame, 'penthouse', false);
       px(g, 0, 62, W, 3, '#171920');
       drawFloorPattern(g, 65, H - 65, fCol, floor.pat);
       // Designer rug
@@ -261,28 +292,25 @@ const AtriaArt = (() => {
 
     drawFloorPattern(g, 64, H - 64, fCol, floor.pat);
 
-    // Outlined Window on left wall
-    const wx = 12, wy = 10, ww = room === 'garden' ? 68 : 44, wh = 34;
-    box(g, wx, wy, ww, wh, '#6e4e3a', OUT);
-    drawSky(g, wx + 2, wy + 2, ww - 4, wh - 4, hf, season, ev, frame, room === 'living' ? 'city' : 'nature');
-    px(g, wx + Math.floor(ww / 2), wy + 2, 2, wh - 4, '#6e4e3a');
-    px(g, wx + 2, wy + Math.floor(wh / 2), ww - 4, 2, '#6e4e3a');
-    box(g, wx - 2, wy + wh - 1, ww + 4, 5, '#8f674b', OUT);
+    // Level-scaled windows (Lv.1: 1 left · Lv.2: 2 L/R · Lv.3: 3 L/C/R · Lv.4: 2 large L/R · Lv.5: apartment panoramic)
+    const wins = drawLevelWindows(g, lvl, hf, season, ev, frame, room === 'living' ? 'city' : 'nature', false);
 
     // Light shaft on floor during day
     if (hf >= 6 && hf <= 18.5) {
       const sunT = clamp((hf - 6) / 12, 0, 1);
-      const shift = Math.round((0.5 - sunT) * 20);
+      const shift = Math.round((0.5 - sunT) * 16);
       g.fillStyle = hf > 16.5 || hf < 7.5 ? 'rgba(255,195,120,0.12)' : 'rgba(255,248,210,0.11)';
-      g.fillRect(wx + 6 + shift, 66, ww - 8, 22);
+      wins.forEach(w => g.fillRect(w.x + 6 + shift, 66, Math.max(12, w.w - 10), 22));
     }
 
-    // Cozy wall calendar
-    if (room !== 'garden') {
-      box(g, 62, 10, 18, 22, '#faf3e6', OUT);
-      px(g, 63, 11, 16, 4, '#b85c52');
+    // Cozy wall calendar (placed cleanly clear of windows on Lv.1-3)
+    const hasPoster = !!resolveRoomTheme(st).decors.find(d => d.kind === 'poster');
+    if (lvl <= 3 && !(lvl === 3 && hasPoster)) {
+      const calX = lvl === 2 ? 103 : lvl === 3 ? 64 : 62;
+      box(g, calX, 10, 18, 22, '#faf3e6', OUT);
+      px(g, calX + 1, 11, 16, 4, '#b85c52');
       for (let ry = 18; ry < 29; ry += 3)
-        for (let rx = 65; rx < 77; rx += 3) dot(g, rx, ry, '#8f7b6a');
+        for (let rx = calX + 3; rx < calX + 15; rx += 3) dot(g, rx, ry, '#8f7b6a');
     }
 
     // Cozy rug on floor
@@ -311,24 +339,27 @@ const AtriaArt = (() => {
     }
     const shelf = byKind('shelf');
     if (shelf) {
-      const bx = 132, by = 10, bw = 28, bh = 26;
-      box(g, bx, by, bw, bh, shelf.col || '#694a36', OUT);
-      const bk = ['#d1685e', '#5d8ab0', '#7ca872', '#e0b150', '#9671a6'];
-      for (let s = 0; s < 2; s++) {
-        const sy = by + 3 + s * 11;
-        px(g, bx + 2, sy, bw - 4, 8, lux ? '#1f1816' : '#402c1f');
-        if (lux) px(g, bx + 2, sy + 8, bw - 4, 1, '#b59250');
-        for (let b = 0; b < 4; b++) {
-          px(g, bx + 4 + b * 5, sy + 1 + (b % 2), 3, 7 - (b % 2), bk[(b + s) % bk.length]);
+      const bx = room === 'living' ? 138 : room === 'workshop' ? 132 : 132, by = 10, bw = 28, bh = 26;
+      if (room !== 'garden') {
+        box(g, bx, by, bw, bh, shelf.col || '#694a36', OUT);
+        const bk = ['#d1685e', '#5d8ab0', '#7ca872', '#e0b150', '#9671a6'];
+        for (let s = 0; s < 2; s++) {
+          const sy = by + 3 + s * 11;
+          px(g, bx + 2, sy, bw - 4, 8, lux ? '#1f1816' : '#402c1f');
+          if (lux) px(g, bx + 2, sy + 8, bw - 4, 1, '#b59250');
+          for (let b = 0; b < 4; b++) {
+            px(g, bx + 4 + b * 5, sy + 1 + (b % 2), 3, 7 - (b % 2), bk[(b + s) % bk.length]);
+          }
         }
       }
     }
     const poster = byKind('poster');
-    if (poster && !lux) {
-      box(g, 92, 12, 22, 18, '#faf3e6', OUT);
-      px(g, 94, 14, 18, 14, poster.col || '#5c82a6');
-      px(g, 97, 17, 12, 3, 'rgba(255,255,255,0.45)');
-      px(g, 97, 22, 8, 2, 'rgba(255,255,255,0.35)');
+    if (poster && !lux && room !== 'garden') {
+      const px0 = room === 'living' ? 62 : room === 'workshop' ? 72 : 92;
+      box(g, px0, 12, 22, 18, '#faf3e6', OUT);
+      px(g, px0 + 2, 14, 18, 14, poster.col || '#5c82a6');
+      px(g, px0 + 5, 17, 12, 3, 'rgba(255,255,255,0.45)');
+      px(g, px0 + 5, 22, 8, 2, 'rgba(255,255,255,0.35)');
     }
     const plant = byKind('plant');
     if (plant) {
@@ -1288,7 +1319,7 @@ const AtriaArt = (() => {
   }
 
   // --- Moving House Car Scene ("On the way"!) ---
-  // Mobil bak hitam; cargo = barang yang dibawa di bak
+  // Mobil bak biru navy (#2D447A); cargo = barang yang dibawa di bak
   const cargoImgs = {};
   function drawPickup(g, st, x, y, frame, cargo) {
     if (cargo) {
@@ -1298,15 +1329,52 @@ const AtriaArt = (() => {
       if (cargo.kind && im.complete && im.naturalWidth) { const k = Math.min(32 / im.naturalWidth, 24 / im.naturalHeight); g.drawImage(im, x + 6, y + 9 - im.naturalHeight * k, im.naturalWidth * k, im.naturalHeight * k); }
       else { box(g, x + 10, y - 6, 22, 16, '#d9aa66', OUT); px(g, x + 11, y + 1, 20, 2, '#a67638'); }
     }
-    box(g, x + 44, y - 12, 34, 24, '#15171c', OUT);
+    box(g, x + 44, y - 12, 34, 24, '#2D447A', OUT);
     box(g, x + 48, y - 9, 11, 11, '#9fd3f5', OUT); box(g, x + 61, y - 9, 14, 11, '#9fd3f5', OUT);
     const hair = HAIR_COLORS[st.hairColor] || HAIR_COLORS.brown;
     px(g, x + 63, y - 6, 8, 7, hair[1]); px(g, x + 65, y - 4, 6, 5, '#f7d9c4'); dot(g, x + 69, y - 2, '#2b1e29');
-    box(g, x, y + 8, 80, 18, '#15171c', OUT);
-    box(g, x + 76, y + 6, 26, 20, '#15171c', OUT);
-    px(g, x + 1, y + 9, 43, 2, '#4b5563'); px(g, x + 2, y + 17, 98, 2, '#cbd5e1');
+    box(g, x, y + 8, 80, 18, '#2D447A', OUT);
+    box(g, x + 76, y + 6, 26, 20, '#2D447A', OUT);
+    px(g, x + 1, y + 9, 43, 2, '#5070b8'); px(g, x + 2, y + 17, 98, 2, '#cbd5e1');
     box(g, x + 96, y + 10, 5, 6, '#fff09e', OUT); box(g, x + 92, y + 22, 13, 5, '#cbd5e1', OUT); box(g, x - 3, y + 22, 8, 5, '#cbd5e1', OUT);
     for (const wx of [x + 17, x + 83]) { disc(g, wx, y + 26, 9, OUT); disc(g, wx, y + 26, 5, '#cbd5e1'); px(g, wx - 1 + (frame % 2), y + 25, 2, 2, '#1e293b'); }
+  }
+
+  // Interior properti yang sedang dibeli: ketemu Landlord untuk tanda tangan kontrak
+  function paintDeedRoom(canvas, st, opts) {
+    if (!canvas || !st.deed) return;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const now = opts.now ? new Date(opts.now) : new Date();
+    const hf = now.getHours() + now.getMinutes() / 60;
+    const season = getSeason(now);
+    const ev = getActiveEvent(st, now);
+    const frame = opts.frame || 0;
+    const bob = frame % 2 === 0 ? 0 : 1;
+    const targetSt = { ...st, room: st.deed.id };
+    drawRoom(g, targetSt, hf, season, ev, frame);
+    // Landlord waiting inside with contract paper
+    const lx = 132, ly = 86;
+    shd(g, lx - 3, ly + 26, 18, 4);
+    box(g, lx, ly + 18 - bob, 5, 10, '#1f2937', OUT);
+    box(g, lx + 7, ly + 18 + bob, 5, 10, '#1f2937', OUT);
+    box(g, lx - 2, ly + 4 - bob, 16, 16, '#2D447A', OUT);
+    px(g, lx + 4, ly + 6 - bob, 4, 12, '#fffaf2');
+    px(g, lx + 5, ly + 8 - bob, 2, 6, '#c93848');
+    box(g, lx, ly - 8 - bob, 12, 12, '#f1c7a5', OUT);
+    px(g, lx + 1, ly - 8 - bob, 10, 4, '#475569');
+    dot(g, lx + 3, ly - 2 - bob, '#1f2937'); dot(g, lx + 8, ly - 2 - bob, '#1f2937');
+    // Contract folder in hand
+    box(g, lx - 9, ly + 8 - bob, 9, 11, '#fffaf2', OUT);
+    px(g, lx - 7, ly + 11 - bob, 5, 1, '#2D447A');
+    px(g, lx - 7, ly + 14 - bob, 5, 1, '#64748b');
+    drawBubble(g, lx + 6, ly - 20, 'KONTRAK', '#2D447A', '#fffdf7', bob);
+    // Atria facing landlord
+    const walk = Math.min(82, 40 + (opts.walk || 0) * 6);
+    drawAtriaSprite(g, st, 'idle', 'normal', frame, walk, walk < 82 ? 1 : 0, opts.emote || '', null);
+    // Bottom door mat hint
+    box(g, 98, 129, 28, 9, '#8b6a4e', OUT);
+    px(g, 101, 131, 22, 5, '#b88d63');
   }
 
   // Parkiran balai kota (khusus transaksi COD)
@@ -1890,13 +1958,8 @@ const AtriaArt = (() => {
     px(g, 0, 62, W, 2, OUT);
     drawFloorPattern(g, 64, H - 64, fCol, fDef.pat);
 
-    // 2. Live Time/Season Window on left wall (same as Home Studio!)
-    const wx = 12, wy = 10, ww = 42, wh = 34;
-    box(g, wx, wy, ww, wh, '#6e4e3a', OUT);
-    drawSky(g, wx + 2, wy + 2, ww - 4, wh - 4, hf, season, ev, frame, 'city');
-    px(g, wx + 21, wy + 2, 2, wh - 4, '#6e4e3a');
-    px(g, wx + 2, wy + 17, ww - 4, 2, '#6e4e3a');
-    box(g, wx - 2, wy + wh - 1, ww + 4, 5, '#8f674b', OUT);
+    // 2. Live Time/Season Windows by Ruko Level (Lv.1: 1 left · Lv.2: 2 L/R · Lv.3: 3 L/C/R · Lv.4: 2 large · Lv.5: apartment panoramic)
+    drawLevelWindows(g, shop.lvl || 1, hf, season, ev, frame, 'city', true);
 
     // 3. Shop Decor (paid upgrades with profit bonuses!)
     const decOwn = shop.own?.decors || {};
@@ -2220,6 +2283,10 @@ const AtriaArt = (() => {
       m_sink: R(2,4,12,8,'#d97a42')+R(4,3,1,8,'#f2a06b')+R(7,3,1,8,'#f2a06b')+R(10,3,1,8,'#f2a06b'),
       m_gear: R(5,2,6,12,'#94a3b8')+R(2,5,12,6,'#94a3b8')+R(6,6,4,4,'#1e293b'),
       m_mount: R(2,4,12,8,'#64748b')+R(5,6,6,4,'#cbd5e1')+R(3,5,2,2,'#f5cf78')+R(11,5,2,2,'#f5cf78'),
+      r_mini: R(5,2,6,4,'#f8d5b8')+R(4,3,8,3,'#9c66a6')+R(5,6,6,5,'#a78bfa')+R(6,11,2,3,'#6d28d9')+R(8,11,2,3,'#6d28d9')+R(4,13,8,1,'#cbd5e1'),
+      r_keycap: R(3,4,10,9,'#38bdf8')+R(4,3,8,8,'#bae6fd')+R(5,5,6,4,'#e0f2fe')+R(7,6,2,2,'#0284c7'),
+      r_jewel: R(5,7,6,6,'#f5cf78')+R(6,8,4,4,'#f5ebd6')+R(6,3,4,4,'#a855f7')+R(7,4,2,2,'#f3e8ff'),
+      r_lens: R(2,4,12,8,'#334155')+R(5,5,6,6,'#0f172a')+R(6,6,4,4,'#38bdf8')+R(7,6,1,1,'#e0f2fe'),
       // Resin Printer, Ultrasound Cleaner & Resin Bottles
       resinPrinter: R(3,2,10,12,'#2d2642')+R(4,3,8,8,'#7b4be8')+R(6,5,4,1,'#cbd5e1')+R(5,9,6,1,'#90e0ff')+R(6,12,4,1,'#74e8ff'),
       ultraclean: R(2,5,12,9,'#cbd5e1')+R(3,6,10,6,'#74e8ff')+R(4,7,8,2,'#bae6fd')+R(5,3,6,2,'#475569')+R(6,12,4,1,'#1e293b'),
@@ -2477,22 +2544,22 @@ const AtriaArt = (() => {
   // Swatch preview icons for Room Wallpapers, Floors, Decors & Hair Dyes
   function wallIcon(w) {
     const c = w.color || '#ecd9b7';
-    const hi = mix(c, '#fffaf0', 0.28), sh = mix(c, '#3b2b20', 0.22);
+    const hi = mix(c, '#ffffff', 0.42), sh = mix(c, '#231b17', 0.34);
     let pat = '';
-    if (w.pat === 'stripe') pat = R(3,0,2,16,hi) + R(8,0,2,16,hi) + R(13,0,2,16,hi);
-    else if (w.pat === 'dots') pat = R(3,3,2,2,hi) + R(9,4,2,2,hi) + R(5,10,2,2,hi) + R(11,11,2,2,hi);
+    if (w.pat === 'stripe') pat = R(2,0,3,16,hi) + R(8,0,3,16,hi) + R(14,0,2,16,hi);
+    else if (w.pat === 'dots') pat = R(2,2,3,3,hi) + R(9,3,3,3,sh) + R(4,9,3,3,sh) + R(11,10,3,3,hi);
     else if (w.pat === 'wainscot') pat = R(0,9,16,7,sh) + R(0,8,16,1,hi) + R(4,10,1,5,c) + R(11,10,1,5,c);
     else if (w.pat === 'brick') pat = R(0,4,16,1,hi) + R(0,9,16,1,hi) + R(0,13,16,1,hi) + R(7,0,1,4,hi) + R(3,5,1,4,hi) + R(11,5,1,4,hi) + R(7,10,1,3,hi);
-    else if (w.pat === 'grid') pat = R(0,5,16,1,hi) + R(0,10,16,1,hi) + R(5,0,1,16,hi) + R(10,0,1,16,hi);
-    else pat = R(3,3,2,5,sh) + R(10,6,2,4,sh);
+    else if (w.pat === 'grid') pat = R(0,4,16,1,hi) + R(0,9,16,1,hi) + R(0,14,16,1,hi) + R(4,0,1,16,hi) + R(9,0,1,16,hi) + R(14,0,1,16,hi);
+    else pat = R(3,2,2,6,sh) + R(10,5,2,5,sh) + R(6,11,2,3,hi);
     return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" fill="${c}"/>${pat}</svg>`;
   }
   function floorIcon(f) {
     const c = f.color || '#ba8d61';
-    const hi = mix(c, '#fff5e0', 0.24), sh = mix(c, '#291c15', 0.28);
+    const hi = mix(c, '#fffaf0', 0.36), sh = mix(c, '#1c1410', 0.38);
     let pat = '';
     if (f.pat === 'checker') pat = R(0,0,8,8,hi) + R(8,8,8,8,hi);
-    else if (f.pat === 'tile') pat = R(0,7,16,1,sh) + R(7,0,1,16,sh) + R(0,15,16,1,sh) + R(15,0,1,16,sh);
+    else if (f.pat === 'tile') pat = R(0,7,16,1,sh) + R(7,0,1,16,sh) + R(0,15,16,1,sh) + R(15,0,1,16,sh) + R(1,1,5,1,hi) + R(9,9,5,1,hi);
     else if (f.pat === 'tatami') pat = R(0,5,16,1,sh) + R(0,11,16,1,sh) + R(8,0,1,5,sh) + R(4,6,1,5,sh) + R(11,12,1,4,sh);
     else if (f.pat === 'dots') pat = R(2,2,2,2,hi) + R(9,4,2,2,sh) + R(5,10,2,2,hi) + R(12,12,2,2,sh);
     else pat = R(0,4,16,1,sh) + R(0,9,16,1,sh) + R(0,14,16,1,sh) + R(6,0,1,4,sh) + R(11,5,1,4,sh) + R(3,10,1,4,sh);
@@ -2532,5 +2599,5 @@ const AtriaArt = (() => {
     return out.toDataURL();
   }
 
-  return { hairView, sceneThumb, paintSalon, paintLot, thumb, W, H, paintRoom, paintMoving, paintPark, paintRestaurant, paintBeach, paintShopExterior, paintShopInterior, heartsHtml, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
+  return { hairView, sceneThumb, paintSalon, paintLot, paintDeedRoom, thumb, W, H, paintRoom, paintMoving, paintPark, paintRestaurant, paintBeach, paintShopExterior, paintShopInterior, heartsHtml, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
 })();
