@@ -483,23 +483,47 @@ const AtriaData = (() => {
 
   const SHOP_DECOR_STYLES = {
     walls: [
-      { id: 'sw_cream', name: 'Warm Cream',  price: 0,   color: '#f0e2c8', pat: 'speck',    bonusPct: 0 },
-      { id: 'sw_sage',  name: 'Botanic Sage',price: 75,  color: '#c8dcc6', pat: 'stripe',   bonusPct: 3 },
-      { id: 'sw_blush', name: 'Bakery Blush',price: 85,  color: '#edd4cf', pat: 'dots',     bonusPct: 4 },
-      { id: 'sw_slate', name: 'Studio Slate',price: 95,  color: '#ccd6e2', pat: 'wainscot', bonusPct: 5 }
+      { id: 'sw_cream', name: 'Warm Cream',  price: 0,   color: '#f0e2c8', pat: 'speck',    buff: null },
+      { id: 'sw_sage',  name: 'Botanic Sage',price: 75,  color: '#c8dcc6', pat: 'stripe',   buff: { stat: 'staffEff', pct: 4 } },
+      { id: 'sw_blush', name: 'Bakery Blush',price: 85,  color: '#edd4cf', pat: 'dots',     buff: { stat: 'demand',   pct: 5 } },
+      { id: 'sw_slate', name: 'Studio Slate',price: 95,  color: '#ccd6e2', pat: 'wainscot', buff: { stat: 'price',    pct: 6 } }
     ],
     floors: [
-      { id: 'sf_oak',   name: 'Oak Planks',   price: 0,   color: '#b88d63', pat: 'plank',   bonusPct: 0 },
-      { id: 'sf_tile',  name: 'Cream Tile',   price: 80,  color: '#dfd5c3', pat: 'checker', bonusPct: 3 },
-      { id: 'sf_stone', name: 'Warm Stone',   price: 95,  color: '#9c9388', pat: 'tile',    bonusPct: 4 },
-      { id: 'sf_walnut',name: 'Rich Walnut',  price: 110, color: '#6b4d38', pat: 'plank',   bonusPct: 5 }
+      { id: 'sf_oak',   name: 'Oak Planks',   price: 0,   color: '#b88d63', pat: 'plank',   buff: null },
+      { id: 'sf_tile',  name: 'Cream Tile',   price: 80,  color: '#dfd5c3', pat: 'checker', buff: { stat: 'demand',   pct: 4 } },
+      { id: 'sf_stone', name: 'Warm Stone',   price: 95,  color: '#9c9388', pat: 'tile',    buff: { stat: 'staffEff', pct: 6 } },
+      { id: 'sf_walnut',name: 'Rich Walnut',  price: 110, color: '#6b4d38', pat: 'plank',   buff: { stat: 'price',    pct: 7 } }
     ],
     decors: [
-      { id: 'sd_lights', name: 'Shop String Lights', price: 70,  kind: 'led',    col: '#ffe082', bonusPct: 3 },
-      { id: 'sd_poster', name: 'Framed Menu Art',    price: 85,  kind: 'poster', col: '#5c82a6', bonusPct: 4 },
-      { id: 'sd_plant',  name: 'Corner Monstera',    price: 95,  kind: 'plant',  col: '#4f8f54', bonusPct: 5 },
-      { id: 'sd_shelf',  name: 'Display Bookrack',   price: 120, kind: 'shelf',  col: '#694a36', bonusPct: 6 }
+      { id: 'sd_lights', name: 'Shop String Lights', price: 70,  kind: 'led',    col: '#ffe082', buff: { stat: 'demand',   pct: 5 } },
+      { id: 'sd_poster', name: 'Framed Menu Art',    price: 85,  kind: 'poster', col: '#5c82a6', buff: { stat: 'price',    pct: 6 } },
+      { id: 'sd_plant',  name: 'Corner Monstera',    price: 95,  kind: 'plant',  col: '#4f8f54', buff: { stat: 'staffEff', pct: 7 } },
+      { id: 'sd_shelf',  name: 'Display Bookrack',   price: 120, kind: 'shelf',  col: '#694a36', buff: { stat: 'staffEff', pct: 9 } }
     ]
+  };
+  const SHOP_LEVEL_ROOM = [null, 'bedroom', 'workshop', 'living', 'garden', 'penthouse'];
+  const SHOP_BUFF_STATS = ['demand', 'price', 'staffEff'];
+  function shopStylesForLevel(lvl) {
+    const rk = SHOP_LEVEL_ROOM[Math.max(1, Math.min(5, lvl || 1))] || 'bedroom';
+    const th = ROOM_THEMES[rk] || ROOM_THEMES.bedroom;
+    const mapList = (list, offset) => list.map((it, i) => {
+      if (i === 0 || !it.price) return { ...it, roomKey: rk, buff: null };
+      const stat = SHOP_BUFF_STATS[(i + offset) % SHOP_BUFF_STATS.length];
+      const pct = Math.max(2, Math.min(14, Math.round(it.price / 14) + (lvl || 1) - 1));
+      return { ...it, roomKey: rk, buff: { stat, pct } };
+    });
+    return {
+      roomKey: rk,
+      roomName: th.name,
+      walls: mapList(th.walls, 0),
+      floors: mapList(th.floors, 1),
+      decors: SHOP_DECOR_STYLES.decors
+    };
+  }
+  const shopBuffText = b => {
+    if (!b) return 'Default style (no buff)';
+    const lbl = b.stat === 'staffEff' ? 'Staff Efficiency' : b.stat === 'price' ? 'Sell Price' : 'Demand';
+    return `${lbl} +${b.pct}%`;
   };
 
   const SHOP_CUSTOMER_LINES = {
@@ -1328,7 +1352,7 @@ const AtriaData = (() => {
     SHOP_STAFF_HIRE_BASE, SHOP_STAFF_UPGRADE_COSTS, SHOP_STAFF_WAGE_BASE, SHOP_STAFF_WAGE_HR_BASE,
     TRAVEL_LINES, DRIVE_POKE_LINES,
     SHOP_STAFF_BOND_L1, SHOP_STAFF_TREAT_PRICE, SHOP_TREAT_BUFF, SHOP_STAFF_PERKS, SHOP_STAFF_POOL, SHOP_STAFF_LINES,
-    SHOP_CUSTOMER_ARCHETYPES, SHOP_DECOR_STYLES, SHOP_CUSTOMER_LINES, SHOP_BIZ,
+    SHOP_CUSTOMER_ARCHETYPES, SHOP_DECOR_STYLES, shopStylesForLevel, shopBuffText, SHOP_CUSTOMER_LINES, SHOP_BIZ,
     FRIDGE_TIERS, KITCHEN_TIERS, INTERACTIVES,
     ROOM_LVL, ROOM_THEMES, RESINS, RESIN_PRODUCTS, METALS, METAL_PRODUCTS, PRINTER_ATTACHMENTS, PC_THEMES, OUTFIT_BUFFS, ACC_BUFFS, MOVE_CONGRATS, MOVE_TRAVEL_SEC, moveTravelMin,
     HAIR, PRODUCTS, COOKWARE, INGREDIENTS, SEASONINGS, RECIPES, CLIENTS, clientAvatar

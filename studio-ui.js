@@ -869,7 +869,7 @@ const AtriaUI = (() => {
     if (!prod) return;
     const unlocked = c.isShopItemUnlocked(shop, prod);
     const dist = c.shopGradeDist(shop, prod, false);
-    const decorMult = 1 + c.shopDecorBonusPct(shop) / 100;
+    const decorMult = 1 + (c.shopDecorBuffs ? c.shopDecorBuffs(shop).price : c.shopDecorBonusPct(shop)) / 100;
     const minRev = Math.round(prod.rev * dist[0].mult * decorMult);
     const maxRev = Math.round(prod.rev * dist[dist.length - 1].mult * decorMult);
     const reqMap = c.getShopReqMats(biz, prod);
@@ -1028,18 +1028,19 @@ const AtriaUI = (() => {
           </div>`;
         }).join('');
     } else if (smTab === 'Style') {
-      const styles = AtriaData.SHOP_DECOR_STYLES;
-      const bonus = c.shopDecorBonusPct(shop);
+      const styles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(shop.lvl || 1) : AtriaData.SHOP_DECOR_STYLES;
+      const buffs = c.shopDecorBuffs ? c.shopDecorBuffs(shop) : { demand: 0, price: 0, staffEff: 0 };
       const mkSec = (title, kind, list) => `<div class="fridge-sec">${title}</div>` + list.map(it => {
         const key = kind === 'wall' ? 'walls' : kind === 'floor' ? 'floors' : 'decors';
-        const owned = !!shop.own?.[key]?.[it.id];
+        const owned = !!shop.own?.[key]?.[it.id] || it.price === 0;
         const eq = (kind === 'wall' || kind === 'floor') ? shop.cfg?.[kind] === it.id : owned;
+        const bTxt = AtriaData.shopBuffText ? AtriaData.shopBuffText(it.buff) : 'Default style';
         return `<div class="fridge-row">
-          <div class="item-l"><img src="${AtriaArt.sceneThumb('s' + kind, it.id, c.A)}" style="width:72px;height:52px;object-fit:cover;border-radius:6px;image-rendering:pixelated;flex:none"><div><b>${c.esc(it.name)}</b><small>${it.bonusPct ? `Profit &amp; demand +${it.bonusPct}%` : 'Default style (no bonus)'}</small></div></div>
+          <div class="item-l"><img src="${AtriaArt.sceneThumb('s' + kind, it.id, c.A)}" style="width:72px;height:52px;object-fit:cover;border-radius:6px;image-rendering:pixelated;flex:none"><div><b>${c.esc(it.name)}</b><small>${bTxt}</small></div></div>
           ${eq ? '<span class="qty-b">Active</span>' : owned ? `<button class="chip-btn" onclick="AtriaUI.shopStyle('${kind}','${it.id}')">Apply</button>` : `<button class="btn-solid" onclick="AtriaUI.shopStyle('${kind}','${it.id}')">${c.fmtAtlo(it.price)}</button>`}
         </div>`;
       }).join('');
-      body = `<small class="atlo-note">Active Interior Profit Bonus: <b>+${bonus}%</b></small>` +
+      body = `<small class="atlo-note">Tema Ruko Lv.${shop.lvl} (${styles.roomName || 'Shop'}) · Demand <b>+${buffs.demand}%</b> · Price <b>+${buffs.price}%</b> · Staff Eff <b>+${buffs.staffEff}%</b></small>` +
         mkSec('Wallpapers', 'wall', styles.walls) +
         mkSec('Floors', 'floor', styles.floors) +
         mkSec('Shop Decor', 'decor', styles.decors);

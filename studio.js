@@ -3339,16 +3339,24 @@
     });
   };
 
+  function shopDecorBuffs(shop) {
+    const out = { demand: 0, price: 0, staffEff: 0 };
+    if (!shop) return out;
+    const lvlStyles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(shop.lvl || 1) : AtriaData.SHOP_DECOR_STYLES;
+    const legacy = AtriaData.SHOP_DECOR_STYLES;
+    const add = b => { if (b && b.stat in out) out[b.stat] += b.pct || 0; };
+    const w = lvlStyles.walls.find(x => x.id === shop.cfg?.wall) || legacy.walls.find(x => x.id === shop.cfg?.wall);
+    const f = lvlStyles.floors.find(x => x.id === shop.cfg?.floor) || legacy.floors.find(x => x.id === shop.cfg?.floor);
+    if (w) add(w.buff || (w.bonusPct ? { stat: 'price', pct: w.bonusPct } : null));
+    if (f) add(f.buff || (f.bonusPct ? { stat: 'demand', pct: f.bonusPct } : null));
+    (lvlStyles.decors || legacy.decors).forEach(d => {
+      if (shop.own?.decors?.[d.id]) add(d.buff || (d.bonusPct ? { stat: 'staffEff', pct: d.bonusPct } : null));
+    });
+    return out;
+  }
   function shopDecorBonusPct(shop) {
-    if (!shop) return 0;
-    const styles = AtriaData.SHOP_DECOR_STYLES;
-    let pct = 0;
-    const w = styles.walls.find(x => x.id === shop.cfg?.wall);
-    const f = styles.floors.find(x => x.id === shop.cfg?.floor);
-    if (w) pct += w.bonusPct || 0;
-    if (f) pct += f.bonusPct || 0;
-    styles.decors.forEach(d => { if (shop.own?.decors?.[d.id]) pct += d.bonusPct || 0; });
-    return pct;
+    const b = shopDecorBuffs(shop);
+    return b.price + b.demand + b.staffEff;
   }
 
   function activeStaffPerkKey(s) {
@@ -3717,8 +3725,9 @@
     const onShift = shopStaffOnShift(shop);
     const bondSpd = onShift.length ? Math.min(0.08, (onShift.reduce((s, x) => s + (x.bond || 0), 0) / onShift.length) / 100 * 0.08) : 0;
     const perkSpd = staffPerkBonus(shop, 'speed');
+    const decorEff = Math.min(0.35, (shopDecorBuffs(shop).staffEff || 0) / 100);
     const wageMult = onShift.length ? (onShift.reduce((s, x) => s + staffWagePaceMult(x), 0) / onShift.length) : 1;
-    const staffMult = onShift.length ? Math.max(0.60, (1 - onShift.reduce((s, x) => s + (x.lvl - 1) * 0.04, 0) - bondSpd - perkSpd) * wageMult) : 1.25;
+    const staffMult = onShift.length ? Math.max(0.50, (1 - onShift.reduce((s, x) => s + (x.lvl - 1) * 0.04, 0) - bondSpd - perkSpd - decorEff) * wageMult) : Math.max(0.75, 1.25 - decorEff);
     const toolMult = Math.max(0.70, 1 - (tLvl - 1) * 0.06);
     // Enforce 30-60 min bounds per machine stage for Botanique plants (even off-shift / upgraded)
     const minFloorMs = st.min >= 30 ? 30 * 60000 : 15000;
@@ -4153,7 +4162,7 @@
           // Final step finished -> AUTO-PLACE ON SHOWCASE (overflow to Warehouse if full!)
           const grade = rollShopGrade(job.id + ':' + now, shop, prod, !!job.nutrientApplied);
           const gMult = GRADES[GRADE_RANK[grade] ?? 1].mult;
-          const price = Math.round(prod.rev * gMult * (1 + shopDecorBonusPct(shop) / 100));
+          const price = Math.round(prod.rev * gMult * (1 + shopDecorBuffs(shop).price / 100));
           const finished = {
             id: 'wp_' + job.id,
             prodId: prod.id,
@@ -4346,7 +4355,7 @@
       else if (biz.id === 'copyshop') demand = isWknd ? 0.52 : 1.45;
       else if (biz.id === 'plants') demand = 0.55 + ((hashStr('plh:' + day() + ':' + new Date(now).getHours()) % 130) / 100);
       else demand = 1.05;
-      const decorBoost = 1 + shopDecorBonusPct(shop) / 100;
+      const decorBoost = 1 + shopDecorBuffs(shop).demand / 100;
       const trafficBoost = 1 + staffPerkBonus(shop, 'traffic');
       const pickItem = sellPool[Math.floor(Math.random() * sellPool.length)];
       const idx = shop.display.indexOf(pickItem);
@@ -4816,7 +4825,8 @@
     if (!A.shop) return;
     migrateShop(A.shop);
     const key = kind === 'wall' ? 'walls' : kind === 'floor' ? 'floors' : 'decors';
-    const item = AtriaData.SHOP_DECOR_STYLES[key]?.find(x => x.id === id);
+    const lvlStyles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(A.shop.lvl || 1) : AtriaData.SHOP_DECOR_STYLES;
+    const item = lvlStyles[key]?.find(x => x.id === id) || AtriaData.SHOP_DECOR_STYLES[key]?.find(x => x.id === id);
     if (!item) return;
     if (A.shop.own[key][id]) {
       if (kind === 'wall' || kind === 'floor') A.shop.cfg[kind] = id;
@@ -6144,7 +6154,7 @@
     buyShopfront, renameShopfront, demolishShopfront, goToShopfront,
     addSupplyCart, updateSupplyCartQty, checkoutSupplyCart, claimShopDelivery,
     orderShopSupply, claimShopTruck, migrateShop, startShopCraft, toggleShopDisplayChannel,
-    shopGradeDist, shopDecorBonusPct, shopStaffOnShift, setStaffShift, buyShopStyle,
+    shopGradeDist, shopDecorBuffs, shopDecorBonusPct, shopStaffOnShift, setStaffShift, buyShopStyle,
     shopWarehouseUsed, shopWarehouseCap, shopPendingUnits, shopCartUnits, shopShelfCap, shopMachineCap, shopMachineActiveCount,
     isShopItemUnlocked, getShopReqMats, checkShopMissingMats, setShopTarget, clearShopTarget, buyMissingForTarget, upgradeShopShelf,
     assignStaffTask, cancelStaffTask, cancelStaffTaskFromMsg, approveStaffRestock, bossPayRestock, resolveIdleSuggestion, highestBondStaff, greetStaffGroup, giftStaffGroup, getHireCandidates, movePlantToShowcase, removePlantFromShowcase, fmtDurHM,

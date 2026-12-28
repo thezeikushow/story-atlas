@@ -3115,9 +3115,18 @@ const AtriaArt = (() => {
     setupScale(canvas, g);
     const shop = st.shop;
     const biz = (typeof AtriaData !== 'undefined' && AtriaData.SHOP_BIZ[shop.biz]) || null;
+    const lvlStyles = (typeof AtriaData !== 'undefined' && AtriaData.shopStylesForLevel) ? AtriaData.shopStylesForLevel(shop.lvl || 1) : null;
     const styles = (typeof AtriaData !== 'undefined' && AtriaData.SHOP_DECOR_STYLES) || { walls: [], floors: [], decors: [] };
-    const wDef = styles.walls.find(w => w.id === shop.cfg?.wall) || styles.walls[0] || { color: biz?.colors.wall || '#f0e2c8', pat: 'speck' };
-    const fDef = styles.floors.find(f => f.id === shop.cfg?.floor) || styles.floors[0] || { color: '#b88d63', pat: 'plank' };
+    const wDef = (lvlStyles && lvlStyles.walls.find(w => w.id === shop.cfg?.wall))
+      || styles.walls.find(w => w.id === shop.cfg?.wall)
+      || (lvlStyles && lvlStyles.walls[0])
+      || styles.walls[0]
+      || { color: biz?.colors.wall || '#f0e2c8', pat: 'speck' };
+    const fDef = (lvlStyles && lvlStyles.floors.find(f => f.id === shop.cfg?.floor))
+      || styles.floors.find(f => f.id === shop.cfg?.floor)
+      || (lvlStyles && lvlStyles.floors[0])
+      || styles.floors[0]
+      || { color: '#b88d63', pat: 'plank' };
     const now = opts.now ? new Date(opts.now) : new Date();
     const hf = typeof opts.hour === 'number' ? opts.hour : (now.getHours() + now.getMinutes() / 60);
     const isNight = hf < 6.2 || hf > 18.8;
@@ -3180,43 +3189,68 @@ const AtriaArt = (() => {
       spx(g, px0 + 4.5, py0 + 0.5, 2, 1.4, '#a3e6a3');
     }
 
-    // 4. Detailed Cash Register Desk (shaker panels, beveled top, glowing POS & receipt roll!)
-    const rx = 14, ry = 54;
-    const deskCol = biz?.colors.trim || '#7a5236';
-    const deskD = mix(deskCol, '#1a120e', 0.28);
-    const deskL = mix(deskCol, '#fffaf0', 0.26);
-    shd(g, rx - 1, ry + 26, 50, 4.5, 0.26);
+    // 4. Level-scaled Cash Register Desk (Lv.1 Wood → Lv.5 Black & White Granite!) + POS raised cleanly ON TOP!
+    const rx = 14, ry = 54, sLvl = Math.max(1, Math.min(5, shop.lvl || 1));
+    const deskPalette = [
+      null,
+      { body: biz?.colors.trim || '#7a5236', top: mix(biz?.colors.trim || '#7a5236', '#fff2dc', 0.34), trim: '#33241c', handle: '#e6c596', accent: '' },
+      { body: '#8c6244', top: '#e8d9c5', trim: '#4a3122', handle: '#f5cf78', accent: '' },
+      { body: '#523a2c', top: '#d8d0c5', trim: '#2b1d16', handle: '#cbd5e1', accent: '#cbd5e1' },
+      { body: '#2c3442', top: '#dce3ec', trim: '#171c24', handle: '#74e8ff', accent: '#59c7de' },
+      { body: '#181b22', top: '#f1f5f9', trim: '#0d0f14', handle: '#f5cf78', accent: '#f5cf78' } // Lv.5 Black & White Granite!
+    ][sLvl];
+    const deskCol = deskPalette.body;
+    const deskD = mix(deskCol, '#0c0e14', 0.34);
+    const deskL = deskPalette.top;
+    shd(g, rx - 1, ry + 26, 50, 4.5, 0.28);
     rbox(g, rx, ry, 48, 26, deskCol, OUT);
-    // Beveled countertop overhang + drop shadow
+    // Beveled countertop overhang (Lv.5 = white granite with black/grey veins!)
     rbox(g, rx - 1, ry - 1, 50, 5.5, deskL, OUT);
-    spx(g, rx + 1, ry, 46, 1.4, mix(deskL, '#ffffff', 0.35));
-    spx(g, rx + 1, ry + 4.5, 46, 1.8, 'rgba(0,0,0,0.22)');
-    // Shaker wood panels on front counter
+    spx(g, rx + 1, ry, 46, 1.4, mix(deskL, '#ffffff', 0.55));
+    if (sLvl >= 5) {
+      // Crisp black & white granite mineral veining on countertop & front inlay
+      line(g, rx + 4, ry + 3, rx + 12, ry + 1, '#94a3b8');
+      line(g, rx + 18, ry + 1, rx + 25, ry + 3, '#334155');
+      line(g, rx + 34, ry + 3, rx + 44, ry + 1, '#64748b');
+      spx(g, rx + 2, ry + 6.4, 44, 1, '#f5cf78');
+    } else if (sLvl === 4) {
+      spx(g, rx + 2, ry + 6.4, 44, 1, '#59c7de');
+    }
+    spx(g, rx + 1, ry + 4.5, 46, 1.6, 'rgba(0,0,0,0.22)');
+    // Shaker panels / granite front panels
     for (const px0 of [rx + 3, rx + 18, rx + 33]) {
       rbox(g, px0, ry + 8, 12, 14, deskD, OUT);
-      spx(g, px0 + 1.4, ry + 9.4, 9.2, 1, mix(deskCol, '#ffffff', 0.14));
-      spx(g, px0 + 1.4, ry + 20, 9.2, 1, 'rgba(0,0,0,0.24)');
+      if (sLvl >= 5) {
+        line(g, px0 + 2, ry + 12, px0 + 8, ry + 19, 'rgba(226,232,240,0.22)');
+        spx(g, px0 + 3, ry + 10, 4, 0.8, 'rgba(255,255,255,0.14)');
+      }
+      spx(g, px0 + 1.4, ry + 9.4, 9.2, 1, mix(deskCol, '#ffffff', 0.16));
+      spx(g, px0 + 1.4, ry + 20, 9.2, 1, 'rgba(0,0,0,0.28)');
+      spx(g, px0 + 5, ry + 14.5, 2, 1.5, deskPalette.handle);
     }
-    // Kickplate brass trim
-    spx(g, rx + 2, ry + 23.2, 44, 1.6, '#33241c');
-    // Detailed POS Terminal with live glowing chart bar
-    rbox(g, rx + 11, ry - 10, 23, 14, '#2c3647', OUT);
-    spx(g, rx + 12.5, ry - 8.6, 20, 1, '#64748b');
-    px(g, rx + 13.5, ry - 7, 18, 7, '#0f172a');
-    spx(g, rx + 14.5, ry - 6, 8, 2, '#38bdf8');
-    spx(g, rx + 14.5, ry - 3, 4 + (frame % 3) * 1.5, 1.6, '#4ade80');
-    spx(g, rx + 24, ry - 5.5, 5, 4.5, '#1e293b');
-    spx(g, rx + 25, ry - 4.5, 3, 2.5, frame % 2 ? '#f5cf78' : '#74e8ff');
-    // Tiny white receipt roll & barcode scanner on counter
-    rbox(g, rx + 36, ry - 5, 5, 5, '#fffaf2', '#475569');
-    spx(g, rx + 37, ry - 3.6, 3, 0.7, '#94a3b8');
-    rbox(g, rx + 4, ry - 4, 4, 4, '#334155', OUT);
-    spx(g, rx + 5, ry - 3, 2, 1.2, frame % 2 ? '#ef4444' : '#7f1d1d');
-    // Cash drawer + brass lock
-    rbox(g, rx + 10, ry + 4.5, 25, 5.2, '#1e293b', OUT);
-    spx(g, rx + 12, ry + 5.6, 21, 0.7, '#475569');
-    spx(g, rx + 20.5, ry + 6.4, 4, 1.6, '#f5cf78');
-    if ((opts.regNotif || 0) > 0) drawBubble(g, rx + 23, ry - 12, '!', '#c93848', '#fff5f5', bob);
+    // Kickplate trim
+    spx(g, rx + 2, ry + 23.2, 44, 1.6, deskPalette.trim);
+    if (sLvl >= 4) spx(g, rx + 3, ry + 23.5, 42, 0.7, deskPalette.accent);
+
+    // POS Terminal seated cleanly ON TOP of the countertop (base rests flush at ry - 1!)
+    const posY = ry - 16;
+    // Monitor stand neck + weighted base resting right on countertop
+    spx(g, rx + 16, ry - 2.2, 14, 1.8, '#1e293b');
+    spx(g, rx + 17, ry - 2.2, 12, 0.6, '#64748b');
+    spx(g, rx + 21, ry - 4.8, 4, 3.0, '#334155');
+    rbox(g, rx + 11, posY, 24, 12, '#2c3647', OUT);
+    spx(g, rx + 12.5, posY + 1.2, 21, 1, '#64748b');
+    px(g, rx + 13.5, posY + 2.6, 19, 7, '#0f172a');
+    spx(g, rx + 14.5, posY + 3.6, 8, 2, '#38bdf8');
+    spx(g, rx + 14.5, posY + 6.6, 4 + (frame % 3) * 1.5, 1.6, '#4ade80');
+    spx(g, rx + 25, posY + 4, 5.5, 4.5, '#1e293b');
+    spx(g, rx + 26, posY + 5, 3.5, 2.5, frame % 2 ? '#f5cf78' : '#74e8ff');
+    // Receipt roll & barcode scanner seated flush on countertop (bottom at ry - 0.5)
+    rbox(g, rx + 37, ry - 5.5, 5, 5, '#fffaf2', '#475569');
+    spx(g, rx + 38, ry - 3.8, 3, 0.7, '#94a3b8');
+    rbox(g, rx + 4, ry - 4.5, 4.5, 4, '#334155', OUT);
+    spx(g, rx + 5, ry - 3.5, 2.5, 1.2, frame % 2 ? '#ef4444' : '#7f1d1d');
+    if ((opts.regNotif || 0) > 0) drawBubble(g, rx + 23, posY - 3, '!', '#c93848', '#fff5f5', bob);
 
     // 5. Three Bespoke Production Machines (center row x=76..174, y=48..81 — NO text!)
     const activeSet = new Set(opts.activeTools || []);
