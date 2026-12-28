@@ -1325,6 +1325,60 @@ const AtriaArt = (() => {
     box(g, sx, 92 - b, 10, 10, '#f1c7a5', OUT); box(g, sx - 2, 102 - b, 14, 17, '#2f855a', OUT); box(g, sx, 119 - b, 4, 9, '#1f2937', OUT); box(g, sx + 6, 119 + b, 4, 9, '#1f2937', OUT);
   }
 
+  // Foto barang ruangan: gambar adegan dengan barangnya, lalu potong
+  function sceneThumb(kind, id, st) {
+    const shopKind = kind[0] === 's' && kind !== 'shelf';
+    const rk = kind === 'room' ? id : st.room || 'bedroom';
+    const snap = on => {
+      const x = JSON.parse(JSON.stringify(st)); x.room = rk; x.location = 'home'; x.trip = x.moving = x.salon = null;
+      const cfg = ((x.roomCfg = x.roomCfg || {})[rk] = x.roomCfg[rk] || {});
+      const own = ((x.roomOwn = x.roomOwn || {})[rk] = x.roomOwn[rk] || {});
+      own.interact = own.interact || {}; x.cookware = x.cookware || {}; x.own = x.own || {};
+      if (kind === 'interact') own.interact[id] = on ? 1 : 0;
+      else if (kind === 'chair') x.chairLvl = on ? Math.min(3, (st.chairLvl || 1) + 1) : 0;
+      else if (kind === 'cook') x.cookware[id] = on ? 1 : 0;
+      else if (on && (kind === 'wall' || kind === 'floor')) cfg[kind] = id;
+      else if (kind === 'decor') { cfg.decor = on ? id : ''; x.own[id] = on ? 1 : 0; (own.decors = own.decors || {})[id] = on ? 1 : 0; }
+      if (shopKind && x.shop) {
+        x.shop.cfg = x.shop.cfg || {}; x.shop.own = x.shop.own || {};
+        if (on && kind !== 'sdecor') x.shop.cfg[kind.slice(1)] = id;
+        if (kind === 'sdecor') (x.shop.own.decors = x.shop.own.decors || {})[id] = on;
+      }
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      (shopKind || kind === 'shelf' ? paintShopInterior : paintRoom)(cv, x, { frame: 0 });
+      return cv;
+    };
+    const full = snap(true);
+    let [x0, y0, w, h] = [0, 0, W, H];
+    if (kind === 'wall' || kind === 'swall') [w, h] = [96, 72];
+    else if (kind === 'floor' || kind === 'sfloor') [y0, w, h] = [H - 48, 96, 48];
+    else if (kind !== 'room' && kind !== 'shelf') {
+      const a = snap(false).getContext('2d').getImageData(0, 0, W, H).data, b = full.getContext('2d').getImageData(0, 0, W, H).data;
+      let l = W, t = H, r = -1, bt = -1;
+      for (let i = 0; i < b.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) { const px_ = (i >> 2) % W, py_ = (i >> 2) / W | 0; l = Math.min(l, px_); r = Math.max(r, px_); t = Math.min(t, py_); bt = Math.max(bt, py_); }
+      if (r >= 0) [x0, y0, w, h] = [Math.max(0, l - 6), Math.max(0, t - 6), r - l + 13, bt - t + 13];
+    }
+    const out = document.createElement('canvas'); out.width = w; out.height = h;
+    out.getContext('2d').drawImage(full, x0, y0, w, h, 0, 0, w, h);
+    return out.toDataURL();
+  }
+
+  // Salon elegan seukuran kamar: cermin lengkung, kursi putar seperti kursi komputer
+  function paintSalon(canvas, st, opts) {
+    const g = canvas.getContext('2d'); const f = opts.frame || 0; const gold = '#d9b56a';
+    g.imageSmoothingEnabled = false;
+    px(g, 0, 0, W, 94, '#1f4a45'); px(g, 0, 66, W, 28, '#163833'); px(g, 0, 65, W, 2, gold);
+    for (let y = 94; y < H; y += 12) for (let x = 0; x < W; x += 16) px(g, x, y, 16, 12, ((x / 16 + (y - 94) / 12) % 2) ? '#e9e2d6' : '#cfc5b6');
+    for (const mx of [22, 90, 158]) { box(g, mx + 6, 10, 32, 6, gold, OUT); box(g, mx, 15, 44, 50, gold, OUT); box(g, mx + 4, 19, 36, 42, '#bfe0ea', OUT); px(g, mx + 8, 23, 3, 22, '#eef9fc'); box(g, mx - 2, 70, 48, 6, '#f4efe6', OUT); ['#c06c84', gold, '#6c8ebf'].forEach((c, i) => box(g, mx + 4 + i * 8, 62, 5, 9, c, OUT)); }
+    px(g, 112, 0, 1, 7, gold); box(g, 101, 6, 23, 5, gold, OUT); for (let i = 0; i < 4; i++) px(g, 103 + i * 6, 12, 2, 3, f % 2 ? '#fff6cc' : '#ffe9a0');
+    const hc = (HAIR_COLORS[st.hairColor] || HAIR_COLORS.brown)[1];
+    box(g, 99, 66, 26, 40, '#8e3b52', OUT); box(g, 104, 62, 16, 7, '#8e3b52', OUT);
+    box(g, 104, 68, 16, 18, hc, OUT); box(g, 107, 72, 10, 9, '#f7d9c4', OUT); box(g, 103, 85, 18, 17, '#efe6f2', OUT);
+    box(g, 95, 101, 34, 8, '#8e3b52', OUT); box(g, 93, 92, 7, 6, '#222831', OUT); box(g, 124, 92, 7, 6, '#222831', OUT);
+    box(g, 109, 108, 6, 14, '#9aa3b2', OUT); box(g, 94, 121, 36, 5, '#4b5563', OUT); for (const wx of [95, 110, 125]) box(g, wx, 125, 5, 5, '#222831', OUT);
+    for (const tx of [8, 200]) { box(g, tx, 100, 14, 16, gold, OUT); box(g, tx - 2, 84, 18, 18, '#3f8f5f', OUT); }
+  }
+
   function paintMoving(canvas, st, opts) {
     if (!canvas) return;
     const g = canvas.getContext('2d');
@@ -2453,5 +2507,5 @@ const AtriaArt = (() => {
     return out.toDataURL();
   }
 
-  return { paintLot, thumb, W, H, paintRoom, paintMoving, paintPark, paintRestaurant, paintBeach, paintShopExterior, paintShopInterior, heartsHtml, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
+  return { sceneThumb, paintSalon, paintLot, thumb, W, H, paintRoom, paintMoving, paintPark, paintRestaurant, paintBeach, paintShopExterior, paintShopInterior, heartsHtml, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
 })();
