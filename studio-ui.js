@@ -13,12 +13,12 @@ const AtriaUI = (() => {
     syncLock();
   };
   const closeAll = () => {
-    ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'shopDelivVeil', 'confirmVeil', 'doorVeil', 'cutsceneVeil', 'restVeil', 'shopBizVeil', 'posVeil', 'supplyVeil', 'financeVeil', 'shopMgmtVeil', 'machineVeil', 'warehouseVeil', 'codVeil', 'deedVeil'].forEach(closeId);
+    ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'shopDelivVeil', 'confirmVeil', 'doorVeil', 'cutsceneVeil', 'restVeil', 'shopBizVeil', 'posVeil', 'supplyVeil', 'financeVeil', 'shopMgmtVeil', 'machineVeil', 'warehouseVeil', 'codVeil', 'deedVeil', 'salonVeil'].forEach(closeId);
   };
-  const anyOpen = () => ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'shopDelivVeil', 'confirmVeil', 'fridgeVeil', 'shipVeil', 'doorVeil', 'cutsceneVeil', 'restVeil', 'shopBizVeil', 'posVeil', 'supplyVeil', 'financeVeil', 'shopMgmtVeil', 'machineVeil', 'warehouseVeil', 'codVeil', 'deedVeil']
+  const anyOpen = () => ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'shopDelivVeil', 'confirmVeil', 'fridgeVeil', 'shipVeil', 'doorVeil', 'cutsceneVeil', 'restVeil', 'shopBizVeil', 'posVeil', 'supplyVeil', 'financeVeil', 'shopMgmtVeil', 'machineVeil', 'warehouseVeil', 'codVeil', 'deedVeil', 'salonVeil']
     .some(id => !!document.getElementById(id));
   const closeTop = () => {
-    for (const id of ['confirmVeil', 'codVeil', 'deedVeil', 'cutsceneVeil', 'restVeil', 'posVeil', 'shopDelivVeil', 'machineVeil', 'warehouseVeil', 'supplyVeil', 'financeVeil', 'shopMgmtVeil', 'shopBizVeil', 'doorVeil', 'delivVeil', 'shipVeil', 'printerVeil', 'kitchenVeil', 'fridgeVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'pcVeil']) {
+    for (const id of ['confirmVeil', 'codVeil', 'deedVeil', 'salonVeil', 'cutsceneVeil', 'restVeil', 'posVeil', 'shopDelivVeil', 'machineVeil', 'warehouseVeil', 'supplyVeil', 'financeVeil', 'shopMgmtVeil', 'shopBizVeil', 'doorVeil', 'delivVeil', 'shipVeil', 'printerVeil', 'kitchenVeil', 'fridgeVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'pcVeil']) {
       const el = document.getElementById(id);
       if (el && !el.classList.contains('closing')) { closeId(id); return true; }
     }
@@ -1527,9 +1527,10 @@ const AtriaUI = (() => {
   function openDelivery(delivId) {
     const c = ctx();
     c.tick();
-    const ready = c.A.deliveries.filter(d => d.end <= Date.now());
+    const ready = c.A.deliveries.filter(d => d.end <= Date.now() && (!c.isDelivForRoom || c.isDelivForRoom(d)));
     const d = delivId ? ready.find(x => x.id === delivId) : ready[0];
-    if (!d) return c.showToast('No arrived packages yet.');
+    if (!d) return c.showToast('Tidak ada paket yang sampai di rumah ini.');
+    const dRoomName = (c.ROOMS.find(r => r.id === (d.roomKey || c.A.room)) || {}).name || 'Atria Studio';
     const pMeta = c.PKG_META[d.pkgType || 'cargo'] || c.PKG_META.cargo;
     const isGift = !!d.isGift;
     const rows = isGift
@@ -1545,7 +1546,7 @@ const AtriaUI = (() => {
         </div>
         <div class="rcpt-body">
           ${isGift ? `<p style="font-size:12px;color:#78350f;margin:0 0 8px;font-style:italic">“${c.esc(d.giftCardMsg || 'Enjoy your gift!')}”</p>` : `
-          <div class="rcpt-row"><span>Recipient</span><b>Atria Studio</b></div>
+          <div class="rcpt-row"><span>Recipient</span><b>${c.esc(dRoomName)}</b></div>
           <div class="rcpt-row"><span>Ordered</span><small>${new Date(d.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>`}
           <hr class="rcpt-dash">
           ${rows}
@@ -1573,7 +1574,7 @@ const AtriaUI = (() => {
       setTimeout(() => {
         c.claimDelivery(d.id);
         closeId('delivVeil');
-        if (c.A.deliveries.some(x => x.end <= Date.now())) {
+        if (c.A.deliveries.some(x => x.end <= Date.now() && (!c.isDelivForRoom || c.isDelivForRoom(x)))) {
           setTimeout(() => openDelivery(), 260);
         }
       }, 480);
@@ -2321,7 +2322,7 @@ const AtriaUI = (() => {
   function goToDeed() {
     const c = ctx(), d = c.A.deed;
     if (!d) return;
-    if (c.A.location !== 'home' && c.A.location !== 'deedlot') return c.showToast('Pulang ke rumah dulu untuk berangkat.');
+    if (!['home', 'shop', 'deedlot'].includes(c.A.location)) return c.showToast('Pulang ke rumah atau ruko dulu untuk berangkat.');
     if (c.A.trip) return c.showToast('Sedang dalam perjalanan.');
     closeId('bookVeil');
     closeId('deedVeil');
@@ -2395,11 +2396,13 @@ const AtriaUI = (() => {
   }
   const deedScene = () => goToDeed();
   function goTo(to, label) {
-    closeId('confirmVeil');
-    closeId('doorVeil');
-    const c = ctx(), now = Date.now(), dur = AtriaData.MOVE_TRAVEL_SEC * 1000;
+    closeAll();
+    ['bookVeil', 'pcVeil', 'posVeil', 'doorVeil', 'salonVeil', 'confirmVeil', 'codVeil', 'deedVeil'].forEach(id => { const el = document.getElementById(id); if (el) el.remove(); });
+    syncLock();
+    const c = ctx(), now = Date.now(), dur = 5000;
     c.A.trip = { to, label, start: now, dur, end: now + dur };
     c.keep(); c.tick();
+    if (c.studioPage) c.studioPage();
   }
   function buffDesc(c, item) {
     const id = item.id || item.tool || 'shelf';
@@ -2419,21 +2422,74 @@ const AtriaUI = (() => {
       const rd = (th.decors || []).find(y => y.id === id);
       if (rd) return rd.buff ? `${c.buffTextPct(rd.buff)} · Decor` : 'Decor ruangan';
     }
+    // Detailed real-marketplace style specs for Technology upgrades!
+    if (id === 'pc') {
+      const curL = c.A.pcLvl || 1, nxL = curL + 1;
+      const cur = c.PC_TIERS[curL], nx = c.PC_TIERS[nxL];
+      if (cur && nx) {
+        const speedPct = Math.round((1 - nx.mult / cur.mult) * 100);
+        const scoreAdd = nx.score - cur.score;
+        let d = `Lv.${curL}→${nxL} (${nx.name}): kecepatan modeling +${speedPct}%, kualitas +${scoreAdd} poin, slot antrean & modeling jadi ${nxL}, max klien jadi ${3 + nxL - 1}.`;
+        if (nxL === 6) d += ' Membuka fitur AI Assistant (otomatis model & print; biaya fee AI 10%, waktu +20%).';
+        else if (nxL > 6 && c.AI_STATS?.[nxL]) {
+          const a0 = c.AI_STATS[curL], a1 = c.AI_STATS[nxL];
+          if (a0 && a1) d += ` Optimasi AI: fee AI turun ${a0.feePct}%→${a1.feePct}%, penalti waktu +${a0.timePct}%→+${a1.timePct}%.`;
+        }
+        return d;
+      }
+    }
+    if (id === 'printer' || id === 'resinLvl' || id === 'metalLvl') {
+      const curL = id === 'metalLvl' ? (c.A.metalLvl || 1) : id === 'resinLvl' ? (c.A.resinLvl || 1) : (c.A.printerLvl || 1);
+      const nxL = curL + 1;
+      const cur = c.PRINTER_TIERS[curL], nx = c.PRINTER_TIERS[nxL];
+      if (cur && nx) {
+        const speedPct = Math.round((1 - nx.mult / cur.mult) * 100);
+        const scoreAdd = nx.score - cur.score;
+        const kind = id === 'metalLvl' ? 'Metal 3D' : id === 'resinLvl' ? 'Resin UV' : 'FDM';
+        return `${kind} Lv.${curL}→${nxL} (${nx.name}): kecepatan cetak +${speedPct}%, skor kualitas +${scoreAdd} poin (peluang Grade A/S lebih tinggi).`;
+      }
+    }
+    if (id === 'resinPrinter') return 'Mesin cetak Resin UV (khusus blueprint resin & Grade min C). Butuh Properti Lv.2+.';
+    if (id === 'metalPrinter') return 'Mesin cetak Metal 3D (khusus blueprint metal & Grade min C). Butuh Properti Lv.4+.';
+    if (id === 'slot2') return 'Tambah slot printer aktif dari 1 menjadi 2 print bersamaan di ruangan ini.';
+    if (item.tool && c.A.shop) {
+      const curL = c.A.shop.tools?.[item.tool] || 1, nxL = curL + 1;
+      const cap0 = AtriaData.SHOP_MACHINE_SLOT_CAP?.[curL] || curL + 1;
+      const cap1 = AtriaData.SHOP_MACHINE_SLOT_CAP?.[nxL] || nxL + 1;
+      return `Upgrade mesin toko Lv.${curL}→${nxL}: kapasitas produksi naik dari ${cap0} menjadi ${cap1} slot sekaligus.${nxL === 2 ? ' Membuka produk baru!' : ''}`;
+    }
+    // Detailed real-marketplace style specs for Furniture upgrades!
+    if (id === 'fridge') {
+      const curL = c.A.fridgeLvl || 1, nxL = curL + 1;
+      const cur = AtriaData.FRIDGE_TIERS[curL], nx = AtriaData.FRIDGE_TIERS[nxL];
+      if (cur && nx) return `Lv.${curL}→${nxL} (${nx.name}): kapasitas kulkas naik dari ${cur.slots} menjadi ${nx.slots} slot item berbeda (tiap slot muat s/d ${AtriaData.ING_STACK_MAX} tumpukan).`;
+    }
+    if (id === 'kitchen') {
+      const curL = c.A.kitchenLvl || 1, nxL = curL + 1;
+      const cur = AtriaData.KITCHEN_TIERS[curL], nx = AtriaData.KITCHEN_TIERS[nxL];
+      if (cur && nx) return `Lv.${curL}→${nxL} (${nx.name}): kecepatan masak meningkat jadi ${Math.round((1 - nx.cookMult) * 100)}% lebih cepat (sebelumnya ${Math.round((1 - cur.cookMult) * 100)}%).`;
+    }
+    if (id === 'chair') {
+      const curL = c.A.chairLvl || 1, nxL = curL + 1;
+      const cur = c.CHAIR_TIERS[curL], nx = c.CHAIR_TIERS[nxL];
+      if (cur && nx) return `Lv.${curL}→${nxL} (${nx.name}): hemat energi modeling -${Math.round((1 - nx.energyMult) * 100)}% & waktu modeling lebih cepat -${Math.round((1 - nx.speedMult) * 100)}%.`;
+    }
+    if (item.shelf && c.A.shop) {
+      const curL = c.A.shop.shelfLvl || 1, nxL = curL + 1;
+      const cap0 = AtriaData.SHOP_SHELF_CAP?.[curL] || curL * 2;
+      const cap1 = AtriaData.SHOP_SHELF_CAP?.[nxL] || nxL * 2;
+      return `Upgrade showcase toko Lv.${curL}→${nxL}: kapasitas pajang naik dari ${cap0} menjadi ${cap1} slot produk.${nxL === 3 || nxL === 5 ? ' Membuka varian produk baru!' : ''}`;
+    }
     const all = [...AtriaData.COOKWARE, ...AtriaData.INTERACTIVES, ...c.ROOMS];
-    const T = { pc: ['PC_TIERS', c.A.pcLvl], chair: ['CHAIR_TIERS', c.A.chairLvl], fridge: ['FRIDGE_TIERS', c.A.fridgeLvl], kitchen: ['KITCHEN_TIERS', c.A.kitchenLvl], printer: ['PRINTER_TIERS', c.A.printerLvl] }[id];
-    const t = T && AtriaData[T[0]] && AtriaData[T[0]][(T[1] || 1) + 1];
-    const x = t || all.find(y => y.id === id) || {};
-    return x.desc || x.buff || x.perk || {
-      pc: 'Peluang grade lebih baik; Lv.5+ bisa pakai AI.', printer: 'Peluang grade lebih baik saat print.', resinPrinter: 'Membuka print resin (butuh Properti Lv.2+).', resinLvl: 'Resin printer naik level.',
-      metalPrinter: 'Membuka print metal (butuh Properti Lv.4+).', metalLvl: 'Metal printer naik level.', slot2: 'Bisa print 2 job sekaligus.', chair: 'Kursi lebih nyaman.', fridge: 'Simpanan lebih banyak.', kitchen: 'Dapur lebih lengkap.'
-    }[id] || { Properti: 'Properti baru untuk ditinggali.', Teknologi: 'Mesin toko naik level.', Furniture: 'Menambah perlengkapan.', Decor: 'Mempercantik ruangan.' }[item.cat];
+    const x = all.find(y => y.id === id) || {};
+    return x.desc || x.buff || x.perk || { Properti: 'Properti baru untuk ditinggali.', Teknologi: 'Upgrade peralatan.', Furniture: 'Menambah perlengkapan studio.', Decor: 'Mempercantik ruangan.' }[item.cat];
   }
   // AtloPad: Atlo Boutique
   const BICON = '<svg viewBox="0 0 24 24" style="width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.8"><circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5L20 18M8.5 15.5L20 6"/></svg>';
   let hairSel = null, hairColor = null;
   function goSalon() {
     const c = ctx();
-    if (c.A.location !== 'home' || c.A.trip) return c.showToast('Ke salon cuma bisa dari rumah.');
+    if (!['home', 'shop'].includes(c.A.location) || c.A.trip) return c.showToast('Ke salon bisa dari rumah atau ruko.');
     closeAll(); goTo('salon', 'KE SALON...');
   }
   const pad = body => makeVeil('salonVeil', `<div class="atlopad"><div class="pad-head">${BICON}<b>Atlo Boutique</b></div><div class="pad-body">${body}</div></div>`);
@@ -2469,33 +2525,169 @@ const AtriaUI = (() => {
     if (c.A.hair !== x.id) { c.A.own[x.id] = 1; c.startSalon(x.id); }
     c.keep();
   }
-  // Mesin EDC: geser kartu ke kanan untuk bayar
-  function edc(x, price) {
+  // Reusable realistic PAX D230 EDC terminal (top-to-bottom card swipe, loading, big check, thermal receipt + SFX!)
+  function openEdcTerminal(opts) {
     const c = ctx();
-    makeVeil('salonVeil', `<div class="edc"><div class="edc-screen">TOTAL<br><b>${price} ATLO</b><br><small id="edcMsg">Geser kartu kredit →</small></div><input type="range" class="edc-swipe" id="swipe" min="0" max="100" value="0"></div>`);
-    const sw = document.getElementById('swipe'); let busy = false;
-    sw.onchange = async () => {
-      if (busy) return;
-      if (+sw.value < 95) { sw.value = 0; return; }
-      busy = true; sw.disabled = true;
-      const r = await Atlo.spend(price, `salon:${x.id}:${Date.now()}`, `Atlo Boutique: ${x.name}`);
-      if (!r.ok) { c.showToast(`Need ${price} ATLO.`); return salonMenu(); }
-      document.getElementById('edcMsg').textContent = 'APPROVED ✓'; c.sfx('coin');
-      setTimeout(() => applyHair(x), 900);
+    const { veilId = 'salonVeil', merchant = 'ATRIA STORE', itemName = 'Pembayaran', price = 0, txKey = '', onCharge, onDone, onCancel } = opts;
+    const nowTxt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const dateTxt = new Date().toLocaleDateString('id-ID');
+    makeVeil(veilId, `
+      <div class="edc-wrap">
+        <div class="edc-receipt-slot" id="edcRecSlot">
+          <div class="edc-receipt">
+            <b>${c.esc(merchant)}</b>
+            <small>${dateTxt} · ${nowTxt}</small>
+            <hr>
+            <div class="erow"><span>${c.esc(itemName)}</span><b>${c.fmtAtlo(price)}</b></div>
+            <hr>
+            <div class="erow"><b>TOTAL</b><b>${c.fmtAtlo(price)} ATLO</b></div>
+            <div class="erow"><span>METODE</span><span>EDC CARD</span></div>
+            <div style="margin-top:4px;font-weight:700;color:#15803d">APPROVED ✓</div>
+            <div class="edc-barcode"></div>
+          </div>
+        </div>
+        <div class="edc-device">
+          <div class="edc-main">
+            <div class="edc-hood"><span>ATLO-POS</span><span>D230</span></div>
+            <div class="edc-screen" id="edcScr">
+              <div class="edc-sbar"><span>4G</span><span>${nowTxt}</span><span>95%</span></div>
+              <div>
+                <div class="edc-merch">${c.esc(merchant)}</div>
+                <div class="edc-item">${c.esc(itemName)}</div>
+              </div>
+              <div class="edc-amt">${c.fmtAtlo(price)} ATLO</div>
+              <div class="edc-hint">Geser kartu dari atas ke bawah ↓</div>
+            </div>
+            <div class="edc-keys">
+              <div class="edc-k">1</div><div class="edc-k">2</div><div class="edc-k">3</div><div class="edc-k red">CANCEL</div>
+              <div class="edc-k">4</div><div class="edc-k">5</div><div class="edc-k">6</div><div class="edc-k yel">CLEAR</div>
+              <div class="edc-k">7</div><div class="edc-k">8</div><div class="edc-k">9</div><div class="edc-k grn">ENTER</div>
+              <div class="edc-k fn">FUNC</div><div class="edc-k">0</div><div class="edc-k fn">ALPHA</div>
+            </div>
+          </div>
+          <div class="edc-slot" id="edcSlot">
+            <div class="edc-groove"></div>
+            <div class="edc-arrow">↓</div>
+            <div class="edc-card" id="edcCard"><div class="edc-chip"></div><small>ATLO</small></div>
+          </div>
+        </div>
+        <button class="edc-done-btn" id="edcDoneBtn" hidden>Ambil Struk &amp; Selesai</button>
+        <button class="edc-cancel-btn" id="edcCancelBtn">Batal</button>
+      </div>`);
+
+    const slot = document.getElementById('edcSlot');
+    const card = document.getElementById('edcCard');
+    const scr = document.getElementById('edcScr');
+    const recSlot = document.getElementById('edcRecSlot');
+    const doneBtn = document.getElementById('edcDoneBtn');
+    const cancelBtn = document.getElementById('edcCancelBtn');
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
+    cancelBtn.onclick = () => {
+      cleanup();
+      if (onCancel) onCancel();
+      else closeId(veilId);
+    };
+
+    let dragging = false, startY = 0, busy = false, paid = false;
+    const maxY = () => Math.max(80, slot.clientHeight - card.offsetHeight - 10);
+
+    const runPayment = async () => {
+      if (busy || paid) return;
+      busy = true;
+      cancelBtn.hidden = true;
+      c.sfx('tap');
+      scr.className = 'edc-screen';
+      scr.innerHTML = `<div class="edc-sbar"><span>4G</span><span>${nowTxt}</span><span>95%</span></div><div class="edc-spin"></div><div class="edc-merch" style="font-size:12px">MEMPROSES...</div><div class="edc-hint">Mohon tunggu sebentar</div>`;
+      await new Promise(res => setTimeout(res, 1300));
+      let ok = true;
+      if (onCharge) {
+        ok = await onCharge();
+      } else {
+        const r = await Atlo.spend(price, txKey || `edc:${Date.now()}`, `${merchant}: ${itemName}`);
+        if (!r.ok) { c.showToast(`Saldo kurang! Butuh ${c.fmtAtlo(price)} ATLO.`); ok = false; }
+      }
+      if (!ok) {
+        scr.className = 'edc-screen err';
+        scr.innerHTML = `<div class="edc-sbar"><span>4G</span><span>${nowTxt}</span><span>95%</span></div><div class="edc-check" style="font-size:32px">✕</div><div class="edc-merch">SALDO KURANG</div><div class="edc-hint">Transaksi dibatalkan</div>`;
+        c.sfx('annoyed');
+        setTimeout(() => { cleanup(); if (onCancel) onCancel(); else closeId(veilId); }, 1300);
+        return;
+      }
+      paid = true;
+      cleanup();
+      scr.className = 'edc-screen ok';
+      scr.innerHTML = `<div class="edc-sbar"><span>4G</span><span>${nowTxt}</span><span>95%</span></div><div class="edc-check">✓</div><div class="edc-merch" style="font-size:12px">PEMBAYARAN BERHASIL</div><div class="edc-hint">Mencetak struk...</div>`;
+      c.sfx('edcPrint');
+      recSlot.classList.add('printing');
+      setTimeout(() => {
+        if (doneBtn) doneBtn.hidden = false;
+      }, 950);
+      doneBtn.onclick = () => {
+        closeId(veilId);
+        if (onDone) onDone();
+      };
+    };
+
+    const onDown = ev => {
+      if (busy || paid) return;
+      dragging = true;
+      startY = ev.clientY ?? 0;
+      card.setPointerCapture?.(ev.pointerId);
+    };
+    const onMove = ev => {
+      if (!dragging || busy || paid) return;
+      const curY = ev.clientY ?? 0;
+      const dy = Math.max(0, Math.min(maxY(), curY - startY));
+      card.style.top = (6 + dy) + 'px';
+      if (dy >= maxY() * 0.85) {
+        dragging = false;
+        runPayment();
+      }
+    };
+    const onUp = () => {
+      if (!dragging || busy || paid) return;
+      dragging = false;
+      card.style.top = '6px';
+    };
+    card.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }
+
+  function edc(x, price) {
+    openEdcTerminal({
+      veilId: 'salonVeil',
+      merchant: 'ATLO BOUTIQUE SALON',
+      itemName: x.name,
+      price,
+      txKey: `salon:${x.id}:${Date.now()}`,
+      onCancel: () => salonMenu(),
+      onDone: () => applyHair(x)
+    });
   }
   function codGo() {
     const c = ctx(), item = mktList(c).find(x => x.key === mktItem);
     if (!item) return;
-    if (c.A.location !== 'home' || c.A.trip) return c.showToast('COD cuma bisa berangkat dari rumah.');
+    if (!['home', 'shop'].includes(c.A.location) || c.A.trip) return c.showToast('COD bisa berangkat dari rumah atau ruko.');
     if (Atlo.balance() < item.price) return c.showToast(`Need ${item.price} ATLO.`);
     const map = { pc: ['pc', c.A.pcLvl], printer: ['fdm', c.A.printerLvl], resinLvl: ['resin', c.A.resinLvl], metalLvl: ['metal', c.A.metalLvl], fridge: ['fridge', c.A.fridgeLvl], kitchen: ['kitchen', c.A.kitchenLvl] };
     const [kind, lvl] = item.tool ? ['shop', c.A.shop.tools[item.tool]] : map[item.id] || [null, 0];
     const id = item.tool || item.id;
-    c.A.cod = { name: item.name, price: item.price, shopCat: item.shopCat, id: item.id, tool: item.tool, cargo: kind ? { kind, id, lvl: lvl || 1 } : null };
-    const now = Date.now(), dur = AtriaData.MOVE_TRAVEL_SEC * 1000;
+    c.A.cod = { name: item.name, seller: SELLER[item.cat] || 'Penjual Marketplace', price: item.price, shopCat: item.shopCat, id: item.id, tool: item.tool, cargo: kind ? { kind, id, lvl: lvl || 1 } : null };
+    const now = Date.now(), dur = 5000;
     c.A.trip = { to: 'codlot', label: 'KE BALAI KOTA...', start: now, dur, end: now + dur };
-    mktItem = null; mktAsked = false; c.keep(); closeId('bookVeil'); c.tick();
+    mktItem = null; mktAsked = false; c.keep();
+    closeAll();
+    ['bookVeil', 'pcVeil', 'posVeil', 'doorVeil', 'confirmVeil'].forEach(id => { const el = document.getElementById(id); if (el) el.remove(); });
+    syncLock();
+    c.tick();
+    if (c.studioPage) c.studioPage();
   }
   function codPhone() {
     const c = ctx(), d = c.A.cod;
@@ -2515,7 +2707,7 @@ const AtriaUI = (() => {
           <div class="fridge-title">${AtriaArt.icon('atlobank')}<div><h3>Atlo Bank</h3><small>QR Pay · COD</small></div></div>
         </div>
         <div class="cod-body">
-          <p class="cod-seller">Penjual: "Ini QR-nya, Kak."</p>
+          <p class="cod-seller">Gunakan kode QR untuk transfer ke<b>${c.esc(d.seller || 'Penjual Marketplace')}</b></p>
           <div class="cod-qr-wrap">
             <svg viewBox="-1 -1 23 23" shape-rendering="crispEdges">${cells}</svg>
           </div>
@@ -2937,7 +3129,7 @@ const AtriaUI = (() => {
         if (useBank) await c.bossPayRestock(msgId);
         else c.approveStaffRestock(msgId);
         closeId('confirmVeil');
-        if (document.getElementById('bookVeil')) openAtlobook('__staff__');
+        if (document.getElementById('bookVeil')) openAtlobook();
       };
     },
     cancelRestock: msgId => {
@@ -3041,7 +3233,27 @@ const AtriaUI = (() => {
     upShopTool: tid => { ctx().upgradeShopTool(tid); openShopMgmt('Upgrades'); },
     hireShopStaff: () => { ctx().hireShopStaff(); openShopMgmt('Staff'); },
     upShopStaff: sid => { ctx().upgradeShopStaff(sid); openShopMgmt('Staff'); },
-    orderMeal: id => ctx().orderRestMeal(id),
+    orderMeal: id => {
+      const c = ctx();
+      const m = AtriaData.REST_MENU.find(x => x.id === id);
+      if (!m) return;
+      if (c.A.location !== 'restaurant') return c.showToast('Only available at Fine Dining!');
+      if (c.A.lastRestMealDay === c.day()) return c.showToast('Already ordered a restaurant dish today (1x/day).');
+      closeId('restVeil');
+      openEdcTerminal({
+        veilId: 'salonVeil',
+        merchant: 'FINE DINING',
+        itemName: m.name,
+        price: m.price,
+        txKey: 'restmeal:' + c.day() + ':' + m.id,
+        onCharge: async () => {
+          const r = await Atlo.spend(m.price, 'restmeal:' + c.day() + ':' + m.id, `Fine Dining: ${m.name}`);
+          if (!r.ok) { c.showToast(`Need ${m.price} ATLO (have ${r.balance}).`); return false; }
+          return true;
+        },
+        onDone: () => c.orderRestMeal(m.id, true)
+      });
+    },
     confirmEatNoBuff,
     openBedMenu,
     confirmHairDye,

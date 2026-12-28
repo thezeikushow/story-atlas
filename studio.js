@@ -382,6 +382,9 @@
         ultraclean: base.own?.ultraclean ? 1 : 0,
         metalPrinter: base.own?.metalPrinter ? 1 : 0,
         cookware: { ...(base.cookware || {}) },
+        fridge: { ...(base.fridge || {}) },
+        kitchenSpices: { ...(base.kitchenSpices || {}) },
+        seasDur: { ...(base.seasDur || {}) },
         modelJobs: [...(base.modelJobs || [])],
         blueprints: [...(base.blueprints || [])],
         printJobs: [...(base.printJobs || [])],
@@ -391,13 +394,23 @@
         metalJobs: [...(base.metalJobs || [])],
         ...cloneMats(base)
       };
-    } else if (!base.roomsData[curRk].spoolInv) {
-      // Legacy migration: keep current global materials in the room you're currently occupying
-      Object.assign(base.roomsData[curRk], cloneMats(base));
+    } else {
+      if (!base.roomsData[curRk].spoolInv) {
+        // Legacy migration: keep current global materials in the room you're currently occupying
+        Object.assign(base.roomsData[curRk], cloneMats(base));
+      }
+      if (!base.roomsData[curRk].fridge) {
+        base.roomsData[curRk].fridge = { ...(base.fridge || {}) };
+        base.roomsData[curRk].kitchenSpices = { ...(base.kitchenSpices || {}) };
+        base.roomsData[curRk].seasDur = { ...(base.seasDur || {}) };
+      }
     }
     Object.keys(base.roomsData).forEach(rk => {
       if (rk === curRk) return;
       if (!base.roomsData[rk].spoolInv) Object.assign(base.roomsData[rk], mkEmptyMats());
+      if (!base.roomsData[rk].fridge) base.roomsData[rk].fridge = {};
+      if (!base.roomsData[rk].kitchenSpices) base.roomsData[rk].kitchenSpices = {};
+      if (!base.roomsData[rk].seasDur) base.roomsData[rk].seasDur = {};
     });
     base.selectedResin = base.selectedResin || 'resin_std';
     base.pcTheme = base.pcTheme || 'ocean';
@@ -873,6 +886,19 @@
       tone(523.25, 0.55, 'sine', 0.14, 0.26);
       tone(1046.5, 0.30, 'sine', 0.04, 0.26);
     }
+    else if (name === 'edcPrint') {
+      // Approval double-beep + realistic thermal receipt paper buzz/ticks!
+      tone(1046.5, 0.08, 'sine', 0.09, 0);
+      tone(1318.5, 0.14, 'sine', 0.09, 0.09);
+      const c = getCtx(); if (!c) return;
+      for (let i = 0; i < 14; i++) {
+        const t = c.currentTime + 0.22 + i * 0.065;
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(140 + (i % 3) * 35, t);
+        g.gain.setValueAtTime(0.018, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+        o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.05);
+      }
+    }
     else if (name === 'annoyed') { tone(220, 0.1, 'sawtooth', 0.05, 0, 165); }
     else if (name === 'proposalChime') {
       [349.23, 440, 523.25, 659.25].forEach((f, i) => tone(f, 1.35, 'sine', 0.065, i * 0.14));
@@ -1158,6 +1184,7 @@
     pcLvl: 1, printerLvl: 1, resinLvl: 1, metalLvl: 1, printerType: 'fdm', chairLvl: 1, slot2: 0, fridgeLvl: 1, kitchenLvl: 1,
     resinPrinter: 0, ultraclean: 0, metalPrinter: 0,
     cookware: { panci: 1, wajan: 1 }, // 2 basic kitchen tools on new property!
+    fridge: {}, kitchenSpices: {}, seasDur: {}, // Separate fridge & kitchen pantry per house!
     modelJobs: [], blueprints: [], printJobs: [], printQueue: [],
     resinJobs: [], resinWash: [], metalJobs: [],
     ...freshMatInv()
@@ -1172,6 +1199,9 @@
       ultraclean: A.own.ultraclean ? 1 : 0,
       metalPrinter: A.own.metalPrinter ? 1 : 0,
       cookware: { ...(A.cookware || {}) },
+      fridge: { ...(A.fridge || {}) },
+      kitchenSpices: { ...(A.kitchenSpices || {}) },
+      seasDur: { ...(A.seasDur || {}) },
       modelJobs: A.modelJobs, blueprints: A.blueprints,
       printJobs: A.printJobs, printQueue: A.printQueue,
       resinJobs: A.resinJobs, resinWash: A.resinWash, metalJobs: A.metalJobs,
@@ -1197,6 +1227,9 @@
     if (A.printerType === 'metal' && !A.own.metalPrinter) A.printerType = 'fdm';
     if (A.printerType === 'resin' && !A.own.resinPrinter) A.printerType = 'fdm';
     A.cookware = rd.cookware || { panci: 1, wajan: 1 };
+    A.fridge = rd.fridge || {};
+    A.kitchenSpices = rd.kitchenSpices || {};
+    A.seasDur = rd.seasDur || {};
     A.modelJobs = rd.modelJobs || [];
     A.blueprints = rd.blueprints || [];
     A.printJobs = rd.printJobs || [];
@@ -1398,12 +1431,14 @@
       sfx('donePrint');
     }
 
-    // Notify arrived deliveries at the front door with custom DOORBELL chime!
+    // Notify arrived deliveries at each house's front door with custom DOORBELL chime!
     const newlyArrived = A.deliveries.filter(d => d.end <= now && !d.notified);
     if (newlyArrived.length) {
       newlyArrived.forEach(d => { d.notified = true; });
+      const d0 = newlyArrived[0];
+      const dRoomName = (ROOMS.find(r => r.id === (d0.roomKey || A.room)) || {}).name || 'Studio';
       sfx('doorbell');
-      showToast(`Ding-dong! Package arrived at the door — tap the box to sign.`);
+      showToast(`Ding-dong! Package arrived at ${dRoomName} — tap the door box to sign.`);
     }
 
     // Complete cooking dish -> store inside Fridge (or burnt!)
@@ -2044,16 +2079,19 @@
       }
     }
 
+    const giftRoom = A.room || 'bedroom';
+    const giftRoomName = (ROOMS.find(r => r.id === giftRoom) || {}).name || giftRoom;
     A.deliveries.push({
       id: 'gift_' + now.toString(36),
       pkgType: 'gift',
       isGift: true,
+      roomKey: giftRoom,
       eventName: evName,
       giftCash: cash,
       giftCardTitle: isEv ? `Happy ${evName}!` : 'Good Morning, Atria!',
       giftCardMsg: isEv
-        ? `A special ${evName} gift box just for you (+50% event bonus inside)!`
-        : 'Here is your daily 03:00 AM studio care package. Have a cozy & productive day!',
+        ? `A special ${evName} gift box for ${giftRoomName} (+50% event bonus inside)!`
+        : `Daily 03:00 AM studio care package delivered to ${giftRoomName}!`,
       items,
       durMs: 0,
       start: now,
@@ -2063,8 +2101,8 @@
     sfx('doorbell');
     keep();
     showToast(isEv
-      ? `${evName} Gift Box arrived at the door (+50% bonus)!`
-      : 'Daily 03:00 AM Gift Box arrived at the door!');
+      ? `${evName} Gift Box arrived at ${giftRoomName} (+50% bonus)!`
+      : `Daily 03:00 AM Gift Box arrived at ${giftRoomName}!`);
     return true;
   }
   const pkgTypeOf = (cat, id) => {
@@ -2081,7 +2119,8 @@
     if (['Hair', 'Tops', 'Acc', 'Cookware', 'StyleRing'].includes(cat)) return 60000;
     return 180000;
   };
-  const deliveryReadyCount = () => A.deliveries.filter(d => d.end <= Date.now()).length;
+  const isDelivForRoom = (d, rk = A.room) => !d.roomKey || d.roomKey === rk;
+  const deliveryReadyCount = () => A.deliveries.filter(d => d.end <= Date.now() && isDelivForRoom(d)).length;
 
   function clientState(cid) {
     if (!A.clients[cid]) {
@@ -2789,11 +2828,14 @@
       grp.items.push({ cat: it.cat, id: it.id, name: it.name, qty: it.qty || 1, price: it.price, lvl: it.lvl, roomKey: it.roomKey });
     }
     const now = Date.now();
+    const orderRoom = A.room || 'bedroom';
+    const orderRoomName = (ROOMS.find(r => r.id === orderRoom) || {}).name || orderRoom;
     let idx = 0;
     for (const [pt, grp] of groups.entries()) {
       A.deliveries.push({
         id: 'dlv_' + now.toString(36) + '_' + (idx++) + Math.random().toString(36).slice(2, 4),
         pkgType: pt,
+        roomKey: orderRoom,
         items: grp.items,
         durMs: grp.dur,
         start: now,
@@ -2805,7 +2847,7 @@
     keep();
     updateHud();
     sfx('whoosh');
-    showToast(`AT-GO dispatched ${groups.size} package${groups.size === 1 ? '' : 's'}!`);
+    showToast(`AT-GO dispatched ${groups.size} package${groups.size === 1 ? '' : 's'} to ${orderRoomName}!`);
     studioPage();
     return true;
   }
@@ -2819,29 +2861,47 @@
     const idx = A.deliveries.findIndex(d => d.id === delivId);
     if (idx < 0) return;
     const d = A.deliveries.splice(idx, 1)[0];
+    // Deliveries (AND daily 03:00 AM gift) ALWAYS go to the exact house where ordered / staying!
+    const targetRk = (d.roomKey && d.roomKey !== A.room) ? d.roomKey : null;
+    if (targetRk && !A.roomsData[targetRk]) A.roomsData[targetRk] = freshRoomData();
+    const targetRd = targetRk ? A.roomsData[targetRk] : null;
+    const targetFridge = targetRd ? (targetRd.fridge = targetRd.fridge || {}) : A.fridge;
+    const targetSpices = targetRd ? (targetRd.kitchenSpices = targetRd.kitchenSpices || {}) : A.kitchenSpices;
+    const targetSeas = targetRd ? (targetRd.seasDur = targetRd.seasDur || {}) : A.seasDur;
+    const targetCookware = targetRd ? (targetRd.cookware = targetRd.cookware || {}) : A.cookware;
     d.items.forEach(it => {
       if (it.cat === 'ShopSeed' && A.shop) {
         A.shop.stock = A.shop.stock || {};
         A.shop.stock[it.id] = (A.shop.stock[it.id] || 0) + (it.qty || 1);
       } else if (it.cat === 'Ingredients') {
         if (isSpiceIng(it.id)) {
-          A.kitchenSpices[it.id] = Math.min(AtriaData.ING_STACK_MAX, (A.kitchenSpices[it.id] || 0) + (it.qty || 1));
+          targetSpices[it.id] = Math.min(AtriaData.ING_STACK_MAX, (targetSpices[it.id] || 0) + (it.qty || 1));
         } else {
-          A.fridge[it.id] = Math.min(AtriaData.ING_STACK_MAX, (A.fridge[it.id] || 0) + (it.qty || 1));
+          targetFridge[it.id] = Math.min(AtriaData.ING_STACK_MAX, (targetFridge[it.id] || 0) + (it.qty || 1));
         }
       } else if (it.cat === 'Seasonings') {
-        A.seasDur[it.id] = 100;
+        targetSeas[it.id] = 100;
       } else if (['Food', 'Drinks'].includes(it.cat)) {
-        A.fridge[it.id] = (A.fridge[it.id] || 0) + (it.qty || 1);
+        targetFridge[it.id] = (targetFridge[it.id] || 0) + (it.qty || 1);
       } else if (it.cat === 'Filaments' || it.cat === 'Resins' || it.cat === 'Metals') {
-        const arr = matPool(it.id);
-        for (let k = 0; k < (it.qty || 1); k++) {
-          if (arr.length >= AtriaData.SPOOL_STACK_MAX) compactSpools(arr);
-          if (arr.length < AtriaData.SPOOL_STACK_MAX) arr.push(100);
+        if (targetRd) {
+          const invKey = it.cat === 'Metals' ? 'metalInv' : it.cat === 'Resins' ? 'resinInv' : 'spoolInv';
+          targetRd[invKey] = targetRd[invKey] || {};
+          const arr = targetRd[invKey][it.id] = Array.isArray(targetRd[invKey][it.id]) ? targetRd[invKey][it.id] : [];
+          for (let k = 0; k < (it.qty || 1); k++) {
+            if (arr.length >= AtriaData.SPOOL_STACK_MAX) compactSpools(arr);
+            if (arr.length < AtriaData.SPOOL_STACK_MAX) arr.push(100);
+          }
+        } else {
+          const arr = matPool(it.id);
+          for (let k = 0; k < (it.qty || 1); k++) {
+            if (arr.length >= AtriaData.SPOOL_STACK_MAX) compactSpools(arr);
+            if (arr.length < AtriaData.SPOOL_STACK_MAX) arr.push(100);
+          }
+          syncSpoolCount(it.id);
         }
-        syncSpoolCount(it.id);
       } else if (it.cat === 'Cookware') {
-        A.cookware[it.id] = 1;
+        targetCookware[it.id] = 1;
       } else if (it.cat === 'ModelRecipe') {
         A.unlockedModels[it.id] = 1;
       } else if (it.cat === 'CookRecipe') {
@@ -2856,17 +2916,18 @@
           if (ad.id === 'res_ultra') A.own.ultraclean = 1;
         }
       } else if (it.cat === 'Upgrades') {
-        if (it.id === 'pc') A.pcLvl = Math.max(A.pcLvl, it.lvl || A.pcLvl + 1);
-        else if (it.id === 'printer') A.printerLvl = Math.max(A.printerLvl, it.lvl || A.printerLvl + 1);
-        else if (it.id === 'resinLvl') A.resinLvl = Math.max(A.resinLvl || 1, it.lvl || (A.resinLvl || 1) + 1);
-        else if (it.id === 'metalLvl') A.metalLvl = Math.max(A.metalLvl || 1, it.lvl || (A.metalLvl || 1) + 1);
-        else if (it.id === 'chair') A.chairLvl = Math.max(A.chairLvl || 1, it.lvl || (A.chairLvl || 1) + 1);
-        else if (it.id === 'fridge') A.fridgeLvl = Math.max(A.fridgeLvl || 1, it.lvl || (A.fridgeLvl || 1) + 1);
-        else if (it.id === 'kitchen') A.kitchenLvl = Math.max(A.kitchenLvl || 1, it.lvl || (A.kitchenLvl || 1) + 1);
-        else if (it.id === 'slot2') A.own.slot2 = 1;
-        else if (it.id === 'resinPrinter') A.own.resinPrinter = 1;
-        else if (it.id === 'ultraclean') A.own.ultraclean = 1;
-        else if (it.id === 'metalPrinter') A.own.metalPrinter = 1;
+        const up = targetRd || A;
+        if (it.id === 'pc') up.pcLvl = Math.max(up.pcLvl || 1, it.lvl || (up.pcLvl || 1) + 1);
+        else if (it.id === 'printer') up.printerLvl = Math.max(up.printerLvl || 1, it.lvl || (up.printerLvl || 1) + 1);
+        else if (it.id === 'resinLvl') up.resinLvl = Math.max(up.resinLvl || 1, it.lvl || (up.resinLvl || 1) + 1);
+        else if (it.id === 'metalLvl') up.metalLvl = Math.max(up.metalLvl || 1, it.lvl || (up.metalLvl || 1) + 1);
+        else if (it.id === 'chair') up.chairLvl = Math.max(up.chairLvl || 1, it.lvl || (up.chairLvl || 1) + 1);
+        else if (it.id === 'fridge') up.fridgeLvl = Math.max(up.fridgeLvl || 1, it.lvl || (up.fridgeLvl || 1) + 1);
+        else if (it.id === 'kitchen') up.kitchenLvl = Math.max(up.kitchenLvl || 1, it.lvl || (up.kitchenLvl || 1) + 1);
+        else if (it.id === 'slot2') { if (targetRd) targetRd.slot2 = 1; else A.own.slot2 = 1; }
+        else if (it.id === 'resinPrinter') { if (targetRd) targetRd.resinPrinter = 1; else A.own.resinPrinter = 1; }
+        else if (it.id === 'ultraclean') { if (targetRd) targetRd.ultraclean = 1; else A.own.ultraclean = 1; }
+        else if (it.id === 'metalPrinter') { if (targetRd) targetRd.metalPrinter = 1; else A.own.metalPrinter = 1; }
       } else if (it.cat === 'Rooms') {
         A.own[it.id] = 1;
         if (!A.roomsData[it.id]) A.roomsData[it.id] = freshRoomData();
@@ -3171,7 +3232,7 @@
     const html = `
       <div class="fridge-card">
         <div class="ship-top">
-          <div class="fridge-title">${AtriaArt.icon('fridge')}<div><h3>Studio Fridge (Lv.${A.fridgeLvl || 1}/3)</h3><small>Slots: <b>${slotUsed}/${slotMax}</b> · Spices & seasonings are on Kitchen Counter</small></div></div>
+          <div class="fridge-title">${AtriaArt.icon('fridge')}<div><h3>Fridge · ${esc((ROOMS.find(r => r.id === A.room) || {}).name || 'Studio')} (Lv.${A.fridgeLvl || 1}/3)</h3><small>Slots: <b>${slotUsed}/${slotMax}</b> · Kulkas terpisah per rumah</small></div></div>
           <button class="ship-x" id="fridgeClose">✕</button>
         </div>
         ${buffBanner}
@@ -3665,7 +3726,7 @@
     if (!A.shop) return false;
     migrateShop(A.shop);
     const msg = (A.shop.staffMsgs || []).find(m => m.id === msgId);
-    if (!msg || !msg.restockReq || msg.restocked) return false;
+    if (!msg || !msg.restockReq || msg.restocked || msg.cancelled) return false;
     const req = msg.restockReq;
     const cost = req.totalCost || 0;
     const r = await Atlo.spend(cost, 'bossrestock:' + msgId, `Boss personal restock for ${A.shop.name}`);
@@ -3682,12 +3743,18 @@
     A.shop.finance.reports = A.shop.finance.reports.slice(0, 30);
     msg.restocked = true;
     msg.restockBy = 'Bank';
-    A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: 'Boss (You)', text: `I handled it from my personal Bank (-${fmtAtlo(cost)} ATLO). Go ahead!`, me: true, at: Date.now() });
+    A.shop.staffMsgs.push({
+      id: 'sm_' + Date.now() + '_bk',
+      from: 'Boss (You)',
+      text: `I'll handle it${msg.from ? `, ${msg.from}` : ''}. Sudah aku bayar dari Bank (-${fmtAtlo(cost)} ATLO). Lanjutkan!`,
+      me: true,
+      at: Date.now()
+    });
+    if (A.shop.staffMsgs.length > 40) A.shop.staffMsgs = A.shop.staffMsgs.slice(-40);
     const tk = (A.shop.staffTasks || []).find(t => t.id === req.taskId);
-    if (tk) tk.alertedAt = 0;
+    if (tk) tk.alertedAt = Date.now();
     keep(); updateHud(); sfx('coin');
     showToast(`Restocked from personal Bank (-${fmtAtlo(cost)} ATLO)! Staff resumed.`);
-    tickShop(Date.now());
     studioPage();
     return true;
   }
@@ -4018,7 +4085,7 @@
     if (!A.shop) return false;
     migrateShop(A.shop);
     const msg = (A.shop.staffMsgs || []).find(m => m.id === msgId);
-    if (!msg || !msg.restockReq || msg.restocked) return false;
+    if (!msg || !msg.restockReq || msg.restocked || msg.cancelled) return false;
     const req = msg.restockReq;
     const cost = req.totalCost || 0;
     const curCash = A.shop.cash || 0;
@@ -4038,11 +4105,19 @@
     });
     A.shop.finance.reports = A.shop.finance.reports.slice(0, 30);
     msg.restocked = true;
+    msg.restockBy = 'Register Cash';
+    A.shop.staffMsgs.push({
+      id: 'sm_' + Date.now() + '_rc',
+      from: 'Boss (You)',
+      text: `Oke${msg.from ? ` ${msg.from}` : ''}, ambil ${fmtAtlo(cost)} ATLO dari Register Cash buat restock ya.`,
+      me: true,
+      at: Date.now()
+    });
+    if (A.shop.staffMsgs.length > 40) A.shop.staffMsgs = A.shop.staffMsgs.slice(-40);
     const tk = (A.shop.staffTasks || []).find(t => t.id === req.taskId);
-    if (tk) tk.alertedAt = 0;
+    if (tk) tk.alertedAt = Date.now();
     keep(); updateHud(); sfx('coin');
     showToast(`Restocked from Register Cash (-${fmtAtlo(cost)} ATLO)! Staff resumed production.`);
-    tickShop(Date.now());
     studioPage();
     return true;
   }
@@ -4448,12 +4523,22 @@
       }).length;
       const myActive = shop.crafting.filter(j => j.taskId === task.id && j.status === 'active' && (j.machineSlot || firstTool) === slotId).length;
       const myCap = Math.max(1, Math.floor(cap / Math.max(1, sharers)));
-      const missing = checkShopMissingMats(shop, prod, remaining);
       const missingOne = checkShopMissingMats(shop, prod, 1);
-      const needNut = task.useNutrient ? Math.max(0, remaining - (shop.stock.nutrient || 0)) : 0;
-      // Fix: ONLY the assigned staff asks for stock, and NEVER duplicate pending restock requests!
-      const alreadyPending = (shop.staffMsgs || []).some(m => m.restockReq && !m.restocked && !m.cancelled && m.restockReq.taskId === task.id);
-      if ((!catchUp && (missing.length || needNut > 0)) && !alreadyPending && (!task.alertedAt || now - task.alertedAt > 300000)) {
+      if (!missingOne.length && busy < cap && myActive < myCap) {
+        startShopCraft(task.prodId, { silent: true, viaStaff: true, staffId: task.staffId, taskId: task.id, machineSlot: slotId, channel: task.channel || 'offline', useNutrient: task.useNutrient });
+        task.status = 'Working';
+      } else if (!missingOne.length && busy >= cap) {
+        task.status = 'Waiting';
+      }
+      // Recalculate remaining missing mats AFTER starting craft (prevents phantom duplicate alerts!)
+      const activeForTaskNow = shop.crafting.filter(j => j.taskId === task.id && j.status === 'active').length;
+      const remAfter = Math.max(0, task.qty - (task.done || 0) - activeForTaskNow);
+      const missing = remAfter > 0 ? checkShopMissingMats(shop, prod, remAfter) : [];
+      const needNut = (remAfter > 0 && task.useNutrient) ? Math.max(0, remAfter - (shop.stock.nutrient || 0)) : 0;
+      // Turn-based group chat lock: ONLY 1 unresolved restock request at a time in the whole shop!
+      // Next staff (e.g. Dina) may only ask AFTER Boss replies ("Buy from Cash" / "I'll handle it" / "Cancel")!
+      const anyPendingRestock = (shop.staffMsgs || []).some(m => m.restockReq && !m.restocked && !m.cancelled);
+      if ((!catchUp && (missing.length || needNut > 0)) && !anyPendingRestock && (!task.alertedAt || now - task.alertedAt > 300000)) {
         task.alertedAt = now;
         const messenger = staffObj || highestBondStaff(shop);
         const items = missing.map(m => ({ id: m.id, name: m.name, qty: m.short, price: m.price }));
@@ -4464,15 +4549,9 @@
         const totalCost = items.reduce((s, it) => s + it.price * it.qty, 0);
         const desc = items.map(m => `${m.name} x${m.qty}`).join(', ');
         addShopStaffMsg(
-          `Boss, we are short for ${remaining}x ${prod.name}: ${desc}. Can I use ${fmtAtlo(totalCost)} ATLO from Register Cash (${fmtAtlo(shop.cash || 0)} available) to restock?`,
+          `Boss, we are short for ${remAfter}x ${prod.name}: ${desc}. Can I use ${fmtAtlo(totalCost)} ATLO from Register Cash (${fmtAtlo(shop.cash || 0)} available) to restock?`,
           { prodId: task.prodId, from: messenger?.name, restockReq: { taskId: task.id, prodId: task.prodId, items, totalCost } }
         );
-      }
-      if (!missingOne.length && busy < cap && myActive < myCap) {
-        startShopCraft(task.prodId, { silent: true, viaStaff: true, staffId: task.staffId, taskId: task.id, machineSlot: slotId, channel: task.channel || 'offline', useNutrient: task.useNutrient });
-        task.status = 'Working';
-      } else if (!missingOne.length && busy >= cap) {
-        task.status = 'Waiting';
       }
     }
 
@@ -5187,10 +5266,10 @@
     const now = Date.now();
     if (A.location === 'home') return;
     parkSit = false; beachSit = false;
-    const durMs = AtriaData.MOVE_TRAVEL_SEC * 1000;
+    const durMs = 5000;
     A.trip = { to: 'home', label: 'GOING HOME...', start: now, dur: durMs, end: now + durMs };
     keep(); sfx('whoosh');
-    showToast(`Heading back to Atria Studio (${AtriaData.MOVE_TRAVEL_SEC}s)...`);
+    showToast('Heading back to Atria Studio (5s)...');
     studioPage();
   }
 
@@ -5209,13 +5288,15 @@
     if (q) q.textContent = `“${line}”`;
   }
 
-  async function orderRestMeal(mealId) {
+  async function orderRestMeal(mealId, alreadyPaid = false) {
     if (A.location !== 'restaurant') return showToast('Only available at Fine Dining!');
     if (A.lastRestMealDay === day()) return showToast('Already ordered a restaurant dish today (1x/day).');
     const m = AtriaData.REST_MENU.find(x => x.id === mealId);
     if (!m) return;
-    const r = await Atlo.spend(m.price, 'restmeal:' + day() + ':' + m.id, `Fine Dining: ${m.name}`);
-    if (!r.ok) return showToast(`Need ${m.price} ATLO (have ${r.balance}).`);
+    if (!alreadyPaid) {
+      const r = await Atlo.spend(m.price, 'restmeal:' + day() + ':' + m.id, `Fine Dining: ${m.name}`);
+      if (!r.ok) return showToast(`Need ${m.price} ATLO (have ${r.balance}).`);
+    }
     A.lastRestMealDay = day();
     A.bond = clamp(A.bond + m.bond, 20, BOND_MAX);
     checkBondRewards();
@@ -5823,7 +5904,7 @@
     }
     const sc = sceneState();
     const moving = (sc.pose === 'idle' || sc.pose === 'sweep') && walkPause <= 0;
-    const readyDelivs = A.deliveries.filter(d => d.end <= Date.now());
+    const readyDelivs = A.deliveries.filter(d => d.end <= Date.now() && isDelivForRoom(d));
     AtriaArt.paintRoom(cv, A, {
       ...sc,
       frame,
@@ -5856,10 +5937,12 @@
     const delivHtml = A.deliveries.length
       ? A.deliveries.map(d => {
           const done = d.end <= now;
+          const here = isDelivForRoom(d);
+          const dRoom = (ROOMS.find(r => r.id === (d.roomKey || A.room)) || {}).name || 'Studio';
           const meta = PKG_META[d.pkgType || 'cargo'] || PKG_META.cargo;
-          return `<div class="job-card" onclick="${done ? `AtriaUI.openDelivery('${d.id}')` : `AtriaUI.openAtlopedia(null,'Deliveries')`}" style="cursor:pointer">
-            <div class="item-l">${AtriaArt.icon(meta.icon)}<div><b>${done ? `AT-GO ${meta.label} arrived!` : meta.otw}</b><small>${esc(d.items.map(i => i.name).join(', '))} · ${done ? 'Tap door package to sign' : `<span data-end="${d.end}">${fmtTime(d.end - now)}</span>`}</small></div></div>
-            ${done ? `<button class="btn-solid" onclick="event.stopPropagation();AtriaUI.openDelivery('${d.id}')">Sign</button>` : '<span class="qty-b">AT-GO</span>'}
+          return `<div class="job-card" onclick="${done && here ? `AtriaUI.openDelivery('${d.id}')` : `AtriaUI.openAtlopedia(null,'Deliveries')`}" style="cursor:pointer">
+            <div class="item-l">${AtriaArt.icon(meta.icon)}<div><b>${done ? `AT-GO ${meta.label} arrived!` : meta.otw}</b><small>${esc(d.items.map(i => i.name).join(', '))} · ${!here ? `Di pintu ${esc(dRoom)}` : done ? 'Tap door package to sign' : `<span data-end="${d.end}">${fmtTime(d.end - now)}</span>`}</small></div></div>
+            ${done && here ? `<button class="btn-solid" onclick="event.stopPropagation();AtriaUI.openDelivery('${d.id}')">Sign</button>` : `<span class="qty-b">${!here ? esc(dRoom) : 'AT-GO'}</span>`}
           </div>`;
         }).join('')
       : '';
@@ -6035,9 +6118,6 @@
       }).join('')}`;
 
     return (
-      group('Hairstyle (Salon < 1 min · +Bond)', 'hair', HAIR, 'Style', (it, owned, on) =>
-        on ? 'Currently wearing' : `Salon: ${it.salonSec}s · +${it.bond} Bond${owned ? '' : ` · ${it.price} ATLO`}`) +
-      colorRows +
       group('Outfit (passive buff)', 'top', TOPS, 'Style', (it, owned, on) =>
         `${buffTextPct(AtriaData.OUTFIT_BUFFS[it.id])} · ${on ? 'Wearing' : owned ? 'Owned' : `${it.price} ATLO in Atlopedia`}`) +
       group('Accessory (passive buff)', 'acc', ACCS, 'Style', (it, owned, on) =>
@@ -6444,12 +6524,12 @@
     A, PRODUCTS, PROD_MAP, FILAMENTS, FIL_MAP, PC_TIERS, PRINTER_TIERS, CHAIR_TIERS,
     FOODS, DRINKS, HAIR, HAIR_DYES, TOPS, ACCS, ROOMS, DECOR,
     FOOD_BUFF_MS, DRINK_BUFF_MS, STORAGE_MAX,
-    tick, keep, esc, fmtTime, fmtAtlo, day, hashStr, buffText, sfx, showToast, startProposalBgm, stopProposalBgm,
+    tick, keep, esc, fmtTime, fmtAtlo, day, hashStr, buffText, sfx, showToast, startProposalBgm, stopProposalBgm, studioPage,
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
     isModelUnlocked, maxQueueLen, maxModelSlots, maxClients, ownedPropCount, rukoUnlockInfo, ensureShops, switchShop, unlockedClients, startModel, queueOrPrint, cancelQueue,
     resolveShopItem,
     startSalon, equipPrinterAddon, setPcTheme, addonById, activeAddon, addonSpeedMult, addonMatPct, printerUpgradeCost, AI_STATS, aiStats,
-    buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, pkgTypeOf, PKG_META, claimDelivery, applyHairDye,
+    buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, pkgTypeOf, PKG_META, isDelivForRoom, claimDelivery, applyHairDye,
     RESIN_MAP, RESIN_PROD_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, freshRoomData, sendPropertyCongrats, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle, setPrinterType, syncScrollLock,
     isSpiceIng, ingStock, fridgeSlotCount, fridgeSlotMax, kitchenCookMult,
     getConsumable, consume,
