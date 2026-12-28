@@ -1288,6 +1288,43 @@ const AtriaArt = (() => {
   }
 
   // --- Moving House Car Scene ("On the way"!) ---
+  // Mobil bak hitam; cargo = barang yang dibawa di bak
+  const cargoImgs = {};
+  function drawPickup(g, st, x, y, frame, cargo) {
+    if (cargo) {
+      const key = cargo.kind + cargo.id + cargo.lvl;
+      if (!cargoImgs[key]) { cargoImgs[key] = new Image(); cargoImgs[key].src = (cargo.kind && thumb(cargo.kind, cargo.id, cargo.lvl, st)) || ''; }
+      const im = cargoImgs[key];
+      if (cargo.kind && im.complete && im.naturalWidth) { const k = Math.min(32 / im.naturalWidth, 24 / im.naturalHeight); g.drawImage(im, x + 6, y + 9 - im.naturalHeight * k, im.naturalWidth * k, im.naturalHeight * k); }
+      else { box(g, x + 10, y - 6, 22, 16, '#d9aa66', OUT); px(g, x + 11, y + 1, 20, 2, '#a67638'); }
+    }
+    box(g, x + 44, y - 12, 34, 24, '#15171c', OUT);
+    box(g, x + 48, y - 9, 11, 11, '#9fd3f5', OUT); box(g, x + 61, y - 9, 14, 11, '#9fd3f5', OUT);
+    const hair = HAIR_COLORS[st.hairColor] || HAIR_COLORS.brown;
+    px(g, x + 63, y - 6, 8, 7, hair[1]); px(g, x + 65, y - 4, 6, 5, '#f7d9c4'); dot(g, x + 69, y - 2, '#2b1e29');
+    box(g, x, y + 8, 80, 18, '#15171c', OUT);
+    box(g, x + 76, y + 6, 26, 20, '#15171c', OUT);
+    px(g, x + 1, y + 9, 43, 2, '#4b5563'); px(g, x + 2, y + 17, 98, 2, '#cbd5e1');
+    box(g, x + 96, y + 10, 5, 6, '#fff09e', OUT); box(g, x + 92, y + 22, 13, 5, '#cbd5e1', OUT); box(g, x - 3, y + 22, 8, 5, '#cbd5e1', OUT);
+    for (const wx of [x + 17, x + 83]) { disc(g, wx, y + 26, 9, OUT); disc(g, wx, y + 26, 5, '#cbd5e1'); px(g, wx - 1 + (frame % 2), y + 25, 2, 2, '#1e293b'); }
+  }
+
+  // Parkiran balai kota (khusus transaksi COD)
+  function paintLot(canvas, st, opts) {
+    if (!canvas) return;
+    const g = canvas.getContext('2d'); const frame = opts.frame || 0;
+    g.imageSmoothingEnabled = false;
+    px(g, 0, 0, W, 90, '#a9d8f5');
+    box(g, 36, 34, 128, 56, '#efe6d2', OUT); box(g, 30, 26, 140, 10, '#b45f4b', OUT); box(g, 82, 10, 36, 18, '#efe6d2', OUT); disc(g, 100, 19, 5, '#64748b');
+    for (let c = 46; c < 156; c += 18) box(g, c, 40, 7, 50, '#fffaf2', OUT);
+    g.fillStyle = OUT; g.font = 'bold 7px monospace'; g.textAlign = 'center'; g.fillText('BALAI KOTA', 100, 33);
+    px(g, 0, 90, W, 50, '#4b505a');
+    for (let c = 6; c < W; c += 34) px(g, c, 92, 2, 30, '#e5e7eb');
+    drawPickup(g, st, 18, 92, 0, st.cod?.cargo);
+    const sx = Math.max(130, W - (opts.walk || 0) * 14), b = sx > 130 ? frame % 2 : 0;
+    box(g, sx, 92 - b, 10, 10, '#f1c7a5', OUT); box(g, sx - 2, 102 - b, 14, 17, '#2f855a', OUT); box(g, sx, 119 - b, 4, 9, '#1f2937', OUT); box(g, sx + 6, 119 + b, 4, 9, '#1f2937', OUT);
+  }
+
   function paintMoving(canvas, st, opts) {
     if (!canvas) return;
     const g = canvas.getContext('2d');
@@ -1324,37 +1361,8 @@ const AtriaArt = (() => {
     }
     // Cute studio moving car with Atria inside & boxes on roof rack!
     const bounce = frame % 2 === 0 ? 0 : 1;
-    const cx = 74, cy = 84 + bounce;
-    // Roof luggage boxes
-    box(g, cx + 14, cy - 11, 14, 10, '#d9aa66', OUT);
-    px(g, cx + 15, cy - 6, 12, 1, '#a67638');
-    box(g, cx + 30, cy - 9, 12, 8, '#e3be84', OUT);
-    // Car cabin & window showing Atria
-    box(g, cx + 12, cy - 2, 42, 18, '#e06b5c', OUT);
-    box(g, cx + 30, cy + 1, 20, 11, '#bae6fd', OUT);
-    // Tiny Atria head smiling inside window
-    const hair = HAIR_COLORS[st.hairColor] || HAIR_COLORS.brown;
-    px(g, cx + 36, cy + 3, 8, 7, hair[1]);
-    px(g, cx + 37, cy + 5, 6, 5, '#f7d9c4');
-    dot(g, cx + 41, cy + 7, '#2b1e29');
-    if (opts.emote) {
-      const annoyed = opts.emote === '💢' || opts.emote === '?!';
-      drawBubble(g, cx + 40, cy - 10, opts.emote, annoyed ? '#c93848' : OUT, '#fffdf7', bounce);
-    }
-    // Main car body
-    box(g, cx, cy + 12, 74, 18, '#c94c3e', OUT);
-    px(g, cx + 2, cy + 14, 70, 3, '#eb7a6b');
-    // Headlight beam
-    px(g, cx + 74, cy + 18, 6, 5, '#fff09e');
-    g.fillStyle = 'rgba(255,240,160,0.22)';
-    g.fillRect(cx + 78, cy + 16, 26, 11);
-    // Spinning wheels
-    for (const wx of [cx + 15, cx + 56]) {
-      disc(g, wx, cy + 29, 7, OUT);
-      disc(g, wx, cy + 29, 4, '#94a3b8');
-      px(g, wx - 1 + (frame % 2), cy + 28, 2, 2, '#1e293b');
-    }
-    // Floating "ON THE WAY" pill at top center
+    drawPickup(g, st, 62, 90 + bounce, frame, st.cod?.cargo);
+    if (opts.emote) drawBubble(g, 125, 76, opts.emote, opts.emote === '💢' || opts.emote === '?!' ? '#c93848' : OUT, '#fffdf7', bounce);
     box(g, 58, 12, 108, 16, '#172238', '#f5cf78');
     g.fillStyle = '#fffaf2';
     g.font = 'bold 9px monospace';
@@ -2425,5 +2433,25 @@ const AtriaArt = (() => {
     return `<svg class="px-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" rx="2" fill="#f5ebd6"/>${R(4,3,8,10,hex)}${R(5,2,6,2,hex)}${R(5,4,4,2,'rgba(255,255,255,0.28)')}${R(3,5,1,6,OUT)}${R(12,5,1,6,OUT)}${R(4,13,8,1,OUT)}</svg>`;
   }
 
-  return { W, H, paintRoom, paintMoving, paintPark, paintRestaurant, paintBeach, paintShopExterior, paintShopInterior, heartsHtml, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
+  // Foto produk marketplace: gambar aset game ke kanvas lalu potong sesuai isinya
+  function thumb(kind, id, lvl, st) {
+    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 180;
+    const g = cv.getContext('2d');
+    const s = { ...st, printerLvl: lvl, resinLvl: lvl, metalLvl: lvl, pcLvl: lvl, fridgeLvl: Math.min(3, lvl), kitchenLvl: Math.min(3, lvl), printerAddon: {} };
+    if (kind === 'fdm' || kind === 'resin' || kind === 'metal') drawMachineArt(g, s, kind, 0, false, false);
+    else if (kind === 'pc') drawDesk(g, s, false, 0, null);
+    else if (kind === 'fridge') drawFridge(g, s, 0, 0);
+    else if (kind === 'kitchen') drawKitchenCounter(g, s, false, 0);
+    else if (kind === 'shop' && st.shop) { const n = Math.min(5, lvl); drawShopMachine(g, st.shop.biz, id, 60, 48, n, false, 0); drawMachineUpgrades(g, 60, 48, n, false, 0); }
+    else return '';
+    const d = g.getImageData(0, 0, 320, 180).data;
+    let x0 = 320, y0 = 180, x1 = 0, y1 = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 40) { const x = (i >> 2) % 320, y = (i >> 2) / 320 | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    if (x1 < x0) return '';
+    const out = document.createElement('canvas'); out.width = x1 - x0 + 5; out.height = y1 - y0 + 5;
+    out.getContext('2d').drawImage(cv, x0 - 2, y0 - 2, out.width, out.height, 0, 0, out.width, out.height);
+    return out.toDataURL();
+  }
+
+  return { paintLot, thumb, W, H, paintRoom, paintMoving, paintPark, paintRestaurant, paintBeach, paintShopExterior, paintShopInterior, heartsHtml, timePhase, getSeason, SEASON_LABEL, EVENTS, getActiveEvent, icon, wallIcon, floorIcon, decorIcon, dyeIcon, ICONS };
 })();

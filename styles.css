@@ -353,3 +353,9 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .mk-photo{display:grid;place-items:center;text-align:center;border:2px dashed #b0b3b8;border-radius:8px;font-size:11px;color:#65676b}
 .market-mode .atlo-item>.atlo-buy{grid-column:2}
 .market-mode .atlo-item>:first-child{grid-row:span 2}
+
+.fb-ico{background:none;border:0;padding:4px;margin-left:6px}.fb-ico svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linejoin:round}
+.mk-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;color:#1c1e21}.mk-grid>div{background:#fff;min-width:0;cursor:pointer}.mk-grid p{margin:4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-pic,.mk-big{aspect-ratio:1;background:#e4e6eb;display:grid;place-items:center;overflow:hidden;padding:8px}.mk-pic>*,.mk-big>*{max-width:100%;max-height:100%}
+.mk-detail,.mk-chat{background:#fff;color:#1c1e21;padding:10px}.mk-chat p{background:#e4e6eb;border-radius:14px;padding:8px 12px;margin:8px 40px 8px 0}.mk-chat p.me{background:#1877f2;color:#fff;margin:8px 0 8px 40px}
+.fb-ico{position:relative}.fb-dot{position:absolute;top:1px;right:1px;width:10px;height:10px;border-radius:50%;background:#e41e3f}

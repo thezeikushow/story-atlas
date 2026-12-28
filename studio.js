@@ -1243,7 +1243,9 @@
       A.trip = null;
       A.location = tr.to || 'home';
       bgmStep = 0;
-      if (tr.to && tr.to !== 'home') {
+      if (tr.to === 'codlot' && A.cod) A.cod.arrived = Date.now();
+      if (tr.to === 'home') delete A.cod;
+      if (tr.to && tr.to !== 'home' && tr.to !== 'codlot') {
         const sp = AtriaData.DATE_SPOTS.find(x => x.id === tr.to);
         if (sp) {
           const eCost = typeof tr.energyCost === 'number' ? tr.energyCost : sp.energyCost;
@@ -5165,6 +5167,11 @@
     if (A.moving) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: 'ON THE WAY...', emote: Date.now() < emoteUntil ? tapEmote : '' });
     if (A.trip) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: A.trip.label || 'ON THE WAY...', emote: Date.now() < emoteUntil ? tapEmote : '' });
     const emote = Date.now() < emoteUntil ? tapEmote : '';
+    if (A.location === 'codlot') {
+      const walk = A.cod ? (Date.now() - A.cod.arrived) / 500 : 0;
+      if (A.cod && !A.cod.paid && walk > 8 && !document.getElementById('codVeil')) window.AtriaUI?.codPhone();
+      return AtriaArt.paintLot(cv, A, { frame, walk });
+    }
     if (A.location === 'park') return AtriaArt.paintPark(cv, A, { frame, emote });
     if (A.location === 'restaurant') return AtriaArt.paintRestaurant(cv, A, { frame, emote });
     if (A.location === 'beach') return AtriaArt.paintBeach(cv, A, { frame, emote });
@@ -5816,6 +5823,7 @@
     tick, keep, esc, fmtTime, fmtAtlo, day, hashStr, buffText, sfx, showToast,
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
     isModelUnlocked, maxQueueLen, maxModelSlots, maxClients, ownedPropCount, unlockedClients, startModel, queueOrPrint, cancelQueue,
+    resolveShopItem,
     equipPrinterAddon, setPcTheme, addonById, activeAddon, addonSpeedMult, addonMatPct, printerUpgradeCost,
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, pkgTypeOf, PKG_META, claimDelivery, applyHairDye,
     RESIN_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle, setPrinterType, syncScrollLock,
