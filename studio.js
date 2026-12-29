@@ -6088,21 +6088,32 @@
     return `<span class="grade-b" style="background:${meta.color}">${g}</span>`;
   }
 
-  function renderStudioTab() {
+  function renderDelivCards() {
     const now = Date.now();
-    const maxSlots = printerMaxSlots('fdm');
-    const delivHtml = A.deliveries.length
+    const inShop = A.location === 'shop';
+    return A.deliveries.length
       ? A.deliveries.map(d => {
           const done = d.end <= now;
           const here = isDelivForRoom(d);
           const dRoom = delivDestName(d);
           const meta = PKG_META[d.pkgType || 'cargo'] || PKG_META.cargo;
-          return `<div class="job-card" onclick="${done && here ? `AtriaUI.openDelivery('${d.id}')` : `AtriaUI.openAtlopedia(null,'Deliveries')`}" style="cursor:pointer">
+          const clickFn = done && here
+            ? `AtriaUI.openDelivery('${d.id}')`
+            : inShop
+              ? `showToast('${esc(meta.label)}: ${here ? (done ? 'Siap diambil di pintu toko!' : 'Dalam perjalanan ke toko.') : `Di pintu ${esc(dRoom)}`}')`
+              : `AtriaUI.openAtlopedia(null,'Deliveries')`;
+          return `<div class="job-card" onclick="${clickFn}" style="cursor:pointer">
             <div class="item-l">${AtriaArt.icon(meta.icon)}<div><b>${done ? `AT-GO ${meta.label} arrived!` : meta.otw}</b><small>${esc(d.items.map(i => i.name).join(', '))} · ${!here ? `Di pintu ${esc(dRoom)}` : done ? 'Tap door package to sign' : `<span data-end="${d.end}">${fmtTime(d.end - now)}</span>`}</small></div></div>
             ${done && here ? `<button class="btn-solid" onclick="event.stopPropagation();AtriaUI.openDelivery('${d.id}')">Sign</button>` : `<span class="qty-b">${!here ? esc(dRoom) : 'AT-GO'}</span>`}
           </div>`;
         }).join('')
       : '';
+  }
+
+  function renderStudioTab() {
+    const now = Date.now();
+    const maxSlots = printerMaxSlots('fdm');
+    const delivHtml = renderDelivCards();
 
     const moveHtml = A.moving ? `<div class="job-card"><div class="item-l">${AtriaArt.icon('parcel')}<div><b>On the way to ${(ROOMS.find(r => r.id === A.moving.to) || {}).name}…</b><small><span data-end="${A.moving.end}">${fmtTime(A.moving.end - now)}</span> remaining</small></div></div></div>` : '';
     const salonHtml = A.salon ? `<div class="job-card"><div class="item-l">${AtriaArt.icon(A.salon.hairId)}<div><b>Going to the salon…</b><small>${A.salon.hairName} · +${A.salon.bond} Bond · <span data-end="${A.salon.end}">${fmtTime(A.salon.end - now)}</span></small></div></div></div>` : '';
@@ -6382,6 +6393,7 @@
           <button class="chip-btn" onclick="AtriaUI.openWarehouse()">${AtriaArt.icon('warehouse')}Warehouse (${whPlants})</button>
           <button class="chip-btn" onclick="AtriaUI.openShopMgmt('Showcase')">${AtriaArt.icon('shelf')}Showcase (${A.shop.display.length}/${shCap})</button>
         </div>
+        ${renderDelivCards()}
         <h3>Active Bench (Machines)</h3>
         ${toolCards}
         <p class="muted" style="font-size:11.5px;margin:8px 0 0">Exit through the front door at the bottom center to return home. Your 3D printer at home keeps running in the background.</p>
