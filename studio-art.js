@@ -1210,10 +1210,6 @@ const AtriaArt = (() => {
     drawFillRoll(g, x + 26, y + 26, 5, 10, matFillRatio(ri.resin_cast),  '#fde68a');
     // UV Acrylic Hood (iconic purple/cyan glow!)
     drawMachineArt(g, st, 'resin', frame, printing, washCount > 0);
-    // Standalone Ultrasonic Cleaner side station placed cleanly beside Resin Printer base (clear of desk drawer!)
-    if (st.own?.ultraclean || st.ownAddons?.res_ultra) {
-      drawUltrasonicCleaner(g, 89, 69, printing, washCount, frame);
-    }
   }
 
   // Desain mesin per level 1-10. PNG di assets/printer_<tipe>_lv<n>.png (36x28) tetap bisa menimpanya.
@@ -2516,7 +2512,7 @@ const AtriaArt = (() => {
 
   // Foto barang ruangan: gambar adegan dengan barangnya, lalu potong
   function sceneThumb(kind, id, st) {
-    const shopKind = kind[0] === 's' && kind !== 'shelf';
+    const shopKind = (kind[0] === 's' && kind !== 'shelf') || kind === 'shopLvl';
     const rk = kind === 'room' ? id : st.room || 'bedroom';
     const snap = on => {
       const x = JSON.parse(JSON.stringify(st)); x.room = rk; x.location = 'home'; x.trip = x.moving = x.salon = null;
@@ -2530,11 +2526,12 @@ const AtriaArt = (() => {
       else if (kind === 'decor') { cfg.decor = on ? id : ''; x.own[id] = on ? 1 : 0; (own.decors = own.decors || {})[id] = on ? 1 : 0; }
       if (shopKind && x.shop) {
         x.shop.cfg = x.shop.cfg || {}; x.shop.own = x.shop.own || {};
-        if (on && kind !== 'sdecor') x.shop.cfg[kind.slice(1)] = id;
+        if (on && kind !== 'sdecor' && kind !== 'shopLvl') x.shop.cfg[kind.slice(1)] = id;
         if (kind === 'sdecor') (x.shop.own.decors = x.shop.own.decors || {})[id] = on;
+        if (kind === 'shopLvl') x.shop.lvl = Math.min(5, Math.max(1, Number(id) || ((st.shop?.lvl || 1) + 1)));
       }
       if (kind === 'shelf' && x.shop) {
-        x.shop.shelfLvl = Math.min(5, Math.max(1, (st.shop?.shelfLvl || 1) + 1));
+        x.shop.shelfLvl = Math.min(5, Math.max(1, Number(id) || ((st.shop?.shelfLvl || 1) + 1)));
       }
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       (shopKind || kind === 'shelf' ? paintShopInterior : paintRoom)(cv, x, { frame: 0 });
@@ -2545,6 +2542,7 @@ const AtriaArt = (() => {
     if (kind === 'wall' || kind === 'swall') [w, h] = [96, 72];
     else if (kind === 'floor' || kind === 'sfloor') [y0, w, h] = [H - 48, 96, 48];
     else if (kind === 'shelf') [x0, y0, w, h] = [182, 30, 42, 58];
+    else if (kind === 'shopLvl') [x0, y0, w, h] = [0, 0, W, H];
     else if (kind !== 'room') {
       const a = snap(false).getContext('2d').getImageData(0, 0, W, H).data, b = full.getContext('2d').getImageData(0, 0, W, H).data;
       let l = W, t = H, r = -1, bt = -1;
@@ -4684,6 +4682,12 @@ const AtriaArt = (() => {
     drawKitchenCounter(g, st, !!opts.cooking, frame);
     drawFridge(g, st, opts.fridgeCount || 0, frame);
     drawInteractives(g, st, frame);
+    // Standalone Ultrasonic Cleaner station tucked in bottom-left corner (shifts neatly right if Sofa is placed!)
+    if (st.own?.ultraclean || st.ownAddons?.res_ultra) {
+      const rk = st.room || 'bedroom';
+      const hasSofa = !!st.roomOwn?.[rk]?.interact?.sofa;
+      drawUltrasonicCleaner(g, hasSofa ? 60 : 12, 110, !!opts.resinPrinting, opts.resinWashCount || 0, frame);
+    }
     // Subtle woven front doormat at bottom-center door position
     rbox(g, 96, 131, 32, 6, '#a87852', '#4a3122');
     for (let dx = 99; dx < 125; dx += 4) spx(g, dx, 133, 2, 2, '#d4a67c');

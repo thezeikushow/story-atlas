@@ -1444,7 +1444,13 @@
       if (tr.to === 'codlot' && A.cod) A.cod.arrived = Date.now();
       if (tr.to === 'deedlot' && A.deed) A.deed.arrived = Date.now();
       if (tr.to === 'salon') salonCut = { phase: 'door', atriaX: 112, atriaY: 126, stylistX: 8, tabletOpened: false };
-      if (tr.to === 'home') delete A.cod;
+      if (tr.to === 'home') {
+        delete A.cod;
+        if (tr.targetRoom && A.own[tr.targetRoom] && tr.targetRoom !== A.room) {
+          saveActiveRoom();
+          loadActiveRoom(tr.targetRoom);
+        }
+      }
       if (tr.to && tr.to !== 'home' && tr.to !== 'codlot' && tr.to !== 'deedlot' && tr.to !== 'salon') {
         const sp = AtriaData.DATE_SPOTS.find(x => x.id === tr.to);
         if (sp) {
@@ -5391,14 +5397,15 @@
     studioPage();
   }
 
-  function returnHome() {
+  function returnHome(targetRoom) {
     const now = Date.now();
-    if (A.location === 'home') return;
+    if (A.location === 'home' && (!targetRoom || targetRoom === A.room)) return;
     parkSit = false; beachSit = false;
     const durMs = 5000;
-    A.trip = { to: 'home', label: 'GOING HOME...', start: now, dur: durMs, end: now + durMs };
+    const destName = (ROOMS.find(r => r.id === (targetRoom || A.room)) || {}).name || 'Atria Studio';
+    A.trip = { to: 'home', targetRoom: targetRoom || A.room, label: `TO ${destName.toUpperCase().slice(0, 14)}...`, start: now, dur: durMs, end: now + durMs };
     keep(); sfx('whoosh');
-    showToast('Heading back to Atria Studio (5s)...');
+    showToast(`Heading to ${destName} (5s)...`);
     studioPage();
   }
 
@@ -5691,6 +5698,13 @@
     if (x >= 194 && x <= 224 && y >= 34 && y <= 92) {
       sfx('tap');
       return openFridge();
+    }
+
+    // Standalone Ultrasonic Cleaner (bottom-left corner, shifts right if sofa is placed) -> open Printer wash tank!
+    const ucX = A.roomOwn?.[A.room || 'bedroom']?.interact?.sofa ? 60 : 12;
+    if ((A.own?.ultraclean || A.ownAddons?.res_ultra) && x >= ucX - 4 && x <= ucX + 20 && y >= 106 && y <= 134) {
+      sfx('tap');
+      return AtriaUI.openPrinter();
     }
 
     // 1. Single 3D Printer Slot (between PC Desk & Kitchen Counter) -> open 3D Printer modal!

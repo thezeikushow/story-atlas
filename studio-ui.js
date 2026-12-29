@@ -73,13 +73,26 @@ const AtriaUI = (() => {
     }).join('');
 
     const inShopNow = c.A.location === 'shop';
+    const inSalonNow = c.A.location === 'salon';
     const nextShopPrice = AtriaData.shopNextPrice ? AtriaData.shopNextPrice((c.A.shops || []).length) : AtriaData.SHOP_PRICE;
-    const shopRow = inShopNow || c.A.location === 'salon'
-      ? `<button class="door-row" onclick="AtriaUI.closeTop();window.__atriaCtx.returnHome()">
-          ${AtriaArt.ICONS.car}
-          <div><b>Balik ke "${c.esc((c.ROOMS.find(r => r.id === c.A.room) || {}).name || 'Studio')}"</b></div>
-          <span class="qty-b">Home</span>
-        </button>`
+    const propList = (inShopNow || inSalonNow)
+      ? c.ROOMS.filter(r => c.A.own[r.id])
+      : otherRooms;
+    const roomRows = propList.map(r => {
+      const isCur = r.id === c.A.room;
+      const fn = (inShopNow || inSalonNow)
+        ? `AtriaUI.closeTop();window.__atriaCtx.returnHome('${r.id}')`
+        : `AtriaUI.confirmMoveRoom('${r.id}')`;
+      return `<button class="door-row" onclick="${fn}">
+        ${AtriaArt.icon(r.id)}
+        <div><b>${c.esc(r.name)}</b><small>Owned property (Lv.${AtriaData.ROOM_LVL[r.id] || 1}) · Travel: 5s</small></div>
+        <span class="qty-b">${isCur && (inShopNow || inSalonNow) ? 'Home' : 'Go'}</span>
+      </button>`;
+    }).join('');
+
+    // No "Balik ke <nama properti>" row inside Business Shopfront — pick any house straight from Your Property!
+    const shopRow = (inShopNow || inSalonNow)
+      ? ''
       : c.A.shop
         ? `<button class="door-row" onclick="AtriaUI.closeTop();window.__atriaCtx.goToShopfront()">
             ${AtriaArt.icon(c.A.shop.biz)}
@@ -92,30 +105,20 @@ const AtriaUI = (() => {
             <span class="qty-b">${c.fmtAtlo(nextShopPrice)}</span>
           </button>`;
 
-    const roomRows = otherRooms.map(r => {
-      return `<button class="door-row" onclick="AtriaUI.confirmMoveRoom('${r.id}')">
-        ${AtriaArt.icon(r.id)}
-        <div><b>${c.esc(r.name)}</b><small>Owned house (Lv.${AtriaData.ROOM_LVL[r.id] || 1}) · Travel: ${AtriaData.MOVE_TRAVEL_SEC}s</small></div>
-        <span class="qty-b">Move</span>
-      </button>`;
-    }).join('');
-
     makeVeil('doorVeil', `
       <div class="fridge-card">
         <div class="ship-top">
-          <div class="fridge-title">${AtriaArt.icon('door')}<div><h3>Front Door</h3><small>Go on a date (1x/day), visit shopfront, or switch homes</small></div></div>
+          <div class="fridge-title">${AtriaArt.icon('door')}<div><h3>Front Door</h3><small>Switch property, go on a date (1x/day), or visit shopfront</small></div></div>
           <button class="ship-x" id="doorClose">x</button>
         </div>
         <div class="fridge-list">
-          <div class="fridge-sec">Business Shopfront (max 1)</div>
-          <div class="door-list">${shopRow}</div>
+          ${roomRows ? `<div class="fridge-sec">Your Property</div><div class="door-list">${roomRows}</div>` : ''}
+          ${shopRow ? `<div class="fridge-sec">Business Shopfront</div><div class="door-list">${shopRow}</div>` : ''}
           <div class="fridge-sec">Date Spots (1x/day)</div>
-          <div class="door-list">${dateRows}</div>
-          ${roomRows ? `<div class="fridge-sec">Your Other Homes</div><div class="door-list">${roomRows}</div>` : ''}
+          <div class="door-list"><button class="door-row" onclick="AtriaUI.goSalon()"><b>Pergi ke Salon</b></button>${dateRows}</div>
         </div>
       </div>`);
     document.getElementById('doorClose').onclick = () => closeId('doorVeil');
-    document.querySelector('.door-row')?.insertAdjacentHTML('beforebegin', '<button class="door-row" onclick="AtriaUI.goSalon()"><b>Pergi ke Salon</b></button>');
   }
 
   // --- Shopfront Business Picker + Prospect Card + Double Confirm ---
@@ -2257,7 +2260,7 @@ const AtriaUI = (() => {
   let mktCat = 'Properti', mktItem = null, mktAsked = false;
   const SELLER = { Properti: 'Landlord', Teknologi: 'Ujang', Furniture: 'Toko Furniture', Decor: 'Toko Furniture' };
   const thumb = (kind, id, lvl) => {
-    try { const url = ['room', 'wall', 'floor', 'decor', 'interact', 'chair', 'cook', 'shelf'].includes(kind) ? AtriaArt.sceneThumb(kind, id, ctx().A) : AtriaArt.thumb(kind, id, lvl, ctx().A); if (url) return `<img src="${url}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated">`; } catch (e) {}
+    try { const url = ['room', 'wall', 'floor', 'decor', 'interact', 'chair', 'cook', 'shelf', 'shopLvl'].includes(kind) ? AtriaArt.sceneThumb(kind, id, ctx().A) : AtriaArt.thumb(kind, id, lvl, ctx().A); if (url) return `<img src="${url}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated">`; } catch (e) {}
     return `<span style="font-size:40px">${AtriaArt.icon(id)}</span>`;
   };
   function mktList(c) {
@@ -2270,43 +2273,47 @@ const AtriaUI = (() => {
     const addAlways = (cat, shopCat, id, name, price, imgFn, lockedReason) => {
       out.push({ key: shopCat + ':' + id, cat, shopCat, id, name, price, locked: lockedReason || '', img: imgFn });
     };
+    const inShop = c.A.location === 'shop' && !!c.A.shop;
     c.ROOMS.filter(x => x.price > 0).forEach(x => add('Properti', 'Rooms', x.id, 'room'));
-    add('Teknologi', 'Upgrades', 'pc', 'pc', c.A.pcLvl + 1);
-    [['printer', 'fdm', c.A.printerLvl + 1], ['resinLvl', 'resin', (c.A.resinLvl || 1) + 1], ['metalLvl', 'metal', (c.A.metalLvl || 1) + 1]]
-      .forEach(([id, k, l]) => add('Teknologi', 'Upgrades', id, k, l));
-    // Extra Print Slots (up to 4 slots per printer!) — ALWAYS show next slot clearly in Marketplace!
-    const slotGroups = [
-      ['fdm', 'FDM', ['slot2', 'slot3', 'slot4'], true, ''],
-      ['resin', 'Resin UV', ['resinSlot2', 'resinSlot3', 'resinSlot4'], !!c.A.own.resinPrinter, 'Butuh Resin UV Printer'],
-      ['metal', 'Metal 3D', ['metalSlot2', 'metalSlot3', 'metalSlot4'], !!c.A.own.metalPrinter, 'Butuh Metal 3D Printer']
-    ];
-    for (const [kind, lbl, keys, hasHost, lockTxt] of slotGroups) {
-      const nextId = keys.find(k => !c.A.own[k]);
-      if (!nextId) continue;
-      const num = Number(nextId.slice(-1));
-      const price = c.SLOT_PRICE?.[nextId] || (num * 180);
-      const lvl = kind === 'metal' ? (c.A.metalLvl || 1) : kind === 'resin' ? (c.A.resinLvl || 1) : (c.A.printerLvl || 1);
-      addAlways('Teknologi', 'Upgrades', nextId, `${lbl} Printer Slot #${num}`, price, () => thumb(kind, nextId, lvl), hasHost ? '' : lockTxt);
+    if (!inShop) {
+      add('Teknologi', 'Upgrades', 'pc', 'pc', c.A.pcLvl + 1);
+      [['printer', 'fdm', c.A.printerLvl + 1], ['resinLvl', 'resin', (c.A.resinLvl || 1) + 1], ['metalLvl', 'metal', (c.A.metalLvl || 1) + 1]]
+        .forEach(([id, k, l]) => add('Teknologi', 'Upgrades', id, k, l));
+      // Extra Print Slots (up to 4 slots per printer!) — ALWAYS show next slot clearly in Marketplace!
+      const slotGroups = [
+        ['fdm', 'FDM', ['slot2', 'slot3', 'slot4'], true, ''],
+        ['resin', 'Resin UV', ['resinSlot2', 'resinSlot3', 'resinSlot4'], !!c.A.own.resinPrinter, 'Butuh Resin UV Printer'],
+        ['metal', 'Metal 3D', ['metalSlot2', 'metalSlot3', 'metalSlot4'], !!c.A.own.metalPrinter, 'Butuh Metal 3D Printer']
+      ];
+      for (const [kind, lbl, keys, hasHost, lockTxt] of slotGroups) {
+        const nextId = keys.find(k => !c.A.own[k]);
+        if (!nextId) continue;
+        const num = Number(nextId.slice(-1));
+        const price = c.SLOT_PRICE?.[nextId] || (num * 180);
+        const lvl = kind === 'metal' ? (c.A.metalLvl || 1) : kind === 'resin' ? (c.A.resinLvl || 1) : (c.A.printerLvl || 1);
+        addAlways('Teknologi', 'Upgrades', nextId, `${lbl} Printer Slot #${num}`, price, () => thumb(kind, nextId, lvl), hasHost ? '' : lockTxt);
+      }
+      // Resin UV Printer, standalone Ultrasonic Cleaner station & Metal 3D Printer ALWAYS visible in Marketplace!
+      if (!c.A.own.resinPrinter) addAlways('Teknologi', 'Upgrades', 'resinPrinter', 'Resin UV Printer', 240, () => thumb('resin', 'resinPrinter', 1), rLvl < 2 ? 'Butuh Properti Lv.2+' : '');
+      if (!c.A.own.ultraclean) addAlways('Teknologi', 'Upgrades', 'ultraclean', 'Ultrasonic Cleaner (Stasiun Cuci Resin)', 240, () => thumb('ultraclean', 'ultraclean', 1), !c.A.own.resinPrinter ? 'Butuh Resin UV Printer' : '');
+      if (!c.A.own.metalPrinter) addAlways('Teknologi', 'Upgrades', 'metalPrinter', 'Metal 3D Printer', 380, () => thumb('metal', 'metalPrinter', 1), rLvl < 4 ? 'Butuh Properti Lv.4+' : '');
+      // Printer Top Attachments ALWAYS visible in Marketplace (with real pixel art photos!)
+      (AtriaData.PRINTER_ATTACHMENTS || []).forEach(a => {
+        if (c.A.ownAddons?.[a.id]) return;
+        const hostLock = a.host === 'resin' && !c.A.own.resinPrinter
+          ? 'Butuh Resin UV Printer'
+          : a.host === 'metal' && !c.A.own.metalPrinter
+            ? 'Butuh Metal 3D Printer'
+            : '';
+        addAlways('Teknologi', 'Addon', a.id, `${a.name} (${a.host.toUpperCase()})`, a.price, () => thumb('addon', a.id, 1) || AtriaArt.icon(a.id), hostLock);
+      });
+      // House-only Furniture (chair, fridge, kitchen counter, cookware) — hidden inside Shop!
+      add('Furniture', 'Upgrades', 'chair', 'chair');
+      add('Furniture', 'Upgrades', 'fridge', 'fridge', (c.A.fridgeLvl || 1) + 1);
+      add('Furniture', 'Upgrades', 'kitchen', 'kitchen', (c.A.kitchenLvl || 1) + 1);
+      AtriaData.COOKWARE.forEach(x => add('Furniture', 'Cookware', x.id, 'cook'));
     }
-    // Resin UV Printer, standalone Ultrasonic Cleaner station & Metal 3D Printer ALWAYS visible in Marketplace!
-    if (!c.A.own.resinPrinter) addAlways('Teknologi', 'Upgrades', 'resinPrinter', 'Resin UV Printer', 240, () => thumb('resin', 'resinPrinter', 1), rLvl < 2 ? 'Butuh Properti Lv.2+' : '');
-    if (!c.A.own.ultraclean) addAlways('Teknologi', 'Upgrades', 'ultraclean', 'Ultrasonic Cleaner (Stasiun Cuci Resin)', 240, () => thumb('ultraclean', 'ultraclean', 1), !c.A.own.resinPrinter ? 'Butuh Resin UV Printer' : '');
-    if (!c.A.own.metalPrinter) addAlways('Teknologi', 'Upgrades', 'metalPrinter', 'Metal 3D Printer', 380, () => thumb('metal', 'metalPrinter', 1), rLvl < 4 ? 'Butuh Properti Lv.4+' : '');
-    // Printer Top Attachments ALWAYS visible in Marketplace (with real pixel art photos!)
-    (AtriaData.PRINTER_ATTACHMENTS || []).forEach(a => {
-      if (c.A.ownAddons?.[a.id]) return;
-      const hostLock = a.host === 'resin' && !c.A.own.resinPrinter
-        ? 'Butuh Resin UV Printer'
-        : a.host === 'metal' && !c.A.own.metalPrinter
-          ? 'Butuh Metal 3D Printer'
-          : '';
-      addAlways('Teknologi', 'Addon', a.id, `${a.name} (${a.host.toUpperCase()})`, a.price, () => thumb('addon', a.id, 1) || AtriaArt.icon(a.id), hostLock);
-    });
-    add('Furniture', 'Upgrades', 'chair', 'chair');
-    add('Furniture', 'Upgrades', 'fridge', 'fridge', (c.A.fridgeLvl || 1) + 1);
-    add('Furniture', 'Upgrades', 'kitchen', 'kitchen', (c.A.kitchenLvl || 1) + 1);
-    AtriaData.COOKWARE.forEach(x => add('Furniture', 'Cookware', x.id, 'cook'));
-    if (c.A.location === 'shop' && c.A.shop) {
+    if (inShop) {
       const st = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(c.A.shop.lvl || 1, c.A.shop.biz) : AtriaData.SHOP_DECOR_STYLES;
       [['walls', 'ShopWall', 'swall'], ['floors', 'ShopFloor', 'sfloor'], ['decors', 'ShopDecor', 'sdecor']].forEach(([k, sc, thk]) => {
         (st[k] || []).filter(x => x.price > 0).forEach(x => {
@@ -2325,10 +2332,10 @@ const AtriaUI = (() => {
       const shLvl = shop.shelfLvl || 1;
       const shPrice = shLvl < 5 ? AtriaData.SHOP_SHELF_UPGRADE_COSTS[shLvl + 1] : null;
       if (shPrice != null) {
-        out.push({ key: 'shelf', cat: 'Furniture', shelf: true, name: `Showcase toko → Lv.${shLvl + 1}`, price: shPrice, img: () => thumb('shelf', 'shelf', shLvl + 1) });
+        out.push({ key: 'shelf', cat: 'Furniture', shelf: true, name: `Showcase toko → Lv.${shLvl + 1}`, price: shPrice, img: () => thumb('shelf', shLvl + 1, shLvl + 1) });
       }
       if (shop.lvl < 5 && AtriaData.SHOP_LEVEL_COSTS?.[shop.lvl + 1]) {
-        out.push({ key: 'shopLvl', cat: 'Properti', shopLvl: true, name: `Upgrade Ruko ${shop.name} → Lv.${shop.lvl + 1}`, price: AtriaData.SHOP_LEVEL_COSTS[shop.lvl + 1], img: () => `<span style="font-size:40px">${AtriaArt.icon(shop.biz)}</span>` });
+        out.push({ key: 'shopLvl', cat: 'Properti', shopLvl: true, name: `Upgrade Ruko ${shop.name} → Lv.${shop.lvl + 1}`, price: AtriaData.SHOP_LEVEL_COSTS[shop.lvl + 1], img: () => thumb('shopLvl', shop.lvl + 1, shop.lvl + 1) });
       }
     }
     return out;
