@@ -1427,7 +1427,7 @@ const AtriaUI = (() => {
     const resinActiveHtml = c.A.own.resinPrinter
       ? (c.A.resinJobs.length
           ? c.A.resinJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} (-${j.pctUsed || 25}%) · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b" style="background:#e9ddff;color:#5c34b8">UV</span></div>`).join('')
-          : `<div class="fridge-buff">Resin UV Printer idle (min Grade C, no Grade D!).</div>`)
+          : `<div class="fridge-buff">Resin UV Printer idle (0/${resMax} active slots · min Grade C).</div>`)
       : '';
 
     const washHtml = c.A.resinWash.length
@@ -1472,8 +1472,10 @@ const AtriaUI = (() => {
           return `<div class="spool-chip">${AtriaArt.icon(m.id)}<div><b>${m.name}</b><small>${arr.length}/${AtriaData.SPOOL_STACK_MAX} · ${fmtDurList(arr)}</small></div></div>`;
         }).join('')
       : '';
-    const metalActiveHtml = c.A.metalJobs.length
-      ? c.A.metalJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} (-${j.pctUsed || 25}%) · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">METAL</span></div>`).join('')
+    const metalActiveHtml = c.A.own.metalPrinter
+      ? (c.A.metalJobs.length
+          ? c.A.metalJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} (-${j.pctUsed || 25}%) · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">METAL</span></div>`).join('')
+          : `<div class="fridge-buff">Metal 3D Printer idle (0/${metMax} active slots · min Grade C).</div>`)
       : '';
 
     const curType = c.A.printerType || 'fdm';
@@ -1518,11 +1520,13 @@ const AtriaUI = (() => {
         </div>
         <div class="confirm-acts">
           <button class="chip-btn" id="prBuyFil">Buy Materials</button>
+          <button class="chip-btn" id="prBuySlot">Upgrade Slot</button>
           <button class="btn-solid" id="prOpenPC">Open PC 3D Studio</button>
         </div>
       </div>`);
     document.getElementById('prClose').onclick = () => closeId('printerVeil');
     document.getElementById('prBuyFil').onclick = () => { closeId('printerVeil'); openAtlopedia(curType === 'metal' ? 'Metals' : curType === 'resin' ? 'Resins' : 'Filaments'); };
+    document.getElementById('prBuySlot').onclick = () => { closeId('printerVeil'); AtriaUI.openMarket('Teknologi'); };
     document.getElementById('prOpenPC').onclick = () => { closeId('printerVeil'); openStudio3D('print'); };
   }
   function cancelQ(qid) { ctx().cancelQueue(qid); openPrinter(); }
@@ -1983,8 +1987,22 @@ const AtriaUI = (() => {
           card('fridge', 'Fridge Trade-in', nextFr ? `Next: ${nextFr.name} (${nextFr.slots} item slots)` : `Max (${AtriaData.FRIDGE_TIERS[3].slots} slots)`, nextFr && Math.ceil(nextFr.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','fridge')`, !nextFr, 'Upgrades', 'fridge') +
           card('kitchen', 'Kitchen Counter', nextKt ? `Next: ${nextKt.name} (-${Math.round((1 - nextKt.cookMult) * 100)}% cook time)` : 'Max (White Granite · -10%)', nextKt && Math.ceil(nextKt.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','kitchen')`, !nextKt, 'Upgrades', 'kitchen') +
           card('printer', `FDM Printer (Lv.${c.A.printerLvl}/10)`, nextPr ? `Next: ${nextPr.name}` : `Max (${c.PRINTER_TIERS[c.A.printerLvl].name})`, nextPr && Math.ceil(nextPr.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','printer')`, !nextPr, 'Upgrades', 'printer') +
-          card('slot2', '2nd Printer Slot', 'Print two FDM jobs simultaneously', 180, 'Owned OK', `AtriaUI.shopAdd('Upgrades','slot2')`, !!c.A.own.slot2, 'Upgrades', 'slot2') +
+          (() => {
+            const sDefs = [
+              ['slot2', 'FDM', ['slot2', 'slot3', 'slot4'], true],
+              ['resinSlot2', 'Resin UV', ['resinSlot2', 'resinSlot3', 'resinSlot4'], !!c.A.own.resinPrinter],
+              ['metalSlot2', 'Metal 3D', ['metalSlot2', 'metalSlot3', 'metalSlot4'], !!c.A.own.metalPrinter]
+            ];
+            return sDefs.map(([, lbl, keys, hasHost]) => {
+              const nextId = keys.find(k => !c.A.own[k]);
+              if (!nextId) return card('slot2', `${lbl} Slots (4/4)`, 'All 4 print slots owned', 0, 'MAX', '', true);
+              const num = Number(nextId.slice(-1));
+              const price = c.SLOT_PRICE?.[nextId] || (num * 180);
+              return card('slot2', `${lbl} Printer Slot #${num}`, hasHost ? `Run ${num} ${lbl} prints simultaneously` : `Requires ${lbl} Printer first`, price, hasHost ? 'Owned OK' : `Need ${lbl}`, `AtriaUI.shopAdd('Upgrades','${nextId}')`, !hasHost, 'Upgrades', nextId);
+            }).join('');
+          })() +
           card('resinPrinter', 'Resin UV Printer', rLvl >= 2 ? 'Replaces studio slot · min Grade C!' : `Locked ${hIco} 2 (you are ${hIco} ${rLvl})`, 240, c.A.own.resinPrinter ? 'Owned OK' : `Locked ${hIco} 2`, `AtriaUI.shopAdd('Upgrades','resinPrinter')`, !!c.A.own.resinPrinter || rLvl < 2, 'Upgrades', 'resinPrinter') +
+          card('ultraclean', 'Ultrasonic Cleaner', c.A.own.resinPrinter ? 'Standalone resin wash station' : 'Requires Resin UV Printer', 240, c.A.own.ultraclean ? 'Owned OK' : 'Need Resin', `AtriaUI.shopAdd('Upgrades','ultraclean')`, !!c.A.own.ultraclean || !c.A.own.resinPrinter, 'Upgrades', 'ultraclean') +
           (c.A.own.resinPrinter ? card('resinLvl', `Resin Printer Lv.${c.A.resinLvl || 1}/10`, nextRs ? `Next: ${nextRs.name}` : 'Max level', nextRs && Math.ceil(nextRs.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','resinLvl')`, !nextRs, 'Upgrades', 'resinLvl') : '') +
           card('metalPrinter', 'Metal 3D Printer', rLvl >= 4 ? 'Prints metal recipes · min Grade C!' : `Locked ${hIco} 4 (you are ${hIco} ${rLvl})`, 380, c.A.own.metalPrinter ? 'Owned OK' : `Locked ${hIco} 4`, `AtriaUI.shopAdd('Upgrades','metalPrinter')`, !!c.A.own.metalPrinter || rLvl < 4, 'Upgrades', 'metalPrinter') +
           (c.A.own.metalPrinter ? card('metalLvl', `Metal Printer Lv.${c.A.metalLvl || 1}/10`, nextMt ? `Next: ${nextMt.name}` : 'Max level', nextMt && Math.ceil(nextMt.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','metalLvl')`, !nextMt, 'Upgrades', 'metalLvl') : '') +
@@ -2276,10 +2294,7 @@ const AtriaUI = (() => {
     const inShop = c.A.location === 'shop' && !!c.A.shop;
     c.ROOMS.filter(x => x.price > 0).forEach(x => add('Properti', 'Rooms', x.id, 'room'));
     if (!inShop) {
-      add('Teknologi', 'Upgrades', 'pc', 'pc', c.A.pcLvl + 1);
-      [['printer', 'fdm', c.A.printerLvl + 1], ['resinLvl', 'resin', (c.A.resinLvl || 1) + 1], ['metalLvl', 'metal', (c.A.metalLvl || 1) + 1]]
-        .forEach(([id, k, l]) => add('Teknologi', 'Upgrades', id, k, l));
-      // Extra Print Slots (up to 4 slots per printer!) — ALWAYS show next slot clearly in Marketplace!
+      // Extra Print Slots (up to 4 slots per printer!) — placed FIRST in Teknologi with unmistakable SLOT badges!
       const slotGroups = [
         ['fdm', 'FDM', ['slot2', 'slot3', 'slot4'], true, ''],
         ['resin', 'Resin UV', ['resinSlot2', 'resinSlot3', 'resinSlot4'], !!c.A.own.resinPrinter, 'Butuh Resin UV Printer'],
@@ -2291,8 +2306,12 @@ const AtriaUI = (() => {
         const num = Number(nextId.slice(-1));
         const price = c.SLOT_PRICE?.[nextId] || (num * 180);
         const lvl = kind === 'metal' ? (c.A.metalLvl || 1) : kind === 'resin' ? (c.A.resinLvl || 1) : (c.A.printerLvl || 1);
-        addAlways('Teknologi', 'Upgrades', nextId, `${lbl} Printer Slot #${num}`, price, () => thumb(kind, nextId, lvl), hasHost ? '' : lockTxt);
+        const slotImg = () => `<span class="mk-slot-badge">+1 SLOT</span><span class="mk-slot-num">${num - 1}→${num}</span>${thumb(kind, nextId, lvl)}`;
+        addAlways('Teknologi', 'Upgrades', nextId, `Upgrade Slot ${lbl} (#${num})`, price, slotImg, hasHost ? '' : lockTxt);
       }
+      add('Teknologi', 'Upgrades', 'pc', 'pc', c.A.pcLvl + 1);
+      [['printer', 'fdm', c.A.printerLvl + 1], ['resinLvl', 'resin', (c.A.resinLvl || 1) + 1], ['metalLvl', 'metal', (c.A.metalLvl || 1) + 1]]
+        .forEach(([id, k, l]) => add('Teknologi', 'Upgrades', id, k, l));
       // Resin UV Printer, standalone Ultrasonic Cleaner station & Metal 3D Printer ALWAYS visible in Marketplace!
       if (!c.A.own.resinPrinter) addAlways('Teknologi', 'Upgrades', 'resinPrinter', 'Resin UV Printer', 240, () => thumb('resin', 'resinPrinter', 1), rLvl < 2 ? 'Butuh Properti Lv.2+' : '');
       if (!c.A.own.ultraclean) addAlways('Teknologi', 'Upgrades', 'ultraclean', 'Ultrasonic Cleaner (Stasiun Cuci Resin)', 240, () => thumb('ultraclean', 'ultraclean', 1), !c.A.own.resinPrinter ? 'Butuh Resin UV Printer' : '');
@@ -3059,7 +3078,7 @@ const AtriaUI = (() => {
       if (document.getElementById('studio3dVeil')) openStudio3D();
       else if (document.getElementById('pcVeil')) openPC();
     },
-    openMarket: () => { mktItem = null; mktAsked = false; openAtlobook('__mkt__'); },
+    openMarket: cat => { if (cat) mktCat = cat; mktItem = null; mktAsked = false; openAtlobook('__mkt__'); },
     mktSetCat: t => { mktCat = t; openAtlobook(); },
     mktOpen: k => { mktItem = k; mktAsked = false; openAtlobook('__mkt__'); },
     mktAsk: () => { mktAsked = true; openAtlobook(); },

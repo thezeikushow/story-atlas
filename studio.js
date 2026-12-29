@@ -6170,7 +6170,9 @@
     const ownedDecor = th.decors.filter(d => rOwn.decors[d.id]);
     const ownedTools = AtriaData.COOKWARE.filter(t => A.cookware[t.id]);
     const qualityScore = pc.score + pr.score + (A.chairLvl || 1) * 5 + ownedDecor.length * 6 + (A.own.resinPrinter ? 18 : 0);
-    const maxSlots = A.own.slot2 ? 2 : 1;
+    const maxSlots = printerMaxSlots('fdm');
+    const resSlots = printerMaxSlots('resin');
+    const metSlots = printerMaxSlots('metal');
 
     return `
       <div class="ws-summary ws-3">
@@ -6180,7 +6182,7 @@
       </div>
       <h3>Studio Equipment</h3>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>${pc.name}</b> (Lv.${A.pcLvl}/10)<br><small>Model/Q: ${maxModelSlots()}/${maxQueueLen()} · Clients: ${maxClients()} · +${pc.score} quality</small></span></div></div>
-      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>${pr.name}</b> (Lv.${A.printerLvl}/10)<br><small>Print speed ${Math.round(pr.mult * 100)}% · +${pr.score} quality · ${maxSlots} slot${maxSlots > 1 ? 's' : ''}</small></span></div></div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>${pr.name}</b> (Lv.${A.printerLvl}/10)<br><small>Print speed ${Math.round(pr.mult * 100)}% · +${pr.score} quality · FDM ${maxSlots}/4 · UV ${resSlots}/4 · Metal ${metSlots}/4 slots</small></span></div></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>Active Printer Slot</b> (${(A.printerType || 'fdm').toUpperCase()})<br><small>1 printer per room — switch owned machine anytime</small></span></div><div class="job-acts"><button class="${(A.printerType || 'fdm') === 'fdm' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('fdm')">FDM</button><button class="${A.printerType === 'resin' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('resin')" ${A.own.resinPrinter ? '' : 'disabled'}>UV</button><button class="${A.printerType === 'metal' ? 'btn-solid' : 'chip-btn'}" onclick="setPrinterType('metal')" ${A.own.metalPrinter ? '' : 'disabled'}>Metal</button></div></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('resinPrinter')}<span><b>Resin UV Printer</b><br><small>${A.own.resinPrinter ? (A.own.ultraclean || A.ownAddons?.res_ultra ? 'Ready + Ultrasonic Cleaner ✓' : 'Owned · buy Ultrasonic Cleaner in Marketplace!') : (th.lvl >= 2 ? 'Available in Marketplace!' : `Requires ${AtriaArt.ICONS.house} 2+`)}</small></span></div>${A.own.resinPrinter ? '<small class="wd-on">Owned ✓</small>' : `<small class="muted">${th.lvl >= 2 ? '240 ATLO' : 'Locked'}</small>`}</div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('metalPrinter')}<span><b>Metal 3D Printer</b><br><small>${A.own.metalPrinter ? 'Ready (separate metal recipes!)' : (th.lvl >= 4 ? 'Available in Marketplace!' : `Requires ${AtriaArt.ICONS.house} 4+`)}</small></span></div>${A.own.metalPrinter ? '<small class="wd-on">Owned ✓</small>' : `<small class="muted">${th.lvl >= 4 ? '380 ATLO' : 'Locked'}</small>`}</div>
@@ -6303,7 +6305,13 @@
         <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>PC Upgrade</b> (${PC_TIERS[A.pcLvl].name})<br><small>${nextPc ? `Next: ${nextPc.name} (${Math.round(nextPc.mult * 100)}% time, +${nextPc.score} quality)` : 'Max level reached'}</small></span></div>${nextPc ? `<button class="btn-solid" onclick="buy('Upgrades','pc')">Trade-in ${Math.ceil(nextPc.price * 6 / 5)} ATLO</button>` : '<small>MAX</small>'}</div>
         <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>Chair Upgrade</b> (${CHAIR_TIERS[A.chairLvl || 1].name})<br><small>${nextCh ? `Next: ${nextCh.name} (-${Math.round((1 - nextCh.energyMult) * 100)}% energy, -${Math.round((1 - nextCh.speedMult) * 100)}% time)` : 'Max level reached'}</small></span></div>${nextCh ? `<button class="btn-solid" onclick="buy('Upgrades','chair')">Trade-in ${Math.ceil(nextCh.price * 6 / 5)} ATLO</button>` : '<small>MAX</small>'}</div>
         <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>3D Printer Upgrade</b> (${PRINTER_TIERS[A.printerLvl].name})<br><small>${nextPr ? `Next: ${nextPr.name} (${Math.round(nextPr.mult * 100)}% time, +${nextPr.score} quality)` : 'Max level reached'}</small></span></div>${nextPr ? `<button class="btn-solid" onclick="buy('Upgrades','printer')">Trade-in ${Math.ceil(nextPr.price * 6 / 5)} ATLO</button>` : '<small>MAX</small>'}</div>
-        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('slot2')}<span><b>2nd Printer Slot</b><br><small>Run two prints at the same time</small></span></div>${A.own.slot2 ? '<small>Owned ✓</small>' : `<button class="btn-solid" onclick="buy('Upgrades','slot2')">180 ATLO</button>`}</div>
+        ${[['FDM', ['slot2', 'slot3', 'slot4'], true], ['Resin UV', ['resinSlot2', 'resinSlot3', 'resinSlot4'], !!A.own.resinPrinter], ['Metal 3D', ['metalSlot2', 'metalSlot3', 'metalSlot4'], !!A.own.metalPrinter]].map(([lbl, keys, hasHost]) => {
+          const nextId = keys.find(k => !A.own[k]);
+          if (!nextId) return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon('slot2')}<span><b>${lbl} Printer Slots</b><br><small>Max 4/4 slots owned</small></span></div><small>MAX ✓</small></div>`;
+          const num = Number(nextId.slice(-1));
+          const price = SLOT_PRICE[nextId] || (num * 180);
+          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon('slot2')}<span><b>Upgrade Slot ${lbl} (#${num})</b><br><small>Run ${num} ${lbl} prints simultaneously${hasHost ? '' : ` · Butuh ${lbl} Printer`}</small></span></div>${hasHost ? `<button class="btn-solid" onclick="buy('Upgrades','${nextId}')">${price} ATLO</button>` : '<small>Locked</small>'}</div>`;
+        }).join('')}
       `;
     } else {
       const pool = marketCat === 'Hair' ? HAIR : marketCat === 'Tops' ? TOPS : marketCat === 'Acc' ? ACCS : marketCat === 'Rooms' ? ROOMS : DECOR;
