@@ -465,6 +465,7 @@
   let A = loadState();
   let tab = 'Studio', marketCat = 'Food', frame = 0, eatUntil = 0, toast = '', toastTimer = null;
   let walkX = 112, walkDir = 1, walkPause = 0, parkSit = false, beachSit = false;
+  let salonCut = { phase: 'door', atriaX: 112, atriaY: 126, stylistX: 8, tabletOpened: false };
   let tapEmote = '', emoteUntil = 0, tapCount = 0, lastTapAt = 0, quoteOverride = '', lastQuote = '';
   let eventShownCount = 0;
 
@@ -1180,8 +1181,32 @@
     resinInv: Object.fromEntries(AtriaData.RESINS.map(r => [r.id, Array.isArray(src.resinInv?.[r.id]) ? [...src.resinInv[r.id]] : []])),
     metalInv: Object.fromEntries(AtriaData.METALS.map(m => [m.id, Array.isArray(src.metalInv?.[m.id]) ? [...src.metalInv[m.id]] : []]))
   });
+  const SLOT_KEYS = {
+    fdm: ['slot2', 'slot3', 'slot4'],
+    resin: ['resinSlot2', 'resinSlot3', 'resinSlot4'],
+    metal: ['metalSlot2', 'metalSlot3', 'metalSlot4']
+  };
+  const SLOT_PRICE = {
+    slot2: 180, slot3: 360, slot4: 640,
+    resinSlot2: 240, resinSlot3: 480, resinSlot4: 840,
+    metalSlot2: 320, metalSlot3: 620, metalSlot4: 1080
+  };
+  const printerMaxSlots = (type = 'fdm', ownObj = A.own) => {
+    const keys = SLOT_KEYS[type] || SLOT_KEYS.fdm;
+    let n = 1;
+    for (const k of keys) if (ownObj?.[k]) n++;
+    return Math.min(4, n);
+  };
+  const rdMaxSlots = (type = 'fdm', rd = {}) => {
+    const keys = SLOT_KEYS[type] || SLOT_KEYS.fdm;
+    let n = 1;
+    for (const k of keys) if (rd?.[k]) n++;
+    return Math.min(4, n);
+  };
   const freshRoomData = () => ({
-    pcLvl: 1, printerLvl: 1, resinLvl: 1, metalLvl: 1, printerType: 'fdm', chairLvl: 1, slot2: 0, fridgeLvl: 1, kitchenLvl: 1,
+    pcLvl: 1, printerLvl: 1, resinLvl: 1, metalLvl: 1, printerType: 'fdm', chairLvl: 1,
+    slot2: 0, slot3: 0, slot4: 0, resinSlot2: 0, resinSlot3: 0, resinSlot4: 0, metalSlot2: 0, metalSlot3: 0, metalSlot4: 0,
+    fridgeLvl: 1, kitchenLvl: 1,
     resinPrinter: 0, ultraclean: 0, metalPrinter: 0,
     cookware: { panci: 1, wajan: 1 }, // 2 basic kitchen tools on new property!
     fridge: {}, kitchenSpices: {}, seasDur: {}, // Separate fridge & kitchen pantry per house!
@@ -1194,7 +1219,10 @@
     A.roomsData[rk] = {
       pcLvl: A.pcLvl, printerLvl: A.printerLvl, resinLvl: A.resinLvl || 1, metalLvl: A.metalLvl || 1,
       printerType: A.printerType || 'fdm', chairLvl: A.chairLvl || 1,
-      slot2: A.own.slot2 ? 1 : 0, fridgeLvl: A.fridgeLvl || 1, kitchenLvl: A.kitchenLvl || 1,
+      slot2: A.own.slot2 ? 1 : 0, slot3: A.own.slot3 ? 1 : 0, slot4: A.own.slot4 ? 1 : 0,
+      resinSlot2: A.own.resinSlot2 ? 1 : 0, resinSlot3: A.own.resinSlot3 ? 1 : 0, resinSlot4: A.own.resinSlot4 ? 1 : 0,
+      metalSlot2: A.own.metalSlot2 ? 1 : 0, metalSlot3: A.own.metalSlot3 ? 1 : 0, metalSlot4: A.own.metalSlot4 ? 1 : 0,
+      fridgeLvl: A.fridgeLvl || 1, kitchenLvl: A.kitchenLvl || 1,
       resinPrinter: A.own.resinPrinter ? 1 : 0,
       ultraclean: A.own.ultraclean ? 1 : 0,
       metalPrinter: A.own.metalPrinter ? 1 : 0,
@@ -1220,7 +1248,9 @@
     A.chairLvl = rd.chairLvl || 1;
     A.fridgeLvl = rd.fridgeLvl || 1;
     A.kitchenLvl = rd.kitchenLvl || 1;
-    A.own.slot2 = rd.slot2 ? 1 : 0;
+    A.own.slot2 = rd.slot2 ? 1 : 0; A.own.slot3 = rd.slot3 ? 1 : 0; A.own.slot4 = rd.slot4 ? 1 : 0;
+    A.own.resinSlot2 = rd.resinSlot2 ? 1 : 0; A.own.resinSlot3 = rd.resinSlot3 ? 1 : 0; A.own.resinSlot4 = rd.resinSlot4 ? 1 : 0;
+    A.own.metalSlot2 = rd.metalSlot2 ? 1 : 0; A.own.metalSlot3 = rd.metalSlot3 ? 1 : 0; A.own.metalSlot4 = rd.metalSlot4 ? 1 : 0;
     A.own.resinPrinter = rd.resinPrinter ? 1 : 0;
     A.own.ultraclean = rd.ultraclean ? 1 : 0;
     A.own.metalPrinter = rd.metalPrinter ? 1 : 0;
@@ -1411,6 +1441,7 @@
       bgmStep = 0;
       if (tr.to === 'codlot' && A.cod) A.cod.arrived = Date.now();
       if (tr.to === 'deedlot' && A.deed) A.deed.arrived = Date.now();
+      if (tr.to === 'salon') salonCut = { phase: 'door', atriaX: 112, atriaY: 126, stylistX: 8, tabletOpened: false };
       if (tr.to === 'home') delete A.cod;
       if (tr.to && tr.to !== 'home' && tr.to !== 'codlot' && tr.to !== 'deedlot' && tr.to !== 'salon') {
         const sp = AtriaData.DATE_SPOTS.find(x => x.id === tr.to);
@@ -1561,16 +1592,35 @@
       }
     }
 
-    // Auto-start queued FDM prints when an active slot frees up!
-    const maxSlots = A.own.slot2 ? 2 : 1;
-    while (A.printQueue.length > 0 && A.printJobs.length < maxSlots && (A.inventory.length + A.printJobs.length) < STORAGE_MAX) {
-      const next = A.printQueue.shift();
-      const prod = PROD_MAP[next.pid];
-      if (!prod) continue;
-      const dur = printDurMs(prod, !!next.byAI);
-      const from = freedAt.shift() || now;
-      A.printJobs.push({ id: next.id, pid: next.pid, fil: next.fil, pctUsed: next.pctUsed, byAI: !!next.byAI, start: from, dur, end: from + dur });
-      showToast(`Auto-printing queued ${prod.name}!`);
+    // Auto-start queued FDM / Resin / Metal prints whenever a matching slot frees up!
+    const fdmMax = printerMaxSlots('fdm'), resMax = printerMaxSlots('resin'), metMax = printerMaxSlots('metal');
+    if (A.printQueue.length > 0) {
+      const stillQueued = [];
+      for (const next of A.printQueue) {
+        const mType = next.machine || (isMetalMat(next.fil) ? 'metal' : isResinMat(next.fil) ? 'resin' : 'fdm');
+        const prod = ALL_PROD_MAP[next.pid];
+        if (!prod) continue;
+        const aiMult = next.byAI ? (1 + aiStats(A.pcLvl).timePct / 100) : 1;
+        if (mType === 'metal' && A.metalJobs.length < metMax) {
+          const mMult = (PRINTER_TIERS[A.metalLvl || 1] || PRINTER_TIERS[1]).mult;
+          const dur = Math.max(120000, Math.round(prod.printMin * 60000 * mMult * buffMult('print') * addonSpeedMult('metal') * aiMult));
+          A.metalJobs.push({ id: next.id, pid: next.pid, fil: next.fil, pctUsed: next.pctUsed, byAI: !!next.byAI, start: now, dur, end: now + dur });
+          showToast(`Auto-sintering queued ${prod.name}!`);
+        } else if (mType === 'resin' && A.resinJobs.length < resMax) {
+          const rMult = (PRINTER_TIERS[A.resinLvl || 1] || PRINTER_TIERS[1]).mult;
+          const dur = Math.max(120000, Math.round(prod.printMin * 60000 * 0.72 * rMult * buffMult('print') * addonSpeedMult('resin') * aiMult));
+          A.resinJobs.push({ id: next.id, pid: next.pid, fil: next.fil, pctUsed: next.pctUsed, byAI: !!next.byAI, start: now, dur, end: now + dur });
+          showToast(`Auto-UV printing queued ${prod.name}!`);
+        } else if (mType === 'fdm' && A.printJobs.length < fdmMax && (A.inventory.length + A.printJobs.length) < STORAGE_MAX) {
+          const dur = printDurMs(prod, !!next.byAI);
+          const from = freedAt.shift() || now;
+          A.printJobs.push({ id: next.id, pid: next.pid, fil: next.fil, pctUsed: next.pctUsed, byAI: !!next.byAI, start: from, dur, end: from + dur });
+          showToast(`Auto-printing queued ${prod.name}!`);
+        } else {
+          stillQueued.push(next);
+        }
+      }
+      A.printQueue = stillQueued;
     }
 
     // Complete finished UV Resin prints -> move to resinWash queue (needs Ultrasound cleaning!)
@@ -1633,14 +1683,26 @@
         });
         showToast(`[${rName}] Print finished!`);
       }
-      const mSlots = rd.slot2 ? 2 : 1;
-      while ((rd.printQueue || []).length > 0 && (rd.printJobs || []).length < mSlots && A.inventory.length < STORAGE_MAX) {
-        const nxt = rd.printQueue.shift();
-        const prod = PROD_MAP[nxt.pid];
-        if (!prod) continue;
-        const dur = Math.max(120000, Math.round(prod.printMin * 60000 * (PRINTER_TIERS[rd.printerLvl || 1] || PRINTER_TIERS[1]).mult));
-        const from = freed.shift() || now;
-        rd.printJobs.push({ id: nxt.id, pid: nxt.pid, fil: nxt.fil, pctUsed: nxt.pctUsed, start: from, dur, end: from + dur });
+      const fSlots = rdMaxSlots('fdm', rd), rSlots = rdMaxSlots('resin', rd), mSlots2 = rdMaxSlots('metal', rd);
+      if (Array.isArray(rd.printQueue) && rd.printQueue.length) {
+        const keepQ = [];
+        for (const nxt of rd.printQueue) {
+          const mType = nxt.machine || (isMetalMat(nxt.fil) ? 'metal' : isResinMat(nxt.fil) ? 'resin' : 'fdm');
+          const prod = ALL_PROD_MAP[nxt.pid];
+          if (!prod) continue;
+          if (mType === 'metal' && (rd.metalJobs || []).length < mSlots2) {
+            const dur = Math.max(120000, Math.round(prod.printMin * 60000 * (PRINTER_TIERS[rd.metalLvl || 1] || PRINTER_TIERS[1]).mult));
+            rd.metalJobs.push({ id: nxt.id, pid: nxt.pid, fil: nxt.fil, pctUsed: nxt.pctUsed, start: now, dur, end: now + dur });
+          } else if (mType === 'resin' && (rd.resinJobs || []).length < rSlots) {
+            const dur = Math.max(120000, Math.round(prod.printMin * 60000 * 0.72 * (PRINTER_TIERS[rd.resinLvl || 1] || PRINTER_TIERS[1]).mult));
+            rd.resinJobs.push({ id: nxt.id, pid: nxt.pid, fil: nxt.fil, pctUsed: nxt.pctUsed, start: now, dur, end: now + dur });
+          } else if (mType === 'fdm' && (rd.printJobs || []).length < fSlots && A.inventory.length < STORAGE_MAX) {
+            const dur = Math.max(120000, Math.round(prod.printMin * 60000 * (PRINTER_TIERS[rd.printerLvl || 1] || PRINTER_TIERS[1]).mult));
+            const from = freed.shift() || now;
+            rd.printJobs.push({ id: nxt.id, pid: nxt.pid, fil: nxt.fil, pctUsed: nxt.pctUsed, start: from, dur, end: from + dur });
+          } else keepQ.push(nxt);
+        }
+        rd.printQueue = keepQ;
       }
       const mFin = (rd.metalJobs || []).filter(j => j.end <= now);
       if (mFin.length && A.inventory.length < STORAGE_MAX) {
@@ -2445,30 +2507,50 @@
     const id = now.toString(36) + Math.random().toString(36).slice(2, 5);
     const aiMult = viaAI ? (1 + aiStats(A.pcLvl).timePct / 100) : 1;
     if (isMetal) {
-      if (A.metalJobs.length >= 1) return showToast('Metal 3D Printer is busy!');
-      takeMaterialPct(matId, pctNeed);
-      A.blueprints = A.blueprints.filter(b => b.id !== bpId);
-      const mMult = (PRINTER_TIERS[A.metalLvl || 1] || PRINTER_TIERS[1]).mult;
-      const dur = Math.max(120000, Math.round(p.printMin * 60000 * mMult * buffMult('print') * addonSpeedMult('metal') * aiMult));
-      A.metalJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, byAI: viaAI, start: now, dur, end: now + dur });
-      sfx('startPrint');
-      showToast(`${viaAI ? '[AI] ' : ''}Metal printing ${p.name} (-${pctNeed}% ${m.name})!`);
+      const mMax = printerMaxSlots('metal');
+      if (A.metalJobs.length < mMax) {
+        takeMaterialPct(matId, pctNeed);
+        A.blueprints = A.blueprints.filter(b => b.id !== bpId);
+        const mMult = (PRINTER_TIERS[A.metalLvl || 1] || PRINTER_TIERS[1]).mult;
+        const dur = Math.max(120000, Math.round(p.printMin * 60000 * mMult * buffMult('print') * addonSpeedMult('metal') * aiMult));
+        A.metalJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, byAI: viaAI, start: now, dur, end: now + dur });
+        sfx('startPrint');
+        showToast(`${viaAI ? '[AI] ' : ''}Metal printing ${p.name} (-${pctNeed}% ${m.name})!`);
+      } else if (A.printQueue.length < maxQueueLen()) {
+        takeMaterialPct(matId, pctNeed);
+        A.blueprints = A.blueprints.filter(b => b.id !== bpId);
+        A.printQueue.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, byAI: viaAI, machine: 'metal' });
+        sfx('tap');
+        showToast(`${viaAI ? '[AI] ' : ''}Queued Metal: ${p.name} (-${pctNeed}% ${m.name}) · #${A.printQueue.length}/${maxQueueLen()}`);
+      } else {
+        return showToast(`Print queue full (${A.printQueue.length}/${maxQueueLen()})! Upgrade PC for more queue.`);
+      }
       keep();
       return studioPage();
     }
     if (isResin) {
-      if (A.resinJobs.length >= 1) return showToast('Resin UV Printer is busy!');
-      takeMaterialPct(matId, pctNeed);
-      A.blueprints = A.blueprints.filter(b => b.id !== bpId);
-      const rMult = (PRINTER_TIERS[A.resinLvl || 1] || PRINTER_TIERS[1]).mult;
-      const dur = Math.max(120000, Math.round(p.printMin * 60000 * 0.72 * rMult * buffMult('print') * addonSpeedMult('resin') * aiMult));
-      A.resinJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, byAI: viaAI, start: now, dur, end: now + dur });
-      sfx('startPrint');
-      showToast(`${viaAI ? '[AI] ' : ''}UV printing ${p.name} (-${pctNeed}% ${m.name})!`);
+      const rMax = printerMaxSlots('resin');
+      if (A.resinJobs.length < rMax) {
+        takeMaterialPct(matId, pctNeed);
+        A.blueprints = A.blueprints.filter(b => b.id !== bpId);
+        const rMult = (PRINTER_TIERS[A.resinLvl || 1] || PRINTER_TIERS[1]).mult;
+        const dur = Math.max(120000, Math.round(p.printMin * 60000 * 0.72 * rMult * buffMult('print') * addonSpeedMult('resin') * aiMult));
+        A.resinJobs.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, byAI: viaAI, start: now, dur, end: now + dur });
+        sfx('startPrint');
+        showToast(`${viaAI ? '[AI] ' : ''}UV printing ${p.name} (-${pctNeed}% ${m.name})!`);
+      } else if (A.printQueue.length < maxQueueLen()) {
+        takeMaterialPct(matId, pctNeed);
+        A.blueprints = A.blueprints.filter(b => b.id !== bpId);
+        A.printQueue.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, byAI: viaAI, machine: 'resin' });
+        sfx('tap');
+        showToast(`${viaAI ? '[AI] ' : ''}Queued Resin: ${p.name} (-${pctNeed}% ${m.name}) · #${A.printQueue.length}/${maxQueueLen()}`);
+      } else {
+        return showToast(`Print queue full (${A.printQueue.length}/${maxQueueLen()})! Upgrade PC for more queue.`);
+      }
       keep();
       return studioPage();
     }
-    const maxSlots = A.own.slot2 ? 2 : 1;
+    const maxSlots = printerMaxSlots('fdm');
     if (A.printJobs.length < maxSlots && (A.inventory.length + A.printJobs.length) < STORAGE_MAX) {
       const dur = printDurMs(p, viaAI);
       takeMaterialPct(matId, pctNeed);
@@ -2479,7 +2561,7 @@
     } else if (A.printQueue.length < maxQueueLen()) {
       takeMaterialPct(matId, pctNeed);
       A.blueprints = A.blueprints.filter(b => b.id !== bpId);
-      A.printQueue.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, byAI: viaAI });
+      A.printQueue.push({ id, pid: p.id, fil: matId, pctUsed: pctNeed, byAI: viaAI, machine: 'fdm' });
       sfx('tap');
       showToast(`${viaAI ? '[AI] ' : ''}Queued ${p.name} (-${pctNeed}% ${m.name}) · #${A.printQueue.length}/${maxQueueLen()}`);
     } else {
@@ -2493,16 +2575,15 @@
     const q = A.printQueue.find(x => x.id === qid);
     if (!q) return;
     A.printQueue = A.printQueue.filter(x => x.id !== qid);
-    refundMaterialPct(q.fil, q.pctUsed || PROD_MAP[q.pid]?.matPct || 25);
+    refundMaterialPct(q.fil, q.pctUsed || ALL_PROD_MAP[q.pid]?.matPct || 25);
     A.blueprints.push({ id: 'bp_' + q.id, pid: q.pid, at: Date.now() });
     keep();
-    showToast(`Removed ${PROD_MAP[q.pid]?.name} from queue (material % & blueprint refunded).`);
+    showToast(`Removed ${ALL_PROD_MAP[q.pid]?.name} from queue (material % & blueprint refunded).`);
   }
-  // --- Metal 3D Print Action (Room Lv.4+ separate recipes & powders!) ---
+  // --- Metal 3D Print Action (supports up to 4 slots + Auto Queue!) ---
   function startMetalPrint(metalProdId, metalMatId, bpId) {
     tick();
     if (!A.own.metalPrinter) return showToast('Buy the Metal 3D Printer first (requires Property Lv.4+).');
-    if (A.metalJobs.length >= 1) return showToast('Metal 3D Printer is busy!');
     const p = METAL_PROD_MAP[metalProdId];
     const m = METAL_MAP[metalMatId];
     if (!p || !m) return;
@@ -2511,15 +2592,26 @@
     const pctNeed = addonMatPct('metal', p.matPct || 25);
     const totalPct = (A.metalInv[m.id] || []).reduce((s, v) => s + v, 0);
     if (totalPct < pctNeed) return showToast(`Need ${pctNeed}% ${m.name} (have ${totalPct}%).`);
-    takeMaterialPct(m.id, pctNeed);
-    A.blueprints = A.blueprints.filter(b => b.id !== bp.id);
     const now = Date.now();
-    const mMult = (PRINTER_TIERS[A.metalLvl || 1] || PRINTER_TIERS[1]).mult;
-    const dur = Math.max(120000, Math.round(p.printMin * 60000 * mMult * buffMult('print') * addonSpeedMult('metal')));
-    A.metalJobs.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), pid: p.id, fil: m.id, pctUsed: pctNeed, start: now, dur, end: now + dur });
+    const id = now.toString(36) + Math.random().toString(36).slice(2, 5);
+    if (A.metalJobs.length < printerMaxSlots('metal')) {
+      takeMaterialPct(m.id, pctNeed);
+      A.blueprints = A.blueprints.filter(b => b.id !== bp.id);
+      const mMult = (PRINTER_TIERS[A.metalLvl || 1] || PRINTER_TIERS[1]).mult;
+      const dur = Math.max(120000, Math.round(p.printMin * 60000 * mMult * buffMult('print') * addonSpeedMult('metal')));
+      A.metalJobs.push({ id, pid: p.id, fil: m.id, pctUsed: pctNeed, start: now, dur, end: now + dur });
+      sfx('startPrint');
+      showToast(`Metal printing ${p.name} (-${pctNeed}% ${m.name})!`);
+    } else if (A.printQueue.length < maxQueueLen()) {
+      takeMaterialPct(m.id, pctNeed);
+      A.blueprints = A.blueprints.filter(b => b.id !== bp.id);
+      A.printQueue.push({ id, pid: p.id, fil: m.id, pctUsed: pctNeed, machine: 'metal' });
+      sfx('tap');
+      showToast(`Queued Metal: ${p.name} (-${pctNeed}% ${m.name}) · #${A.printQueue.length}/${maxQueueLen()}`);
+    } else {
+      return showToast(`Print queue full (${A.printQueue.length}/${maxQueueLen()})! Upgrade PC for more queue.`);
+    }
     keep();
-    sfx('startPrint');
-    showToast(`Metal printing ${p.name} (-${pctNeed}% ${m.name})!`);
     studioPage();
   }
 
@@ -2670,8 +2762,17 @@
         const next = CHAIR_TIERS[(A.chairLvl || 1) + 1];
         return next ? { cat, id, name: 'Chair: ' + next.name, price: Math.ceil(next.price * 6 / 5), once: true, lvl: next.lvl } : null;
       }
-      if (id === 'slot2') {
-        return !A.own.slot2 ? { cat, id, name: '2nd Printer Slot', price: 180, once: true } : null;
+      if (SLOT_PRICE[id]) {
+        const isRes = id.startsWith('resinSlot'), isMet = id.startsWith('metalSlot');
+        if (isRes && !A.own.resinPrinter) return null;
+        if (isMet && !A.own.metalPrinter) return null;
+        const num = Number(id.slice(-1));
+        const prev = isRes ? (num === 3 ? 'resinSlot2' : num === 4 ? 'resinSlot3' : null)
+          : isMet ? (num === 3 ? 'metalSlot2' : num === 4 ? 'metalSlot3' : null)
+          : (num === 3 ? 'slot2' : num === 4 ? 'slot3' : null);
+        if (prev && !A.own[prev]) return null;
+        const lbl = isRes ? 'Resin UV' : isMet ? 'Metal 3D' : 'FDM';
+        return !A.own[id] ? { cat, id, name: `${lbl} Printer Slot #${num}`, price: SLOT_PRICE[id], once: true } : null;
       }
       if (id === 'resinPrinter') {
         if (roomLevel() < 2) return null; // Requires Room Lv.2+!
@@ -2924,7 +3025,7 @@
         else if (it.id === 'chair') up.chairLvl = Math.max(up.chairLvl || 1, it.lvl || (up.chairLvl || 1) + 1);
         else if (it.id === 'fridge') up.fridgeLvl = Math.max(up.fridgeLvl || 1, it.lvl || (up.fridgeLvl || 1) + 1);
         else if (it.id === 'kitchen') up.kitchenLvl = Math.max(up.kitchenLvl || 1, it.lvl || (up.kitchenLvl || 1) + 1);
-        else if (it.id === 'slot2') { if (targetRd) targetRd.slot2 = 1; else A.own.slot2 = 1; }
+        else if (SLOT_PRICE[it.id]) { if (targetRd) targetRd[it.id] = 1; else A.own[it.id] = 1; }
         else if (it.id === 'resinPrinter') { if (targetRd) targetRd.resinPrinter = 1; else A.own.resinPrinter = 1; }
         else if (it.id === 'ultraclean') { if (targetRd) targetRd.ultraclean = 1; else A.own.ultraclean = 1; }
         else if (it.id === 'metalPrinter') { if (targetRd) targetRd.metalPrinter = 1; else A.own.metalPrinter = 1; }
@@ -5417,8 +5518,19 @@
       return;
     }
     if (A.location === 'salon') {
-      if (x >= 94 && x <= 132 && y >= 112) { sfx('tap'); return AtriaUI.openDoor(); }
-      if (x >= 88 && x <= 138 && y >= 40 && !A.salon) { sfx('tap'); return AtriaUI.salonMenu(); }
+      if (x >= 94 && x <= 132 && y >= 122 && salonCut.phase === 'door') { sfx('tap'); return AtriaUI.openDoor(); }
+      if (x >= 94 && x <= 132 && y >= 122 && salonCut.phase === 'ready') { sfx('tap'); return AtriaUI.openDoor(); }
+      // Tap center salon chair -> trigger auto-walk cutscene (Atria sits -> stylist walks out from side door holding AtloPad!)
+      if (x >= 88 && x <= 136 && y >= 50 && y <= 104 && !A.salon) {
+        sfx('tap');
+        if (salonCut.phase === 'door') {
+          salonCut = { phase: 'walkToChair', atriaX: 112, atriaY: 126, stylistX: 8, tabletOpened: false };
+          quoteOverride = 'Okay! Let’s sit in the center chair…';
+          emoteUntil = Date.now() + 2500;
+          return studioPage();
+        }
+        if (salonCut.phase === 'ready') return AtriaUI.salonMenu();
+      }
       return;
     }
     if (A.location === 'restaurant') {
@@ -5851,7 +5963,7 @@
     if (A.trip) return AtriaArt.paintMoving(cv, A, { frame, tripLabel: A.trip.label || 'ON THE WAY...', emote: Date.now() < emoteUntil ? tapEmote : '' });
     const emote = Date.now() < emoteUntil ? tapEmote : '';
     if (A.location === 'salon') {
-      return AtriaArt.paintSalon(cv, A, { frame });
+      return AtriaArt.paintSalon(cv, A, { frame, emote, salonCut });
     }
     if (A.location === 'codlot') {
       const walk = A.cod ? (Date.now() - A.cod.arrived) / 500 : 0;
@@ -6385,6 +6497,27 @@
         }
       }
       paintLive();
+      if (A.location === 'salon' && !A.trip && !A.moving) {
+        if (salonCut.phase === 'walkToChair') {
+          salonCut.atriaY = Math.max(94, salonCut.atriaY - 4);
+          if (salonCut.atriaY <= 94) {
+            salonCut.phase = 'sitWaitStylist';
+            salonCut.stylistX = 8;
+            quoteOverride = 'Sitting comfortably… the stylist is coming with the tablet!';
+            emoteUntil = Date.now() + 3000;
+          }
+        } else if (salonCut.phase === 'sitWaitStylist') {
+          salonCut.stylistX = Math.min(88, salonCut.stylistX + 6);
+          if (salonCut.stylistX >= 88) {
+            salonCut.phase = 'ready';
+            if (!salonCut.tabletOpened && !document.getElementById('salonVeil')) {
+              salonCut.tabletOpened = true;
+              sfx('tap');
+              AtriaUI.salonMenu();
+            }
+          }
+        }
+      }
       if (A.location === 'shop') stepShopEntities();
       const now = Date.now();
       let completed = false;
@@ -6526,7 +6659,7 @@
     FOOD_BUFF_MS, DRINK_BUFF_MS, STORAGE_MAX,
     tick, keep, esc, fmtTime, fmtAtlo, day, hashStr, buffText, sfx, showToast, startProposalBgm, stopProposalBgm, studioPage,
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
-    isModelUnlocked, maxQueueLen, maxModelSlots, maxClients, ownedPropCount, rukoUnlockInfo, ensureShops, switchShop, unlockedClients, startModel, queueOrPrint, cancelQueue,
+    isModelUnlocked, maxQueueLen, maxModelSlots, maxClients, ownedPropCount, rukoUnlockInfo, ensureShops, switchShop, unlockedClients, startModel, queueOrPrint, cancelQueue, printerMaxSlots, SLOT_KEYS, SLOT_PRICE,
     resolveShopItem,
     startSalon, equipPrinterAddon, setPcTheme, addonById, activeAddon, addonSpeedMult, addonMatPct, printerUpgradeCost, AI_STATS, aiStats,
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, pkgTypeOf, PKG_META, isDelivForRoom, claimDelivery, applyHairDye,

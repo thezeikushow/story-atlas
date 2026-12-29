@@ -1407,7 +1407,9 @@ const AtriaUI = (() => {
     const c = ctx();
     c.tick();
     const now = Date.now();
-    const maxSlots = c.A.own.slot2 ? 2 : 1;
+    const maxSlots = c.printerMaxSlots ? c.printerMaxSlots('fdm') : (c.A.own.slot2 ? 2 : 1);
+    const resMax = c.printerMaxSlots ? c.printerMaxSlots('resin') : 1;
+    const metMax = c.printerMaxSlots ? c.printerMaxSlots('metal') : 1;
     const maxQ = c.maxQueueLen();
     const fmtDurList = arr => (arr && arr.length) ? arr.map(v => `${v}%`).join(', ') : 'Empty';
 
@@ -1699,7 +1701,9 @@ const AtriaUI = (() => {
       : (c.FIL_MAP[s3dFil || c.A.selectedFil] || c.FILAMENTS[0]);
     const pc = c.PC_TIERS[c.A.pcLvl] || c.PC_TIERS[1];
     const pr = c.PRINTER_TIERS[c.A.printerLvl] || c.PRINTER_TIERS[1];
-    const maxSlots = c.A.own.slot2 ? 2 : 1;
+    const maxSlots = c.printerMaxSlots ? c.printerMaxSlots('fdm') : (c.A.own.slot2 ? 2 : 1);
+    const resMax = c.printerMaxSlots ? c.printerMaxSlots('resin') : 1;
+    const metMax = c.printerMaxSlots ? c.printerMaxSlots('metal') : 1;
     const maxQ = c.maxQueueLen();
     const maxM = c.maxModelSlots();
     const modelFull = c.A.modelJobs.length >= maxM;
@@ -1785,13 +1789,13 @@ const AtriaUI = (() => {
             const p = c.ALL_PROD_MAP[bp.pid];
             const pctNeed = p.matPct || 25;
             const ord = c.A.orders.find(o => o.status === 'accepted' && o.pid === bp.pid);
-            const canStart = useResin ? c.A.resinJobs.length < 1 : c.A.printJobs.length < maxSlots;
+            const canStart = useResin ? c.A.resinJobs.length < resMax : c.A.printJobs.length < maxSlots;
             const totalPct = (c.matPool(selMat.id) || []).reduce((s, v) => s + v, 0);
             const lack = totalPct < pctNeed;
             const mTag = p.machine === 'resin' ? ' <span class="qty-b" style="background:#e9ddff;color:#5c34b8">RESIN</span>' : '';
             return `
               <div class="fridge-row">
-                <div class="item-l">${AtriaArt.icon(bp.pid)}<div><b>${c.esc(p?.name)}</b>${mTag}${ord ? ` <span class="qty-b">NEED ${c.MAT_MAP[ord.fil]?.name.toUpperCase()}</span>` : ''}<small>Uses <b>${pctNeed}% ${selMat.name}</b> · ${canStart ? 'Starts now' : useResin ? 'UV busy' : `Queue (${c.A.printQueue.length}/${maxQ})`}</small></div></div>
+                <div class="item-l">${AtriaArt.icon(bp.pid)}<div><b>${c.esc(p?.name)}</b>${mTag}${ord ? ` <span class="qty-b">NEED ${c.MAT_MAP[ord.fil]?.name.toUpperCase()}</span>` : ''}<small>Uses <b>${pctNeed}% ${selMat.name}</b> · ${canStart ? 'Starts now' : `Queue (${c.A.printQueue.length}/${maxQ})`}</small></div></div>
                 <button class="btn-solid" onclick="AtriaUI.s3dPrint('${bp.id}','${selMat.id}')" ${lack ? 'disabled' : ''}>${lack ? `Need ${pctNeed}%` : canStart ? (useResin ? 'UV Print' : 'Print') : 'Queue'}</button>
               </div>`;
           }).join('')
@@ -1813,11 +1817,13 @@ const AtriaUI = (() => {
           const readyBp = compatBps.find(b => b.pid === p.id);
           const tot = (c.A.metalInv[selMat.id] || []).reduce((s, v) => s + v, 0);
           const lack = tot < p.matPct;
-          const busy = c.A.metalJobs.length > 0;
-          const btnLabel = busy ? 'Busy' : !ownedBp ? 'Locked' : !readyBp ? 'Model First' : lack ? `Need ${p.matPct}%` : 'Sinter';
-          return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(p.id)}<div><b>${c.esc(p.name)}</b><small>${c.esc(p.desc)}<br>Uses <b>${p.matPct}% ${selMat.name}</b> · Base ${p.base} ATLO${!ownedBp ? ' · Buy blueprint in Atlopedia' : !readyBp ? ' · Model in Blueprint tab' : ''}</small></div></div><button class="btn-solid" onclick="AtriaUI.s3dPrintMetal('${p.id}','${selMat.id}','${readyBp ? readyBp.id : ''}')" ${(lack || busy || !readyBp) ? 'disabled' : ''}>${btnLabel}</button></div>`;
+          const canStartM = c.A.metalJobs.length < metMax;
+          const qFull = c.A.printQueue.length >= maxQ;
+          const btnLabel = !ownedBp ? 'Locked' : !readyBp ? 'Model First' : lack ? `Need ${p.matPct}%` : canStartM ? 'Sinter' : qFull ? 'Queue Full' : 'Queue';
+          return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(p.id)}<div><b>${c.esc(p.name)}</b><small>${c.esc(p.desc)}<br>Uses <b>${p.matPct}% ${selMat.name}</b> · Base ${p.base} ATLO · ${canStartM ? `Slot ${c.A.metalJobs.length}/${metMax}` : `Queue (${c.A.printQueue.length}/${maxQ})`}${!ownedBp ? ' · Buy blueprint in Atlopedia' : !readyBp ? ' · Model in Blueprint tab' : ''}</small></div></div><button class="btn-solid" onclick="AtriaUI.s3dPrintMetal('${p.id}','${selMat.id}','${readyBp ? readyBp.id : ''}')" ${(lack || !readyBp || (!canStartM && qFull)) ? 'disabled' : ''}>${btnLabel}</button></div>`;
         }).join('')}
-        ${c.A.metalJobs.length ? `<div class="fridge-sec">Sintering Now</div>` + c.A.metalJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">METAL</span></div>`).join('') : ''}` : `
+        ${c.A.metalJobs.length ? `<div class="fridge-sec">Sintering Now (${c.A.metalJobs.length}/${metMax})</div>` + c.A.metalJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">METAL</span></div>`).join('') : ''}
+        ${c.A.printQueue.length ? `<div class="fridge-sec">Queued (${c.A.printQueue.length}/${maxQ})</div>` + c.A.printQueue.map((q, i) => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(q.pid)}<div><b>#${i + 1} ${c.esc(c.ALL_PROD_MAP[q.pid]?.name)}</b><small>${c.MAT_MAP[q.fil]?.name} (-${q.pctUsed || 25}%)</small></div></div><button class="chip-btn" onclick="AtriaUI.s3dCancelQ('${q.id}')">Cancel</button></div>`).join('') : ''}` : `
         ${aiBanner}
         <div class="fridge-sec">Printer: ${c.PRINTER_TIERS[(useMetal ? c.A.metalLvl : useResin ? c.A.resinLvl : c.A.printerLvl) || 1].name} (${modeLbl} · ${c.esc(roomName)})</div>
         <div class="fridge-sec">Select ${useResin ? 'UV Resin' : 'Filament'} (khusus di ${c.esc(roomName)} · tidak lintas rumah)</div>
@@ -1830,7 +1836,7 @@ const AtriaUI = (() => {
         <div class="fridge-sec">Ready Blueprints (${compatBps.length})</div>
         ${readyHtml}
         ${c.A.printJobs.length ? `<div class="fridge-sec">Printing Now FDM (${c.A.printJobs.length}/${maxSlots})</div>` + c.A.printJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} (-${j.pctUsed || 25}%) · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">ACTIVE</span></div>`).join('') : ''}
-        ${c.A.resinJobs.length ? `<div class="fridge-sec">Printing Now UV Resin</div>` + c.A.resinJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} (-${j.pctUsed || 25}%) · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b" style="background:#e9ddff;color:#5c34b8">UV</span></div>`).join('') : ''}
+        ${c.A.resinJobs.length ? `<div class="fridge-sec">Printing Now UV Resin (${c.A.resinJobs.length}/${resMax})</div>` + c.A.resinJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} (-${j.pctUsed || 25}%) · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b" style="background:#e9ddff;color:#5c34b8">UV</span></div>`).join('') : ''}
         ${c.A.printQueue.length ? `<div class="fridge-sec">Queued (${c.A.printQueue.length}/${maxQ})</div>` + c.A.printQueue.map((q, i) => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(q.pid)}<div><b>#${i + 1} ${c.esc(c.ALL_PROD_MAP[q.pid]?.name)}</b><small>${c.MAT_MAP[q.fil]?.name} (-${q.pctUsed || 25}%)</small></div></div><button class="chip-btn" onclick="AtriaUI.s3dCancelQ('${q.id}')">Cancel</button></div>`).join('') : ''}`;
     }
 
@@ -2264,7 +2270,10 @@ const AtriaUI = (() => {
     };
     c.ROOMS.filter(x => x.price > 0).forEach(x => add('Properti', 'Rooms', x.id, 'room'));
     add('Teknologi', 'Upgrades', 'pc', 'pc', c.A.pcLvl + 1);
-    [['printer', 'fdm', c.A.printerLvl + 1], ['resinLvl', 'resin', (c.A.resinLvl || 1) + 1], ['metalLvl', 'metal', (c.A.metalLvl || 1) + 1], ['slot2', 'fdm', c.A.printerLvl]]
+    [['printer', 'fdm', c.A.printerLvl + 1], ['resinLvl', 'resin', (c.A.resinLvl || 1) + 1], ['metalLvl', 'metal', (c.A.metalLvl || 1) + 1],
+      ['slot2', 'fdm', c.A.printerLvl], ['slot3', 'fdm', c.A.printerLvl], ['slot4', 'fdm', c.A.printerLvl],
+      ['resinSlot2', 'resin', c.A.resinLvl || 1], ['resinSlot3', 'resin', c.A.resinLvl || 1], ['resinSlot4', 'resin', c.A.resinLvl || 1],
+      ['metalSlot2', 'metal', c.A.metalLvl || 1], ['metalSlot3', 'metal', c.A.metalLvl || 1], ['metalSlot4', 'metal', c.A.metalLvl || 1]]
       .forEach(([id, k, l]) => add('Teknologi', 'Upgrades', id, k, l));
     // Resin UV Printer & Metal 3D Printer ALWAYS visible in Marketplace (locked note if Room Lv is lower)
     if (!c.A.own.resinPrinter) addAlways('Teknologi', 'Upgrades', 'resinPrinter', 'Resin UV Printer', 240, () => thumb('resin', 'resinPrinter', 1), rLvl < 2 ? 'Butuh Properti Lv.2+' : '');
@@ -2451,7 +2460,12 @@ const AtriaUI = (() => {
     }
     if (id === 'resinPrinter') return 'Mesin cetak Resin UV (khusus blueprint resin & Grade min C). Butuh Properti Lv.2+.';
     if (id === 'metalPrinter') return 'Mesin cetak Metal 3D (khusus blueprint metal & Grade min C). Butuh Properti Lv.4+.';
-    if (id === 'slot2') return 'Tambah slot printer aktif dari 1 menjadi 2 print bersamaan di ruangan ini.';
+    if (c.SLOT_PRICE?.[id]) {
+      const isRes = id.startsWith('resinSlot'), isMet = id.startsWith('metalSlot');
+      const lbl = isRes ? 'Resin UV' : isMet ? 'Metal 3D' : 'FDM';
+      const num = Number(id.slice(-1));
+      return `Tambah slot cetak ${lbl} menjadi ${num} job print bersamaan (maksimal 4 slot di ruangan ini).`;
+    }
     if (item.tool && c.A.shop) {
       const curL = c.A.shop.tools?.[item.tool] || 1, nxL = curL + 1;
       const cap0 = AtriaData.SHOP_MACHINE_SLOT_CAP?.[curL] || curL + 1;

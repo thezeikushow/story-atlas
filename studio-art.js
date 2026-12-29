@@ -2416,23 +2416,185 @@ const AtriaArt = (() => {
     return out.toDataURL();
   }
 
-  // Salon elegan seukuran kamar: cermin lengkung, kursi putar seperti kursi komputer
+  // Redesigned Luxury Salon (home-scale, textured marble/wood, 3 stations w/ NPCs, waiting sofa, side staff door & cutscene!)
   function paintSalon(canvas, st, opts) {
-    const g = canvas.getContext('2d'); const f = opts.frame || 0; const gold = '#d9b56a';
+    if (!canvas) return;
+    const g = canvas.getContext('2d');
     setupScale(canvas, g);
-    px(g, 0, 0, W, 94, '#1f4a45'); px(g, 0, 66, W, 28, '#163833'); px(g, 0, 65, W, 2, gold);
-    for (let y = 94; y < H; y += 12) for (let x = 0; x < W; x += 16) px(g, x, y, 16, 12, ((x / 16 + (y - 94) / 12) % 2) ? '#e9e2d6' : '#cfc5b6');
-    for (const mx of [22, 90, 158]) { box(g, mx + 6, 10, 32, 6, gold, OUT); box(g, mx, 15, 44, 50, gold, OUT); box(g, mx + 4, 19, 36, 42, '#bfe0ea', OUT); px(g, mx + 8, 23, 3, 22, '#eef9fc'); box(g, mx - 2, 70, 48, 6, '#f4efe6', OUT); ['#c06c84', gold, '#6c8ebf'].forEach((c, i) => box(g, mx + 4 + i * 8, 62, 5, 9, c, OUT)); }
-    px(g, 112, 0, 1, 7, gold); box(g, 101, 6, 23, 5, gold, OUT); for (let i = 0; i < 4; i++) px(g, 103 + i * 6, 12, 2, 3, f % 2 ? '#fff6cc' : '#ffe9a0');
-    const hc = (HAIR_COLORS[st.hairColor] || HAIR_COLORS.brown)[1];
-    g.save(); g.translate(0, -18);
-    box(g, 99, 66, 26, 40, '#8e3b52', OUT); box(g, 104, 62, 16, 7, '#8e3b52', OUT);
-    box(g, 104, 68, 16, 18, hc, OUT); box(g, 107, 72, 10, 9, '#f7d9c4', OUT); box(g, 103, 85, 18, 17, '#efe6f2', OUT);
-    box(g, 95, 101, 34, 8, '#8e3b52', OUT); box(g, 93, 92, 7, 6, '#222831', OUT); box(g, 124, 92, 7, 6, '#222831', OUT);
-    box(g, 109, 108, 6, 14, '#9aa3b2', OUT); box(g, 94, 121, 36, 5, '#4b5563', OUT); for (const wx of [95, 110, 125]) box(g, wx, 125, 5, 5, '#222831', OUT);
-    g.restore();
-    box(g, 96, 114, 34, 28, gold, OUT); box(g, 100, 117, 26, 23, '#8e3b52', OUT); dot(g, 120, 129, gold);
-    for (const tx of [8, 200]) { box(g, tx, 100, 14, 16, gold, OUT); box(g, tx - 2, 84, 18, 18, '#3f8f5f', OUT); }
+    const f = opts.frame || 0;
+    const bob = f % 2 === 0 ? 0 : 1;
+    const gold = '#d9b56a', goldHi = '#f7df99', goldLo = '#8f6d2f';
+    const sc = opts.salonCut || { phase: 'door', atriaX: 112, atriaY: 120, stylistX: 8 };
+
+    // 1. Emerald paneled wall with wainscoting moldings & subtle vertical sheen
+    px(g, 0, 0, W, 68, '#1b4742');
+    for (let sx = 0; sx < W; sx += 16) {
+      spx(g, sx, 0, 2, 68, '#235953');
+      spx(g, sx + 7, 10, 1, 52, 'rgba(0,0,0,0.1)');
+    }
+    px(g, 0, 56, W, 16, '#133531');
+    for (let wx = 4; wx < W; wx += 22) {
+      rbox(g, wx, 59, 17, 10, '#18403b', '#0d2623');
+      spx(g, wx + 1, 60, 15, 1, 'rgba(217,181,106,0.22)');
+    }
+    px(g, 0, 55, W, 2.2, gold); spx(g, 0, 55, W, 0.8, goldHi);
+    px(g, 0, 71, W, 2.5, '#0d2421');
+
+    // 2. Warm veined marble checker floor
+    for (let y = 73; y < H; y += 12) {
+      for (let x = 0; x < W; x += 16) {
+        const even = (((x / 16 | 0) + ((y - 73) / 12 | 0)) % 2 === 0);
+        px(g, x, y, 16, 12, even ? '#ece5d9' : '#d5cab9');
+        spx(g, x + 2, y + 3, 7, 0.8, even ? 'rgba(255,255,255,0.45)' : 'rgba(130,115,96,0.18)');
+        spx(g, x + 8, y + 8, 5, 0.7, 'rgba(145,130,110,0.14)');
+      }
+    }
+    px(g, 0, 73, W, 3, 'rgba(0,0,0,0.18)');
+
+    // 3. Three warm brass hanging globe lights
+    for (const lx of [46, 112, 178]) {
+      px(g, lx, 0, 1.5, 8, goldLo);
+      disc(g, lx + 0.7, 11, 10, 'rgba(255,232,165,0.16)');
+      disc(g, lx + 0.7, 11, 3.8, f % 2 ? '#fff7d1' : '#ffe899');
+      spx(g, lx - 1, 8, 3.5, 1.5, gold);
+    }
+
+    // 4. Three properly scaled Styling Stations (mirrors, vanity shelves, serum bottles, dryers!)
+    const stations = [30, 94, 158];
+    stations.forEach((mx, idx) => {
+      // Ornate beveled gold mirror
+      shd(g, mx + 1, 56, 36, 3, 0.2);
+      rbox(g, mx + 5, 11, 26, 5, gold, goldLo);
+      rbox(g, mx, 15, 36, 40, gold, goldLo);
+      spx(g, mx + 2, 16, 32, 1.2, goldHi);
+      px(g, mx + 3, 18, 30, 34, '#b8dce6');
+      spx(g, mx + 5, 20, 4, 24, 'rgba(255,255,255,0.52)');
+      spx(g, mx + 11, 20, 2, 18, 'rgba(255,255,255,0.3)');
+      // Vanity marble shelf + tiny beauty products
+      rbox(g, mx - 2, 56, 40, 6, '#f4efe6', '#8d8070');
+      spx(g, mx - 1, 57, 38, 1.4, '#fffdf9');
+      rbox(g, mx + 2, 49, 4.5, 7, '#c06c84', OUT); spx(g, mx + 3, 50, 1.2, 4, '#f2b8c6');
+      rbox(g, mx + 8, 50.5, 4, 5.5, gold, OUT); spx(g, mx + 9, 51.5, 1, 3, goldHi);
+      rbox(g, mx + 14, 49.5, 4.5, 6.5, '#6c8ebf', OUT); spx(g, mx + 15, 50.5, 1.2, 3.5, '#c7def5');
+      // Tiny hairdryer on right edge of shelf
+      rbox(g, mx + 27, 51, 6, 4, '#334155', OUT); px(g, mx + 29, 54, 2, 3, '#1e293b');
+      // Subtle pulsing pink pixel-art arrow above CENTER chair when Atria is at the door
+      if (idx === 1 && sc.phase === 'door') {
+        const ax = mx + 18, ay = 61 + bob;
+        if (g.beginPath && g.moveTo && g.lineTo && g.fill) {
+          g.fillStyle = '#e0447c'; g.strokeStyle = OUT; g.lineWidth = 1;
+          g.beginPath(); g.moveTo(ax - 5, ay - 3); g.lineTo(ax + 5, ay - 3); g.lineTo(ax, ay + 3); g.closePath(); g.fill(); g.stroke();
+        } else {
+          px(g, ax - 3, ay - 2, 6, 2, '#e0447c'); px(g, ax - 2, ay, 4, 2, '#e0447c'); px(g, ax - 1, ay + 2, 2, 1, '#e0447c');
+        }
+      }
+    });
+
+    // Helper: sleek scaled swivel salon chair (matches Atria's true scale!)
+    const drawSalonChair = (cx, baseY) => {
+      shd(g, cx - 10, baseY + 13, 20, 4, 0.25);
+      // Chrome hydraulic base & foot ring
+      rbox(g, cx - 8, baseY + 12, 16, 3, '#64748b', OUT);
+      spx(g, cx - 6, baseY + 12.6, 12, 1, '#cbd5e1');
+      px(g, cx - 2, baseY + 4, 4, 9, '#94a3b8');
+      spx(g, cx - 1, baseY + 4, 1.5, 8, '#e2e8f0');
+      // Cushioned burgundy leather backrest, seat & chrome armrests
+      rbox(g, cx - 9, baseY - 12, 18, 13, '#8e3b52', OUT);
+      spx(g, cx - 7, baseY - 10.5, 14, 2, '#b85470');
+      rbox(g, cx - 10, baseY + 1, 20, 5, '#7a2f44', OUT);
+      spx(g, cx - 8, baseY + 1.8, 16, 1.2, '#a84762');
+      rbox(g, cx - 11, baseY - 3, 2.5, 7, '#cbd5e1', OUT);
+      rbox(g, cx + 8.5, baseY - 3, 2.5, 7, '#cbd5e1', OUT);
+    };
+
+    // Draw all 3 scaled salon chairs
+    const chairXs = [48, 112, 176];
+    chairXs.forEach(cx => drawSalonChair(cx, 77));
+
+    // Left station: NPC client getting haircut + Barber #1 snipping!
+    drawChibiPerson(g, { x: 48, by: 83, skin: '#f5cfb0', hair: '#3b2c26', style: 'long', top: '#e2d9f3', pants: '#334155', sitting: true, frame: f });
+    // Draped pleated salon cape resting over shoulders (leaves feet & chair natural!)
+    rbox(g, 41.5, 68.5, 13, 8.5, '#f1f5f9', '#64748b');
+    spx(g, 44, 68.5, 8, 1.5, '#334155');
+    spx(g, 44, 71, 1.5, 5, '#cbd5e1'); spx(g, 50.5, 71, 1.5, 5, '#cbd5e1');
+    // Barber #1 standing right beside chair snipping
+    drawChibiPerson(g, { x: 65, by: 91, skin: '#e8b997', hair: '#272a36', style: 'short', top: '#1e293b', pants: '#1f2937', apron: '#8e3b52', moving: f % 4 < 2, frame: f });
+    spx(g, 57, 63 + (f % 2), 4.5, 1.4, '#e2e8f0'); // tiny silver scissors snipping
+
+    // Right station: NPC client getting styled + Barber #2 working!
+    drawChibiPerson(g, { x: 176, by: 83, skin: '#f1c29e', hair: '#8f4f32', style: 'bob', top: '#d1fae5', pants: '#334155', sitting: true, frame: f });
+    rbox(g, 169.5, 68.5, 13, 8.5, '#f1f5f9', '#64748b');
+    spx(g, 172, 68.5, 8, 1.5, '#334155');
+    spx(g, 172, 71, 1.5, 5, '#cbd5e1'); spx(g, 178.5, 71, 1.5, 5, '#cbd5e1');
+    drawChibiPerson(g, { x: 159, by: 91, skin: '#f3caa8', hair: '#5c3c28', style: 'bun', top: '#1e293b', pants: '#1f2937', apron: '#8e3b52', moving: f % 4 >= 2, frame: f });
+    spx(g, 164, 63 + ((f + 1) % 2), 4.5, 2, '#475569'); // tiny brush/comb
+
+    // 5. Left-center vertical portrait Staff Door (same style as Ruko Lv.5!)
+    box(g, 0, 74, 7, 30, '#8f6d2f', OUT);
+    px(g, 2, 77, 3, 24, '#e0c078');
+    spx(g, 2, 86, 3, 5, '#1f4742');
+
+    // 6. Player Stylist emerging from side door holding glowing pink AtloPad tablet!
+    if (sc.phase === 'sitWaitStylist' || sc.phase === 'ready') {
+      const sx = Math.round(sc.stylistX || 8);
+      const moving = sc.phase === 'sitWaitStylist' && sx < 92;
+      drawChibiPerson(g, { x: sx, by: 91, skin: '#f6d2b6', hair: '#402620', style: 'pony', top: '#1e293b', pants: '#1f2937', apron: '#e0447c', moving, frame: f });
+      // Sleek glowing AtloPad tablet held out facing Atria!
+      const tx = sx + 5, ty = 70 + (moving ? (f % 2) : 0);
+      rbox(g, tx, ty, 7, 9, '#1e293b', OUT);
+      px(g, tx + 1, ty + 1, 5, 7, '#f9a8d4');
+      spx(g, tx + 1.5, ty + 2, 4, 1.2, '#ffffff');
+      spx(g, tx + 1.5, ty + 4.5, 3, 2, '#e0447c');
+    }
+
+    // 7. Atria (scaled cleanly to match NPC head/body height!)
+    if (sc.phase === 'sitWaitStylist' || sc.phase === 'ready') {
+      g.save();
+      g.translate(112, 87);
+      g.scale(1.18, 1.18);
+      g.translate(-112, -87);
+      drawAtriaSprite(g, st, 'sit', 'happy', f, 112, 0, opts.emote || null, null, 85);
+      g.restore();
+    } else {
+      const walking = sc.phase === 'walkToChair';
+      const ax = Math.round(sc.atriaX ?? 112);
+      const ay = Math.round(sc.atriaY ?? 126);
+      g.save();
+      g.translate(ax, ay);
+      g.scale(1.18, 1.18);
+      g.translate(-ax, -114);
+      drawAtriaSprite(g, st, 'idle', 'happy', f, ax, walking ? 1 : 0, opts.emote || null, null);
+      g.restore();
+    }
+
+    // 8. Cozy Waiting Area (bottom-left: tufted velvet sofa + sitting NPC + tiny magazine table!)
+    const wx = 12, wy = 109;
+    shd(g, wx - 1, wy + 18, 48, 5, 0.24);
+    rbox(g, wx, wy, 44, 11, '#7a2f44', OUT);
+    spx(g, wx + 2, wy + 1.5, 40, 2, '#a84762');
+    for (let bx = wx + 11; bx < wx + 36; bx += 11) px(g, bx, wy + 3, 1, 7, '#4f1b29');
+    rbox(g, wx - 1, wy + 9, 46, 6, '#8e3b52', OUT);
+    spx(g, wx + 1, wy + 10, 42, 1.5, '#b85470');
+    px(g, wx + 2, wy + 14, 2.5, 5, gold); px(g, wx + 40, wy + 14, 2.5, 5, gold);
+    // Waiting NPC sitting casually on waiting sofa
+    drawChibiPerson(g, { x: wx + 22, by: wy + 17, skin: '#f2c7a4', hair: '#52403d', style: 'short', top: '#60a5fa', pants: '#1e293b', sitting: true, frame: f });
+    // Small brass side magazine table
+    rbox(g, wx + 48, wy + 10, 14, 4, '#f4efe6', goldLo);
+    px(g, wx + 53.5, wy + 13.5, 2.5, 6, goldLo);
+    spx(g, wx + 50, wy + 8.5, 6, 2, '#e0447c');
+
+    // 9. Right corner potted plant
+    const px0 = 200, py0 = 102;
+    shd(g, px0, py0 + 21, 16, 4, 0.22);
+    rbox(g, px0 + 2, py0 + 8, 12, 13, '#b8923a', OUT);
+    spx(g, px0 + 4, py0 + 9, 3, 11, goldHi);
+    disc(g, px0 + 8, py0 + 4, 8.5, '#2b6142');
+    disc(g, px0 + 5, py0 + 1, 5.5, '#3f8f5f');
+    disc(g, px0 + 11, py0 + 3, 4.5, '#58ad78');
+
+    // 10. Front exit doormat (bottom-center, matching home & shop!)
+    box(g, 96, 131, 32, 6, '#9c6e4b', OUT);
+    px(g, 99, 133, 26, 2, '#c79972');
   }
 
   // Side profile head grid matching 36x26 ATRIA_HEAD_BASE for AtloPad Salon
