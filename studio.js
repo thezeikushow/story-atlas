@@ -418,9 +418,11 @@
     base.metalLvl = base.metalLvl || 1;
     base.ownAddons = base.ownAddons || {};
     base.printerAddon = base.printerAddon || { fdm: null, resin: null, metal: null };
-    if (base.own?.ultraclean && !base.ownAddons.res_ultra) {
-      base.ownAddons.res_ultra = 1;
-      if (!base.printerAddon.resin) base.printerAddon.resin = 'res_ultra';
+    if (base.own?.ultraclean || base.ownAddons?.res_ultra) {
+      base.own = base.own || {};
+      base.own.ultraclean = 1;
+      if (base.printerAddon.resin === 'res_ultra') base.printerAddon.resin = null;
+      delete base.ownAddons.res_ultra;
     }
     base.deliveries = base.deliveries || [];
     base.cart = base.cart || [];
@@ -1462,14 +1464,14 @@
       sfx('donePrint');
     }
 
-    // Notify arrived deliveries at each house's front door with custom DOORBELL chime!
+    // Notify arrived deliveries at each exact destination front door with custom DOORBELL chime!
     const newlyArrived = A.deliveries.filter(d => d.end <= now && !d.notified);
     if (newlyArrived.length) {
       newlyArrived.forEach(d => { d.notified = true; });
       const d0 = newlyArrived[0];
-      const dRoomName = (ROOMS.find(r => r.id === (d0.roomKey || A.room)) || {}).name || 'Studio';
+      const dName = delivDestName(d0);
       sfx('doorbell');
-      showToast(`Ding-dong! Package arrived at ${dRoomName} — tap the door box to sign.`);
+      showToast(`Ding-dong! Package arrived at ${dName} — tap the door box to sign.`);
     }
 
     // Complete cooking dish -> store inside Fridge (or burnt!)
@@ -2181,7 +2183,24 @@
     if (['Hair', 'Tops', 'Acc', 'Cookware', 'StyleRing'].includes(cat)) return 60000;
     return 180000;
   };
-  const isDelivForRoom = (d, rk = A.room) => !d.roomKey || d.roomKey === rk;
+  const delivDestName = d => {
+    const rk = d?.roomKey;
+    if (typeof rk === 'string' && rk.startsWith('shop:')) {
+      const sid = rk.slice(5);
+      const sh = (A.shops || []).find(s => s.id === sid) || A.shop;
+      return sh ? sh.name : 'Ruko';
+    }
+    return (ROOMS.find(r => r.id === (rk || A.room)) || {}).name || 'Studio';
+  };
+  const isDelivForRoom = (d, rk = A.room) => {
+    const drk = d?.roomKey;
+    if (A.location === 'shop' && A.shop) {
+      return typeof drk === 'string' && drk === 'shop:' + A.shop.id;
+    }
+    if (A.location !== 'home') return false;
+    if (typeof drk === 'string' && drk.startsWith('shop:')) return false;
+    return !drk || drk === rk;
+  };
   const deliveryReadyCount = () => A.deliveries.filter(d => d.end <= Date.now() && isDelivForRoom(d)).length;
 
   function clientState(cid) {
@@ -2649,7 +2668,7 @@
 
   function washResinItem(washId) {
     tick();
-    if (!A.own.ultraclean && !A.ownAddons?.res_ultra) return showToast('Buy the Ultrasonic Cleaner attachment in Marketplace first!');
+    if (!A.own.ultraclean) return showToast('Buy the Ultrasonic Cleaner station in Marketplace first!');
     const w = A.resinWash.find(x => x.id === washId);
     if (!w || w.washingEnd > 0) return;
     if (A.inventory.length >= STORAGE_MAX) return showToast(`Storage full (${STORAGE_MAX}/${STORAGE_MAX})!`);
@@ -2778,9 +2797,9 @@
         if (roomLevel() < 2) return null; // Requires Room Lv.2+!
         return !A.own.resinPrinter ? { cat, id, name: 'Resin UV Printer', price: 240, once: true } : null;
       }
-      if (id === 'ultraclean' || id === 'res_ultra') {
+      if (id === 'ultraclean') {
         if (roomLevel() < 2 || !A.own.resinPrinter) return null;
-        return (!A.own.ultraclean && !A.ownAddons?.res_ultra) ? { cat: 'Addon', id: 'res_ultra', name: 'Ultrasonic Cleaner', price: 240, once: true } : null;
+        return !A.own.ultraclean ? { cat: 'Upgrades', id: 'ultraclean', name: 'Ultrasonic Cleaner', price: 240, once: true } : null;
       }
       if (id === 'resinLvl') {
         if (!A.own.resinPrinter) return null;
@@ -2819,11 +2838,11 @@
     }
     if (cat === 'ShopWall' || cat === 'ShopFloor' || cat === 'ShopDecor') {
       if (!A.shop) return null;
-      const lvlStyles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(A.shop.lvl || 1) : AtriaData.SHOP_DECOR_STYLES;
+      const lvlStyles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(A.shop.lvl || 1, A.shop.biz) : AtriaData.SHOP_DECOR_STYLES;
       const key = cat === 'ShopWall' ? 'walls' : cat === 'ShopFloor' ? 'floors' : 'decors';
       const item = (lvlStyles[key] || []).find(i => i.id === id);
       if (!item || A.shop.own?.[key]?.[id] || item.price === 0) return null;
-      return { cat, id: item.id, name: `${A.shop.name}: ${item.name}`, price: item.price, once: true, shopId: A.shop.id };
+      return { cat, id: item.id, name: `${A.shop.name}: ${item.name}`, price: item.price, once: true, shopId: A.shop.id, roomKey: 'shop:' + A.shop.id };
     }
     if (cat === 'RoomWall' || cat === 'RoomFloor' || cat === 'RoomDecor') {
       const rk = A.room || 'bedroom';
@@ -2926,29 +2945,37 @@
       if (!groups.has(pt)) groups.set(pt, { dur: 0, items: [] });
       const grp = groups.get(pt);
       grp.dur = Math.max(grp.dur, dur);
-      grp.items.push({ cat: it.cat, id: it.id, name: it.name, qty: it.qty || 1, price: it.price, lvl: it.lvl, roomKey: it.roomKey });
+      grp.items.push({ cat: it.cat, id: it.id, name: it.name, qty: it.qty || 1, price: it.price, lvl: it.lvl, roomKey: it.roomKey, shopId: it.shopId });
     }
     const now = Date.now();
-    const orderRoom = A.room || 'bedroom';
-    const orderRoomName = (ROOMS.find(r => r.id === orderRoom) || {}).name || orderRoom;
     let idx = 0;
+    const dispatchedNames = [];
     for (const [pt, grp] of groups.entries()) {
-      A.deliveries.push({
+      const hasShopItem = grp.items.some(i => i.cat === 'ShopWall' || i.cat === 'ShopFloor' || i.cat === 'ShopDecor');
+      const shopDestId = grp.items.find(i => i.shopId)?.shopId || A.shop?.id;
+      const destKey = (hasShopItem && shopDestId)
+        ? ('shop:' + shopDestId)
+        : (A.location === 'shop' && A.shop && pt === 'cargo')
+          ? ('shop:' + A.shop.id)
+          : (A.room || 'bedroom');
+      const dlv = {
         id: 'dlv_' + now.toString(36) + '_' + (idx++) + Math.random().toString(36).slice(2, 4),
         pkgType: pt,
-        roomKey: orderRoom,
+        roomKey: destKey,
         items: grp.items,
         durMs: grp.dur,
         start: now,
         end: now + grp.dur,
         notified: false
-      });
+      };
+      A.deliveries.push(dlv);
+      dispatchedNames.push(delivDestName(dlv));
     }
     A.cart = [];
     keep();
     updateHud();
     sfx('whoosh');
-    showToast(`AT-GO dispatched ${groups.size} package${groups.size === 1 ? '' : 's'} to ${orderRoomName}!`);
+    showToast(`AT-GO dispatched ${groups.size} package${groups.size === 1 ? '' : 's'} to ${[...new Set(dispatchedNames)].join(', ')}!`);
     studioPage();
     return true;
   }
@@ -2962,8 +2989,9 @@
     const idx = A.deliveries.findIndex(d => d.id === delivId);
     if (idx < 0) return;
     const d = A.deliveries.splice(idx, 1)[0];
-    // Deliveries (AND daily 03:00 AM gift) ALWAYS go to the exact house where ordered / staying!
-    const targetRk = (d.roomKey && d.roomKey !== A.room) ? d.roomKey : null;
+    // Deliveries (AND daily 03:00 AM gift) ALWAYS go to the exact house/shop where ordered / staying!
+    const isShopDest = typeof d.roomKey === 'string' && d.roomKey.startsWith('shop:');
+    const targetRk = (!isShopDest && d.roomKey && d.roomKey !== A.room) ? d.roomKey : null;
     if (targetRk && !A.roomsData[targetRk]) A.roomsData[targetRk] = freshRoomData();
     const targetRd = targetRk ? A.roomsData[targetRk] : null;
     const targetFridge = targetRd ? (targetRd.fridge = targetRd.fridge || {}) : A.fridge;
@@ -3649,7 +3677,7 @@
   function shopDecorBuffs(shop) {
     const out = { demand: 0, price: 0, staffEff: 0 };
     if (!shop) return out;
-    const lvlStyles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(shop.lvl || 1) : AtriaData.SHOP_DECOR_STYLES;
+    const lvlStyles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(shop.lvl || 1, shop.biz) : AtriaData.SHOP_DECOR_STYLES;
     const legacy = AtriaData.SHOP_DECOR_STYLES;
     const add = b => { if (b && b.stat in out) out[b.stat] += b.pct || 0; };
     const w = lvlStyles.walls.find(x => x.id === shop.cfg?.wall) || legacy.walls.find(x => x.id === shop.cfg?.wall);
@@ -5267,7 +5295,7 @@
     if (!A.shop) return;
     migrateShop(A.shop);
     const key = kind === 'wall' ? 'walls' : kind === 'floor' ? 'floors' : 'decors';
-    const lvlStyles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(A.shop.lvl || 1) : AtriaData.SHOP_DECOR_STYLES;
+    const lvlStyles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(A.shop.lvl || 1, A.shop.biz) : AtriaData.SHOP_DECOR_STYLES;
     const item = lvlStyles[key]?.find(x => x.id === id) || AtriaData.SHOP_DECOR_STYLES[key]?.find(x => x.id === id);
     if (!item) return;
     if (A.shop.own[key][id]) {
@@ -5562,10 +5590,12 @@
         return;
       }
       const supplyReady = (A.shop.supplyOrders || []).some(o => o.end <= Date.now());
-      // 1. Bottom-center door: sign AT-GO Supply receipt or open Door menu
+      const shopDelivReady = A.deliveries.some(o => o.end <= Date.now() && isDelivForRoom(o));
+      // 1. Bottom-center door: sign AT-GO Supply / Marketplace delivery receipt or open Door menu
       if (x >= 94 && x <= 132 && y >= 112 && y <= 140) {
         sfx('tap');
         if (supplyReady) return AtriaUI.openShopDelivery();
+        if (shopDelivReady) return AtriaUI.openDelivery();
         return AtriaUI.openDoor();
       }
       // 1b. Left-center portrait Floor 2 door (Ruko Lv.5+)
@@ -5980,7 +6010,8 @@
     if (A.location === 'beach') return AtriaArt.paintBeach(cv, A, { frame, emote, pose: beachSit ? 'sit' : 'idle', walkX: beachSit ? 50 : 94 });
     if (A.location === 'shop' && A.shop) {
       migrateShop(A.shop);
-      const supplyReady = (A.shop.supplyOrders || []).filter(o => o.end <= Date.now()).length;
+      const supplyReady = (A.shop.supplyOrders || []).filter(o => o.end <= Date.now()).length
+        + A.deliveries.filter(o => o.end <= Date.now() && isDelivForRoom(o)).length;
       const biz = AtriaData.SHOP_BIZ[A.shop.biz];
       const isF2 = A.shop.viewFloor === 2 && A.shop.floor2Bought;
       const activeJobsNow = (A.shop.crafting || []).filter(j => j.status === 'active');
@@ -6045,12 +6076,12 @@
 
   function renderStudioTab() {
     const now = Date.now();
-    const maxSlots = A.own.slot2 ? 2 : 1;
+    const maxSlots = printerMaxSlots('fdm');
     const delivHtml = A.deliveries.length
       ? A.deliveries.map(d => {
           const done = d.end <= now;
           const here = isDelivForRoom(d);
-          const dRoom = (ROOMS.find(r => r.id === (d.roomKey || A.room)) || {}).name || 'Studio';
+          const dRoom = delivDestName(d);
           const meta = PKG_META[d.pkgType || 'cargo'] || PKG_META.cargo;
           return `<div class="job-card" onclick="${done && here ? `AtriaUI.openDelivery('${d.id}')` : `AtriaUI.openAtlopedia(null,'Deliveries')`}" style="cursor:pointer">
             <div class="item-l">${AtriaArt.icon(meta.icon)}<div><b>${done ? `AT-GO ${meta.label} arrived!` : meta.otw}</b><small>${esc(d.items.map(i => i.name).join(', '))} · ${!here ? `Di pintu ${esc(dRoom)}` : done ? 'Tap door package to sign' : `<span data-end="${d.end}">${fmtTime(d.end - now)}</span>`}</small></div></div>
@@ -6339,22 +6370,19 @@
       const biz = AtriaData.SHOP_BIZ[A.shop.biz];
       const shLvl = A.shop.shelfLvl || 1;
       const shCap = shopShelfCap(A.shop);
-      const nextLvl = A.shop.lvl < 5 ? AtriaData.SHOP_LEVEL_COSTS[A.shop.lvl + 1] : 0;
-      const shCost = shLvl < 5 ? AtriaData.SHOP_SHELF_UPGRADE_COSTS[shLvl + 1] : 0;
-      const styles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(A.shop.lvl || 1) : AtriaData.SHOP_DECOR_STYLES;
+      const styles = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(A.shop.lvl || 1, A.shop.biz) : AtriaData.SHOP_DECOR_STYLES;
       const buffs = shopDecorBuffs ? shopDecorBuffs(A.shop) : { demand: 0, price: 0, staffEff: 0 };
       const bText = it => AtriaData.shopBuffText ? AtriaData.shopBuffText(it.buff) : (it.bonusPct ? `Demand & price +${it.bonusPct}%` : 'Default');
       return `
         ${shopRow}
-        <h3>Shop Equipment &amp; Upgrades</h3>
-        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('warehouse')}<span><b>Shopfront &amp; Warehouse</b> (Lv.${A.shop.lvl}/5)<br><small>Storage ${shopWarehouseUsed(A.shop)}/${shopWarehouseCap(A.shop)} · Staff cap ${shopStaffCap(A.shop)}</small></span></div>${nextLvl ? `<button class="btn-solid" onclick="AtriaUI.upShopLvl()">${fmtAtlo(nextLvl)}</button>` : '<small>MAX</small>'}</div>
-        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('shelf')}<span><b>Showcase Shelf</b> (Lv.${shLvl}/5)<br><small>${A.shop.display.length}/${shCap} slots · Unlocks new items at Lv.3 &amp; Lv.5</small></span></div>${shCost ? `<button class="btn-solid" onclick="AtriaUI.upShopShelf()">${fmtAtlo(shCost)}</button>` : '<small>MAX</small>'}</div>
+        <h3>Shop Equipment</h3>
+        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('warehouse')}<span><b>Shopfront &amp; Warehouse</b> (Lv.${A.shop.lvl}/5)<br><small>Storage ${shopWarehouseUsed(A.shop)}/${shopWarehouseCap(A.shop)} · Staff cap ${shopStaffCap(A.shop)}</small></span></div>${A.shop.lvl >= 5 ? '<small class="wd-on">MAX</small>' : `<button class="chip-btn" onclick="AtriaUI.openAtlobook('__mkt__')">Marketplace</button>`}</div>
+        <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('shelf')}<span><b>Showcase Shelf</b> (Lv.${shLvl}/5)<br><small>${A.shop.display.length}/${shCap} slots · Unlocks new items at Lv.3 &amp; Lv.5</small></span></div>${shLvl >= 5 ? '<small class="wd-on">MAX</small>' : `<button class="chip-btn" onclick="AtriaUI.openAtlobook('__mkt__')">Marketplace</button>`}</div>
         ${biz.tools.map(t => {
           const lvl = A.shop.tools?.[t.id] || 0;
-          const cost = lvl && lvl < 5 ? Math.ceil(AtriaData.SHOP_TOOL_UPGRADE_COSTS[lvl + 1] * 6 / 5) : 0;
-          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(t.icon || 'shop_' + t.id)}<span><b>${esc(t.name)}</b> ${lvl ? `(Lv.${lvl}/5)` : '(Not Owned)'}<br><small>${lvl ? `Capacity: ${shopMachineCap(A.shop, t.id)} simultaneous slots` : `Buy in Supply (Shop Lv.${t.unlockLvl})`}</small></span></div>${!lvl ? `<button class="chip-btn" onclick="AtriaUI.openAtloSupply('Shop')">Supply</button>` : cost ? `<button class="btn-solid" onclick="AtriaUI.upShopTool('${t.id}')">${fmtAtlo(cost)}</button>` : '<small>MAX</small>'}</div>`;
+          return `<div class="row2 market-card"><div class="item-l">${AtriaArt.icon(t.icon || 'shop_' + t.id)}<span><b>${esc(t.name)}</b> ${lvl ? `(Lv.${lvl}/5)` : '(Not Owned)'}<br><small>${lvl ? `Capacity: ${shopMachineCap(A.shop, t.id)} simultaneous slots` : `Unlock at Shop Lv.${t.unlockLvl}`}</small></span></div>${lvl >= 5 ? '<small class="wd-on">MAX</small>' : `<button class="chip-btn" onclick="AtriaUI.openAtlobook('__mkt__')">Marketplace</button>`}</div>`;
         }).join('')}
-        <p class="sub" style="margin:6px 0">Buff aktif: Demand <b>+${buffs.demand}%</b> · Price <b>+${buffs.price}%</b> · Staff Eff <b>+${buffs.staffEff}%</b>. Pembelian dekor hanya di <b>Marketplace Atlobook</b>.</p>
+        <p class="sub" style="margin:6px 0">Tema <b>${esc(styles.roomName || biz.name)}</b> · Demand <b>+${buffs.demand}%</b> · Price <b>+${buffs.price}%</b> · Staff Eff <b>+${buffs.staffEff}%</b>. Upgrade &amp; dekor hanya di <b>Marketplace Atlobook</b>.</p>
         <h3>Wallpapers</h3>
         ${styles.walls.map(w => {
           const owned = !!A.shop.own?.walls?.[w.id] || w.price === 0, on = A.shop.cfg?.wall === w.id;
@@ -6662,7 +6690,7 @@
     isModelUnlocked, maxQueueLen, maxModelSlots, maxClients, ownedPropCount, rukoUnlockInfo, ensureShops, switchShop, unlockedClients, startModel, queueOrPrint, cancelQueue, printerMaxSlots, SLOT_KEYS, SLOT_PRICE,
     resolveShopItem,
     startSalon, equipPrinterAddon, setPcTheme, addonById, activeAddon, addonSpeedMult, addonMatPct, printerUpgradeCost, AI_STATS, aiStats,
-    buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, pkgTypeOf, PKG_META, isDelivForRoom, claimDelivery, applyHairDye,
+    buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, pkgTypeOf, PKG_META, isDelivForRoom, delivDestName, claimDelivery, applyHairDye,
     RESIN_MAP, RESIN_PROD_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, freshRoomData, sendPropertyCongrats, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle, setPrinterType, syncScrollLock,
     isSpiceIng, ingStock, fridgeSlotCount, fridgeSlotMax, kitchenCookMult,
     getConsumable, consume,

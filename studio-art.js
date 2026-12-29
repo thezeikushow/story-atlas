@@ -981,64 +981,196 @@ const AtriaArt = (() => {
     return 'fdm';
   }
 
-  // Top-mounted Printer Attachment (design scales to host printer level, empty when unequipped!)
+  // Creative Top-mounted Printer Attachments (distinct silhouettes — domes, vials, coils, chimneys, laser arms, NOT plain boxes!)
   function drawPrinterAddon(g, host, addonId, lvl, frame) {
     if (!addonId) return;
-    const x = 104, y = 40; // sits flush ON TOP of printer box (y=40)
+    const x = 104, y = 40; // anchored flush ON TOP of printer enclosure (y=40)
     const accent = host === 'metal'
       ? (lvl >= 7 ? '#fbbf24' : lvl >= 4 ? '#f59e0b' : '#cbd5e1')
       : host === 'resin'
         ? (lvl >= 7 ? '#74e8ff' : lvl >= 4 ? '#a78bfa' : '#38bdf8')
         : (lvl >= 7 ? '#f2c14e' : lvl >= 4 ? '#6ee6a4' : '#59c7de');
     const body = lvl >= 7 ? '#1f232b' : lvl >= 4 ? '#334155' : '#4b5563';
+    const bHi = mix(body, '#ffffff', 0.30);
+    const pulse = frame % 2 === 0;
     if (addonId === 'fdm_dryer') {
-      box(g, x + 5, y - 10, 26, 10, body, OUT);
-      px(g, x + 8, y - 7, 12, 5, '#0f172a');
-      px(g, x + 9, y - 6, 10, 3, frame % 2 ? '#fb923c' : '#f97316');
-      px(g, x + 23, y - 7, 5, 4, accent);
+      // Domed filament dry-box chamber with glowing orange dehydrator coil, hygrometer dial & curved vent chimney
+      rbox(g, x + 5, y - 8, 22, 8, body, OUT);
+      rbox(g, x + 7, y - 13, 18, 6, mix(body, '#94a3b8', 0.25), OUT); // rounded dome top
+      spx(g, x + 9, y - 12, 14, 1.3, bHi);
+      // Warm amber spool window & heating coil ring
+      rbox(g, x + 9, y - 7, 10, 5, '#0f172a', '#64748b');
+      disc(g, x + 14, y - 4.5, 2.2, pulse ? '#fb923c' : '#ea580c');
+      disc(g, x + 14, y - 4.5, 1.0, '#fef08a');
+      // Round hygrometer gauge on right side
+      disc(g, x + 23, y - 4.5, 2.4, '#e2e8f0');
+      line(g, x + 23, y - 4.5, x + (pulse ? 24.4 : 21.8), y - 6, '#dc2626');
+      // Curved side vent duct & tiny steam wisp
+      rbox(g, x + 26, y - 11, 4, 9, '#64748b', OUT);
+      px(g, x + 25, y - 12, 6, 2, accent);
+      if (pulse) spx(g, x + 27, y - 15, 2, 2, 'rgba(255,255,255,0.45)');
     } else if (addonId === 'fdm_storage') {
-      box(g, x + 3, y - 11, 30, 11, body, OUT);
-      px(g, x + 6, y - 8, 24, 5, '#dbeafe');
-      px(g, x + 8, y - 7, 5, 3, '#69b5db');
-      px(g, x + 15, y - 7, 5, 3, '#de8759');
-      px(g, x + 22, y - 7, 5, 3, '#7ac998');
-      px(g, x + 3, y - 11, 30, 2, accent);
+      // Multi-spool curved carousel rack (AMS-style) with 4 visible colored spools under a slanted acrylic canopy!
+      rbox(g, x + 2, y - 5, 32, 5, body, OUT);
+      px(g, x + 3, y - 4, 30, 1.2, accent);
+      // 4 arched spool bays visible through tinted glass hood
+      const spCols = ['#38bdf8', '#fb923c', '#4ade80', '#e879f9'];
+      for (let i = 0; i < 4; i++) {
+        const sx = x + 4 + i * 7.2;
+        rbox(g, sx, y - 13, 6.2, 8.5, '#cbd5e1', OUT);
+        spx(g, sx + 1.2, y - 11.8, 3.8, 6.2, spCols[i]);
+        spx(g, sx + 1.2, y - 11.8, 1.2, 6.2, 'rgba(255,255,255,0.38)');
+        // Curved filament feed tube arching into printer roof
+        spx(g, sx + 2.6, y - 5, 1.1, 4.5, spCols[i]);
+      }
+      // Clear acrylic dome sheen across top
+      spx(g, x + 4, y - 14, 28, 1.6, 'rgba(224,242,254,0.55)');
+      // Tiny front latch handle
+      spx(g, x + 15, y - 3.2, 6, 1.4, '#e2e8f0');
     } else if (addonId === 'fdm_abl') {
-      box(g, x + 9, y - 9, 18, 9, body, OUT);
-      px(g, x + 11, y - 7, 14, 4, '#0f172a');
-      px(g, x + 12 + (frame % 10), y - 6, 2, 2, '#4ade80');
-      px(g, x + 17, y - 12, 2, 3, accent);
-      dot(g, x + 17, y - 13, frame % 2 ? '#4ade80' : accent);
-    } else if (addonId === 'res_ultra') {
-      box(g, x + 5, y - 10, 26, 10, '#cbd5e1', OUT);
-      px(g, x + 7, y - 7, 22, 5, frame % 2 ? '#74e8ff' : '#38bdf8');
-      px(g, x + 5, y - 10, 26, 2, accent);
+      // Futuristic articulated laser probe arm + radar dish & scanning green LiDAR beacon!
+      rbox(g, x + 6, y - 5, 24, 5, body, OUT);
+      px(g, x + 8, y - 4, 20, 1.2, accent);
+      // Angled servo turret + dual lens head
+      rbox(g, x + 11, y - 10, 10, 6, '#1e293b', OUT);
+      disc(g, x + 14.5, y - 7, 1.9, pulse ? '#4ade80' : '#16a34a');
+      disc(g, x + 18.5, y - 7, 1.5, '#38bdf8');
+      // Articulated scanner arm sweeping left/right
+      const sw = (frame % 4) - 1.5;
+      line(g, x + 21, y - 8, x + 26 + sw, y - 13, '#cbd5e1');
+      rbox(g, x + 24 + sw, y - 15, 5, 3, '#334155', OUT);
+      dot(g, x + 26.5 + sw, y - 11.5, '#4ade80');
+      // Tall antenna beacon
+      px(g, x + 9, y - 14, 1.4, 9, '#94a3b8');
+      disc(g, x + 9.7, y - 15, 2.2, pulse ? '#4ade80' : accent);
+    } else if (addonId === 'res_purifier') {
+      // Sculpted cylindrical Carbon Air Purifier tower with spinning turbine grille, HEPA ring & curved exhaust snorkel!
+      rbox(g, x + 5, y - 4, 26, 4, body, OUT);
+      // Curved flexible intake hose connecting to resin hood
+      line(g, x + 6, y - 2, x + 3, y - 10, '#64748b');
+      line(g, x + 7, y - 2, x + 4, y - 10, '#94a3b8');
+      // Rounded tower cartridge body
+      rbox(g, x + 8, y - 14, 16, 11, '#e2e8f0', OUT);
+      spx(g, x + 9, y - 13, 4, 9, '#ffffff');
+      spx(g, x + 10, y - 10, 12, 2.2, '#334155'); // dark charcoal carbon ring
+      // Cyan clean-air LED ring
+      spx(g, x + 10, y - 6.8, 12, 1.3, pulse ? '#22d3ee' : '#38bdf8');
+      // Spinning top exhaust fan hood
+      rbox(g, x + 7, y - 16, 18, 3, accent, OUT);
+      spx(g, x + (pulse ? 10 : 14), y - 18, 4, 1.5, 'rgba(186,230,253,0.75)');
+      // Side twin mini activated-carbon filter canisters
+      rbox(g, x + 25, y - 12, 5, 8, '#334155', OUT);
+      spx(g, x + 26, y - 11, 2, 6, '#64748b');
     } else if (addonId === 'res_uvcure') {
-      box(g, x + 6, y - 11, 24, 11, body, OUT);
-      px(g, x + 9, y - 8, 18, 6, frame % 2 ? '#a855f7' : '#7e22ce');
-      px(g, x + 12, y - 6, 12, 2, '#e9d5ff');
-      px(g, x + 6, y - 11, 24, 2, accent);
+      // Glowing arched UV Curing Dome Chamber with rotating mirror turntable & twin violet LED fins!
+      rbox(g, x + 4, y - 4, 28, 4, body, OUT);
+      // Arched dome silhouette (stepped pixel arch!)
+      rbox(g, x + 7, y - 11, 22, 8, '#2e1065', OUT);
+      rbox(g, x + 10, y - 15, 16, 5, '#4c1d95', OUT);
+      spx(g, x + 12, y - 14, 12, 1.5, '#c4b5fd');
+      // Glowing UV interior window + miniature curing figurine halo
+      rbox(g, x + 10, y - 10, 16, 6, pulse ? '#a855f7' : '#7e22ce', '#1e1b4b');
+      disc(g, x + 18, y - 7, 2.2, '#f5d0fe');
+      // Flanking wing-like cooling fins
+      rbox(g, x + 3, y - 9, 3, 5, accent, OUT);
+      rbox(g, x + 30, y - 9, 3, 5, accent, OUT);
+      // Top crystal indicator cap
+      disc(g, x + 18, y - 16.5, 2, pulse ? '#e9d5ff' : '#a855f7');
     } else if (addonId === 'res_mixer') {
-      box(g, x + 6, y - 10, 24, 10, body, OUT);
-      px(g, x + 10, y - 8, 6, 6, '#38bdf8');
-      px(g, x + 20, y - 8, 6, 6, '#a78bfa');
-      px(g, x + 16, y - 12, 4, 2, frame % 2 ? '#facc15' : accent);
+      // Twin transparent chemical vials bridged by an overhead peristaltic pump arch & glowing stirring motor!
+      rbox(g, x + 4, y - 4, 28, 4, body, OUT);
+      // Overhead chrome bridge arch
+      px(g, x + 9, y - 15, 18, 2, '#cbd5e1');
+      px(g, x + 9, y - 14, 2, 10, '#94a3b8');
+      px(g, x + 25, y - 14, 2, 10, '#94a3b8');
+      // Left glowing cyan glass vial (bubbling!)
+      rbox(g, x + 6, y - 12, 8, 8.5, 'rgba(186,230,253,0.45)', '#1e293b');
+      px(g, x + 7, y - (pulse ? 9 : 10), 6, pulse ? 4.5 : 5.5, '#38bdf8');
+      spx(g, x + 8, y - 11, 1.5, 6, 'rgba(255,255,255,0.65)');
+      // Right glowing violet glass vial
+      rbox(g, x + 22, y - 12, 8, 8.5, 'rgba(233,213,255,0.45)', '#1e293b');
+      px(g, x + 23, y - (pulse ? 10 : 9), 6, pulse ? 5.5 : 4.5, '#a855f7');
+      spx(g, x + 24, y - 11, 1.5, 6, 'rgba(255,255,255,0.65)');
+      // Center spinning stirrer hub & pressure dial
+      disc(g, x + 18, y - 9, 3.6, '#334155');
+      disc(g, x + 18, y - 9, 2.2, pulse ? '#facc15' : accent);
+      dot(g, x + 18, y - 16, '#facc15');
     } else if (addonId === 'met_depowder') {
-      box(g, x + 4, y - 10, 28, 10, body, OUT);
-      px(g, x + 7, y - 7, 14, 5, '#0f172a');
-      px(g, x + 9, y - 5, 10, 2, '#94a3b8');
-      px(g, x + 24, y - 8, 5, 6, accent);
+      // Industrial Cyclone Powder Recovery Unit: conical steel hopper, pleated vacuum hose & rotary gauge!
+      rbox(g, x + 4, y - 4, 28, 4, body, OUT);
+      // Conical cyclone hopper on left
+      rbox(g, x + 6, y - 14, 12, 6, '#64748b', OUT);
+      rbox(g, x + 8, y - 9, 8, 5, '#475569', OUT);
+      spx(g, x + 7, y - 13, 3, 4, '#cbd5e1');
+      // Exhaust cyclone cap
+      rbox(g, x + 9, y - 16.5, 6, 3, accent, OUT);
+      // Flexible ribbed vacuum hose sweeping to right nozzle
+      line(g, x + 18, y - 11, x + 24, y - 13, '#334155');
+      line(g, x + 24, y - 13, x + 28, y - 7, '#64748b');
+      // Brushless suction motor drum + LED bar
+      rbox(g, x + 21, y - 9, 10, 6, '#1e293b', OUT);
+      spx(g, x + 22.5, y - 7.5, 7, 1.4, pulse ? '#38bdf8' : '#0ea5e9');
+      spx(g, x + 22.5, y - 5, 4, 1, accent);
     } else if (addonId === 'met_sinter') {
-      box(g, x + 4, y - 12, 28, 12, '#292524', OUT);
-      px(g, x + 7, y - 9, 22, 6, frame % 2 ? '#f59e0b' : '#dc2626');
-      px(g, x + 10, y - 7, 16, 2, '#fde68a');
-      px(g, x + 4, y - 12, 28, 2, accent);
+      // Heavy Armored Mini-Furnace with glowing magma viewing slit, twin vertical exhaust stacks & copper heat-pipe!
+      rbox(g, x + 4, y - 11, 26, 11, '#292524', OUT);
+      // Slanted heat-shield crown + twin chrome smokestacks
+      rbox(g, x + 6, y - 13, 22, 3, '#57534e', OUT);
+      rbox(g, x + 8, y - 18, 3.5, 6, '#78716c', OUT);
+      rbox(g, x + 22, y - 17, 3.5, 5, '#78716c', OUT);
+      if (pulse) { spx(g, x + 9, y - 20, 2, 2, 'rgba(255,210,160,0.45)'); }
+      // Glowing molten sintering chamber viewport
+      rbox(g, x + 8, y - 8.5, 18, 5, '#1c1917', '#44403c');
+      spx(g, x + 9.5, y - 7.2, 15, 2.6, pulse ? '#f97316' : '#dc2626');
+      spx(g, x + 11.5, y - 6.6, 11, 1.4, '#fef08a');
+      // Side curved copper cooling loop
+      line(g, x + 30, y - 9, x + 33, y - 6, '#d97706');
+      line(g, x + 33, y - 6, x + 30, y - 3, '#d97706');
     } else if (addonId === 'met_heat') {
-      box(g, x + 5, y - 11, 26, 11, body, OUT);
-      px(g, x + 8, y - 8, 20, 5, '#7c2d12');
-      px(g, x + 10, y - 6, 16, 2, frame % 2 ? '#fb923c' : '#fbbf24');
-      px(g, x + 26, y - 13, 3, 2, '#94a3b8');
+      // Precision Heat Treatment Oven with ribbed radiator fins, analog temp gauge & twin glowing quartz bars!
+      rbox(g, x + 4, y - 10, 28, 10, body, OUT);
+      // Horizontal brushed-steel radiator fins across top
+      for (let fx = x + 6; fx <= x + 28; fx += 4) {
+        px(g, fx, y - 13.5, 2.2, 4, '#94a3b8');
+        spx(g, fx, y - 13.5, 1, 3.5, '#e2e8f0');
+      }
+      // Twin glowing orange quartz heater tubes behind armored mesh
+      rbox(g, x + 6, y - 8, 16, 6, '#431407', OUT);
+      spx(g, x + 7.5, y - 6.8, 13, 1.5, pulse ? '#fb923c' : '#ea580c');
+      spx(g, x + 7.5, y - 4.4, 13, 1.5, pulse ? '#fbbf24' : '#f97316');
+      // Oversized round brass temperature gauge dial
+      disc(g, x + 27, y - 5.2, 3.4, accent);
+      disc(g, x + 27, y - 5.2, 2.4, '#fffaf2');
+      line(g, x + 27, y - 5.2, x + (pulse ? 28.6 : 26), y - 6.9, '#b91c1c');
     }
+  }
+
+  // Standalone Side Ultrasonic Cleaner Tank (positioned beside the Resin Printer — NOT a top attachment!)
+  function drawUltrasonicCleaner(g, ox, oy, active, washCount, frame) {
+    const pulse = frame % 2 === 0;
+    shd(g, ox - 1, oy + 19, 17, 3.5, 0.28);
+    // Compact brushed-stainless side cart pedestal
+    rbox(g, ox, oy + 9, 15, 11, '#475569', OUT);
+    spx(g, ox + 1, oy + 10, 13, 1.2, '#94a3b8');
+    // Mini recessed cabinet door & LED strip
+    rbox(g, ox + 2, oy + 12, 11, 6, '#334155', '#1e293b');
+    spx(g, ox + 3, oy + 13.2, 4, 1.2, active || washCount > 0 ? (pulse ? '#38bdf8' : '#74e8ff') : '#4ade80');
+    // Stainless ultrasonic bath basin perched on top
+    rbox(g, ox - 0.5, oy + 2, 16, 8, '#cbd5e1', OUT);
+    spx(g, ox + 0.5, oy + 3, 14, 1.3, '#ffffff');
+    // Glowing cyan sonic fluid surface & animated ultrasonic bubbles/ripples!
+    px(g, ox + 1.5, oy + 4, 12, 4.5, active || washCount > 0 ? (pulse ? '#22d3ee' : '#38bdf8') : '#0284c7');
+    spx(g, ox + 2.5 + (frame % 3) * 2, oy + 4.8, 4, 1, '#e0f2fe');
+    if (washCount > 0) {
+      dot(g, ox + 4 + (frame % 3), oy + 3.2 - (frame % 2), '#e0f2fe');
+      dot(g, ox + 10 - (frame % 3), oy + 3.5 - ((frame + 1) % 2), '#bae6fd');
+      // Tiny amber notification pip when resin print is waiting to be washed!
+      disc(g, ox + 13.5, oy + 0.8, 2.2, '#7c3aed');
+      dot(g, ox + 13.5, oy + 0.8, '#fff');
+    }
+    // Tilted translucent acrylic lid handle on back edge
+    rbox(g, ox + 1, oy - 1.5, 13, 3, 'rgba(226,232,240,0.85)', '#475569');
+    spx(g, ox + 5.5, oy - 2.4, 4, 1.4, '#334155');
   }
 
   // Unified Single 3D Printer Slot (x=104..140, y=44..82 — between PC Desk and Kitchen Counter!)
@@ -1078,6 +1210,10 @@ const AtriaArt = (() => {
     drawFillRoll(g, x + 26, y + 26, 5, 10, matFillRatio(ri.resin_cast),  '#fde68a');
     // UV Acrylic Hood (iconic purple/cyan glow!)
     drawMachineArt(g, st, 'resin', frame, printing, washCount > 0);
+    // Standalone Ultrasonic Cleaner side station placed cleanly beside Resin Printer base (clear of desk drawer!)
+    if (st.own?.ultraclean || st.ownAddons?.res_ultra) {
+      drawUltrasonicCleaner(g, 89, 69, printing, washCount, frame);
+    }
   }
 
   // Desain mesin per level 1-10. PNG di assets/printer_<tipe>_lv<n>.png (36x28) tetap bisa menimpanya.
@@ -2397,6 +2533,9 @@ const AtriaArt = (() => {
         if (on && kind !== 'sdecor') x.shop.cfg[kind.slice(1)] = id;
         if (kind === 'sdecor') (x.shop.own.decors = x.shop.own.decors || {})[id] = on;
       }
+      if (kind === 'shelf' && x.shop) {
+        x.shop.shelfLvl = Math.min(5, Math.max(1, (st.shop?.shelfLvl || 1) + 1));
+      }
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       (shopKind || kind === 'shelf' ? paintShopInterior : paintRoom)(cv, x, { frame: 0 });
       return cv;
@@ -2405,7 +2544,8 @@ const AtriaArt = (() => {
     let [x0, y0, w, h] = [0, 0, W, H];
     if (kind === 'wall' || kind === 'swall') [w, h] = [96, 72];
     else if (kind === 'floor' || kind === 'sfloor') [y0, w, h] = [H - 48, 96, 48];
-    else if (kind !== 'room' && kind !== 'shelf') {
+    else if (kind === 'shelf') [x0, y0, w, h] = [182, 30, 42, 58];
+    else if (kind !== 'room') {
       const a = snap(false).getContext('2d').getImageData(0, 0, W, H).data, b = full.getContext('2d').getImageData(0, 0, W, H).data;
       let l = W, t = H, r = -1, bt = -1;
       for (let i = 0; i < b.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) { const px_ = (i >> 2) % W, py_ = (i >> 2) / W | 0; l = Math.min(l, px_); r = Math.max(r, px_); t = Math.min(t, py_); bt = Math.max(bt, py_); }
@@ -3986,16 +4126,16 @@ const AtriaArt = (() => {
     setupScale(canvas, g);
     const shop = st.shop;
     const biz = (typeof AtriaData !== 'undefined' && AtriaData.SHOP_BIZ[shop.biz]) || null;
-    const lvlStyles = (typeof AtriaData !== 'undefined' && AtriaData.shopStylesForLevel) ? AtriaData.shopStylesForLevel(shop.lvl || 1) : null;
+    const lvlStyles = (typeof AtriaData !== 'undefined' && AtriaData.shopStylesForLevel) ? AtriaData.shopStylesForLevel(shop.lvl || 1, shop.biz) : null;
     const styles = (typeof AtriaData !== 'undefined' && AtriaData.SHOP_DECOR_STYLES) || { walls: [], floors: [], decors: [] };
     const wDef = (lvlStyles && lvlStyles.walls.find(w => w.id === shop.cfg?.wall))
-      || styles.walls.find(w => w.id === shop.cfg?.wall)
       || (lvlStyles && lvlStyles.walls[0])
+      || styles.walls.find(w => w.id === shop.cfg?.wall)
       || styles.walls[0]
       || { color: biz?.colors.wall || '#f0e2c8', pat: 'speck' };
     const fDef = (lvlStyles && lvlStyles.floors.find(f => f.id === shop.cfg?.floor))
-      || styles.floors.find(f => f.id === shop.cfg?.floor)
       || (lvlStyles && lvlStyles.floors[0])
+      || styles.floors.find(f => f.id === shop.cfg?.floor)
       || styles.floors[0]
       || { color: '#b88d63', pat: 'plank' };
     const now = opts.now ? new Date(opts.now) : new Date();
@@ -4601,9 +4741,9 @@ const AtriaArt = (() => {
       drawBubble(g, 72, 42, '...', '#4a6b8c', '#fffdf7', bob);
     }
     if (pType === 'resin' && (opts.resinWashCount || 0) > 0) {
-      drawBubble(g, 122, 36, '?', '#7b4be8', '#f3edff', bob);
+      drawBubble(g, 122, st.printerAddon?.resin ? 19 : 30, '?', '#7b4be8', '#f3edff', bob);
     } else if ((opts.readyCount || 0) > 0) {
-      drawBubble(g, 122, 36, 'BOX', '#a66d28', '#fff8e0', bob);
+      drawBubble(g, 122, st.printerAddon?.fdm ? 19 : 30, 'BOX', '#a66d28', '#fff8e0', bob);
     }
 
     if (isNight) { g.fillStyle = 'rgba(12,16,36,0.22)'; g.fillRect(0, 0, W, H); }
@@ -4636,6 +4776,7 @@ const AtriaArt = (() => {
       fdm_dryer: R(2,4,12,9,'#334155')+R(4,6,6,5,'#f97316')+R(11,6,2,4,'#59c7de'),
       fdm_storage: R(2,4,12,9,'#475569')+R(3,6,10,4,'#dbeafe')+R(4,7,2,2,'#69b5db')+R(7,7,2,2,'#de8759')+R(10,7,2,2,'#7ac998'),
       fdm_abl: R(3,5,10,8,'#334155')+R(5,7,6,3,'#4ade80')+R(7,2,2,3,'#59c7de'),
+      res_purifier: R(4,6,8,8,'#e2e8f0')+R(5,8,6,2,'#334155')+R(5,11,6,1,'#22d3ee')+R(3,4,10,2,'#38bdf8')+R(12,7,2,6,'#475569'),
       res_ultra: R(2,5,12,9,'#cbd5e1')+R(3,6,10,6,'#74e8ff')+R(4,7,8,2,'#bae6fd')+R(5,3,6,2,'#475569')+R(6,12,4,1,'#1e293b'),
       res_uvcure: R(2,4,12,10,'#2d2642')+R(4,6,8,6,'#a855f7')+R(5,7,6,3,'#e9d5ff'),
       res_mixer: R(3,5,10,8,'#334155')+R(4,7,3,4,'#38bdf8')+R(9,7,3,4,'#a78bfa'),
@@ -4966,6 +5107,7 @@ const AtriaArt = (() => {
     else if (kind === 'pc') drawDesk(g, s, false, 0, null);
     else if (kind === 'fridge') drawFridge(g, s, 0, 0);
     else if (kind === 'kitchen') drawKitchenCounter(g, s, false, 0);
+    else if (kind === 'ultraclean') drawUltrasonicCleaner(g, 60, 48, true, 1, 0);
     else if (kind === 'addon') {
       const ad = (typeof AtriaData !== 'undefined' ? (AtriaData.PRINTER_ATTACHMENTS || []) : []).find(a => a.id === id);
       const host = ad?.host || (id.startsWith('res_') ? 'resin' : id.startsWith('met_') ? 'metal' : 'fdm');

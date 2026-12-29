@@ -269,8 +269,8 @@ const AtriaData = (() => {
     { id: 'fdm_dryer',   host: 'fdm',   name: 'Filament Dryer',            price: 220, buff: { kind: 'speed', pct: 3 },    desc: 'Printing Speed +3%' },
     { id: 'fdm_storage', host: 'fdm',   name: 'Filament Storage',          price: 260, buff: { kind: 'matEff', pct: 2 },   desc: 'Material Efficiency +2%' },
     { id: 'fdm_abl',     host: 'fdm',   name: 'Auto Bed Leveling System',  price: 340, buff: { kind: 'gradeS', pct: 2 },   desc: 'Grade S Chance +2%' },
-    // Resin Printer
-    { id: 'res_ultra',   host: 'resin', name: 'Ultrasonic Cleaner',        price: 240, buff: { kind: 'qualDA', pct: 3 },   desc: 'Product Quality (D-A) +3% · Washes resin' },
+    // Resin Printer (3 creative top attachments; Ultrasonic Cleaner is now a standalone side station!)
+    { id: 'res_purifier',host: 'resin', name: 'Carbon Air Purifier',       price: 240, buff: { kind: 'qualDA', pct: 3 },   desc: 'Product Quality (D-A) +3% · HEPA & carbon VOC filter' },
     { id: 'res_uvcure',  host: 'resin', name: 'UV Curing Station',         price: 360, buff: { kind: 'gradeS', pct: 2 },   desc: 'Grade S Chance +2%' },
     { id: 'res_mixer',   host: 'resin', name: 'Resin Mixer',               price: 260, buff: { kind: 'speed', pct: 2 },    desc: 'Printing Speed +2%' },
     // Metal Printer
@@ -517,22 +517,86 @@ const AtriaData = (() => {
       { id: 'sd_shelf',  name: 'Display Bookrack',   price: 120, kind: 'shelf',  col: '#694a36', buff: { stat: 'staffEff', pct: 9 } }
     ]
   };
-  const SHOP_LEVEL_ROOM = [null, 'bedroom', 'workshop', 'living', 'garden', 'penthouse'];
-  const SHOP_BUFF_STATS = ['demand', 'price', 'staffEff'];
-  function shopStylesForLevel(lvl) {
-    const rk = SHOP_LEVEL_ROOM[Math.max(1, Math.min(5, lvl || 1))] || 'bedroom';
-    const th = ROOM_THEMES[rk] || ROOM_THEMES.bedroom;
-    const mapList = (list, offset) => list.map((it, i) => {
-      if (i === 0 || !it.price) return { ...it, roomKey: rk, buff: null };
-      const stat = SHOP_BUFF_STATS[(i + offset) % SHOP_BUFF_STATS.length];
-      const pct = Math.max(2, Math.min(14, Math.round(it.price / 14) + (lvl || 1) - 1));
-      return { ...it, roomKey: rk, buff: { stat, pct } };
-    });
+  // Dedicated shop themes per business category (bright, cohesive — no dark house themes!)
+  const SHOP_BIZ_STYLES = {
+    plants: {
+      label: 'Botanical Nursery',
+      walls: [
+        { id: 'spw_linen',   name: 'Sunlit Linen',      price: 0,   color: '#eef2e4', pat: 'speck',    buff: null },
+        { id: 'spw_sage',    name: 'Botanic Sage',      price: 70,  color: '#cbe0cb', pat: 'stripe',   buff: { stat: 'staffEff', pct: 4 } },
+        { id: 'spw_mint',    name: 'Conservatory Mint', price: 110, color: '#cfe8dc', pat: 'grid',     buff: { stat: 'demand',   pct: 6 } },
+        { id: 'spw_clay',    name: 'Warm Terracotta',   price: 155, color: '#e8cfc0', pat: 'wainscot', buff: { stat: 'price',    pct: 8 } },
+        { id: 'spw_glass',   name: 'Glasshouse Cream',  price: 210, color: '#f2f5eb', pat: 'brick',    buff: { stat: 'demand',   pct: 10 } }
+      ],
+      floors: [
+        { id: 'spf_oak',     name: 'Honey Oak',         price: 0,   color: '#c49b6c', pat: 'plank',    buff: null },
+        { id: 'spf_terra',   name: 'Garden Terracotta', price: 75,  color: '#cf9474', pat: 'tile',     buff: { stat: 'demand',   pct: 4 } },
+        { id: 'spf_stone',   name: 'Limestone Patio',   price: 115, color: '#d8d6cc', pat: 'checker',  buff: { stat: 'staffEff', pct: 6 } },
+        { id: 'spf_moss',    name: 'Botanic Terrazzo',  price: 165, color: '#c6d4c4', pat: 'dots',     buff: { stat: 'price',    pct: 8 } },
+        { id: 'spf_cedar',   name: 'Warm Cedar Deck',   price: 220, color: '#a67b56', pat: 'plank',    buff: { stat: 'staffEff', pct: 10 } }
+      ]
+    },
+    bakery: {
+      label: 'Artisan Bakeshop',
+      walls: [
+        { id: 'sbw_cream',   name: 'Vanilla Cream',     price: 0,   color: '#f5e8d2', pat: 'speck',    buff: null },
+        { id: 'sbw_butter',  name: 'Brioche Butter',    price: 70,  color: '#f5e3b0', pat: 'stripe',   buff: { stat: 'demand',   pct: 4 } },
+        { id: 'sbw_blush',   name: 'Berry Frosting',    price: 110, color: '#f0d6d2', pat: 'dots',     buff: { stat: 'price',    pct: 6 } },
+        { id: 'sbw_brick',   name: 'Warm Oven Brick',   price: 155, color: '#dba98e', pat: 'brick',    buff: { stat: 'staffEff', pct: 8 } },
+        { id: 'sbw_ivory',   name: 'Parisian Wainscot', price: 210, color: '#f2e4cf', pat: 'wainscot', buff: { stat: 'demand',   pct: 10 } }
+      ],
+      floors: [
+        { id: 'sbf_maple',   name: 'Warm Maple',        price: 0,   color: '#c79c6e', pat: 'plank',    buff: null },
+        { id: 'sbf_check',   name: 'Bistro Checker',    price: 75,  color: '#e5dac7', pat: 'checker',  buff: { stat: 'demand',   pct: 4 } },
+        { id: 'sbf_tile',    name: 'Bisque Tile',       price: 115, color: '#d9c5b2', pat: 'tile',     buff: { stat: 'staffEff', pct: 6 } },
+        { id: 'sbf_parq',    name: 'Pastry Parquet',    price: 165, color: '#b58458', pat: 'plank',    buff: { stat: 'price',    pct: 8 } },
+        { id: 'sbf_marble',  name: 'Cream Marble',      price: 220, color: '#ece6dc', pat: 'tile',     buff: { stat: 'price',    pct: 10 } }
+      ]
+    },
+    copyshop: {
+      label: 'Print Center',
+      walls: [
+        { id: 'scw_paper',   name: 'Crisp Paper White', price: 0,   color: '#eef1f5', pat: 'speck',    buff: null },
+        { id: 'scw_sky',     name: 'Cyan Blueprint',    price: 70,  color: '#cfe3f2', pat: 'grid',     buff: { stat: 'staffEff', pct: 4 } },
+        { id: 'scw_sage',    name: 'Studio Mint',       price: 110, color: '#d2e6e0', pat: 'stripe',   buff: { stat: 'demand',   pct: 6 } },
+        { id: 'scw_draft',   name: 'Graphite Wainscot', price: 155, color: '#d5dde8', pat: 'wainscot', buff: { stat: 'price',    pct: 8 } },
+        { id: 'scw_brick',   name: 'Loft White Brick',  price: 210, color: '#e6eaef', pat: 'brick',    buff: { stat: 'staffEff', pct: 10 } }
+      ],
+      floors: [
+        { id: 'scf_ash',     name: 'Light Ash Wood',    price: 0,   color: '#c9bba8', pat: 'plank',    buff: null },
+        { id: 'scf_terraz',  name: 'Studio Terrazzo',   price: 75,  color: '#d8dee6', pat: 'dots',     buff: { stat: 'staffEff', pct: 4 } },
+        { id: 'scf_tile',    name: 'Clean Ceramic',     price: 115, color: '#e3e8ee', pat: 'tile',     buff: { stat: 'demand',   pct: 6 } },
+        { id: 'scf_check',   name: 'Modern Checker',    price: 165, color: '#cbd5e1', pat: 'checker',  buff: { stat: 'price',    pct: 8 } },
+        { id: 'scf_concrete',name: 'Polished Quartz',   price: 220, color: '#d2dae3', pat: 'tile',     buff: { stat: 'staffEff', pct: 10 } }
+      ]
+    },
+    electronics: {
+      label: 'Tech & Parts Shop',
+      walls: [
+        { id: 'sew_frost',   name: 'Frost Lab White',   price: 0,   color: '#e6edf4', pat: 'speck',    buff: null },
+        { id: 'sew_circuit', name: 'Soft PCB Mint',     price: 70,  color: '#cfe3dd', pat: 'grid',     buff: { stat: 'staffEff', pct: 4 } },
+        { id: 'sew_ice',     name: 'Arctic Panel',      price: 110, color: '#d1e1f2', pat: 'stripe',   buff: { stat: 'demand',   pct: 6 } },
+        { id: 'sew_steel',   name: 'Brushed Alloy',     price: 155, color: '#ccd6e2', pat: 'wainscot', buff: { stat: 'price',    pct: 8 } },
+        { id: 'sew_clean',   name: 'Cleanroom Tile',    price: 210, color: '#e8eff7', pat: 'grid',     buff: { stat: 'staffEff', pct: 10 } }
+      ],
+      floors: [
+        { id: 'sef_birch',   name: 'Pale Birch',        price: 0,   color: '#c9b498', pat: 'plank',    buff: null },
+        { id: 'sef_esd',     name: 'Light ESD Tile',    price: 75,  color: '#cfdbe6', pat: 'tile',     buff: { stat: 'staffEff', pct: 4 } },
+        { id: 'sef_dots',    name: 'Tech Terrazzo',     price: 115, color: '#d6dde6', pat: 'dots',     buff: { stat: 'demand',   pct: 6 } },
+        { id: 'sef_check',   name: 'Showroom Checker',  price: 165, color: '#dde3ec', pat: 'checker',  buff: { stat: 'price',    pct: 8 } },
+        { id: 'sef_epoxy',   name: 'Bright Epoxy',      price: 220, color: '#d2e2ed', pat: 'tile',     buff: { stat: 'price',    pct: 10 } }
+      ]
+    }
+  };
+  function shopStylesForLevel(lvl, biz) {
+    const k = SHOP_BIZ_STYLES[biz] ? biz : 'plants';
+    const set = SHOP_BIZ_STYLES[k];
+    const maxCount = Math.min(set.walls.length, Math.max(3, (lvl || 1) + 1));
     return {
-      roomKey: rk,
-      roomName: th.name,
-      walls: mapList(th.walls, 0),
-      floors: mapList(th.floors, 1),
+      roomKey: k,
+      roomName: set.label,
+      walls: set.walls.slice(0, maxCount),
+      floors: set.floors.slice(0, maxCount),
       decors: SHOP_DECOR_STYLES.decors
     };
   }
