@@ -977,6 +977,26 @@
       src.buffer = buf; f.type = 'bandpass'; f.frequency.setValueAtTime(500, c.currentTime); f.frequency.exponentialRampToValueAtTime(2400, c.currentTime + 0.32);
       g.gain.value = 0.09; src.connect(f).connect(g).connect(c.destination); src.start();
     } else if (name === 'eat') { tone(360, 0.07, 'sine', 0.08, 0, 460); tone(420, 0.07, 'sine', 0.08, 0.1, 520); }
+    else if (name === 'cookDone') {
+      // Bright kitchen timer "DING!" + joyful chime arpeggio!
+      tone(1318.5, 0.35, 'sine', 0.11, 0);
+      tone(1568.0, 0.18, 'triangle', 0.07, 0.04);
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.24, 'triangle', 0.085, 0.14 + i * 0.075));
+    } else if (name === 'cookBurnt') {
+      // Distinct smoky sizzle + sad descending buzzer for burnt dish!
+      const c = getCtx();
+      if (c) {
+        const len = Math.floor(c.sampleRate * 0.28);
+        const buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) * 0.5;
+        const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+        src.buffer = buf; f.type = 'highpass'; f.frequency.value = 1800; g.gain.value = 0.09;
+        src.connect(f).connect(g).connect(c.destination); src.start();
+      }
+      tone(290, 0.16, 'sawtooth', 0.06, 0.08, 220);
+      tone(215, 0.20, 'sawtooth', 0.06, 0.24, 145);
+      tone(145, 0.32, 'triangle', 0.08, 0.42, 98);
+    }
     else if (name === 'tap') { tone(620, 0.06, 'sine', 0.07, 0, 740); }
     else if (name === 'doorbell') {
       // Classic cozy two-tone "ding-dong" house doorbell for arrived packages!
@@ -1607,15 +1627,21 @@
       if (!ck.isBurnt && ck.frozenAfter) {
         A.freezingJobs = A.freezingJobs || [];
         A.freezingJobs.push({ id: 'frz_' + now.toString(36) + Math.random().toString(36).slice(2, 4), outId, name: ck.name, qty, start: now, end: now + 30000 });
-        sfx('tap');
+        sfx('cookDone');
         showToast(`${ck.name} selesai diolah — membeku 30s di Freezer sebelum bisa dimakan!`);
+        if (typeof AtriaUI !== 'undefined' && AtriaUI.openCookDone) {
+          AtriaUI.openCookDone({ id: outId, name: ck.name, qty, isBurnt: false, frozenAfter: true });
+        }
       } else {
         const store = isFreezerItem(outId) ? (A.freezer = A.freezer || {}) : A.fridge;
         store[outId] = Math.min(AtriaData.ING_STACK_MAX, (store[outId] || 0) + qty);
-        sfx(ck.isBurnt ? 'annoyed' : 'donePrint');
+        sfx(ck.isBurnt ? 'cookBurnt' : 'cookDone');
         showToast(ck.isBurnt
           ? `Oops… Burnt Dish! Ingredients lost (seasonings saved!).`
           : `Finished cooking ${ck.name}${qty > 1 ? ` (×${qty})` : ''}! Stored in the ${isFreezerItem(outId) ? 'Freezer' : 'Fridge'}.`);
+        if (typeof AtriaUI !== 'undefined' && AtriaUI.openCookDone) {
+          AtriaUI.openCookDone({ id: outId, name: ck.name, qty, isBurnt: !!ck.isBurnt, frozenAfter: false, storedIn: isFreezerItem(outId) ? 'Freezer' : 'Fridge' });
+        }
       }
     }
 

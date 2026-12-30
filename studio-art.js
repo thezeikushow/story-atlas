@@ -4777,6 +4777,9 @@ const AtriaArt = (() => {
   // --- Crisp 16x16 Pixel-Art Item Icons (used in Market, Workshop, Wardrobe, Inventory!) ---
   const R = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
   function icon(id) {
+    if (typeof AtriaIcons !== 'undefined' && AtriaIcons.has(id)) {
+      return AtriaIcons.svg(id, 'px-ico');
+    }
     const bg = '#f5ebd6';
     const art = {
       // Food

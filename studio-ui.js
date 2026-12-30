@@ -13,12 +13,12 @@ const AtriaUI = (() => {
     syncLock();
   };
   const closeAll = () => {
-    ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'shopDelivVeil', 'confirmVeil', 'doorVeil', 'cutsceneVeil', 'restVeil', 'shopBizVeil', 'posVeil', 'supplyVeil', 'financeVeil', 'shopMgmtVeil', 'machineVeil', 'warehouseVeil', 'codVeil', 'deedVeil', 'salonVeil'].forEach(closeId);
+    ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'shopDelivVeil', 'cookDoneVeil', 'confirmVeil', 'doorVeil', 'cutsceneVeil', 'restVeil', 'shopBizVeil', 'posVeil', 'supplyVeil', 'financeVeil', 'shopMgmtVeil', 'machineVeil', 'warehouseVeil', 'codVeil', 'deedVeil', 'salonVeil'].forEach(closeId);
   };
-  const anyOpen = () => ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'shopDelivVeil', 'confirmVeil', 'fridgeVeil', 'shipVeil', 'doorVeil', 'cutsceneVeil', 'restVeil', 'shopBizVeil', 'posVeil', 'supplyVeil', 'financeVeil', 'shopMgmtVeil', 'machineVeil', 'warehouseVeil', 'codVeil', 'deedVeil', 'salonVeil']
+  const anyOpen = () => ['pcVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'kitchenVeil', 'printerVeil', 'delivVeil', 'shopDelivVeil', 'cookDoneVeil', 'confirmVeil', 'fridgeVeil', 'shipVeil', 'doorVeil', 'cutsceneVeil', 'restVeil', 'shopBizVeil', 'posVeil', 'supplyVeil', 'financeVeil', 'shopMgmtVeil', 'machineVeil', 'warehouseVeil', 'codVeil', 'deedVeil', 'salonVeil']
     .some(id => !!document.getElementById(id));
   const closeTop = () => {
-    for (const id of ['confirmVeil', 'codVeil', 'deedVeil', 'salonVeil', 'cutsceneVeil', 'restVeil', 'posVeil', 'shopDelivVeil', 'machineVeil', 'warehouseVeil', 'supplyVeil', 'financeVeil', 'shopMgmtVeil', 'shopBizVeil', 'doorVeil', 'delivVeil', 'shipVeil', 'printerVeil', 'kitchenVeil', 'fridgeVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'pcVeil']) {
+    for (const id of ['cookDoneVeil', 'confirmVeil', 'codVeil', 'deedVeil', 'salonVeil', 'cutsceneVeil', 'restVeil', 'posVeil', 'shopDelivVeil', 'machineVeil', 'warehouseVeil', 'supplyVeil', 'financeVeil', 'shopMgmtVeil', 'shopBizVeil', 'doorVeil', 'delivVeil', 'shipVeil', 'printerVeil', 'kitchenVeil', 'fridgeVeil', 'shopVeil', 'bankVeil', 'studio3dVeil', 'bookVeil', 'pcVeil']) {
       const el = document.getElementById(id);
       if (el && !el.classList.contains('closing')) { closeId(id); return true; }
     }
@@ -2174,6 +2174,9 @@ const AtriaUI = (() => {
   // --- Kitchen / Dapur Modal (inspired by Screenshot 2!) ---
   let kTab = 'Cook', kTools = [], kSeas = [], kIng = [];
   function openKitchen(tabName) {
+    const prevTab = kTab;
+    const prevScroll = document.querySelector('#kitchenVeil .k-body')?.scrollTop || 0;
+    const sameView = !!document.getElementById('kitchenVeil') && (!tabName || tabName === prevTab);
     if (tabName) kTab = tabName;
     const c = ctx();
     c.tick();
@@ -2271,11 +2274,15 @@ const AtriaUI = (() => {
         <div class="k-head"><h3>Kitchen</h3><button class="ship-x" style="color:#fff" id="kClose">x</button></div>
         <div class="k-tabs">
           <button class="${kTab === 'Cook' ? 'on' : ''}" onclick="AtriaUI.openKitchen('Cook')">Cook</button>
-          <button class="${kTab === 'Resep' ? 'on' : ''}" onclick="AtriaUI.openKitchen('Recipes')">Recipes</button>
+          <button class="${kTab === 'Recipes' ? 'on' : ''}" onclick="AtriaUI.openKitchen('Recipes')">Recipes</button>
         </div>
         <div class="k-body">${body}</div>
       </div>`);
     document.getElementById('kClose').onclick = () => closeId('kitchenVeil');
+    if (sameView && prevScroll > 0) {
+      const kb = document.querySelector('#kitchenVeil .k-body');
+      if (kb) kb.scrollTop = prevScroll;
+    }
   }
 
   // --- Atlobook (Facebook-inspired Client DM, Orders, Bond, Food Gifts!) ---
@@ -3390,6 +3397,41 @@ const AtriaUI = (() => {
     cartClear: () => { ctx().clearCart(); openAtlopedia(); },
     cartCheckout: async () => { if (await ctx().checkoutCart()) openAtlopedia(null, 'Deliveries'); else openAtlopedia(); },
     openKitchen,
+    openCookDone: info => {
+      const c = ctx();
+      const idLang = c.getLang ? c.getLang() === 'id' : false;
+      const burnt = !!info.isBurnt;
+      const rec = AtriaData.RECIPES.find(r => r.id === info.id);
+      const qtyTxt = (info.qty && info.qty > 1) ? ` ×${info.qty}` : '';
+      const heading = burnt
+        ? (idLang ? 'Yah… Masakannya Gosong!' : 'Oops… It’s Burnt!')
+        : (idLang ? 'Cooking is finished!' : 'Cooking is finished!');
+      const sub = burnt
+        ? (idLang ? 'Bahan terpakai, tapi bumbu tetap aman.' : 'Ingredients used, seasonings saved!')
+        : info.frozenAfter
+          ? (idLang ? 'Sedang dibekukan 30 detik di Freezer sebelum bisa dimakan.' : 'Chilling in the Freezer for 30s before eating!')
+          : (idLang ? `Tersimpan di ${info.storedIn || 'Kulkas'}` : `Stored in your ${info.storedIn || 'Fridge'}`);
+      const stats = (!burnt && rec && (rec.energy || rec.buff))
+        ? `<div class="cook-done-stats">+${rec.energy || 0} ${AtriaArt.ICONS.energy}${rec.bond ? ` · +${rec.bond} Bond` : ''}${rec.buff ? ` · ${c.buffText(rec.buff, c.FOOD_BUFF_MS)}` : ''}</div>`
+        : '';
+      const dishSvg = (typeof AtriaIcons !== 'undefined' && AtriaIcons.has(info.id))
+        ? AtriaIcons.svg(info.id, 'cook-done-svg', burnt ? '#262126' : '#fff8ec')
+        : AtriaArt.icon(info.id);
+      makeVeil('cookDoneVeil', `
+        <div class="cook-done-card${burnt ? ' burnt' : ''}">
+          <div class="cook-done-head">${heading}</div>
+          <div class="cook-done-img">${dishSvg}</div>
+          <h3>${c.esc(info.name)}${qtyTxt}</h3>
+          <p class="cook-done-sub">${sub}</p>
+          ${stats}
+          <div class="confirm-acts">
+            <button class="chip-btn" id="cdOpenFridge">${idLang ? 'Buka Kulkas' : 'Open Fridge'}</button>
+            <button class="btn-solid" id="cdOk">OK</button>
+          </div>
+        </div>`);
+      document.getElementById('cdOk').onclick = () => closeId('cookDoneVeil');
+      document.getElementById('cdOpenFridge').onclick = () => { closeId('cookDoneVeil'); window.openFridge(info.frozenAfter || info.storedIn === 'Freezer' ? 'freezer' : 'dishes'); };
+    },
     kToggle: (type, id) => { if (type === 'tool') { kTools = kTools.includes(id) ? kTools.filter(x => x !== id) : [...kTools, id]; } openKitchen(); },
     kAdd: (type, id) => {
       const c = ctx();

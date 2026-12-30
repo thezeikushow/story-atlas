@@ -1,0 +1,874 @@
+/* Detailed 24x24 outlined pixel-art icons (matching cozy top-down 3/4 reference style!)
+ * Covers: all foods/drinks/recipes/prep/ingredients/seasonings/cookware,
+ * plus 3D printers, resin/metal machines, filaments, bottles, powders, attachments & 3D/resin/metal products (including redesigned cute Chibi Figurine!). */
+window.AtriaIcons = (() => {
+  const O = '#2d1f26'; // warm dark plum-brown outline
+  const BG = '#f5ebd6';
+
+  // Pixel buffer (24x24) -> merged horizontal <rect> SVG for ultra-crisp rendering & tiny size!
+  function buf() {
+    const px = new Array(24 * 24).fill(null);
+    const set = (x, y, c) => {
+      x = x | 0; y = y | 0;
+      if (x >= 0 && x < 24 && y >= 0 && y < 24 && c) px[y * 24 + x] = c;
+    };
+    const get = (x, y) => (x >= 0 && x < 24 && y >= 0 && y < 24) ? px[y * 24 + x] : null;
+    const rect = (x, y, w, h, c) => {
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, c);
+    };
+    const ell = (cx, cy, rx, ry, c) => {
+      for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) {
+          const dx = (x - cx) / rx, dy = (y - cy) / ry;
+          if (dx * dx + dy * dy <= 1.0) set(x, y, c);
+        }
+      }
+    };
+    const outline = (col = O) => {
+      const add = [];
+      for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+        if (get(x, y)) continue;
+        if (get(x - 1, y) || get(x + 1, y) || get(x, y - 1) || get(x, y + 1)) add.push([x, y]);
+      }
+      for (const [x, y] of add) set(x, y, col);
+    };
+    const line = (x0, y0, x1, y1, c) => {
+      let dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+      let dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+      let err = dx + dy;
+      for (;;) {
+        set(x0, y0, c);
+        if (x0 === x1 && y0 === y1) break;
+        const e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x0 += sx; }
+        if (e2 <= dx) { err += dx; y0 += sy; }
+      }
+    };
+    const dots = (arr, c) => arr.forEach(([x, y]) => set(x, y, c));
+    const toSvg = (cls = 'px-ico', bgCol = BG) => {
+      let s = bgCol ? `<rect width="24" height="24" rx="3" fill="${bgCol}"/>` : '';
+      for (let y = 0; y < 24; y++) {
+        let x = 0;
+        while (x < 24) {
+          const c = px[y * 24 + x];
+          if (!c) { x++; continue; }
+          let w = 1;
+          while (x + w < 24 && px[y * 24 + x + w] === c) w++;
+          s += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${c}"/>`;
+          x += w;
+        }
+      }
+      return `<svg class="${cls}" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true">${s}</svg>`;
+    };
+    const grid = (rows, pal, ox = 0, oy = 0) => {
+      rows.forEach((r, j) => {
+        for (let i = 0; i < r.length; i++) {
+          const ch = r[i];
+          if (ch !== '.' && pal[ch]) set(ox + i, oy + j, pal[ch]);
+        }
+      });
+    };
+    return { set, get, rect, ell, outline, line, dots, grid, toSvg };
+  }
+
+  // --- Shared Reference-Style Ceramic Dish Helpers ---
+  function drawPlate(b, cy = 14) {
+    // Shaded cool lavender-white ceramic oval plate matching the reference image!
+    b.ell(11.5, cy + 0.3, 8.6, 4.7, '#8f87a0');
+    b.ell(11.5, cy - 0.1, 8.3, 4.3, '#cfc8dc');
+    b.ell(11.5, cy - 0.2, 7.1, 3.5, '#e8e4f0');
+    b.ell(11.5, cy + 0.2, 6.2, 2.9, '#b8b1c7');
+    b.ell(11.5, cy - 0.1, 5.7, 2.5, '#ddd8e8');
+    b.outline(O);
+  }
+  function drawBowl(b, brothTop, brothMid, body = '#c9c3d4', bodySh = '#888099', rim = '#ece9f2', cy = 12) {
+    // Round ceramic soup/ramen bowl (thick rim, curved belly shadow, deep textured broth!)
+    b.ell(11.5, cy + 5.0, 5.0, 2.0, bodySh);
+    b.ell(11.5, cy + 2.0, 6.8, 4.4, bodySh);
+    b.ell(10.8, cy + 1.5, 5.8, 3.6, body);
+    b.ell(11.5, cy - 1.5, 7.4, 3.9, rim);
+    b.outline(O);
+    b.ell(11.5, cy - 1.4, 6.0, 2.8, O);
+    b.ell(11.5, cy - 1.1, 5.6, 2.4, brothTop);
+    if (brothMid) b.ell(11.5, cy - 1.5, 4.5, 1.8, brothMid);
+    // Rim specular dot (safely inside outer rim)
+    b.set(7, cy - 3, '#ffffff');
+    b.set(8, cy - 3, '#ffffff');
+  }
+  function drawNoodlePlate(b, sauceTop, accent) {
+    drawPlate(b, 14);
+    b.ell(11.5, 12.5, 6.4, 3.5, '#b88836');
+    b.ell(11.5, 12.0, 6.0, 3.1, '#f0c869');
+    // Swirled noodle strands
+    b.line(7, 11, 14, 10, '#d69c38'); b.line(6, 13, 15, 12, '#d69c38'); b.line(8, 14, 14, 14, '#c78c28');
+    b.line(7, 10, 13, 11, '#fae39c'); b.line(8, 12, 14, 13, '#fae39c');
+    if (sauceTop) b.ell(11.5, 11.8, 3.2, 1.8, sauceTop);
+    if (accent) b.dots(accent, '#22a34a');
+  }
+  function drawPizza(b, hasMushroom) {
+    drawPlate(b, 14);
+    b.ell(11.5, 12.5, 7.2, 4.6, O);
+    b.ell(11.5, 12.2, 6.5, 4.0, '#c87e34');
+    b.ell(11.5, 11.8, 5.6, 3.3, '#e3a252');
+    b.ell(11.5, 11.8, 4.9, 2.8, '#d43c32');
+    b.ell(11.5, 11.6, 4.2, 2.3, '#f7d560');
+    b.dots([[9,10],[12,11],[14,12],[10,13],[8,12],[13,10]], '#d43c32');
+    b.dots([[10,10],[13,12],[11,13]], '#fff5ba');
+    // Slice lines
+    b.line(11, 9, 11, 14, '#b86c28');
+    b.line(7, 12, 16, 12, '#b86c28');
+    if (hasMushroom) {
+      b.dots([[9,11],[13,11],[11,12],[14,13],[8,12]], '#5c4033');
+      b.dots([[9,11],[13,11]], '#8c6958');
+    }
+  }
+  function drawPancakeStack(b, syrupTop, syrupDrip, garnish) {
+    drawPlate(b, 15);
+    // 3 fluffy golden stacked pancakes
+    for (let k = 0; k < 3; k++) {
+      const y = 13 - k * 2.4;
+      b.ell(11.5, y + 0.6, 5.4, 2.6, '#7a441f');
+      b.ell(11.5, y, 5.2, 2.4, '#d98f40');
+      b.ell(11.5, y - 0.3, 4.6, 1.8, '#f0b865');
+    }
+    // Drizzle topping dripping down the sides (just like reference pink-glazed pancake!)
+    b.ell(11.5, 7.8, 4.4, 1.8, syrupTop);
+    b.rect(8, 9, 1, 3, syrupDrip);
+    b.rect(10, 9, 1, 4, syrupDrip);
+    b.rect(13, 9, 1, 3, syrupDrip);
+    b.rect(15, 9, 1, 2, syrupDrip);
+    b.dots([[9,7],[12,7]], '#fff7ed');
+    if (garnish) garnish(b);
+  }
+  function drawToast(b, top1, top2, garnish) {
+    drawPlate(b, 14);
+    b.rect(6, 7, 12, 9, O);
+    b.rect(7, 8, 10, 7, '#b36b2c');
+    b.rect(7, 7, 10, 2, '#d98d3c');
+    b.rect(8, 9, 8, 5, top1);
+    b.rect(9, 10, 6, 3, top2);
+    if (garnish) garnish(b);
+  }
+  function drawGlass(b, botCol, topCol, foamCol, strawCol = '#e04f64', ice = true, lemon = false) {
+    // Tall shaded iced drink glass
+    b.rect(7, 5, 10, 14, O);
+    b.rect(8, 6, 8, 12, '#dbeafe');
+    b.rect(8, 8, 8, 10, botCol);
+    b.rect(8, 7, 8, 4, topCol);
+    if (foamCol) b.rect(8, 6, 8, 2, foamCol);
+    // Curved rim & highlight
+    b.rect(8, 17, 8, 1, '#93c5fd');
+    b.rect(9, 7, 1, 9, 'rgba(255,255,255,0.45)');
+    if (ice) {
+      b.rect(10, 8, 2, 2, '#e0f2fe'); b.rect(13, 9, 2, 2, '#bae6fd');
+      b.set(10, 8, '#ffffff'); b.set(13, 9, '#ffffff');
+    }
+    if (strawCol) {
+      b.line(13, 6, 15, 2, O);
+      b.line(14, 6, 16, 2, strawCol);
+    }
+    if (lemon) {
+      b.ell(16.5, 6.5, 2.5, 2.5, O); b.ell(16.5, 6.5, 1.8, 1.8, '#facc15'); b.set(16, 6, '#fef9c3');
+    }
+  }
+  function drawMug(b, body, bodySh, liq, steam = true) {
+    b.ell(10.5, 18.2, 6.0, 2.2, O);
+    b.rect(15, 10, 4, 6, O); b.rect(15, 11, 3, 4, body); b.rect(15, 12, 2, 2, BG);
+    b.rect(5, 8, 11, 10, O);
+    b.rect(6, 9, 9, 8, body);
+    b.rect(12, 9, 3, 8, bodySh);
+    b.rect(7, 10, 1, 5, '#ffffff');
+    b.ell(10.5, 8.8, 4.8, 1.8, O);
+    b.ell(10.5, 8.8, 4.0, 1.2, liq);
+    if (steam) {
+      b.dots([[8,5],[9,4],[8,3],[12,5],[13,4],[12,3]], '#cbd5e1');
+    }
+  }
+  function drawIceCream(b, scoop1, scoop2, berry = '#e11d48') {
+    // Waffle cone
+    b.line(11, 21, 7, 12, O); b.line(12, 21, 16, 12, O);
+    b.rect(8, 13, 8, 2, '#d49042'); b.rect(9, 15, 6, 2, '#c77f33');
+    b.rect(10, 17, 4, 2, '#b06924'); b.rect(11, 19, 2, 2, '#8c4e19');
+    b.dots([[9,14],[11,14],[13,14],[10,16],[12,16],[11,18]], '#7d4416');
+    // Double creamy scoops
+    b.ell(11.5, 10.5, 5.2, 3.6, O);
+    b.ell(11.5, 7.0, 4.4, 3.5, O);
+    b.ell(11.5, 10.2, 4.4, 2.9, scoop1);
+    b.ell(11.5, 6.8, 3.6, 2.8, scoop2);
+    b.dots([[9,6],[10,5],[9,10]], '#ffffff');
+    // Cherry/berry topping
+    b.ell(11.5, 3.5, 1.6, 1.5, O); b.set(11, 3, berry); b.set(12, 3, '#fda4af');
+    b.line(12, 2, 14, 1, '#15803d');
+  }
+  function drawBottle(b, body, hi, cap, label) {
+    b.rect(9, 2, 6, 3, O); b.rect(10, 3, 4, 1, cap);
+    b.rect(8, 5, 8, 2, O); b.rect(9, 5, 6, 2, body);
+    b.rect(6, 7, 12, 13, O); b.rect(7, 8, 10, 11, body);
+    b.rect(8, 8, 2, 10, hi);
+    b.rect(7, 11, 10, 5, label || '#fffaf2');
+    b.rect(9, 13, 6, 1, body);
+  }
+  function drawSpool(b, filCol, filHi, filSh) {
+    // Detailed angled 3D filament spool
+    b.ell(11.5, 11.5, 8.6, 8.6, O);
+    b.ell(11.5, 11.5, 7.8, 7.8, '#2b303c');
+    b.ell(11.5, 11.5, 6.5, 6.5, filSh);
+    b.ell(11.5, 11.2, 6.0, 6.0, filCol);
+    // Wound filament rings
+    b.ell(11.5, 11.2, 4.9, 4.9, filHi);
+    b.ell(11.5, 11.2, 4.2, 4.2, filCol);
+    b.ell(11.5, 11.2, 3.3, 3.3, '#3b4252');
+    b.ell(11.5, 11.2, 2.1, 2.1, O);
+    b.ell(11.5, 11.2, 1.3, 1.3, BG);
+    b.dots([[7,8],[8,7],[14,8]], '#ffffff');
+  }
+  function drawPowderCan(b, col, hi, band) {
+    b.rect(6, 4, 12, 15, O);
+    b.ell(11.5, 4.5, 5.8, 2.4, O);
+    b.ell(11.5, 4.5, 5.0, 1.7, hi);
+    b.rect(7, 6, 10, 12, col);
+    b.rect(8, 6, 2, 11, hi);
+    b.rect(7, 10, 10, 4, band);
+    b.rect(9, 11, 6, 2, '#0f172a');
+    b.rect(10, 12, 4, 1, band);
+    b.ell(11.5, 18.8, 5.8, 2.0, O);
+    b.ell(11.5, 18.4, 5.0, 1.3, col);
+  }
+
+  // --- Builders Registry (id -> function(b)) ---
+  const MAP = {
+    // ===== STORE FOODS & DRINKS =====
+    onigiri: b => {
+      drawPlate(b, 15);
+      b.line(11, 5, 5, 15, O); b.line(12, 5, 18, 15, O); b.rect(5, 15, 14, 1, O);
+      b.ell(11.5, 11.8, 5.2, 4.4, '#e5dfd5');
+      b.ell(11.5, 11.0, 4.4, 4.0, '#fffdf7');
+      b.rect(10, 6, 3, 2, '#fffdf7');
+      b.rect(8, 12, 7, 4, '#24302b'); b.rect(9, 13, 5, 2, '#34473f');
+      b.dots([[8,9],[13,10],[10,8]], '#d6cbb8');
+    },
+    tea: b => drawGlass(b, '#c48f5a', '#e3ba8a', '#4d3020', '#e11d48', false, false) || null,
+    cake: b => {
+      drawPlate(b, 15);
+      b.rect(6, 7, 12, 9, O);
+      b.rect(7, 11, 10, 4, '#5a8a54');
+      b.rect(7, 10, 10, 1, '#fffdf7');
+      b.rect(7, 8, 10, 2, '#78b06f');
+      b.rect(7, 7, 10, 2, '#fffaf2');
+      b.rect(10, 4, 4, 3, O); b.rect(11, 5, 2, 2, '#e11d48'); b.set(11, 5, '#fda4af');
+      b.dots([[8,8],[13,8],[15,8]], '#e6f5e4');
+    },
+    ramen: b => {
+      drawBowl(b, '#a84f26', '#d97a34', '#c93e3a', '#8c2220', '#f5e8d8', 12);
+      b.line(7, 10, 15, 10, '#f7d560'); b.line(8, 11, 16, 11, '#fae39c');
+      b.ell(10, 9.5, 2.2, 1.5, '#fffdf7'); b.set(10, 9, '#f59e0b');
+      b.rect(13, 8, 3, 2, '#2d5a3b');
+      b.line(14, 7, 20, 4, '#6b442a');
+    },
+    bento: b => {
+      b.rect(3, 5, 18, 14, O); b.rect(4, 6, 16, 12, '#3b2824');
+      // Rice + umeboshi
+      b.rect(5, 7, 7, 10, '#fffdf7'); b.ell(8.5, 12, 1.5, 1.5, '#e11d48');
+      b.dots([[6,8],[10,9],[7,15]], '#cbd5e1');
+      // Meat + broccoli compartments
+      b.rect(13, 7, 6, 5, '#d97a34'); b.dots([[14,8],[17,9],[15,10]], '#8c3f19');
+      b.rect(13, 13, 6, 4, '#4f9954'); b.dots([[14,14],[16,13],[18,15]], '#86efac');
+    },
+    brewedtea: b => drawMug(b, '#f5eee4', '#cfc4b2', '#c98b4a'),
+    chocolate: b => {
+      drawMug(b, '#f2e8dc', '#cfc2b0', '#5c3420');
+      b.dots([[9,8],[11,8],[12,9]], '#fffdf7');
+    },
+    coffee: b => drawMug(b, '#3f3835', '#241f1d', '#4a2b1a'),
+    energydrink: b => {
+      b.rect(7, 3, 10, 18, O);
+      b.rect(8, 4, 8, 16, '#2e78b0');
+      b.rect(8, 3, 8, 2, '#cbd5e1');
+      b.rect(9, 5, 2, 14, '#7dd3fc');
+      b.rect(12, 4, 2, 16, '#1e4f75');
+      // Lightning bolt
+      b.dots([[12,7],[11,8],[11,9],[12,9],[13,9],[12,10],[11,11],[10,12]], '#fde047');
+      b.rect(8, 19, 8, 1, '#94a3b8');
+    },
+
+    // ===== 51 RECIPES (Reference-style detailed plates/bowls/glasses!) =====
+    telur_dadar: b => {
+      drawPlate(b, 14);
+      // Folded golden omelette like reference yellow taco/omelette!
+      b.ell(11.5, 12.2, 6.2, 3.8, O);
+      b.ell(11.5, 11.8, 5.5, 3.2, '#e8b02e');
+      b.ell(11.5, 11.4, 4.8, 2.5, '#fae066');
+      b.dots([[8,11],[10,12],[13,11],[15,12],[11,10]], '#d98a1c');
+      b.dots([[9,10],[12,10]], '#fff9c4');
+      b.dots([[11,12],[13,12]], '#22a34a');
+    },
+    telur_balado: b => {
+      drawPlate(b, 14);
+      b.ell(9.5, 12, 3.5, 3.0, O); b.ell(14, 12, 3.5, 3.0, O);
+      b.ell(9.5, 11.8, 2.8, 2.4, '#fffdf7'); b.ell(14, 11.8, 2.8, 2.4, '#fffdf7');
+      // Glossy spicy chili glaze
+      b.ell(9.5, 11.5, 2.2, 1.8, '#d93848'); b.ell(14, 11.5, 2.2, 1.8, '#d93848');
+      b.dots([[9,10],[13,10]], '#ff9e9e'); b.dots([[11,12],[12,13]], '#facc15');
+    },
+    sup_sayur: b => {
+      drawBowl(b, '#789e52', '#a8c97a');
+      b.dots([[9,10],[13,11],[11,12]], '#e87a2e');
+      b.dots([[10,11],[14,10]], '#f5d07a');
+      b.dots([[8,11],[12,10],[13,12]], '#4ade80');
+    },
+    soto_ayam: b => {
+      drawBowl(b, '#c99322', '#f2c44e', '#f5eee4', '#b8ab9a');
+      b.rect(8, 10, 4, 2, '#fffdf7'); b.set(14, 10, '#f59e0b');
+      b.dots([[9,11],[13,11],[11,12],[12,10]], '#22a34a');
+    },
+    rawon_sapi: b => {
+      drawBowl(b, '#211815', '#3b2b24', '#d8d2c7', '#8c8378');
+      b.dots([[9,10],[12,11],[14,10],[10,12]], '#6b3e2e');
+      b.dots([[11,10],[13,11]], '#86efac');
+    },
+    tumis_jamur: b => {
+      drawPlate(b, 14);
+      b.ell(11.5, 12.2, 5.8, 3.2, '#5c3c28');
+      b.dots([[8,11],[11,10],[14,11],[10,13],[13,12]], '#c49a6c');
+      b.dots([[9,11],[12,10],[15,12]], '#e6cca8');
+      b.dots([[10,11],[12,13]], '#22a34a');
+    },
+    ayam_panggang: b => {
+      drawPlate(b, 14);
+      b.ell(11, 12.2, 6.2, 3.5, O);
+      b.ell(11, 11.8, 5.4, 2.9, '#8c3d1e');
+      b.ell(10.5, 11.2, 4.6, 2.1, '#c96532');
+      b.line(8, 10, 9, 13, '#4a1d0c'); b.line(11, 10, 12, 13, '#4a1d0c'); b.line(14, 10, 15, 12, '#4a1d0c');
+      b.dots([[15,11],[16,12]], '#22a34a');
+    },
+    salad_segar: b => {
+      drawPlate(b, 14);
+      b.ell(11.5, 12.2, 6.4, 3.6, '#2d7a36');
+      b.ell(11.5, 11.8, 5.6, 3.0, '#4ade80');
+      b.dots([[8,11],[14,11],[11,13]], '#e11d48');
+      b.dots([[10,10],[13,12],[9,13]], '#facc15');
+      b.dots([[12,10],[15,12]], '#ea580c');
+    },
+    smoothie_buah: b => drawGlass(b, '#be185d', '#f472b6', '#fff1f5', '#22c55e', false, false),
+    mie_goreng: b => drawNoodlePlate(b, '#8c4b1e', [[8,10],[14,11],[12,13]]),
+    mie_kuah: b => {
+      drawBowl(b, '#d99e32', '#fae08a', '#3b82f6', '#1d4ed8', '#dbeafe');
+      b.line(7, 10, 15, 10, '#f5c04e'); b.line(8, 11, 15, 11, '#fde68a');
+      b.dots([[13,10],[14,10]], '#fffdf7'); b.dots([[9,10],[10,11]], '#22a34a');
+    },
+    mie_ayam: b => {
+      drawBowl(b, '#b8762a', '#e8ba54', '#0284c7', '#0369a1', '#e0f2fe');
+      b.rect(8, 9, 4, 2, '#92400e'); b.dots([[13,10],[14,11]], '#22a34a');
+      b.line(7, 11, 14, 11, '#fde68a');
+    },
+    mie_jamur: b => drawNoodlePlate(b, '#5c3c28', [[10,10],[13,11]]),
+    mie_keju: b => {
+      drawBowl(b, '#d93829', '#f59e0b', '#dc2626', '#991b1b', '#fee2e2');
+      b.ell(11.5, 10.5, 4.2, 1.8, '#fde047');
+      b.dots([[9,10],[14,11]], '#ef4444');
+    },
+    mie_udang: b => drawNoodlePlate(b, '#d94832', [[10,10],[13,12]]),
+    ramen_susu: b => {
+      drawBowl(b, '#e8dcc8', '#fff8eb', '#c45247', '#8c2e28', '#f5e8d8');
+      b.line(7, 10, 15, 10, '#f5c04e');
+      b.ell(13, 10, 1.8, 1.4, '#fffdf7'); b.set(13, 10, '#f59e0b');
+      b.dots([[8,11],[10,11]], '#22a34a');
+    },
+    nasi_goreng: b => {
+      drawPlate(b, 14);
+      b.ell(11.5, 11.8, 5.6, 3.6, '#b06d32');
+      b.ell(11.5, 11.3, 4.9, 3.0, '#d99552');
+      b.dots([[9,10],[13,11],[11,13],[8,12]], '#fffdf7');
+      b.dots([[10,11],[14,10]], '#e11d48');
+      b.dots([[12,12],[9,12]], '#22a34a');
+      // Sunny egg on top
+      b.ell(11.5, 9.8, 2.2, 1.6, '#fffdf7'); b.set(11, 9, '#facc15'); b.set(12, 9, '#f59e0b');
+    },
+    nasi_liwet: b => {
+      drawBowl(b, '#e8e0cf', '#fffdf7', '#475569', '#1e293b', '#cbd5e1');
+      b.dots([[9,10],[13,10]], '#dc2626');
+      b.dots([[10,11],[12,10],[14,11]], '#22a34a');
+    },
+    roti_bakar: b => drawToast(b, '#f0b865', '#fae09e', q => q.dots([[9,10],[11,11],[13,10]], '#ffffff')),
+    roti_keju: b => drawToast(b, '#f5c04e', '#fde047', q => { q.rect(9, 13, 6, 2, '#f59e0b'); q.dots([[10,10],[14,11]], '#fff9c4'); }),
+    roti_bawang: b => drawToast(b, '#f2c879', '#fae3b4', q => { q.dots([[9,10],[12,11],[14,10],[10,12]], '#22a34a'); q.dots([[11,10],[13,12]], '#fffdf7'); }),
+    sandwich_telur: b => {
+      drawPlate(b, 15);
+      b.rect(6, 7, 12, 9, O);
+      b.rect(7, 13, 10, 2, '#c87e34');
+      b.rect(7, 11, 10, 2, '#dc2626');
+      b.rect(7, 9, 10, 2, '#facc15');
+      b.rect(7, 8, 10, 2, '#fffdf7');
+      b.rect(7, 6, 10, 3, '#e3a252'); b.rect(8, 7, 8, 1, '#fae3b4');
+    },
+    pizza_keju: b => drawPizza(b, false),
+    pizza_jamur: b => drawPizza(b, true),
+    kentang_panggang: b => {
+      drawPlate(b, 14);
+      b.rect(7, 10, 3, 5, O); b.rect(8, 11, 2, 3, '#eab308');
+      b.rect(10, 9, 4, 6, O); b.rect(11, 10, 2, 4, '#facc15');
+      b.rect(14, 10, 3, 5, O); b.rect(15, 11, 2, 3, '#d97706');
+      b.dots([[9,11],[12,10],[15,12]], '#22a34a');
+    },
+    udang_asam: b => {
+      drawPlate(b, 14);
+      b.ell(10, 12, 3.2, 2.5, O); b.ell(14, 12, 3.2, 2.5, O);
+      b.ell(10, 11.6, 2.5, 1.9, '#ea580c'); b.ell(14, 11.6, 2.5, 1.9, '#f97316');
+      b.dots([[9,11],[13,11]], '#fed7aa'); b.dots([[11,13],[12,10]], '#dc2626');
+    },
+    ikan_bakar: b => {
+      drawPlate(b, 14);
+      b.ell(10.5, 12, 5.8, 3.0, O);
+      b.ell(10.5, 11.8, 5.0, 2.3, '#8c4a26');
+      b.ell(10.0, 11.4, 4.2, 1.6, '#c97834');
+      b.rect(15, 10, 3, 4, O); b.rect(16, 11, 2, 2, '#9e5a2c');
+      b.line(8, 10, 9, 13, '#4a2310'); b.line(11, 10, 12, 13, '#4a2310');
+      b.set(7, 11, '#1e293b');
+    },
+    rendang_sapi: b => {
+      drawPlate(b, 14);
+      b.ell(11.5, 12.2, 5.8, 3.4, '#3b1c12');
+      b.ell(11.5, 11.6, 4.9, 2.7, '#6b2d1b');
+      b.dots([[9,11],[12,10],[14,12],[10,13]], '#9e4424');
+      b.dots([[13,11],[10,11]], '#e11d48');
+    },
+    es_cendol: b => {
+      drawGlass(b, '#b45309', '#f5eee4', '#fffdf7', '#22c55e', true, false);
+      b.dots([[9,12],[11,13],[13,12],[10,15],[12,14],[14,15]], '#22c55e');
+    },
+    make_es_batu: b => {
+      b.rect(4, 9, 8, 8, O); b.rect(5, 10, 6, 6, '#7dd3fc'); b.rect(5, 10, 3, 3, '#e0f2fe'); b.set(6, 11, '#ffffff');
+      b.rect(11, 6, 9, 9, O); b.rect(12, 7, 7, 7, '#bae6fd'); b.rect(12, 7, 4, 3, '#f0f9ff'); b.set(13, 8, '#ffffff');
+      b.rect(10, 14, 7, 6, O); b.rect(11, 15, 5, 4, '#38bdf8'); b.rect(11, 15, 3, 2, '#bae6fd');
+    },
+    keju: b => {
+      b.ell(11.5, 15.5, 7.6, 3.2, O);
+      b.rect(5, 9, 14, 7, O);
+      b.rect(6, 10, 12, 5, '#f5c04e');
+      b.rect(6, 8, 12, 3, '#fde047');
+      b.dots([[8,12],[13,13],[11,10],[15,11]], '#d97706');
+      b.dots([[7,9],[10,9]], '#fff9c4');
+    },
+    make_roti: b => {
+      b.rect(4, 7, 16, 11, O);
+      b.ell(11.5, 7.5, 7.5, 3.2, O);
+      b.ell(11.5, 7.5, 6.7, 2.5, '#d98d3c');
+      b.rect(5, 8, 14, 9, '#f5cf78');
+      b.rect(6, 9, 12, 7, '#fde8b0');
+      b.line(9, 7, 10, 10, '#a85d1c'); b.line(13, 7, 14, 10, '#a85d1c');
+    },
+    make_mie: b => {
+      b.ell(11.5, 12.5, 7.4, 5.2, O);
+      b.ell(11.5, 12.2, 6.6, 4.4, '#d99e32');
+      b.ell(11.5, 11.8, 5.6, 3.6, '#f7d560');
+      b.line(7, 11, 15, 10, '#b8761c'); b.line(7, 13, 16, 12, '#b8761c'); b.line(8, 14, 14, 14, '#fae39c');
+    },
+    make_pancake: b => drawPancakeStack(b, '#eab308', '#d97706', q => { q.rect(10, 6, 3, 2, '#fef08a'); }),
+    pancake_keju: b => drawPancakeStack(b, '#fde047', '#f59e0b', q => q.dots([[10,6],[13,6]], '#fff9c4')),
+    pancake_buah: b => drawPancakeStack(b, '#ec4899', '#db2777', q => { q.dots([[10,6],[12,6],[14,6]], '#e11d48'); q.set(11, 5, '#22c55e'); }),
+    pancake_cokelat: b => drawPancakeStack(b, '#5c3420', '#3b1d10', q => q.dots([[10,6],[12,7]], '#fef3c7')),
+    pancake_matcha: b => drawPancakeStack(b, '#65a30d', '#4d7c0f', q => q.dots([[11,6],[12,6]], '#fffdf7')),
+    make_saus_tomat: b => drawBottle(b, '#dc2626', '#f87171', '#16a34a', '#fffaf2'),
+    teh_jahe: b => drawMug(b, '#e8dcc8', '#c4b39c', '#d99b38'),
+    es_krim: b => drawIceCream(b, '#f5e8d8', '#fffdf7', '#e11d48'),
+    es_krim_buah: b => drawIceCream(b, '#f472b6', '#fbcfe8', '#be185d'),
+    es_teh: b => drawGlass(b, '#a16207', '#d97706', '#fde68a', '#e11d48', true, false),
+    kopi_panas: b => drawMug(b, '#e3d9cc', '#b8ab9a', '#4a2b1a'),
+    es_kopi_susu: b => drawGlass(b, '#5c3420', '#fff7ed', '#f5eee4', '#262220', true, false),
+    es_matcha: b => drawGlass(b, '#4d7c0f', '#fffdf7', '#ecfccb', '#15803d', true, false),
+    susu_buah: b => drawGlass(b, '#f472b6', '#fbcfe8', '#fff1f5', '#e11d48', false, false),
+    es_lemon: b => drawGlass(b, '#facc15', '#fef08a', '#fefce8', '#0ea5e9', true, true),
+    cokelat_panas: b => drawMug(b, '#e3d9cc', '#b8ab9a', '#5c3420'),
+    es_cokelat: b => drawGlass(b, '#4a2614', '#8c5336', '#fff7ed', '#d97706', true, false),
+    burnt: b => {
+      drawPlate(b, 14);
+      b.ell(11.5, 12.2, 5.8, 3.6, O);
+      b.ell(11.5, 11.8, 5.0, 2.8, '#1f1f24');
+      b.dots([[9,11],[12,10],[14,12],[10,12]], '#3f3f46');
+      // Wispy dark smoke curls
+      b.dots([[9,7],[10,6],[9,5],[14,6],[13,5],[14,4]], '#71717a');
+    },
+
+    // ===== KEY INGREDIENTS & SEASONINGS =====
+    air: b => drawBottle(b, '#7dd3fc', '#e0f2fe', '#2563eb', '#fffdf7'),
+    susu: b => {
+      b.rect(7, 4, 10, 16, O);
+      b.line(7, 6, 10, 3, O); b.line(16, 6, 13, 3, O);
+      b.rect(8, 7, 8, 12, '#fffdf7');
+      b.rect(8, 12, 8, 4, '#60a5fa'); b.rect(10, 13, 4, 2, '#dbeafe');
+      b.rect(10, 4, 4, 3, '#38bdf8');
+      b.rect(9, 8, 1, 10, '#e2e8f0');
+    },
+    tepung: b => drawPowderCan(b, '#f5efe6', '#ffffff', '#d99532'),
+    ragi: b => {
+      b.rect(6, 5, 12, 14, O); b.rect(7, 6, 10, 12, '#fef3c7');
+      b.rect(7, 6, 10, 3, '#d97706'); b.rect(9, 11, 6, 4, '#fde68a');
+      b.dots([[10,12],[13,13],[11,14]], '#b45309');
+    },
+    garam: b => drawBottle(b, '#f8fafc', '#ffffff', '#38bdf8', '#e0f2fe'),
+    gula: b => drawBottle(b, '#fff1f5', '#ffffff', '#f472b6', '#fce7f3'),
+    kecap: b => drawBottle(b, '#3b251c', '#6b4431', '#dc2626', '#f5cf78'),
+    saus_tiram: b => drawBottle(b, '#4f2d21', '#7c4d2d', '#16a34a', '#dcfce7'),
+    merica: b => drawBottle(b, '#d9d2c5', '#f5f0e6', '#475569', '#e2e8f0'),
+    msg: b => drawBottle(b, '#e0f2fe', '#ffffff', '#dc2626', '#bae6fd'),
+    teh: b => {
+      b.ell(9, 13, 4.5, 5.2, O); b.ell(14.5, 11.5, 4.2, 4.8, O);
+      b.ell(9, 12.8, 3.7, 4.4, '#3f7d3a'); b.ell(14.5, 11.3, 3.4, 4.0, '#5ea856');
+      b.line(9, 16, 9, 10, '#86efac'); b.line(14, 14, 15, 9, '#bbf7d0');
+    },
+    kopi: b => {
+      b.ell(8.5, 13, 3.6, 5.0, O); b.ell(15, 11.5, 3.6, 5.0, O);
+      b.ell(8.5, 12.8, 2.8, 4.2, '#5c3a21'); b.ell(15, 11.3, 2.8, 4.2, '#4a2f1d');
+      b.line(8, 10, 9, 15, '#2d1b10'); b.line(15, 9, 15, 14, '#2d1b10');
+      b.dots([[7,11],[14,10]], '#8c6244');
+    },
+    lemon: b => {
+      b.ell(11.5, 12, 6.5, 5.2, O); b.ell(11.5, 12, 5.6, 4.3, '#facc15');
+      b.ell(10.5, 11, 3.8, 2.5, '#fef08a'); b.dots([[9,10],[10,10]], '#ffffff');
+      b.set(5, 12, '#ca8a04'); b.set(18, 12, '#ca8a04');
+    },
+    matcha: b => drawPowderCan(b, '#65a30d', '#a3e635', '#ecfccb'),
+    cokelat: b => drawPowderCan(b, '#5c3420', '#8d5b37', '#fde68a'),
+    freezer: b => {
+      b.rect(4, 3, 16, 18, O); b.rect(5, 4, 14, 16, '#cbd5e1');
+      b.rect(5, 4, 14, 7, '#e0f2fe'); b.rect(5, 11, 14, 1, O);
+      b.rect(7, 6, 3, 3, '#7dd3fc'); b.rect(12, 6, 3, 3, '#bae6fd');
+      b.rect(16, 13, 1, 5, '#475569'); b.rect(16, 6, 1, 3, '#0284c7');
+    },
+    fridge: b => {
+      b.rect(5, 2, 14, 20, O); b.rect(6, 3, 12, 18, '#d8ebe5');
+      b.rect(6, 9, 12, 1, O); b.rect(8, 5, 1, 3, '#475569'); b.rect(8, 12, 1, 5, '#475569');
+      b.rect(14, 12, 3, 4, '#fff8db'); b.rect(15, 5, 1, 1, '#e11d48');
+    },
+
+    // ===== DETAILED 3D PRINTERS & MACHINES (NO MORE CHUNKY BLOCKS!) =====
+    printer: b => {
+      // Detailed FDM 3D Printer: top spool, gantry rails, toolhead + glowing nozzle, heated bed, LCD screen!
+      // Spool on top
+      b.ell(17, 5, 3.2, 3.2, O); b.ell(17, 5, 2.3, 2.3, '#38bdf8'); b.set(17, 5, '#1e293b');
+      // Outer aluminum frame
+      b.rect(4, 6, 16, 15, O);
+      b.rect(5, 7, 14, 13, '#3a4e66');
+      b.rect(6, 8, 12, 8, '#141922');
+      // Z-rods
+      b.rect(7, 8, 1, 8, '#94a3b8'); b.rect(16, 8, 1, 8, '#94a3b8');
+      // X-gantry + toolhead + copper nozzle
+      b.rect(7, 10, 10, 1, '#cbd5e1');
+      b.rect(10, 9, 4, 3, '#e07a5f');
+      b.rect(11, 12, 2, 1, '#f59e0b');
+      b.set(12, 13, '#fde047'); // glowing hot nozzle tip
+      // Heated bed + printed object
+      b.rect(7, 14, 10, 1, '#f97316');
+      b.rect(10, 13, 3, 1, '#4ade80');
+      // Base console + LCD display + knob
+      b.rect(5, 16, 14, 4, '#243040');
+      b.rect(7, 17, 6, 2, '#63c5e8');
+      b.set(16, 18, '#facc15');
+    },
+    resinPrinter: b => {
+      // Detailed UV Resin Printer: translucent violet flip-hood with glass glare, UV glowing vat, Z-rail!
+      b.rect(5, 3, 14, 18, O);
+      // Translucent purple hood
+      b.rect(6, 4, 12, 11, '#5b21b6');
+      b.rect(7, 5, 10, 9, '#7c3aed');
+      // Diagonal glass glare streak
+      b.line(8, 5, 6, 8, '#c4b5fd'); b.line(10, 5, 7, 10, '#a78bfa');
+      // Inner glowing UV chamber, Z-rail & build plate
+      b.rect(11, 5, 2, 6, '#334155');
+      b.rect(9, 8, 6, 1, '#cbd5e1');
+      b.rect(8, 12, 8, 2, '#22d3ee'); b.rect(9, 12, 6, 1, '#e0f2fe');
+      // Brushed metal base + front LCD screen
+      b.rect(6, 15, 12, 5, '#1e293b');
+      b.rect(6, 15, 12, 1, '#94a3b8');
+      b.rect(9, 17, 6, 2, '#38bdf8');
+      b.set(16, 17, '#4ade80');
+    },
+    metalPrinter: b => {
+      // Heavy industrial Metal Laser Sintering 3D Printer!
+      b.rect(3, 3, 18, 18, O);
+      b.rect(4, 4, 16, 16, '#334155');
+      b.rect(4, 4, 16, 2, '#64748b');
+      // Armored viewport with glowing laser beam & molten spark!
+      b.rect(6, 7, 12, 7, O);
+      b.rect(7, 8, 10, 5, '#0f172a');
+      b.line(13, 8, 10, 12, '#38bdf8');
+      b.rect(9, 11, 3, 2, '#f97316');
+      b.set(10, 11, '#fde047'); b.set(11, 12, '#ffffff');
+      b.rect(7, 12, 10, 1, '#94a3b8');
+      // Hazard stripe + control vents
+      b.rect(4, 15, 16, 1, '#f59e0b');
+      b.dots([[5,15],[8,15],[11,15],[14,15],[17,15]], '#1e293b');
+      b.rect(6, 17, 6, 2, '#475569');
+      b.rect(14, 17, 4, 2, '#ef4444'); b.set(15, 17, '#4ade80');
+    },
+    ultraclean: b => {
+      // Standalone Ultrasonic IPA Wash Tank
+      b.rect(4, 6, 16, 14, O);
+      b.rect(6, 4, 12, 3, O); b.rect(7, 5, 10, 1, '#475569');
+      b.rect(5, 7, 14, 12, '#cbd5e1'); b.rect(15, 7, 4, 12, '#94a3b8');
+      b.rect(6, 8, 12, 7, '#0ea5e9'); b.rect(6, 8, 12, 3, '#7dd3fc');
+      b.dots([[8,9],[11,10],[14,9],[9,12],[13,12]], '#e0f2fe');
+      b.rect(7, 16, 10, 2, '#1e293b'); b.rect(8, 17, 4, 1, '#22d3ee'); b.set(15, 17, '#4ade80');
+    },
+    slot2: b => {
+      // Dual crisp mini-printers linked
+      b.rect(2, 6, 9, 13, O); b.rect(3, 7, 7, 11, '#3a4e66'); b.rect(4, 8, 5, 6, '#141922'); b.rect(5, 12, 3, 1, '#4ade80'); b.rect(6, 9, 1, 2, '#f59e0b');
+      b.rect(13, 6, 9, 13, O); b.rect(14, 7, 7, 11, '#3a4e66'); b.rect(15, 8, 5, 6, '#141922'); b.rect(16, 12, 3, 1, '#38bdf8'); b.rect(17, 9, 1, 2, '#f59e0b');
+      b.rect(11, 13, 2, 2, '#facc15');
+    },
+
+    // ===== FILAMENTS, RESIN BOTTLES & METAL POWDERS =====
+    pla: b => drawSpool(b, '#38bdf8', '#bae6fd', '#0284c7'),
+    plaplus: b => drawSpool(b, '#f97316', '#fed7aa', '#c2410c'),
+    petg: b => drawSpool(b, '#4ade80', '#bbf7d0', '#15803d'),
+    carbon: b => drawSpool(b, '#475569', '#94a3b8', '#1e293b'),
+    silk: b => drawSpool(b, '#e879f9', '#f5d0fe', '#a21caf'),
+    resin_std: b => drawBottle(b, '#6d28d9', '#a78bfa', '#1e293b', '#ede9fe'),
+    resin_flex: b => drawBottle(b, '#db2777', '#f472b6', '#1e293b', '#fce7f3'),
+    resin_tough: b => drawBottle(b, '#0284c7', '#38bdf8', '#1e293b', '#e0f2fe'),
+    resin_abs: b => drawBottle(b, '#334155', '#64748b', '#0f172a', '#bbf7d0'),
+    resin_cast: b => drawBottle(b, '#b45309', '#f59e0b', '#1e293b', '#fef3c7'),
+    mtl_alu: b => drawPowderCan(b, '#94a3b8', '#e2e8f0', '#38bdf8'),
+    mtl_bronze: b => drawPowderCan(b, '#b45309', '#fbbf24', '#fde68a'),
+    mtl_steel: b => drawPowderCan(b, '#475569', '#cbd5e1', '#94a3b8'),
+    mtl_cobalt: b => drawPowderCan(b, '#0369a1', '#38bdf8', '#bae6fd'),
+    mtl_ti: b => drawPowderCan(b, '#64748b', '#f8fafc', '#f5cf78'),
+
+    // ===== COMPLETELY REDESIGNED CHIBI FIGURINE (CUTE, DETAILED, ON ACRYLIC STAND!) =====
+    r_mini: b => {
+      b.grid([
+        '........................',
+        '........OOOOOOOO........',
+        '......OOLLLLLLMMOO......',
+        '.....OLLMMMMMLLLLMO.....',
+        '....OLLMDDMMMMDDMLMO....',
+        '...OPLMMDDMMMMDDMMLPO...',
+        '..OPPLMDFFMMMMFFDMLPOO..',
+        '..OPLMDFwEFFFFEwFDMLPO..',
+        '..OLMDFEEbFFFFbEEFDMLO..',
+        '...OMDFEEbFFFFbEEFDMO...',
+        '...OMDFrrFFFFFFrrFDMO...',
+        '....OODFFFFrrFFFFDOO....',
+        '.....O.OOBWWWWBOO.O.....',
+        '......OFPWWRRWWPFO......',
+        '.....OFPPWWWWWWPPFO.....',
+        '......O.OVVVVVVO.O......',
+        '.......OOVVddVVOO.......',
+        '.......OOVV..VVOO.......',
+        '........OFF..FFO........',
+        '.....OOOOGG..GGOOOO.....',
+        '....OGGGggggggggGGGO....',
+        '....OGggGGGGGGGGggGO....',
+        '.....OOOOOOOOOOOOOO.....',
+        '........................'
+      ], {
+        O: O,
+        L: '#c084fc', // light lavender hair highlight
+        M: '#9333ea', // main purple hair
+        D: '#581c87', // deep hair shadow
+        P: '#f472b6', // pink bow/ribbon
+        F: '#fde2cf', // warm chibi skin
+        f: '#f7c5a8', // skin shade
+        r: '#fb7185', // rosy cheeks / mouth
+        E: '#1e1b4b', // big anime eye outline
+        w: '#ffffff', // eye sparkle highlight
+        b: '#60a5fa', // sapphire eye iris
+        W: '#f8fafc', // crisp white sailor blouse
+        R: '#ec4899', // chest ribbon bow
+        B: '#6d28d9', // collar accent
+        V: '#7c3aed', // pleated skirt
+        d: '#4c1d95', // skirt pleat shadow
+        G: '#cbd5e1', // glossy display stand rim
+        g: '#94a3b8'  // stand body shadow
+      });
+    },
+
+    // ===== COMPLETELY REDESIGNED CRYSTAL DRAKE (CUTE WINGED RESIN DRAGON!) =====
+    r_chibi_drake: b => {
+      b.grid([
+        '........................',
+        '..........OO..OO........',
+        '.........OHO..OHO.......',
+        '........OHYO..OYHO......',
+        '..OOO...OGGGGGGGGO......',
+        '.OCcCO.OGGGgGGGGgGO.....',
+        '.OCCcCOGGGWewGGeWGO.....',
+        '.OcCCCGGGGGFFFFFFGO.....',
+        '..OCCCCGGGggggggggO.....',
+        '...OCCCCOGGWWWWGGO..OO..',
+        '....OOOCOGGWWWWGGO.OCcO.',
+        '.......OGGGWWWWGGOOCcCO.',
+        '.......OGGGGGGGGGOCCO...',
+        '........OGGggggGGOOO....',
+        '........OGgO..OgGO......',
+        '........OYYO..OYYO......',
+        '.....OOOCCcCCCCcCCOOO...',
+        '....OCcccCCCCCCCCcccCO..',
+        '....OCCCCCCCCCCCCCCCCO..',
+        '.....OOOOOOOOOOOOOOOO...',
+        '........................',
+        '........................',
+        '........................',
+        '........................'
+      ], {
+        O: O,
+        H: '#d97706', // horn shade
+        Y: '#fde047', // golden horn tip / claws
+        C: '#38bdf8', // translucent crystal wings/tail/base
+        c: '#bae6fd', // bright crystal glint
+        G: '#7c3aed', // violet dragon body
+        g: '#5b21b6', // shadow scales
+        W: '#e0f2fe', // bright crystal belly
+        w: '#ffffff', // eye shine
+        e: '#1e1b4b', // crisp dark pupil
+        F: '#f472b6'  // cute snout blush
+      });
+    },
+
+    // ===== OTHER RESIN, METAL & 3D PRODUCTS =====
+    r_keycap: b => {
+      b.rect(4, 6, 16, 14, O); b.rect(5, 7, 14, 12, '#0284c7');
+      b.rect(6, 5, 12, 10, O); b.rect(7, 6, 10, 8, '#7dd3fc');
+      b.rect(8, 7, 8, 5, '#e0f2fe'); b.dots([[9,8],[10,8],[14,10]], '#ffffff');
+      b.rect(10, 9, 4, 2, '#0369a1');
+    },
+    r_jewel: b => {
+      b.ell(11.5, 15.5, 6.2, 5.2, O); b.ell(11.5, 15.5, 4.8, 3.8, '#f5cf78'); b.ell(11.5, 15.5, 2.8, 2.2, BG);
+      // Faceted purple gem on top
+      b.line(11, 3, 7, 8, O); b.line(12, 3, 16, 8, O); b.line(7, 8, 11, 11, O); b.line(16, 8, 12, 11, O);
+      b.ell(11.5, 7.2, 3.4, 2.5, '#a855f7'); b.rect(10, 5, 3, 2, '#f3e8ff'); b.set(10, 5, '#ffffff');
+    },
+    r_lens: b => {
+      b.rect(3, 6, 18, 12, O); b.rect(4, 7, 16, 10, '#334155');
+      b.ell(12, 12, 5.4, 5.4, O); b.ell(12, 12, 4.4, 4.4, '#0f172a');
+      b.ell(12, 12, 3.1, 3.1, '#0284c7'); b.ell(12, 12, 1.8, 1.8, '#38bdf8');
+      b.dots([[10,10],[11,10]], '#e0f2fe');
+      b.set(6, 9, '#facc15');
+    },
+    r_watch_case: b => {
+      b.rect(9, 2, 6, 20, O); b.rect(10, 3, 4, 18, '#475569');
+      b.ell(12, 12, 6.8, 6.8, O); b.ell(12, 12, 5.8, 5.8, '#d9a432');
+      b.ell(12, 12, 4.6, 4.6, '#0f172a');
+      b.ell(12, 12, 2.6, 2.6, '#38bdf8'); b.set(12, 12, '#facc15');
+      b.line(12, 12, 12, 9, '#fde047'); b.line(12, 12, 14, 12, '#fde047');
+      b.rect(18, 11, 2, 2, '#cbd5e1');
+    },
+    r_crown: b => {
+      b.grid([
+        '........................',
+        '........................',
+        '........................',
+        '...........OO...........',
+        '..........OWWO..........',
+        '...OO.....OYYO.....OO...',
+        '..OWWO...OYYYYO...OWWO..',
+        '..OYYO...OYYYYO...OYYO..',
+        '..OYYOO.OYYYYYYO.OOYYO..',
+        '..OYYYYOOYYddYYOOYYYYO..',
+        '..OYYYYYYYYYYYYYYYYYYO..',
+        '..OYYYYYYYYYYYYYYYYYYO..',
+        '..OYYYrrYYYbbYYYggYYYO..',
+        '..OYYYRRYYYBBYYYGGYYYO..',
+        '..OddddddddddddddddddO..',
+        '..OYYYYYYYYYYYYYYYYYYO..',
+        '..OddddddddddddddddddO..',
+        '...OOOOOOOOOOOOOOOOOO...',
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+        '........................'
+      ], { O, W: '#ffffff', Y: '#facc15', d: '#b45309', r: '#fb7185', R: '#be123c', b: '#7dd3fc', B: '#0284c7', g: '#86efac', G: '#15803d' });
+    },
+    m_bracket: b => {
+      b.rect(4, 3, 6, 17, O); b.rect(4, 14, 16, 6, O);
+      b.rect(5, 4, 4, 15, '#cbd5e1'); b.rect(5, 15, 14, 4, '#94a3b8');
+      b.rect(8, 4, 1, 11, '#64748b');
+      b.ell(16, 17, 1.3, 1.3, '#0f172a'); b.ell(7, 7, 1.2, 1.2, '#0f172a');
+    },
+    m_sink: b => {
+      b.rect(3, 6, 18, 12, O); b.rect(4, 13, 16, 4, '#9a3412');
+      for (let x = 5; x <= 18; x += 3) { b.rect(x, 7, 2, 7, '#ea580c'); b.set(x, 7, '#fdba74'); }
+    },
+    m_gear: b => {
+      b.rect(9, 2, 6, 20, O); b.rect(2, 9, 20, 6, O);
+      b.ell(12, 12, 7.6, 7.6, O); b.ell(12, 12, 6.6, 6.6, '#94a3b8');
+      b.rect(10, 3, 4, 18, '#cbd5e1'); b.rect(3, 10, 18, 4, '#cbd5e1');
+      b.ell(12, 12, 5.2, 5.2, '#64748b'); b.ell(12, 12, 2.8, 2.8, O); b.ell(12, 12, 1.9, 1.9, BG);
+    },
+    m_mount: b => {
+      b.rect(3, 5, 18, 14, O); b.rect(4, 6, 16, 12, '#64748b');
+      b.ell(12, 12, 4.4, 4.4, O); b.ell(12, 12, 3.4, 3.4, '#cbd5e1'); b.ell(12, 12, 1.6, 1.6, '#1e293b');
+      b.dots([[5,7],[18,7],[5,16],[18,16]], '#f5cf78');
+    },
+    m_turbine: b => {
+      b.ell(12, 12, 9.0, 9.0, O); b.ell(12, 12, 8.0, 8.0, '#475569');
+      // Swept impeller blades
+      b.line(12, 5, 14, 12, '#e2e8f0'); b.line(12, 19, 10, 12, '#94a3b8');
+      b.line(5, 12, 12, 10, '#e2e8f0'); b.line(19, 12, 12, 14, '#94a3b8');
+      b.line(7, 7, 13, 11, '#cbd5e1'); b.line(17, 17, 11, 13, '#cbd5e1');
+      b.ell(12, 12, 2.8, 2.8, O); b.ell(12, 12, 2.0, 2.0, '#38bdf8'); b.set(11, 11, '#ffffff');
+    },
+    m_exoskel: b => {
+      b.rect(2, 8, 20, 8, O); b.rect(3, 9, 18, 6, '#475569');
+      b.rect(4, 10, 5, 4, '#cbd5e1'); b.rect(15, 10, 5, 4, '#cbd5e1');
+      b.ell(12, 12, 4.6, 4.6, O); b.ell(12, 12, 3.6, 3.6, '#f59e0b');
+      b.ell(12, 12, 1.8, 1.8, '#fef08a');
+    },
+    stand: b => {
+      b.rect(5, 17, 14, 3, O); b.rect(6, 18, 12, 1, '#64748b');
+      b.rect(9, 11, 6, 7, O); b.rect(10, 12, 4, 5, '#475569');
+      b.rect(6, 4, 12, 8, O); b.rect(7, 5, 10, 6, '#38bdf8'); b.rect(8, 6, 4, 2, '#bae6fd');
+    },
+    drone: b => {
+      b.line(5, 6, 19, 18, O); b.line(19, 6, 5, 18, O);
+      b.ell(5, 6, 3.2, 2.2, '#3b4252'); b.ell(19, 6, 3.2, 2.2, '#3b4252');
+      b.ell(5, 18, 3.2, 2.2, '#3b4252'); b.ell(19, 18, 3.2, 2.2, '#3b4252');
+      b.rect(8, 9, 8, 6, O); b.rect(9, 10, 6, 4, '#e07a5f'); b.rect(10, 11, 4, 2, '#38bdf8');
+    },
+    planter: b => {
+      b.rect(6, 12, 12, 9, O); b.rect(5, 11, 14, 2, O);
+      b.rect(6, 12, 12, 1, '#d98d66'); b.rect(7, 13, 10, 7, '#a85c38'); b.rect(7, 18, 10, 1, '#38bdf8');
+      b.ell(9, 8, 3.2, 3.0, '#3f8f4b'); b.ell(14, 7, 3.5, 3.2, '#58a85c'); b.ell(12, 9, 2.6, 2.6, '#70b874');
+    },
+    lantern: b => {
+      b.rect(7, 18, 10, 3, O); b.rect(8, 19, 8, 1, '#3b4252');
+      b.rect(6, 6, 12, 12, O); b.rect(7, 7, 10, 10, '#fae29f'); b.rect(9, 8, 6, 8, '#fff7cc');
+      b.rect(8, 3, 8, 3, O); b.rect(9, 4, 6, 1, '#475569');
+      b.line(10, 7, 10, 16, '#e0b150'); b.line(14, 7, 14, 16, '#e0b150');
+    },
+    medcase: b => {
+      b.rect(3, 7, 18, 13, O); b.rect(9, 4, 6, 4, O); b.rect(10, 5, 4, 2, '#dc2626');
+      b.rect(4, 8, 16, 11, '#fffaf2');
+      b.rect(10, 10, 4, 7, '#dc2626'); b.rect(8, 12, 8, 3, '#dc2626');
+    },
+    // Printer Top Attachments
+    fdm_dryer: b => { b.rect(3, 6, 18, 13, O); b.rect(4, 7, 16, 11, '#334155'); b.rect(6, 9, 9, 7, '#f97316'); b.rect(7, 10, 7, 5, '#fed7aa'); b.rect(16, 10, 3, 4, '#38bdf8'); },
+    fdm_storage: b => { b.rect(3, 6, 18, 13, O); b.rect(4, 7, 16, 11, '#475569'); b.rect(5, 9, 14, 7, '#dbeafe'); b.rect(6, 10, 3, 5, '#38bdf8'); b.rect(10, 10, 3, 5, '#f97316'); b.rect(14, 10, 3, 5, '#4ade80'); },
+    fdm_abl: b => { b.rect(5, 7, 14, 12, O); b.rect(6, 8, 12, 10, '#334155'); b.rect(8, 10, 8, 5, '#4ade80'); b.rect(11, 3, 2, 4, '#38bdf8'); },
+    res_purifier: b => { b.rect(5, 5, 14, 15, O); b.rect(6, 6, 12, 13, '#e2e8f0'); b.rect(6, 6, 12, 3, '#38bdf8'); b.rect(8, 11, 8, 3, '#334155'); b.rect(8, 16, 8, 1, '#22d3ee'); },
+    res_uvcure: b => { b.rect(4, 5, 16, 15, O); b.rect(5, 6, 14, 13, '#2e1065'); b.rect(7, 8, 10, 9, '#a855f7'); b.rect(9, 10, 6, 5, '#f3e8ff'); },
+    res_mixer: b => { b.rect(4, 6, 16, 13, O); b.rect(5, 7, 14, 11, '#334155'); b.rect(6, 10, 5, 6, '#38bdf8'); b.rect(13, 10, 5, 6, '#a78bfa'); },
+    met_depowder: b => { b.rect(3, 6, 18, 13, O); b.rect(4, 7, 16, 11, '#334155'); b.rect(6, 9, 9, 7, '#0f172a'); b.rect(16, 9, 3, 7, '#f59e0b'); },
+    met_sinter: b => { b.rect(3, 5, 18, 15, O); b.rect(4, 6, 16, 13, '#292524'); b.rect(6, 9, 12, 7, '#dc2626'); b.rect(8, 11, 8, 3, '#fde047'); },
+    met_heat: b => { b.rect(3, 6, 18, 13, O); b.rect(4, 7, 16, 11, '#451a03'); b.rect(6, 9, 12, 7, '#f97316'); b.rect(8, 11, 8, 3, '#fde68a'); }
+  };
+
+  // Cache generated SVGs so repeated renders stay blazing fast!
+  const CACHE = new Map();
+  const has = id => Object.prototype.hasOwnProperty.call(MAP, id);
+  function svg(id, cls = 'px-ico', bgCol = BG) {
+    const key = `${id}|${cls}|${bgCol}`;
+    if (CACHE.has(key)) return CACHE.get(key);
+    const fn = MAP[id];
+    if (!fn) return '';
+    const b = buf();
+    fn(b);
+    const out = b.toSvg(cls, bgCol);
+    CACHE.set(key, out);
+    return out;
+  }
+
+  return { has, svg };
+})();
