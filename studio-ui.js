@@ -418,11 +418,15 @@ const AtriaUI = (() => {
   const hourOpts = sel => Array.from({ length: 24 }, (_, h) =>
     `<option value="${h}"${h === sel ? ' selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
 
-  let finTab = 0;
-  function openAtloFinance() {
+  let finTab = 0, finViewIdx = null;
+  function openAtloFinance(viewIdx) {
     const c = ctx();
     c.tick();
-    const shop = c.A.shop;
+    if (c.ensureShops) c.ensureShops();
+    const shops = Array.isArray(c.A.shops) && c.A.shops.length ? c.A.shops : (c.A.shop ? [c.A.shop] : []);
+    if (typeof viewIdx === 'number' && viewIdx >= 0 && viewIdx < shops.length) finViewIdx = viewIdx;
+    else if (finViewIdx === null || finViewIdx < 0 || finViewIdx >= shops.length) finViewIdx = c.A.activeShopIdx || 0;
+    const shop = shops[finViewIdx] || c.A.shop;
     if (shop) c.migrateShop(shop);
     const biz = shop ? AtriaData.SHOP_BIZ[shop.biz] : null;
     const f = shop?.finance || { revenue: 0, expenses: 0, payroll: 0, invCost: 0, reports: [] };
@@ -483,6 +487,14 @@ const AtriaUI = (() => {
         </div>`).join('')}` : '';
 
     const ruko = c.rukoUnlockInfo ? c.rukoUnlockInfo() : { max: 1, used: shop ? 1 : 0, extraSlots: 0, lvl3: false, lvl5: false, canOpenNew: false };
+    const acctBar = (shops.length > 0 || ruko.canOpenNew) ? `
+      <div class="fin-acct-bar">
+        ${shops.map((s, idx) => `
+          <button class="fin-acct ${idx === finViewIdx ? 'on' : ''}" onclick="AtriaUI.viewFinShop(${idx})" title="Lihat laporan ${c.esc(s.name)}">
+            ${AtriaArt.icon(s.biz)}<span><b>${c.esc(s.name)}</b><small>Lv.${s.lvl || 1}</small></span>
+          </button>`).join('')}
+        ${ruko.canOpenNew ? `<button class="fin-acct add" onclick="AtriaUI.openShopBizPicker()"><span><b>+ Ruko Baru</b><small>${ruko.used}/${ruko.max}</small></span></button>` : ''}
+      </div>` : '';
     const rukoBanner = ruko.canOpenNew ? `
       <div class="fin-ruko-banner">
         <div>
@@ -520,6 +532,7 @@ const AtriaUI = (() => {
           <div class="atlo-logo">${AtriaArt.icon('atlofinance')}<span><b>Atlo Finance</b><small style="color:#ffe4e6">${shop ? c.esc(shop.name) : 'No Shopfront Yet'}${ruko.canOpenNew ? ` · +${ruko.extraSlots} Ruko Baru` : ''}</small></span></div>
           <button class="ship-x" style="color:#fff" id="finClose">x</button>
         </div>
+        ${acctBar}
         <div class="fin-tabs">${['Overall', 'Staff', 'Report', 'Business'].map((t, i) => `<button data-fintab="${i}">${t}${i === 3 && ruko.canOpenNew ? ` <i class="pc-badge inline" style="background:#15803d">+${ruko.extraSlots}</i>` : ''}</button>`).join('')}</div>
         <div class="fin-body">
           <div data-finpane="0">
@@ -3406,8 +3419,9 @@ const AtriaUI = (() => {
       openAtloFinance();
     },
     setStaffShiftType: (sid, sk) => { ctx().setStaffShiftType(sid, sk); openAtloFinance(); },
-    switchShop: idx => { if (ctx().switchShop(idx)) openAtloFinance(); },
-    switchShopHere: idx => { closeId('doorVeil'); ctx().switchShop(idx); },
+    switchShop: idx => { if (ctx().switchShop(idx)) openAtloFinance(idx); },
+    viewFinShop: idx => { openAtloFinance(idx); },
+    switchShopHere: idx => { closeId('doorVeil'); ctx().goToShopfront(idx); },
     setShift: sid => {
       const a = document.getElementById('shIn_' + sid)?.value ?? 8;
       const b = document.getElementById('shOut_' + sid)?.value ?? 20;

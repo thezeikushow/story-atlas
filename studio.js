@@ -5289,13 +5289,14 @@
 
   function goToShopfront(idx) {
     ensureShops();
+    if (A.trip || A.moving || A.salon) return showToast('Already busy traveling or at the salon!');
     if (typeof idx === 'number' && idx >= 0 && idx < A.shops.length) {
+      if (A.location === 'shop' && idx === A.activeShopIdx) return;
       A.activeShopIdx = idx;
       A.shop = A.shops[idx];
       migrateShop(A.shop);
     }
     if (!A.shop) return showToast('Buy a Shopfront first!');
-    if (A.trip || A.moving || A.salon) return showToast('Already busy traveling or at the salon!');
     const now = Date.now();
     A.shopInside = true; // Straight inside! No exterior view!
     A.trip = { to: 'shop', label: `TO ${A.shop.name.toUpperCase().slice(0, 12)}...`, start: now, dur: AtriaData.SHOP_TRAVEL_SEC * 1000, end: now + AtriaData.SHOP_TRAVEL_SEC * 1000 };
@@ -6799,7 +6800,7 @@
 
     const shopsList = (ensureShops(), A.shops || []);
     const shopSwitcher = (inShop && shopsList.length > 1)
-      ? `<select class="shop-switch-sel" onchange="window.__atriaCtx.switchShop(+this.value)" aria-label="Switch Shop">${shopsList.map((s, i) => `<option value="${i}"${i === A.activeShopIdx ? ' selected' : ''}>${esc(s.name)} (Lv.${s.lvl || 1})</option>`).join('')}</select>`
+      ? `<select class="shop-switch-sel" onchange="window.__atriaCtx.goToShopfront(+this.value)" aria-label="Switch Shop">${shopsList.map((s, i) => `<option value="${i}"${i === A.activeShopIdx ? ' selected' : ''}>${esc(s.name)} (Lv.${s.lvl || 1})</option>`).join('')}</select>`
       : '';
     main.innerHTML = `
       <div class="atria-head">
