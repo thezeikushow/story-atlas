@@ -6996,10 +6996,12 @@
         <div class="set-home">
           <button type="button" id="setTitle">Change title</button>
           <button type="button" id="setCast">Change character</button>
+          <button type="button" id="setMap">Upload your own map</button>
         </div>`;
       const openHome = fn => { panel.hidden = true; panel.classList.remove('open'); fn(); };
       panel.querySelector('#setTitle').onclick = () => openHome(titleForm);
       panel.querySelector('#setCast').onclick = () => openHome(castForm);
+      panel.querySelector('#setMap').onclick = () => openHome(mapForm);
       panel.querySelector('#setBgm').onchange = e => AudioPrefs.set('bgm', e.target.checked);
       panel.querySelector('#setSfx').onchange = e => { AudioPrefs.set('sfx', e.target.checked); if (e.target.checked) sfx('tap'); };
       panel.querySelector('#setLangEn').onclick = () => { setLang('en'); renderPanel(); sfx('tap'); };
