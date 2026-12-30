@@ -1680,7 +1680,7 @@ const AtriaUI = (() => {
         </div>
         <div class="actions" style="justify-content:space-between">
           <button class="chip-btn" onclick="AtriaUI.openPC();document.getElementById('bankVeil')?.remove()">← PC Desktop</button>
-          <button class="chip-btn" onclick="atloBackup()">Export Backup</button>
+          <button class="chip-btn" onclick="saveData()">Save data</button>
         </div>
         <div class="fridge-list" id="bankHist"><p class="muted">Loading ledger…</p></div>
       </div>`);

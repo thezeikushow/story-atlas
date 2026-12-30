@@ -6621,7 +6621,7 @@
       <label class="row2"><span>Finished full comic page (+30 ATLO)</span><input id="cp" type="checkbox" checked></label>
       <button class="primary" onclick="logComic()">Log progress</button>
       <h3>Wallet & Backup</h3>
-      <div class="actions"><button class="chip-btn" onclick="atloBackup()">Export Atria + ATLO JSON</button></div>
+      <div class="actions"><button class="chip-btn" onclick="saveData()">Save data</button></div>
       <div id="hist"><p class="muted">Loading ledger…</p></div>
     `;
   }

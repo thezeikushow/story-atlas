@@ -495,3 +495,5 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .cover .duo img{width:100%;height:auto;aspect-ratio:128/168}
 .set-home{display:grid;gap:6px;padding-top:8px;margin-top:8px;border-top:1px solid var(--line)}
 .set-home button{font-size:12px}
+#bakBar{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:7;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:var(--sheet);border:1px solid var(--line);box-shadow:0 8px 24px #0005;font-size:13px}
+#bakBar span{flex:1}
