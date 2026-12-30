@@ -1192,7 +1192,7 @@
     } else if (el.parentNode !== document.body) {
       document.body.appendChild(el);
     }
-    el.textContent = msg;
+    el.textContent = (typeof AtriaI18n !== "undefined") ? AtriaI18n.tr(msg, getLang()) : msg;
     el.hidden = false;
     toastTimer = setTimeout(() => {
       toast = '';
@@ -6806,121 +6806,25 @@
   });
   Atlo.onChange(updateHud);
 
-  // --- Language System (EN | ID toggle in Settings + DOM translator for zero mixed text) ---
+  // --- Language System (EN | ID toggle in Settings, delegates to studio-i18n.js for full-game translation!) ---
   function getLang() {
-    try { return localStorage.getItem('atria_lang') === 'id' ? 'id' : 'en'; } catch (e) { return 'en'; }
-  }
-  const UI_PAIRS = [
-    // Navigation & Tabs
-    ['Front Door', 'Pintu Depan'], ['Date Spots (1x/day)', 'Tempat Kencan (1x/hari)'],
-    ['Your Property', 'Properti Kamu'], ['Business Shopfront', 'Toko Usaha'],
-    ['Buy Shopfront', 'Beli Ruko'], ['Go Home', 'Pulang'],
-    ['Pergi ke Salon', 'Go to Salon'], ['Go to Salon', 'Pergi ke Salon'],
-    ['Kitchen', 'Dapur'], ['Cook', 'Masak'], ['Recipes', 'Resep'], ['Clear', 'Kosongkan'],
-    ['Fridge', 'Kulkas'], ['Freezer', 'Freezer'], ['Ready', 'Siap'], ['Dishes', 'Masakan'], ['Pantry', 'Bahan'],
-    ['Open Kitchen', 'Buka Dapur'], ['Shop Atlopedia', 'Belanja Atlopedia'],
-    ['Open Atlopedia', 'Buka Atlopedia'], ['Buy Materials', 'Beli Bahan'],
-    ['Upgrade Slot', 'Upgrade Slot'], ['Open PC 3D Studio', 'Buka PC 3D Studio'],
-    ['Shop Equipment', 'Peralatan Toko'], ['Studio Equipment', 'Peralatan Studio'],
-    ['Active Bench', 'Sedang Dikerjakan'], ['Active Bench (Machines)', 'Mesin Aktif'],
-    ['Deliveries', 'Pengiriman'], ['Orders', 'Pesanan'], ['Sales', 'Jualan'], ['Cart', 'Keranjang'],
-    ['View Cart ›', 'Lihat Keranjang ›'], ['Checkout', 'Bayar'], ['Shop', 'Toko'],
-    ['Ingredients', 'Bahan'], ['Seasonings', 'Bumbu & Tepung'], ['Cookware', 'Alat Masak'],
-    ['Food', 'Makanan'], ['Drinks', 'Minuman'], ['Style', 'Gaya'], ['Upgrades', 'Upgrade'],
-    ['Properti', 'Property'], ['Teknologi', 'Tech'], ['Bahan Olahan (Buat Dulu)', 'Prep Ingredients (2-Step)'],
-    ['Roti, Pancake & Pizza', 'Bread, Pancake & Pizza'], ['Mie & Ramen', 'Noodles & Ramen'],
-    ['Sup & Kuah', 'Soups & Stews'], ['Nasi & Telur', 'Rice & Eggs'],
-    ['Lauk & Sayur', 'Main Dishes & Veggies'], ['Dessert & Beku', 'Desserts & Frozen'],
-    ['Minuman', 'Drinks'], ['Kitchen Counter (Bumbu, Tepung & Ragi)', 'Kitchen Counter (Seasonings, Flour & Yeast)'],
-    ['Spices (Kitchen Counter · max 64)', 'Spices (Kitchen Counter · max 64)'],
-    ['Staff', 'Staf'], ['Showcase', 'Etalase'], ['Warehouse', 'Gudang'], ['Register', 'Kasir'],
-    ['Cancel', 'Batal'], ['Close', 'Tutup'], ['Confirm', 'Konfirmasi'], ['Apply', 'Pakai'],
-    ['Owned', 'Dimiliki'], ['Active', 'Aktif'], ['Locked', 'Terkunci'], ['Sign', 'Tanda Tangan'],
-    ['Assign Task', 'Beri Tugas'], ['Monitor', 'Pantau'], ['Send', 'Kirim'], ['Drink', 'Minum'], ['Eat', 'Makan'], ['Feed', 'Beri Makan'],
-    ['Atur task baru', 'Assign new task'], ['Bayar Sekarang', 'Pay Now'], ['Batal', 'Cancel'],
-    ['Apakah ini masih ada?', 'Is this still available?'], ['Nggak dulu', 'Maybe later'],
-    ['COD di balai kota', 'Meet at Town Hall (COD)'], ['← Kembali', '← Back'],
-    ['Datang ke tempat', 'Visit property'], ['Belum ada barang.', 'No items yet.'],
-    ['No active supply deliveries.', 'Belum ada pengiriman suplai.'],
-    ['No AT-GO deliveries in transit.', 'Belum ada pengiriman AT-GO.'],
-    ['Your cart is empty!', 'Keranjang kosong!'], ['Your supply cart is empty.', 'Keranjang suplai kosong.'],
-    ['Pulang ke rumah atau ruko dulu untuk berangkat.', 'Head home or to your shop first to leave.'],
-    ['Butuh Resin UV Printer', 'Requires Resin UV Printer'],
-    ['Butuh Metal 3D Printer', 'Requires Metal 3D Printer'],
-    ['Butuh Properti Lv.2+', 'Requires Property Lv.2+'],
-    ['Butuh Properti Lv.4+', 'Requires Property Lv.4+'],
-    ['NGIDAM', 'CRAVING']
-  ];
-  const LANG_TO_ID = new Map(UI_PAIRS);
-  const LANG_TO_EN = new Map(UI_PAIRS.map(([en, id]) => [id, en]));
-  // Bidirectional normalization pairs where Indonesian was hardcoded in English mode
-  const FORCE_EN = [
-    ['Pergi ke Salon', 'Go to Salon'], ['Pulang ke rumah atau ruko dulu untuk berangkat.', 'Head home or to your shop first to leave.'],
-    ['Apakah ini masih ada?', 'Is this still available?'], ['Nggak dulu', 'Maybe later'],
-    ['COD di balai kota', 'Meet at Town Hall (COD)'], ['← Kembali', '← Back'],
-    ['Datang ke tempat', 'Visit property'], ['Belum ada barang.', 'No items yet.'],
-    ['Atur task baru', 'Assign new task'], ['Bayar Sekarang', 'Pay Now'],
-    ['Butuh Resin UV Printer', 'Requires Resin UV Printer'], ['Butuh Metal 3D Printer', 'Requires Metal 3D Printer'],
-    ['Butuh Properti Lv.2+', 'Requires Property Lv.2+'], ['Butuh Properti Lv.4+', 'Requires Property Lv.4+'],
-    ['Bahan Olahan (Buat Dulu)', 'Prep Ingredients (2-Step)'], ['Roti, Pancake & Pizza', 'Bread, Pancake & Pizza'],
-    ['Mie & Ramen', 'Noodles & Ramen'], ['Sup & Kuah', 'Soups & Stews'], ['Nasi & Telur', 'Rice & Eggs'],
-    ['Lauk & Sayur', 'Main Dishes & Veggies'], ['Dessert & Beku', 'Desserts & Frozen'], ['Minuman', 'Drinks'],
-    ['Kitchen Counter (Bumbu, Tepung & Ragi)', 'Kitchen Counter (Seasonings, Flour & Yeast)'],
-    ['Di pintu ', 'At door of '], ['Dalam perjalanan ke toko.', 'On the way to the shop.'],
-    ['Siap diambil di pintu toko!', 'Ready at the shop door!'], ['NGIDAM', 'CRAVING']
-  ];
-  const FORCE_ID = [
-    ['Go to Salon', 'Pergi ke Salon'], ['At door of ', 'Di pintu '], ['CRAVING', 'NGIDAM'],
-    ['Prep Ingredients (2-Step)', 'Bahan Olahan (Buat Dulu)'], ['Bread, Pancake & Pizza', 'Roti, Pancake & Pizza'],
-    ['Noodles & Ramen', 'Mie & Ramen'], ['Soups & Stews', 'Sup & Kuah'], ['Rice & Eggs', 'Nasi & Telur'],
-    ['Main Dishes & Veggies', 'Lauk & Sayur'], ['Desserts & Frozen', 'Dessert & Beku'],
-    ['Kitchen Counter (Seasonings, Flour & Yeast)', 'Kitchen Counter (Bumbu, Tepung & Ragi)']
-  ];
-  let _langBusy = false;
-  function translateText(str, lang) {
-    if (!str || !str.trim()) return str;
-    const trim = str.trim();
-    const map = lang === 'id' ? LANG_TO_ID : LANG_TO_EN;
-    if (map.has(trim)) return str.replace(trim, map.get(trim));
-    const rules = lang === 'id' ? FORCE_ID : FORCE_EN;
-    for (const [a, b] of rules) {
-      if (str.includes(a)) str = str.split(a).join(b);
-    }
-    return str;
+    try { return localStorage.getItem("atria_lang") === "id" ? "id" : "en"; } catch (e) { return "en"; }
   }
   function applyLang(root = document.body) {
-    if (_langBusy || !root || !document.createTreeWalker) return;
-    _langBusy = true;
-    try {
-      const lang = getLang();
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        const p = node.parentNode;
-        if (!p || p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || p.nodeName === 'TEXTAREA') continue;
-        const orig = node.__atriaOrig ?? node.nodeValue;
-        const cur = translateText(orig, lang);
-        if (node.nodeValue !== cur) {
-          if (node.__atriaOrig == null) node.__atriaOrig = orig;
-          node.nodeValue = cur;
-        }
-      }
-    } finally {
-      _langBusy = false;
-    }
+    if (typeof AtriaI18n !== "undefined") AtriaI18n.apply(root, getLang());
   }
   function setLang(lang) {
-    const next = lang === 'id' ? 'id' : 'en';
-    try { localStorage.setItem('atria_lang', next); } catch (e) {}
+    const next = lang === "id" ? "id" : "en";
+    try { localStorage.setItem("atria_lang", next); } catch (e) {}
     document.documentElement.lang = next;
     applyLang(document.body);
-    if (typeof page !== 'undefined' && page === 'studio' && typeof studioPage === 'function') studioPage();
-    showToast(next === 'id' ? 'Bahasa diubah ke Indonesia.' : 'Language set to English.');
+    if (typeof page !== "undefined" && page === "studio" && typeof studioPage === "function") studioPage();
+    showToast(next === "id" ? "Bahasa diubah ke Indonesia." : "Language set to English.");
   }
-  if (typeof MutationObserver !== 'undefined' && document.body) {
+  if (typeof MutationObserver !== "undefined" && document.body) {
     let _langRaf = false;
     new MutationObserver(() => {
-      if (_langBusy || _langRaf) return;
+      if (_langRaf) return;
       _langRaf = true;
       queueMicrotask(() => { _langRaf = false; applyLang(document.body); });
     }).observe(document.body, { childList: true, subtree: true });
