@@ -1953,22 +1953,22 @@ const AtriaUI = (() => {
         body = `<div class="fridge-sec">FDM 3D Modeling Blueprints (10s)</div>` +
           c.PRODUCTS.filter(p => p.unlock === 'shop' && match(p.name)).map(p => {
             const owned = !!c.A.unlockedModels[p.id];
-            return card('blueprint', p.name, `FDM Model Blueprint · Base ${p.base} ATLO`, p.recipePrice, 'Owned OK', `AtriaUI.shopAdd('ModelRecipe','${p.id}')`, owned, 'ModelRecipe', p.id);
+            return card(owned ? p.id : 'blueprint', p.name, `FDM Model Blueprint · Base ${p.base} ATLO`, p.recipePrice, 'Owned OK', `AtriaUI.shopAdd('ModelRecipe','${p.id}')`, owned, 'ModelRecipe', p.id);
           }).join('') +
           `<div class="fridge-sec">Resin UV Blueprints (10s · Resin Printer)</div>` +
           (AtriaData.RESIN_PRODUCTS || []).filter(p => p.unlock === 'shop' && match(p.name)).map(p => {
             const owned = !!c.A.unlockedModels[p.id];
-            return card(p.id, p.name, `Resin UV Blueprint · Base ${p.base} ATLO`, p.recipePrice, 'Owned OK', `AtriaUI.shopAdd('ModelRecipe','${p.id}')`, owned, 'ModelRecipe', p.id);
+            return card(owned ? p.id : 'blueprint', p.name, `Resin UV Blueprint · Base ${p.base} ATLO`, p.recipePrice, 'Owned OK', `AtriaUI.shopAdd('ModelRecipe','${p.id}')`, owned, 'ModelRecipe', p.id);
           }).join('') +
           `<div class="fridge-sec">Metal 3D Blueprints (10s · Metal Printer)</div>` +
           AtriaData.METAL_PRODUCTS.filter(p => p.unlock === 'shop' && match(p.name)).map(p => {
             const owned = !!c.A.unlockedModels[p.id];
-            return card(p.id, p.name, `Metal 3D Blueprint · Base ${p.base} ATLO`, p.recipePrice, 'Owned OK', `AtriaUI.shopAdd('ModelRecipe','${p.id}')`, owned, 'ModelRecipe', p.id);
+            return card(owned ? p.id : 'blueprint', p.name, `Metal 3D Blueprint · Base ${p.base} ATLO`, p.recipePrice, 'Owned OK', `AtriaUI.shopAdd('ModelRecipe','${p.id}')`, owned, 'ModelRecipe', p.id);
           }).join('') +
           `<div class="fridge-sec">Cooking Recipe Books (10s)</div>` +
           AtriaData.RECIPES.filter(r => r.unlock === 'shop' && match(r.name)).map(r => {
             const owned = !!c.A.unlockedRecipes[r.id];
-            return card('recipe_book', r.name, `Cook: ${r.cookSec}s · +${r.energy} Energy`, r.recipePrice, 'Owned OK', `AtriaUI.shopAdd('CookRecipe','${r.id}')`, owned, 'CookRecipe', r.id);
+            return card(owned ? r.id : 'recipe_book', r.name, `Cook: ${r.cookSec}s · +${r.energy} Energy`, r.recipePrice, 'Owned OK', `AtriaUI.shopAdd('CookRecipe','${r.id}')`, owned, 'CookRecipe', r.id);
           }).join('');
       } else if (shopCat === 'Filaments') {
         body = `<small class="atlo-note">Delivery: 10s · Max ${AtriaData.SPOOL_STACK_MAX} spools each · Durability per spool (%)</small>` +

@@ -816,21 +816,540 @@ window.AtriaIcons = (() => {
       b.ell(12, 12, 4.6, 4.6, O); b.ell(12, 12, 3.6, 3.6, '#f59e0b');
       b.ell(12, 12, 1.8, 1.8, '#fef08a');
     },
+    // --- Blueprint Scroll & Cookbook (detailed Atlopedia unowned icons) ---
+    blueprint: b => {
+      // Unrolled architectural blueprint sheet with subtle grid, drafted gear/box, and curled scroll ends
+      // Main drafting sheet (tilted subtle 3/4 sheet)
+      b.rect(4, 6, 16, 12, '#1d4ed8');
+      b.rect(5, 7, 14, 10, '#2563eb');
+      // Subtle cyan drafting grid lines
+      for (let x = 7; x <= 17; x += 3) b.line(x, 7, x, 16, '#3b82f6');
+      for (let y = 9; y <= 15; y += 3) b.line(5, y, 18, y, '#3b82f6');
+      // Crisp white orthographic technical drawing (isometric bracket + circle + dimension ticks)
+      b.rect(7, 9, 4, 4, '#dbeafe'); b.rect(8, 10, 2, 2, '#1d4ed8');
+      b.line(13, 9, 16, 9, '#f0f9ff'); b.line(13, 9, 13, 13, '#f0f9ff'); b.line(16, 9, 16, 13, '#f0f9ff');
+      b.line(13, 13, 16, 13, '#f0f9ff'); b.set(14, 11, '#bae6fd'); b.set(15, 11, '#bae6fd');
+      // Dimension line & ticks at bottom of drawing
+      b.line(7, 15, 16, 15, '#93c5fd'); b.set(7, 14, '#e0f2fe'); b.set(16, 14, '#e0f2fe');
+      b.line(11, 10, 12, 10, '#bae6fd');
+      // Curled cream-backed scroll tube on left (vertical roll)
+      b.rect(2, 4, 4, 16, '#dbeafe'); b.rect(3, 4, 2, 16, '#60a5fa');
+      b.rect(3, 5, 1, 14, '#93c5fd'); b.rect(2, 4, 3, 2, '#f8fafc'); b.set(3, 5, '#1e3a8a');
+      // Rolled curl peeking on bottom-right with paper back
+      b.rect(18, 15, 4, 5, '#e2e8f0'); b.rect(19, 16, 2, 3, '#cbd5e1'); b.set(20, 17, '#1e3a8a');
+      // Gold drafting clip/strap on top edge
+      b.rect(11, 5, 3, 2, '#f59e0b'); b.set(12, 5, '#fef08a');
+      b.outline(O);
+    },
+    recipe_book: b => {
+      // Cozy leather hardcover cookbook with stitched spine, cream pages, ribbon bookmark & chef-hat emblem
+      // Visible cream page block at bottom & right
+      b.rect(6, 17, 14, 3, '#e8dcc0'); b.rect(6, 18, 14, 1, '#cbbba0');
+      b.rect(18, 5, 2, 13, '#f7f0df'); b.rect(19, 6, 1, 12, '#d8cab0');
+      // Main terracotta-burgundy leather cover
+      b.rect(5, 3, 14, 15, '#9f2d34'); b.rect(6, 4, 12, 13, '#b83b42');
+      // Left leather spine + raised gold bands
+      b.rect(4, 3, 4, 17, '#6f1d24'); b.rect(5, 4, 2, 15, '#8a262e');
+      b.rect(4, 6, 4, 1, '#eab308'); b.rect(4, 12, 4, 1, '#eab308'); b.rect(4, 17, 4, 1, '#eab308');
+      // Gold corner frame accent
+      b.line(9, 5, 16, 5, '#facc15'); b.line(9, 15, 16, 15, '#facc15');
+      // Embossed cute cream chef-hat emblem on cover!
+      b.rect(10, 7, 5, 2, '#fffaf0'); b.rect(9, 8, 7, 2, '#fffaf0');
+      b.rect(10, 10, 5, 2, '#f1e6cf'); b.line(10, 11, 14, 11, '#d6c3a5');
+      b.set(10, 8, '#ffffff'); b.set(12, 7, '#ffffff');
+      // Tiny title/fork sparkle line under hat
+      b.line(10, 13, 15, 13, '#fde68a');
+      // Hanging silk ribbon bookmark peeking at bottom
+      b.rect(11, 19, 2, 3, '#f59e0b'); b.set(11, 21, '#fbbf24'); b.set(12, 20, '#d97706');
+      b.outline(O);
+    },
+
+    // --- Missing Raw & Prepped Kitchen Ingredients (25/25) ---
+    cabai: b => {
+      // Glossy curved red chili pepper with green stem
+      b.line(13, 4, 14, 6, '#3f8f4b'); b.line(14, 6, 16, 7, '#2d6a36');
+      b.ell(14, 8, 2.2, 1.5, '#4da358');
+      b.ell(13.5, 10, 2.6, 2.4, '#dc2626');
+      b.ell(11.8, 12.5, 2.7, 2.5, '#c81e1e');
+      b.ell(10.0, 15.0, 2.4, 2.1, '#b91c1c');
+      b.ell(8.0, 17.0, 1.8, 1.5, '#991b1b');
+      b.set(6, 18, '#7f1d1d');
+      // Specular gloss curve
+      b.line(13, 10, 11, 13, '#fca5a5'); b.set(13, 10, '#fee2e2'); b.set(9, 15, '#f87171');
+      b.outline(O);
+    },
+    bawang_merah: b => {
+      // Plump magenta-purple shallot / red onion with papery tip & root tuft
+      b.line(12, 4, 12, 7, '#d6b4a8'); b.set(11, 5, '#b88496');
+      b.ell(12, 13.5, 5.8, 5.2, '#7e2256');
+      b.ell(11.2, 13.0, 4.8, 4.5, '#a23370');
+      b.ell(10.5, 11.8, 3.0, 3.0, '#c85a94');
+      b.ell(12, 9.2, 2.3, 2.2, '#9c2d68');
+      // Vertical shallot ridges & specular dot
+      b.line(9, 11, 9, 16, '#7e2256'); b.line(14, 11, 14, 16, '#641744');
+      b.set(10, 11, '#f5c2de'); b.set(11, 10, '#fce7f3');
+      // Little papery root fibers
+      b.dots([[10,19],[12,19],[14,19]], '#d8c3a5');
+      b.outline(O);
+    },
+    bawang_putih: b => {
+      // Segmented cream-lavender garlic bulb matching reference style
+      b.rect(11, 4, 2, 4, '#d8c7be'); b.set(11, 5, '#f5ebe4');
+      b.ell(9.0, 13.5, 3.6, 4.6, '#d9ced8');
+      b.ell(15.0, 13.5, 3.6, 4.6, '#c7b8c9');
+      b.ell(12.0, 13.8, 3.8, 5.0, '#f4eef2');
+      // Clove groove shadows
+      b.line(9, 10, 9, 17, '#a896ad'); b.line(15, 10, 15, 17, '#99879e');
+      b.set(11, 11, '#ffffff'); b.set(11, 12, '#ffffff'); b.set(8, 12, '#f9f5f8');
+      // Lilac tint & root tuft
+      b.dots([[10,16],[13,16],[11,17]], '#bfa8c4');
+      b.dots([[10,19],[12,19],[14,19]], '#9a8270');
+      b.outline(O);
+    },
+    jahe: b => {
+      // Knobby golden-tan ginger root with pale rings
+      b.ell(8.5, 14.0, 4.0, 3.2, '#b07e46');
+      b.ell(12.5, 12.0, 4.2, 3.3, '#c8985c');
+      b.ell(16.0, 14.5, 3.2, 2.7, '#b5844c');
+      b.ell(10.5, 9.8, 2.6, 2.5, '#d1a46a');
+      // Warm highlights & ring creases
+      b.ell(11.8, 11.2, 2.6, 1.8, '#e3be8a');
+      b.ell(7.8, 13.0, 2.1, 1.4, '#e0b882');
+      b.line(9, 13, 10, 15, '#8c5f30'); b.line(13, 12, 14, 14, '#8c5f30'); b.line(15, 14, 16, 16, '#8c5f30');
+      b.set(10, 9, '#f2d8aa'); b.set(12, 10, '#f2d8aa');
+      b.outline(O);
+    },
+    kunyit: b => {
+      // Turmeric rhizome with glowing saffron-orange cut end
+      b.ell(14.5, 10.5, 3.8, 2.8, '#9a6424');
+      b.ell(10.5, 13.5, 4.2, 3.0, '#b87a2e');
+      b.ell(12.0, 12.0, 3.4, 2.2, '#d4943e');
+      // Bright saffron orange sliced face!
+      b.ell(7.2, 15.2, 2.6, 2.3, '#ea580c');
+      b.ell(7.2, 15.0, 1.8, 1.5, '#f59e0b');
+      b.set(7, 14, '#fde047');
+      // Subtle ring lines
+      b.line(11, 11, 12, 13, '#784814'); b.line(14, 9, 15, 11, '#784814');
+      b.outline(O);
+    },
+    serai: b => {
+      // Pair of tapered lemongrass stalks tied together
+      b.line(6, 18, 15, 5, '#4da358'); b.line(7, 18, 16, 5, '#72bf6e');
+      b.line(8, 19, 18, 7, '#3f8f4b'); b.line(9, 19, 19, 7, '#58a85c');
+      // Pale cream bulbous bases
+      b.ell(7.5, 17.5, 2.3, 2.6, '#e6e3bc'); b.ell(9.5, 18.0, 2.1, 2.4, '#d8d8a8');
+      b.set(7, 16, '#fffdf0'); b.set(16, 5, '#a7e096');
+      // Twine tie band
+      b.line(9, 13, 12, 15, '#c28b4c'); b.set(10, 14, '#e6b87c');
+      b.outline(O);
+    },
+    tomat: b => {
+      // Glossy plump red tomato with star green calyx
+      b.ell(12, 13.5, 6.8, 5.8, '#b91c1c');
+      b.ell(11.3, 12.8, 5.9, 5.0, '#dc2626');
+      b.ell(10.2, 11.6, 3.6, 3.0, '#ef4444');
+      // Specular highlight arc
+      b.dots([[8,11],[9,10],[10,10]], '#fecaca'); b.set(8, 12, '#f87171');
+      // Green star calyx + tiny stem
+      b.rect(11, 5, 2, 3, '#2d6a36');
+      b.line(8, 8, 16, 8, '#3f8f4b'); b.line(10, 7, 14, 10, '#58a85c'); b.line(14, 7, 10, 10, '#58a85c');
+      b.outline(O);
+    },
+    wortel: b => {
+      // Diagonal tapered orange carrot with leafy green top (matching reference!)
+      // Leafy green fronds top-right
+      b.line(14, 9, 18, 5, '#2d7a3a'); b.line(15, 9, 19, 8, '#3fa34d');
+      b.line(13, 8, 15, 4, '#52be63'); b.dots([[17,5],[18,4],[19,7],[16,4]], '#72d67c');
+      // Carrot body diagonal
+      b.ell(12.2, 11.4, 3.2, 3.0, '#ea580c');
+      b.ell(10.4, 13.4, 2.8, 2.7, '#f97316');
+      b.ell(8.6, 15.2, 2.3, 2.2, '#ea580c');
+      b.ell(7.0, 16.8, 1.7, 1.6, '#c2410c');
+      b.set(6, 18, '#9a3412');
+      // Bright highlight & horizontal carrot ridges
+      b.line(11, 10, 8, 14, '#fdba74');
+      b.line(12, 12, 13, 13, '#c2410c'); b.line(9, 14, 10, 15, '#c2410c');
+      b.outline(O);
+    },
+    kentang: b => {
+      // Plump golden-brown potato with warm highlight & little eye specks
+      b.ell(12, 13.0, 6.8, 5.0, '#9c6f3e');
+      b.ell(11.4, 12.2, 5.8, 4.2, '#c4935a');
+      b.ell(10.2, 11.0, 3.4, 2.4, '#dfb47e');
+      b.set(9, 10, '#f2d3a4');
+      // Potato eyes/spots
+      b.dots([[14,11],[16,14],[9,15],[12,16]], '#7a5229');
+      b.outline(O);
+    },
+    bayam: b => {
+      // Fresh bunch of dark/emerald spinach leaves tied with twine
+      b.ell(9, 9.5, 4.0, 4.6, '#1f6e38'); b.ell(15, 9.0, 4.0, 4.4, '#258042');
+      b.ell(12, 8.0, 4.2, 4.8, '#2fa354');
+      b.ell(11.2, 7.2, 2.2, 2.6, '#58c973');
+      // Stems gathered downward
+      b.line(9, 13, 12, 19, '#52a862'); b.line(15, 13, 12, 19, '#3e8c4c'); b.line(12, 11, 12, 19, '#72c982');
+      // Midrib leaf veins
+      b.line(9, 8, 10, 12, '#72d684'); b.line(15, 7, 14, 12, '#72d684');
+      // Twine tie
+      b.rect(9, 15, 6, 2, '#c28b4c'); b.rect(10, 15, 4, 1, '#e6b87c');
+      b.outline(O);
+    },
+    jamur: b => {
+      // Cute shaded cremini/shiitake mushroom
+      b.rect(9, 12, 6, 7, '#d9cbb8'); b.rect(10, 12, 4, 7, '#f2e8da'); b.rect(13, 13, 2, 5, '#c4b49e');
+      b.ell(12, 10.5, 7.0, 4.6, '#6e4328');
+      b.ell(11.4, 9.4, 6.2, 3.8, '#9c633b');
+      b.ell(10.2, 8.2, 3.8, 2.2, '#c28759');
+      // Gill underside strip
+      b.rect(7, 12, 10, 1, '#b89f86');
+      // Little cap speckles
+      b.dots([[9,8],[14,8],[16,10]], '#e8d0b3');
+      b.outline(O);
+    },
+    kubis: b => {
+      // Round layered green cabbage head (matching reference!)
+      b.ell(12, 12.8, 6.8, 6.2, '#2d7a3a');
+      b.ell(11.4, 12.2, 5.9, 5.4, '#4eb058');
+      b.ell(10.6, 11.4, 4.2, 4.0, '#7ed67e');
+      // Curved inner leaf veins
+      b.line(8, 15, 11, 10, '#c8f0be'); b.line(12, 16, 13, 9, '#c8f0be'); b.line(15, 14, 14, 10, '#a6e39d');
+      b.dots([[10,9],[11,8],[12,12]], '#e6fae0');
+      b.line(8, 12, 9, 15, '#2d7a3a'); b.line(15, 12, 15, 16, '#2d7a3a');
+      b.outline(O);
+    },
+    telur: b => {
+      // Pair of smooth shaded farm eggs with crisp inner seam between them
+      b.ell(14.8, 11.4, 3.8, 4.8, '#c88c5d'); b.ell(14.2, 10.6, 2.4, 3.2, '#e3b086');
+      b.set(14, 9, '#f7dec4');
+      b.outline(O);
+      // Front cream egg with clean inner border separation
+      b.ell(9.8, 13.6, 5.1, 6.1, O);
+      b.ell(9.8, 13.6, 4.2, 5.2, '#d9cfc0'); b.ell(9.2, 12.8, 3.6, 4.5, '#faf3e6');
+      b.set(8, 10, '#ffffff'); b.set(8, 11, '#ffffff');
+    },
+    ayam: b => {
+      // Plump chicken drumstick with white bone & golden-pink meat
+      b.line(14, 14, 18, 18, '#efe8dc'); b.line(15, 13, 19, 17, '#d8cebe');
+      b.ell(18.5, 17.5, 1.4, 1.4, '#faf5eb'); b.ell(17.5, 19.0, 1.4, 1.4, '#efe8dc');
+      b.ell(10.0, 10.2, 5.2, 4.6, '#c27a58');
+      b.ell(9.5, 9.6, 4.5, 3.9, '#e6a57e');
+      b.ell(8.6, 8.6, 2.8, 2.2, '#f7cfb0');
+      b.ell(13.2, 13.0, 2.2, 1.9, '#d18864');
+      b.set(8, 8, '#ffede0');
+      b.outline(O);
+    },
+    sapi: b => {
+      // Marbled raw beef steak cut with wavy cream fat rim
+      b.ell(12, 12.5, 7.6, 5.4, '#f5e8de');
+      b.ell(11.6, 12.2, 6.4, 4.3, '#991b1b');
+      b.ell(11.0, 11.7, 5.2, 3.3, '#c82832');
+      // Marbling fat streaks
+      b.line(8, 11, 12, 13, '#fbd5d8'); b.line(12, 10, 15, 12, '#fbd5d8'); b.line(9, 14, 11, 13, '#fce7f3');
+      // Bone/eye highlight
+      b.ell(15, 13, 1.3, 1.2, '#fef2f2');
+      b.set(8, 10, '#f87171');
+      b.outline(O);
+    },
+    ikan: b => {
+      // Whole silver-blue fish facing left
+      b.ell(10.5, 12.5, 6.4, 3.8, '#47688a');
+      b.ell(10.0, 11.8, 5.6, 3.0, '#789ec4');
+      b.ell(10.0, 13.6, 4.6, 1.6, '#d8e4f0');
+      // Forked tail fin
+      b.line(16, 12, 19, 9, '#5e83a8'); b.line(16, 12, 19, 15, '#47688a');
+      b.rect(17, 10, 2, 5, '#688fb5');
+      // Dorsal & belly fin
+      b.rect(9, 8, 4, 1, '#5e83a8'); b.set(10, 7, '#789ec4');
+      b.set(10, 16, '#5e83a8');
+      // Gill curve, scales glint & bright eye
+      b.line(8, 10, 8, 14, '#334e68'); b.dots([[11,11],[13,11],[12,13]], '#b8d0e8');
+      b.set(6, 11, '#0f172a'); b.set(6, 10, '#ffffff');
+      b.outline(O);
+    },
+    udang: b => {
+      // Curved coral-pink shrimp with shell stripes & antennae
+      b.ell(10.5, 8.5, 3.2, 2.4, '#ea5845');
+      b.ell(14.0, 9.8, 3.0, 2.6, '#f97360');
+      b.ell(15.6, 13.0, 2.6, 2.8, '#ea5845');
+      b.ell(13.5, 16.0, 2.4, 2.0, '#d94832');
+      // Tail fan
+      b.rect(9, 16, 3, 2, '#f97360'); b.set(8, 17, '#c23a27');
+      // Shell highlight stripes & glossy eye
+      b.line(13, 8, 12, 11, '#fecaca'); b.line(15, 11, 14, 14, '#fecaca');
+      b.set(8, 8, '#1e1b24'); b.set(8, 7, '#ffffff');
+      // Subtle curved antennae
+      b.line(7, 9, 5, 12, '#c23a27');
+      b.outline(O);
+    },
+    tahu: b => {
+      // Isometric stacked pale-cream tofu cubes
+      // Back cube
+      b.rect(6, 6, 8, 7, '#e8dcc0'); b.rect(7, 5, 6, 2, '#fffdf5'); b.rect(12, 7, 2, 6, '#d1c19f');
+      // Front cube
+      b.rect(9, 10, 9, 8, '#f0e5cc'); b.rect(9, 9, 8, 3, '#fffdf7');
+      b.rect(16, 11, 2, 7, '#d1c09c'); b.rect(9, 17, 7, 1, '#d9c9a6');
+      // Subtle tofu pore dots
+      b.dots([[11,13],[14,15],[12,15],[8,9]], '#ccb993');
+      b.outline(O);
+    },
+    nasi: b => {
+      // Cozy indigo ceramic bowl heaped with fluffy steamed white rice
+      b.ell(12, 11.2, 5.8, 3.8, '#e8e4dc');
+      b.ell(12, 10.2, 5.2, 3.2, '#fffdf9');
+      b.dots([[9,9],[11,8],[13,9],[15,10],[10,11],[12,10]], '#e0d9cc');
+      b.ell(12, 14.5, 6.2, 4.0, '#334155');
+      b.ell(11.3, 14.0, 5.4, 3.3, '#475569');
+      b.rect(6, 12, 12, 1, '#cbd5e1'); b.rect(9, 18, 6, 1, '#1e293b');
+      b.outline(O);
+    },
+    buah: b => {
+      // Bright crisp red apple paired with a small golden pear/berry accent
+      b.ell(10.5, 13.5, 5.6, 5.2, '#b91c1c');
+      b.ell(9.8, 12.8, 4.8, 4.4, '#dc2626');
+      b.ell(8.6, 11.4, 2.8, 2.4, '#ef4444');
+      b.dots([[7,11],[8,10]], '#fecaca');
+      // Stem + fresh green leaf
+      b.line(10, 8, 11, 5, '#6e4328');
+      b.ell(13.2, 6.8, 2.6, 1.4, '#4da358'); b.set(13, 6, '#86efac');
+      // Little yellow orange/pear buddy tucked right
+      b.ell(16.0, 14.8, 3.2, 3.2, '#d97706');
+      b.ell(15.6, 14.2, 2.6, 2.6, '#facc15');
+      b.set(15, 13, '#fef9c3');
+      b.outline(O);
+    },
+    roti: b => {
+      // Thick 3/4 slice of cozy milk bread (matching reference!)
+      b.ell(12, 7.6, 6.0, 2.4, '#b87132');
+      b.rect(6, 8, 12, 10, '#c47b3a');
+      b.rect(7, 9, 10, 8, '#faf2e1');
+      b.ell(12, 8.2, 5.0, 1.8, '#fffaf0');
+      // Soft side shading
+      b.rect(16, 8, 2, 10, '#9c5a22'); b.rect(7, 16, 9, 1, '#e6d8be');
+      b.dots([[9,12],[13,14],[11,10]], '#e8dbc2');
+      b.outline(O);
+    },
+    mie: b => {
+      // Wavy golden noodle block/nest with clear curled strands & red ramen band
+      b.rect(5, 6, 14, 12, '#d69e36'); b.rect(6, 5, 12, 14, '#f5cc67');
+      // Distinct wavy horizontal noodle strands (top & bottom exposed)
+      b.line(6, 6, 9, 7, '#fae49c'); b.line(10, 6, 13, 7, '#c98824'); b.line(14, 6, 17, 7, '#fae49c');
+      b.line(6, 8, 10, 9, '#c98824'); b.line(11, 8, 17, 9, '#fae49c');
+      b.line(6, 14, 11, 15, '#fae49c'); b.line(12, 14, 17, 15, '#c98824');
+      b.line(6, 16, 10, 17, '#c98824'); b.line(11, 16, 17, 17, '#b8771a');
+      // Paper sleeve wrap in the middle
+      b.rect(5, 10, 14, 4, '#fff8eb'); b.rect(5, 10, 14, 1, '#e8dcc0');
+      b.rect(5, 11, 14, 2, '#dc2626'); b.rect(9, 11, 6, 2, '#f59e0b'); b.rect(10, 11, 4, 1, '#fef08a');
+      b.outline(O);
+    },
+    pancake: b => {
+      // Smooth fluffy golden pancake disc with melting butter pat (clean oval!)
+      b.ell(11.5, 13.8, 6.8, 3.8, '#a86424');
+      b.ell(11.5, 12.2, 6.8, 3.8, '#d9913c');
+      b.ell(11.5, 11.8, 5.8, 3.0, '#f0b85e');
+      b.ell(11.2, 11.2, 4.2, 2.0, '#fae09e');
+      // Butter square
+      b.rect(10, 10, 4, 3, '#fde047'); b.rect(10, 10, 3, 1, '#fef9c3');
+      b.outline(O);
+    },
+    saus_tomat: b => {
+      // Cozy red tomato sauce bottle/jar with white cap & tomato emblem
+      b.rect(8, 4, 8, 3, '#e2e8f0'); b.rect(9, 4, 6, 1, '#ffffff');
+      b.rect(7, 7, 10, 2, '#b91c1c');
+      b.rect(6, 9, 12, 10, '#dc2626');
+      b.rect(7, 10, 10, 8, '#ef4444');
+      // Glossy glass highlight
+      b.line(8, 10, 8, 17, '#fca5a5');
+      // Cream label + tiny tomato dot
+      b.rect(9, 12, 7, 5, '#fff8eb'); b.ell(12.5, 14.5, 1.5, 1.3, '#dc2626'); b.set(12, 13, '#3f8f4b');
+      b.outline(O);
+    },
+    es_batu: b => {
+      // Pair of crisp translucent sky-blue isometric ice cubes
+      // Back-right cube
+      b.rect(11, 5, 8, 8, '#7dd3fc'); b.rect(11, 5, 8, 2, '#e0f2fe'); b.rect(17, 7, 2, 6, '#38bdf8');
+      b.line(12, 7, 15, 10, '#f0f9ff');
+      // Front-left cube
+      b.rect(5, 10, 9, 9, '#60a5fa'); b.rect(6, 10, 7, 8, '#bae6fd');
+      b.rect(5, 10, 9, 2, '#f0f9ff'); b.rect(12, 12, 2, 7, '#38bdf8');
+      b.line(6, 13, 10, 17, '#ffffff'); b.set(7, 12, '#ffffff');
+      b.outline(O);
+    },
+
+    // --- Missing FDM 3D Products (10/10) + upgraded existing FDM shapes ---
+    cable: b => {
+      // Sleek curved desk cable organizer dock holding 3 coiled color cables
+      b.rect(3, 11, 18, 7, '#334155'); b.rect(4, 10, 16, 2, '#475569');
+      // Top comb divider slots
+      b.rect(5, 12, 3, 4, '#0f172a'); b.rect(10, 12, 3, 4, '#0f172a'); b.rect(15, 12, 3, 4, '#0f172a');
+      // 3 coiled colored USB cables arching out of slots!
+      b.line(6, 13, 6, 5, '#f97316'); b.set(6, 4, '#e2e8f0'); b.set(5, 7, '#fdba74');
+      b.line(11, 13, 11, 6, '#38bdf8'); b.set(11, 5, '#e2e8f0'); b.set(10, 8, '#bae6fd');
+      b.line(16, 13, 16, 5, '#4ade80'); b.set(16, 4, '#e2e8f0'); b.set(15, 7, '#bbf7d0');
+      b.rect(4, 17, 16, 1, '#1e293b');
+      b.outline(O);
+    },
+    grip: b => {
+      // Ergonomic C-clamp jar lid & utensil grip aid (thick rubber jaws + coral handle!)
+      b.ell(10.0, 11.5, 5.5, 5.5, '#334155');
+      // Grippy cyan teeth lining inside arc
+      b.dots([[10,8],[13,10],[12,13],[9,14]], '#38bdf8');
+      // Thick solid contoured handle extending bottom-right
+      b.rect(13, 14, 4, 3, '#475569'); b.rect(15, 15, 4, 3, '#334155'); b.rect(17, 16, 4, 3, '#475569');
+      b.rect(14, 15, 2, 1, '#f97316'); b.rect(16, 16, 2, 1, '#fb923c'); b.rect(18, 17, 2, 1, '#f97316');
+      b.outline(O);
+      // Punch open C-clamp center & jaw gap cleanly after outline
+      b.ell(10.0, 11.5, 3.6, 3.6, O);
+      b.ell(10.0, 11.5, 2.8, 2.8, BG);
+      b.rect(4, 5, 5, 6, BG);
+      b.line(8, 6, 8, 9, O); b.line(5, 10, 8, 10, O);
+    },
+    sensor: b => {
+      // Weather-sealed octagonal IoT sensor enclosure with domed IR lens & cyan LED
+      b.rect(5, 5, 14, 14, '#334155'); b.rect(6, 4, 12, 16, '#475569');
+      b.rect(4, 6, 16, 12, '#334155'); b.rect(6, 6, 12, 12, '#cbd5e1');
+      // Recessed dark sensor dome
+      b.ell(12, 11.5, 4.2, 4.2, '#0f172a');
+      b.ell(11.6, 11.1, 2.8, 2.8, '#1e293b');
+      b.ell(11.0, 10.4, 1.3, 1.2, '#38bdf8'); b.set(10, 10, '#ffffff');
+      // Status LED + weather vents
+      b.rect(8, 17, 2, 1, '#22c55e'); b.rect(12, 17, 4, 1, '#64748b');
+      b.dots([[7,7],[16,7]], '#64748b');
+      b.outline(O);
+    },
+    prosthetic: b => {
+      // Heavy-duty adaptive mechanical joint bracket (solid dual clevis arm + steel pivot pin!)
+      b.rect(3, 13, 11, 5, '#475569'); b.rect(4, 14, 9, 2, '#94a3b8');
+      // Solid stepped upper hinged arm angled up-right (no checkerboard gaps!)
+      for (let i = 0; i <= 6; i++) {
+        b.rect(10 + i, 12 - i, 4, 3, '#64748b');
+        b.rect(11 + i, 12 - i, 2, 1, '#cbd5e1');
+      }
+      // Heavy central pivot joint with cyan ring & bolt
+      b.ell(11.5, 13.5, 4.0, 4.0, '#1e293b');
+      b.ell(11.5, 13.5, 2.8, 2.8, '#38bdf8');
+      b.ell(11.5, 13.5, 1.5, 1.5, '#e2e8f0');
+      // Bolt holes on bracket flanges
+      b.set(5, 15, '#1e293b'); b.set(17, 6, '#1e293b');
+      b.outline(O);
+    },
+    keycap: b => {
+      // Sculpted artisan mechanical keycap trio (coral, cyan, lavender cherry profile!)
+      // Back-top keycap (lavender)
+      b.rect(8, 4, 8, 6, '#6d28d9'); b.rect(9, 4, 6, 4, '#a78bfa'); b.set(11, 5, '#f5f3ff');
+      // Bottom-left keycap (coral)
+      b.rect(3, 11, 8, 7, '#be123c'); b.rect(4, 11, 6, 4, '#fb7185'); b.rect(5, 12, 4, 1, '#fff1f2');
+      // Bottom-right keycap (cyan)
+      b.rect(13, 11, 8, 7, '#0369a1'); b.rect(14, 11, 6, 4, '#38bdf8'); b.rect(15, 12, 4, 1, '#e0f2fe');
+      // Tiny cross stem shadow hints underneath
+      b.rect(6, 18, 2, 1, '#334155'); b.rect(16, 18, 2, 1, '#334155');
+      b.outline(O);
+    },
+    gimbal: b => {
+      // Two-axis FPV micro drone gimbal stabilizer with motorized hubs & camera lens!
+      // Top mounting dampener plate
+      b.rect(6, 4, 12, 2, '#475569'); b.dots([[7,6],[16,6]], '#f59e0b');
+      // L-shaped CNC aluminum gimbal arm
+      b.rect(5, 6, 3, 11, '#334155'); b.rect(6, 7, 1, 9, '#94a3b8');
+      b.rect(5, 14, 11, 3, '#334155'); b.rect(6, 15, 9, 1, '#94a3b8');
+      // Motor pivot hubs (yaw & pitch)
+      b.ell(11.5, 6.5, 2.2, 2.0, '#1e293b'); b.ell(11.5, 6.5, 1.2, 1.0, '#cbd5e1');
+      b.ell(6.5, 15.0, 2.2, 2.0, '#1e293b'); b.ell(6.5, 15.0, 1.2, 1.0, '#cbd5e1');
+      // Suspended FPV camera cube + glossy cyan lens!
+      b.rect(10, 9, 9, 6, '#1e293b'); b.rect(11, 10, 7, 4, '#334155');
+      b.ell(14.5, 12.0, 2.3, 2.3, '#0f172a');
+      b.ell(14.5, 12.0, 1.5, 1.5, '#0284c7');
+      b.set(14, 11, '#bae6fd'); b.set(17, 10, '#ef4444');
+      b.outline(O);
+    },
+    gearbox: b => {
+      // Cutaway planetary servo gearbox (clean asymmetric steel + brass toothed gears!)
+      b.rect(4, 4, 16, 16, '#334155'); b.rect(5, 5, 14, 14, '#1e293b');
+      // Large toothed steel ring gear (upper-left)
+      b.ell(9.5, 10.5, 4.2, 4.2, '#64748b'); b.ell(9.5, 10.5, 3.2, 3.2, '#cbd5e1');
+      b.dots([[9,6],[5,10],[9,15],[13,10]], '#94a3b8');
+      b.ell(9.5, 10.5, 1.5, 1.5, '#0f172a');
+      // Smaller interlocking brass pinion gear (lower-right)
+      b.ell(14.8, 14.2, 3.2, 3.2, '#d97706'); b.ell(14.8, 14.2, 2.2, 2.2, '#fbbf24');
+      b.dots([[14,11],[18,14],[15,17]], '#f59e0b');
+      b.set(15, 14, '#0f172a');
+      // Tiny silver secondary gear (upper-right)
+      b.ell(15.2, 8.2, 2.1, 2.1, '#94a3b8'); b.set(15, 8, '#0f172a');
+      // Corner housing bolts
+      b.dots([[5,5],[18,5],[5,18],[18,18]], '#e2e8f0');
+      b.outline(O);
+    },
+    desk_organizer: b => {
+      // Magnetic modular desk tray holding pens, sticky note pad & tiny clips!
+      // Back tall cup with colorful pens
+      b.rect(4, 9, 7, 10, '#475569'); b.rect(5, 10, 5, 8, '#64748b');
+      b.line(6, 9, 5, 4, '#ef4444'); b.line(8, 9, 9, 3, '#38bdf8');
+      // Right tiered tray + yellow sticky pad
+      b.rect(11, 12, 9, 7, '#334155'); b.rect(12, 13, 7, 5, '#475569');
+      b.rect(13, 10, 5, 4, '#facc15'); b.rect(13, 10, 5, 1, '#fef9c3');
+      // Front magnetic snap bar + subtle silver magnets
+      b.rect(4, 17, 16, 2, '#1e293b');
+      b.dots([[6,18],[11,18],[16,18]], '#38bdf8');
+      b.outline(O);
+    },
+    mech_stand: b => {
+      // Articulated studio camera arm stand (desk clamp + jointed struts + tension knobs!)
+      // Weighted base / desk clamp
+      b.rect(4, 17, 10, 3, '#334155'); b.rect(5, 17, 8, 1, '#64748b');
+      // Lower angled arm strut
+      b.line(7, 16, 12, 10, '#475569'); b.line(8, 16, 13, 10, '#94a3b8');
+      // Upper arm strut bending forward
+      b.line(12, 10, 18, 7, '#475569'); b.line(12, 11, 18, 8, '#cbd5e1');
+      // Articulated tension joints (amber knobs!)
+      b.ell(7.5, 16.0, 1.8, 1.8, '#1e293b'); b.set(7, 16, '#f59e0b');
+      b.ell(12.2, 10.2, 2.0, 2.0, '#1e293b'); b.set(12, 10, '#f59e0b');
+      // Camera mount head on tip
+      b.rect(16, 4, 5, 4, '#1e293b'); b.rect(17, 5, 3, 2, '#38bdf8');
+      b.outline(O);
+    },
+    cyber_dock: b => {
+      // Sleek angled workstation cyber dock with neon cyan strip & vertical phone cradle!
+      // Glowing cyan under-edge base
+      b.rect(3, 15, 18, 4, '#1e293b'); b.rect(4, 16, 16, 2, '#334155');
+      b.line(5, 18, 18, 18, '#22d3ee');
+      // USB-C / port slots on front face
+      b.dots([[6,16],[9,16],[12,16]], '#0f172a');
+      // Angled docked phone screen on left
+      b.rect(5, 6, 8, 10, '#0f172a'); b.rect(6, 7, 6, 8, '#0284c7');
+      b.line(7, 8, 9, 10, '#7dd3fc'); b.set(7, 13, '#22d3ee');
+      // Smartwatch charging arm puck on right
+      b.rect(15, 10, 2, 6, '#64748b'); b.ell(16.0, 9.0, 2.8, 2.4, '#334155');
+      b.ell(16.0, 9.0, 1.6, 1.3, '#22d3ee');
+      b.outline(O);
+    },
     stand: b => {
-      b.rect(5, 17, 14, 3, O); b.rect(6, 18, 12, 1, '#64748b');
-      b.rect(9, 11, 6, 7, O); b.rect(10, 12, 4, 5, '#475569');
-      b.rect(6, 4, 12, 8, O); b.rect(7, 5, 10, 6, '#38bdf8'); b.rect(8, 6, 4, 2, '#bae6fd');
+      // Ergonomic tilted phone stand with slender portrait smartphone & charging notch
+      b.rect(4, 17, 16, 3, '#334155'); b.rect(5, 17, 14, 1, '#64748b');
+      b.rect(13, 12, 3, 6, '#475569'); b.rect(14, 11, 2, 7, '#64748b');
+      // Vertical phone body resting at slight tilt
+      b.rect(6, 4, 8, 13, '#1e293b'); b.rect(7, 5, 6, 10, '#0284c7');
+      b.line(8, 6, 11, 9, '#7dd3fc'); b.rect(9, 15, 2, 1, '#38bdf8');
+      b.rect(5, 14, 4, 3, '#334155');
+      b.outline(O);
     },
     drone: b => {
-      b.line(5, 6, 19, 18, O); b.line(19, 6, 5, 18, O);
-      b.ell(5, 6, 3.2, 2.2, '#3b4252'); b.ell(19, 6, 3.2, 2.2, '#3b4252');
-      b.ell(5, 18, 3.2, 2.2, '#3b4252'); b.ell(19, 18, 3.2, 2.2, '#3b4252');
-      b.rect(8, 9, 8, 6, O); b.rect(9, 10, 6, 4, '#e07a5f'); b.rect(10, 11, 4, 2, '#38bdf8');
+      // Detailed micro quadcopter airframe with 4 spinning rotors, orange canopy & FPV eye
+      b.line(5, 6, 19, 18, '#334155'); b.line(19, 6, 5, 18, '#334155');
+      b.line(5, 7, 19, 19, '#64748b'); b.line(19, 7, 5, 19, '#64748b');
+      // 4 prop guard rings + bright rotor blades
+      [[5,6],[19,6],[5,18],[19,18]].forEach(([x,y]) => {
+        b.ell(x, y, 3.0, 2.2, '#475569');
+        b.line(x-2, y, x+2, y, '#cbd5e1'); b.set(x, y, '#38bdf8');
+      });
+      // Center orange X-frame canopy
+      b.rect(8, 8, 8, 8, '#1e293b'); b.rect(9, 9, 6, 6, '#ea580c');
+      b.rect(10, 10, 4, 2, '#fb923c'); b.rect(10, 12, 4, 2, '#38bdf8'); b.set(11, 12, '#e0f2fe');
+      b.outline(O);
     },
     planter: b => {
-      b.rect(6, 12, 12, 9, O); b.rect(5, 11, 14, 2, O);
-      b.rect(6, 12, 12, 1, '#d98d66'); b.rect(7, 13, 10, 7, '#a85c38'); b.rect(7, 18, 10, 1, '#38bdf8');
       b.ell(9, 8, 3.2, 3.0, '#3f8f4b'); b.ell(14, 7, 3.5, 3.2, '#58a85c'); b.ell(12, 9, 2.6, 2.6, '#70b874');
+      b.rect(6, 12, 12, 8, '#a85c38'); b.rect(5, 11, 14, 2, '#d98d66');
+      b.rect(7, 17, 10, 2, '#38bdf8');
+      b.outline(O);
     },
     lantern: b => {
       b.rect(7, 18, 10, 3, O); b.rect(8, 19, 8, 1, '#3b4252');
