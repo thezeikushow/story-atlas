@@ -2172,7 +2172,7 @@ const AtriaUI = (() => {
   window.closeId_shop = () => closeId('shopVeil');
 
   // --- Kitchen / Dapur Modal (inspired by Screenshot 2!) ---
-  let kTab = 'Cook', kTools = [], kSeas = [], kIng = [];
+  let kTab = 'Cook', kRecCat = 'all', kTools = [], kSeas = [], kIng = [];
   function openKitchen(tabName) {
     const prevTab = kTab;
     const prevScroll = document.querySelector('#kitchenVeil .k-body')?.scrollTop || 0;
@@ -2232,38 +2232,44 @@ const AtriaUI = (() => {
         <div class="k-sec">Ingredients (Fridge ${c.fridgeSlotCount()}/${c.fridgeSlotMax()} · Freezer ${c.freezerSlotCount()}/${c.freezerSlotMax()})</div>
         <div class="k-pantry">${ownedFridgeIng.length ? ownedFridgeIng.map(i => `<button class="k-item" onclick="AtriaUI.kAdd('ing','${i.id}')">${AtriaArt.icon(i.id)}<small>${i.name} ×${c.ingStock(i.id)}</small></button>`).join('') : '<small class="muted">No ingredients in Fridge/Freezer — buy in Atlopedia.</small>'}</div>`;
     } else {
+      const isId = c.A.lang === 'id';
       const CAT_ORDER = [
-        ['olahan', 'Bahan Olahan (Buat Dulu)'],
-        ['roti', 'Roti, Pancake & Pizza'],
-        ['mie', 'Mie & Ramen'],
-        ['sup', 'Sup & Kuah'],
-        ['nasi', 'Nasi & Telur'],
-        ['lauk', 'Lauk & Sayur'],
-        ['dessert', 'Dessert & Beku'],
-        ['minuman', 'Minuman']
+        ['olahan', isId ? 'Bahan Olahan (Buat Dulu)' : 'Prep Ingredients (2-Step)', isId ? 'Olahan' : 'Prep'],
+        ['roti', isId ? 'Roti, Pancake & Pizza' : 'Bread, Pancake & Pizza', isId ? 'Roti & Pizza' : 'Bread & Pizza'],
+        ['mie', isId ? 'Mie & Ramen' : 'Noodles & Ramen', isId ? 'Mie' : 'Noodles'],
+        ['sup', isId ? 'Sup & Kuah' : 'Soups & Stews', isId ? 'Sup' : 'Soup'],
+        ['nasi', isId ? 'Nasi & Telur' : 'Rice & Eggs', isId ? 'Nasi & Telur' : 'Rice & Egg'],
+        ['lauk', isId ? 'Lauk & Sayur' : 'Main Dishes & Veggies', isId ? 'Lauk' : 'Main'],
+        ['dessert', isId ? 'Dessert & Beku' : 'Desserts & Frozen', 'Dessert'],
+        ['minuman', isId ? 'Minuman' : 'Drinks', isId ? 'Minuman' : 'Drinks']
       ];
+      const recChips = `<div class="chips atlo-cats" style="margin:0 0 8px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px">
+        <button class="${kRecCat === 'all' ? 'on' : ''}" onclick="AtriaUI.kSetCat('all')">${isId ? 'Semua' : 'All'}</button>
+        ${CAT_ORDER.map(([cid, , shortLbl]) => `<button class="${kRecCat === cid ? 'on' : ''}" onclick="AtriaUI.kSetCat('${cid}')">${shortLbl}</button>`).join('')}
+      </div>`;
       const recCard = r => {
         const known = !!c.A.unlockedRecipes[r.id];
         const isCrave = c.A.craving === r.id;
-        const src = r.unlock === 'milestone' ? (r.milestoneLabel || 'Studio upgrade milestone') : r.unlock === 'client' ? `Gift from ${AtriaData.CLIENTS.find(x => x.id === r.clientId)?.name || 'client'} Bond` : r.unlock === 'shop' ? 'Buy in Atlopedia → Recipes' : 'Starter';
+        const src = r.unlock === 'milestone' ? (r.milestoneLabel || (isId ? 'Hadiah upgrade studio' : 'Studio upgrade milestone')) : r.unlock === 'client' ? `${isId ? 'Hadiah Bond' : 'Gift from'} ${AtriaData.CLIENTS.find(x => x.id === r.clientId)?.name || 'client'}` : r.unlock === 'shop' ? (isId ? 'Beli di Atlopedia → Resep' : 'Buy in Atlopedia → Recipes') : (isId ? 'Awal' : 'Starter');
         const toolTxt = r.tools.map(t => AtriaData.COOKWARE.find(x => x.id === t)?.name).join(' + ');
         const ingTxt = r.ing.map(i => AtriaData.INGREDIENTS.find(x => x.id === i)?.name).join(' + ');
         const seaTxt = r.seas.length ? ' · Counter: ' + r.seas.map(s => { const so = AtriaData.SEASONINGS.find(x => x.id === s); const pct = so?.usePct || AtriaData.SEAS_USE_PCT; return `${so?.name || s} (${pct}%)`; }).join(', ') : '';
-        const yTag = r.yield > 1 ? ` · Hasil ×${r.yield}` : '';
-        const fTag = (r.frozen && !r.tools.includes('freezer')) ? ' · Beku +30s' : '';
+        const yTag = r.yield > 1 ? ` · ${isId ? 'Hasil' : 'Yield'} ×${r.yield}` : '';
+        const fTag = (r.frozen && !r.tools.includes('freezer')) ? ` · ${isId ? 'Beku' : 'Freeze'} +30s` : '';
         return `<div class="k-rec"${isCrave ? ' style="border-color:#e0447c;background:#fff1f5"' : ''}>
           ${AtriaArt.icon(r.id)}
           <div style="flex:1;min-width:0">
-            <b>${r.name}${r.yield > 1 ? ` ×${r.yield}` : ''}${isCrave ? ' <span class="qty-b" style="background:#ffe4ec;color:#be123c">NGIDAM</span>' : ''}</b> <small>(${r.cookSec}s${fTag} · +${r.energy} ${AtriaArt.ICONS.energy}${yTag})</small>
-            <small>${known ? `${toolTxt} → ${ingTxt}${seaTxt}` : `Locked: ${src}`}</small>
+            <b>${r.name}${r.yield > 1 ? ` ×${r.yield}` : ''}${isCrave ? ` <span class="qty-b" style="background:#ffe4ec;color:#be123c">${isId ? 'NGIDAM' : 'CRAVING'}</span>` : ''}</b> <small>(${r.cookSec}s${fTag} · +${r.energy} ${AtriaArt.ICONS.energy}${yTag})</small>
+            <small>${known ? `${toolTxt} → ${ingTxt}${seaTxt}` : `${isId ? 'Terkunci' : 'Locked'}: ${src}`}</small>
           </div>
           ${known ? `<div class="k-rec-acts">
-            <button class="k-ico-btn" onclick="AtriaUI.kUseRecipe('${r.id}')" title="Auto-fill & cook">${AtriaArt.icon('kitchen')}</button>
-            <button class="k-ico-btn" onclick="AtriaUI.kBuyMissing('${r.id}')" title="Add missing to Atlopedia cart">${AtriaArt.icon('atlopedia')}</button>
+            <button class="k-ico-btn" onclick="AtriaUI.kUseRecipe('${r.id}')" title="${isId ? 'Isi otomatis & masak' : 'Auto-fill & cook'}">${AtriaArt.icon('kitchen')}</button>
+            <button class="k-ico-btn" onclick="AtriaUI.kBuyMissing('${r.id}')" title="${isId ? 'Beli bahan kurang di Atlopedia' : 'Add missing to Atlopedia cart'}">${AtriaArt.icon('atlopedia')}</button>
           </div>` : ''}
         </div>`;
       };
-      body = CAT_ORDER.map(([cid, label]) => {
+      const showCats = kRecCat === 'all' ? CAT_ORDER : CAT_ORDER.filter(([cid]) => cid === kRecCat);
+      body = recChips + showCats.map(([cid, label]) => {
         const list = AtriaData.RECIPES.filter(r => r.id !== 'burnt' && (r.cat || 'lauk') === cid);
         return list.length ? `<div class="k-sec">${label} (${list.length})</div>${list.map(recCard).join('')}` : '';
       }).join('');
@@ -2298,6 +2304,38 @@ const AtriaUI = (() => {
     naru: ['um... I drew a small slime. please be nice.', 'my cat walked on the tablet. new art style?', 'finished one sprite today!! just one. but still.', 'rainy day, warm cocoa, pixel art.'],
     tama: ['ROBOT ARM WORKS!! It threw my sandwich.', 'Question: can a gearbox have too many gears?', 'Mie goreng fuels science. Source: me.']
   };
+  const POSTS_ID = {
+    hana: ['Klinik akhirnya sepi juga. Ngeteh dulu sebelum pasien berikutnya.', 'Kucing klinik ketiduran lagi di atas buku janji temu.', 'Pesan dari doktermu: jangan lupa minum air hari ini.', 'Bikin sup hangat habis shift panjang. Nikmat banget.'],
+    raka: ['Hari stasiun solder baru!! Liat nih keren banget.', 'Laci kabelku kayaknya udah punya kesadaran sendiri.', 'Debug 3 jam. Ternyata cuma 1 kabel kendor.', 'Mie instan paling enak ya dimakan di lab jam 2 pagi.'],
+    sera: ['Rekor lap baru. Ayo coba kalahin.', 'Jatuh. Rakit ulang. Terbang lagi sebelum matahari terbenam.', 'Latihan klub seru banget hari ini. Suka deh.', 'Ayam bakar habis menang. Sempurna.'],
+    kurose: ['Evaluasi kuartal selesai. Progres stabil.', 'Pagi hari tetap jam paling produktif.', 'Meja kerja yang rapi. Pencapaian langka.'],
+    budi: ['Radio jadul ini hidup lagi hari ini.', 'Telur dadar ala kakek, tetap juara.', 'Ketemu kotak perkakas pertamaku. Jadi kangen.', 'Ada kucing liar jaga toko sekarang. Kupanggil Boss.'],
+    maya: ['Lagi coba lengkungan kursi baru. Punggungku setuju.', 'Cahaya pagi di studio adem banget.', 'Barusan ganti pot tanaman kecilku.', 'Ngesketsa pelan-pelan. Nggak usah buru-buru.'],
+    naru: ['um... aku gambar slime kecil. jangan galak ya.', 'kucingku jalan di atas tablet. gaya gambar baru?', 'akhirnya kelar satu sprite hari ini!! cuma satu sih. tapi lumayan.', 'hari hujan, cokelat hangat, pixel art.'],
+    tama: ['LENGAN ROBOTNYA JALAN!! Terus dia lempar roti aku.', 'Pertanyaan: apakah gearbox bisa kebanyakan gigi?', 'Mie goreng bahan bakar sains. Sumber: aku.'],
+    lita: ['Kloter pertama croissant baru keluar oven! Siapa mau?'],
+    ardi: ['Ngukur lapangan dua kali. Angkanya sama persis.'],
+    zaki: ['Sepuluh menit tenang rekam suara hujan. Take terbaik.'],
+    mina: ['Baru selesai lukis senja yang ada di mimpiku.'],
+    fajar: ['Rantai motormu nggak "baik-baik aja". Kasih oli!'],
+    clara: ['Ada daun baru mekar semalam!'],
+    dimas: ['BUG BERES. Sekarang muncul tiga bug baru.'],
+    sinta: ['Bunga segar baru datang di toko, mampir yuk!'],
+    rendi: ['Mobil RC aku selamat dari lompatan gede!!'],
+    putri: ['Cicipi dulu, baru bumbui. Selalu begitu.'],
+    bagas: ['Satu garis bersih lebih bermakna dari sepuluh.'],
+    alya: ['Barang baru udah di rak, tehnya gratis!'],
+    hendra: ['Hari ini muridku berhasil bikin robot melambai.'],
+    karen: ['Poles tiga jam. Liat tuh kilaunya.'],
+    reza: ['Terbang sore pas golden hour. Tanpa edit.'],
+    intan: ['Pasien kecil ini pemberani banget. Sudah membaik!'],
+    yusuf: ['Satu gigi kecil, balik lagi ke tempatnya.'],
+    bella: ['Geser satu kursi dan seluruh ruangan kerasa lega.'],
+    arief: ['Tim kecil, minggu yang besar. Bangga sama mereka.'],
+    nadia: ['Tungku keramik lagi baik hati sama aku hari ini.'],
+    farhan: ['Roket modelku terbang! Hampir lurus ke atas.'],
+    citra: ['Beat baru selesai jam 3 pagi.']
+  };
   // Gambar postingan (pixel art sederhana): "x,y,w,h,warna" di kanvas 32x24. PNG di posts/ tetap bisa menimpanya.
   const ART = {
     tea: '10,12,10,8,fff;20,14,3,4,fff;12,13,6,2,a0522d;13,6,1,4,eee;17,5,1,5,eee',
@@ -2325,12 +2363,22 @@ const AtriaUI = (() => {
 
   // Marketplace di dalam Atlobook (tanpa popup)
   let mktCat = 'Properti', mktItem = null, mktAsked = false;
-  const SELLER = { Properti: 'Landlord', Teknologi: 'Ujang', Furniture: 'Toko Furniture', Decor: 'Toko Furniture' };
+  const SELLER_ID = { Properti: 'Landlord', Teknologi: 'Ujang', Furniture: 'Toko Furnitur', Decor: 'Toko Furnitur' };
+  const SELLER_EN = { Properti: 'Landlord', Teknologi: 'Tech Seller', Furniture: 'Furniture Store', Decor: 'Furniture Store' };
+  const MKT_CAT_LABEL = {
+    Properti:  { id: 'Properti',  en: 'Property' },
+    Teknologi: { id: 'Teknologi', en: 'Tech' },
+    Furniture: { id: 'Furnitur',  en: 'Furniture' },
+    Decor:     { id: 'Dekor',     en: 'Decor' }
+  };
+  const mktSeller = (cat, isId) => (isId ? SELLER_ID : SELLER_EN)[cat] || 'Seller';
+  const mktCatLbl = (cat, isId) => (MKT_CAT_LABEL[cat] || {})[isId ? 'id' : 'en'] || cat;
   const thumb = (kind, id, lvl) => {
     try { const url = ['room', 'wall', 'floor', 'decor', 'interact', 'chair', 'cook', 'shelf', 'shopLvl'].includes(kind) ? AtriaArt.sceneThumb(kind, id, ctx().A) : AtriaArt.thumb(kind, id, lvl, ctx().A); if (url) return `<img src="${url}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated">`; } catch (e) {}
     return `<span style="font-size:40px">${AtriaArt.icon(id)}</span>`;
   };
   function mktList(c) {
+    const isId = c.A.lang === 'id';
     const out = [];
     const rLvl = c.roomLevel();
     const add = (cat, shopCat, id, kind, lvl, extra) => {
@@ -2346,8 +2394,8 @@ const AtriaUI = (() => {
       // Extra Print Slots (up to 4 slots per printer!) — placed FIRST in Teknologi with unmistakable SLOT badges!
       const slotGroups = [
         ['fdm', 'FDM', ['slot2', 'slot3', 'slot4'], true, ''],
-        ['resin', 'Resin UV', ['resinSlot2', 'resinSlot3', 'resinSlot4'], !!c.A.own.resinPrinter, 'Butuh Resin UV Printer'],
-        ['metal', 'Metal 3D', ['metalSlot2', 'metalSlot3', 'metalSlot4'], !!c.A.own.metalPrinter, 'Butuh Metal 3D Printer']
+        ['resin', 'Resin UV', ['resinSlot2', 'resinSlot3', 'resinSlot4'], !!c.A.own.resinPrinter, isId ? 'Butuh Resin UV Printer' : 'Requires Resin UV Printer'],
+        ['metal', 'Metal 3D', ['metalSlot2', 'metalSlot3', 'metalSlot4'], !!c.A.own.metalPrinter, isId ? 'Butuh Metal 3D Printer' : 'Requires Metal 3D Printer']
       ];
       for (const [kind, lbl, keys, hasHost, lockTxt] of slotGroups) {
         const nextId = keys.find(k => !c.A.own[k]);
@@ -2356,22 +2404,22 @@ const AtriaUI = (() => {
         const price = c.SLOT_PRICE?.[nextId] || (num * 180);
         const lvl = kind === 'metal' ? (c.A.metalLvl || 1) : kind === 'resin' ? (c.A.resinLvl || 1) : (c.A.printerLvl || 1);
         const slotImg = () => `<span class="mk-slot-badge">+1 SLOT</span><span class="mk-slot-num">${num - 1}→${num}</span>${thumb(kind, nextId, lvl)}`;
-        addAlways('Teknologi', 'Upgrades', nextId, `Upgrade Slot ${lbl} (#${num})`, price, slotImg, hasHost ? '' : lockTxt);
+        addAlways('Teknologi', 'Upgrades', nextId, `${isId ? 'Upgrade Slot' : 'Slot Upgrade'} ${lbl} (#${num})`, price, slotImg, hasHost ? '' : lockTxt);
       }
       add('Teknologi', 'Upgrades', 'pc', 'pc', c.A.pcLvl + 1);
       [['printer', 'fdm', c.A.printerLvl + 1], ['resinLvl', 'resin', (c.A.resinLvl || 1) + 1], ['metalLvl', 'metal', (c.A.metalLvl || 1) + 1]]
         .forEach(([id, k, l]) => add('Teknologi', 'Upgrades', id, k, l));
       // Resin UV Printer, standalone Ultrasonic Cleaner station & Metal 3D Printer ALWAYS visible in Marketplace!
-      if (!c.A.own.resinPrinter) addAlways('Teknologi', 'Upgrades', 'resinPrinter', 'Resin UV Printer', 240, () => thumb('resin', 'resinPrinter', 1), rLvl < 2 ? 'Butuh Properti Lv.2+' : '');
-      if (!c.A.own.ultraclean) addAlways('Teknologi', 'Upgrades', 'ultraclean', 'Ultrasonic Cleaner (Stasiun Cuci Resin)', 240, () => thumb('ultraclean', 'ultraclean', 1), !c.A.own.resinPrinter ? 'Butuh Resin UV Printer' : '');
-      if (!c.A.own.metalPrinter) addAlways('Teknologi', 'Upgrades', 'metalPrinter', 'Metal 3D Printer', 380, () => thumb('metal', 'metalPrinter', 1), rLvl < 4 ? 'Butuh Properti Lv.4+' : '');
+      if (!c.A.own.resinPrinter) addAlways('Teknologi', 'Upgrades', 'resinPrinter', 'Resin UV Printer', 240, () => thumb('resin', 'resinPrinter', 1), rLvl < 2 ? (isId ? 'Butuh Properti Lv.2+' : 'Requires Property Lv.2+') : '');
+      if (!c.A.own.ultraclean) addAlways('Teknologi', 'Upgrades', 'ultraclean', isId ? 'Ultrasonic Cleaner (Stasiun Cuci Resin)' : 'Ultrasonic Cleaner (Resin Wash Station)', 240, () => thumb('ultraclean', 'ultraclean', 1), !c.A.own.resinPrinter ? (isId ? 'Butuh Resin UV Printer' : 'Requires Resin UV Printer') : '');
+      if (!c.A.own.metalPrinter) addAlways('Teknologi', 'Upgrades', 'metalPrinter', 'Metal 3D Printer', 380, () => thumb('metal', 'metalPrinter', 1), rLvl < 4 ? (isId ? 'Butuh Properti Lv.4+' : 'Requires Property Lv.4+') : '');
       // Printer Top Attachments ALWAYS visible in Marketplace (with real pixel art photos!)
       (AtriaData.PRINTER_ATTACHMENTS || []).forEach(a => {
         if (c.A.ownAddons?.[a.id]) return;
         const hostLock = a.host === 'resin' && !c.A.own.resinPrinter
-          ? 'Butuh Resin UV Printer'
+          ? (isId ? 'Butuh Resin UV Printer' : 'Requires Resin UV Printer')
           : a.host === 'metal' && !c.A.own.metalPrinter
-            ? 'Butuh Metal 3D Printer'
+            ? (isId ? 'Butuh Metal 3D Printer' : 'Requires Metal 3D Printer')
             : '';
         addAlways('Teknologi', 'Addon', a.id, `${a.name} (${a.host.toUpperCase()})`, a.price, () => thumb('addon', a.id, 1) || AtriaArt.icon(a.id), hostLock);
       });
@@ -2396,32 +2444,43 @@ const AtriaUI = (() => {
     }
     const shop = c.A.shop, cost = AtriaData.SHOP_TOOL_UPGRADE_COSTS;
     if (shop) {
-      for (const [tid, lvl] of Object.entries(shop.tools || {})) if (lvl && cost[lvl + 1]) out.push({ key: 'tool:' + tid, cat: 'Teknologi', tool: tid, name: `Mesin toko ${tid.toUpperCase()} → Lv.${lvl + 1}`, price: Math.ceil(cost[lvl + 1] * 6 / 5), img: () => thumb('shop', tid, lvl + 1) });
+      for (const [tid, lvl] of Object.entries(shop.tools || {})) if (lvl && cost[lvl + 1]) out.push({ key: 'tool:' + tid, cat: 'Teknologi', tool: tid, name: `${isId ? 'Mesin toko' : 'Shop Machine'} ${tid.toUpperCase()} → Lv.${lvl + 1}`, price: Math.ceil(cost[lvl + 1] * 6 / 5), img: () => thumb('shop', tid, lvl + 1) });
       const shLvl = shop.shelfLvl || 1;
       const shPrice = shLvl < 5 ? AtriaData.SHOP_SHELF_UPGRADE_COSTS[shLvl + 1] : null;
       if (shPrice != null) {
-        out.push({ key: 'shelf', cat: 'Furniture', shelf: true, name: `Showcase toko → Lv.${shLvl + 1}`, price: shPrice, img: () => thumb('shelf', shLvl + 1, shLvl + 1) });
+        out.push({ key: 'shelf', cat: 'Furniture', shelf: true, name: `${isId ? 'Showcase toko' : 'Shop Showcase'} → Lv.${shLvl + 1}`, price: shPrice, img: () => thumb('shelf', shLvl + 1, shLvl + 1) });
       }
       if (shop.lvl < 5 && AtriaData.SHOP_LEVEL_COSTS?.[shop.lvl + 1]) {
-        out.push({ key: 'shopLvl', cat: 'Properti', shopLvl: true, name: `Upgrade Ruko ${shop.name} → Lv.${shop.lvl + 1}`, price: AtriaData.SHOP_LEVEL_COSTS[shop.lvl + 1], img: () => thumb('shopLvl', shop.lvl + 1, shop.lvl + 1) });
+        out.push({ key: 'shopLvl', cat: 'Properti', shopLvl: true, name: `${isId ? 'Upgrade Ruko' : 'Shop Upgrade'} ${shop.name} → Lv.${shop.lvl + 1}`, price: AtriaData.SHOP_LEVEL_COSTS[shop.lvl + 1], img: () => thumb('shopLvl', shop.lvl + 1, shop.lvl + 1) });
       }
     }
     return out;
   }
-  const mkBtn = (label, fn) => `<button class="chip-btn" style="color:#1877f2;border:1px solid #1877f2;background:#fff;margin:3px" onclick="${fn}">${label}</button>`;
+  const mkBtn = (label, fn, on = false) => `<button class="chip-btn" style="color:${on ? '#fff' : '#1877f2'};border:1px solid #1877f2;background:${on ? '#1877f2' : '#fff'};font-weight:${on ? '700' : '500'};margin:3px" onclick="${fn}">${label}</button>`;
   function marketHtml(c) {
+    const isId = c.A.lang === 'id';
     const item = mktItem && mktList(c).find(x => x.key === mktItem);
     if (item) {
-      const price = item.price == null ? 'Tanya harga di ruko' : `${item.price} ATLO`;
+      const price = item.price == null ? (isId ? 'Tanya harga di ruko' : 'Ask price at shop') : `${item.price} ATLO`;
       if (mktAsked) {
-        const reply = item.cat !== 'Properti' ? 'Masih ada, Kak. Barang siap kirim.' : /apart|condo|studio|penthouse/i.test(item.id + item.name) ? 'Masih ada. Unit apartemen, sertifikat SHMSRS aman.' : 'Masih ada. Rumahnya SHM aman, siap huni.';
-        return `<div class="mk-chat"><b>${SELLER[item.cat]}</b><p class="me">Apakah ini masih ada?<br><small>${c.esc(item.name)} · ${price}</small></p><p>${reply}</p><div>${item.cat !== 'Properti' && item.price != null ? mkBtn('COD di balai kota', 'AtriaUI.codGo()') : ''}${mkBtn(item.cat === 'Properti' ? 'Iya, beli & datang' : item.price == null ? 'Tanpa COD (+15%)' : `Dikirim ${item.price + Math.ceil(item.price * 3 / 20)} ATLO (+15%)`, 'AtriaUI.mktBuy()')}${mkBtn('Nggak dulu', 'AtriaUI.mktOpen(null)')}</div></div>`;
+        const isApt = /apart|condo|studio|penthouse/i.test(item.id + item.name);
+        const reply = item.cat !== 'Properti'
+          ? (isId ? 'Masih ada, Kak. Barang siap kirim.' : 'Still available! Ready to ship.')
+          : isApt
+            ? (isId ? 'Masih ada. Unit apartemen, sertifikat SHMSRS aman.' : 'Still available. Apartment unit with verified SHMSRS deed.')
+            : (isId ? 'Masih ada. Rumahnya SHM aman, siap huni.' : 'Still available. Freehold SHM deed, move-in ready.');
+        const buyTxt = item.cat === 'Properti'
+          ? (isId ? 'Iya, beli & datang' : 'Yes, buy & visit')
+          : item.price == null
+            ? (isId ? 'Tanpa COD (+15%)' : 'Direct ship (+15%)')
+            : (isId ? `Dikirim ${item.price + Math.ceil(item.price * 3 / 20)} ATLO (+15%)` : `Deliver ${item.price + Math.ceil(item.price * 3 / 20)} ATLO (+15%)`);
+        return `<div class="mk-chat"><b>${mktSeller(item.cat, isId)}</b><p class="me">${isId ? 'Apakah ini masih ada?' : 'Is this still available?'}<br><small>${c.esc(item.name)} · ${price}</small></p><p>${reply}</p><div>${item.cat !== 'Properti' && item.price != null ? mkBtn(isId ? 'COD di balai kota' : 'Meet at Town Hall (COD)', 'AtriaUI.codGo()') : ''}${mkBtn(buyTxt, 'AtriaUI.mktBuy()')}${mkBtn(isId ? 'Nggak dulu' : 'Maybe later', 'AtriaUI.mktOpen(null)')}</div></div>`;
       }
-      return `<div class="mk-detail">${mkBtn('← Kembali', 'AtriaUI.mktOpen(null)')}<div class="mk-big">${item.img()}</div><div class="mk-title"><h3>${c.esc(item.name)}</h3><span class="mk-price">${AtriaArt.ICONS.coin} ${item.price == null ? '?' : item.price}</span></div><p class="mk-desc">${c.esc(buffDesc(c, item))}</p>${item.locked ? `<span class="mk-lock-badge">${c.esc(item.locked)}</span>` : mkBtn('Apakah ini masih ada?', 'AtriaUI.mktAsk()')}</div>`;
+      return `<div class="mk-detail">${mkBtn(isId ? '← Kembali' : '← Back', 'AtriaUI.mktOpen(null)')}<div class="mk-big">${item.img()}</div><div class="mk-title"><h3>${c.esc(item.name)}</h3><span class="mk-price">${AtriaArt.ICONS.coin} ${item.price == null ? '?' : item.price}</span></div><p class="mk-desc">${c.esc(buffDesc(c, item))}</p>${item.locked ? `<span class="mk-lock-badge">${c.esc(item.locked)}</span>` : mkBtn(isId ? 'Apakah ini masih ada?' : 'Is this still available?', 'AtriaUI.mktAsk()')}</div>`;
     }
-    const chips = ['Properti', 'Teknologi', 'Furniture', 'Decor'].map(t => mkBtn(mktCat === t ? `<b>● ${t}</b>` : t, `AtriaUI.mktSetCat('${t}')`)).join('');
-    const body = `<div class="mk-grid">${mktList(c).filter(x => x.cat === mktCat).map(x => `<div class="${x.locked ? 'mk-locked' : ''}" onclick="AtriaUI.mktOpen('${x.key}')"><div class="mk-pic">${x.img()}</div><p><b>${x.price == null ? '' : x.price + ' ATLO · '}</b>${c.esc(x.name)}</p><p class="mk-sub">${c.esc(buffDesc(c, x))}</p>${x.locked ? `<span class="mk-lock-badge">${c.esc(x.locked)}</span>` : ''}</div>`).join('') || '<p class="muted">Belum ada barang.</p>'}</div>`;
-    const deed = c.A.deed ? `<div class="mk-detail">Serah terima <b>${c.esc(c.A.deed.name)}</b> menunggu. ${mkBtn('Datang ke tempat', 'AtriaUI.goToDeed()')}</div>` : '';
+    const chips = ['Properti', 'Teknologi', 'Furniture', 'Decor'].map(t => mkBtn(mktCatLbl(t, isId), `AtriaUI.mktSetCat('${t}')`, mktCat === t)).join('');
+    const body = `<div class="mk-grid">${mktList(c).filter(x => x.cat === mktCat).map(x => `<div class="${x.locked ? 'mk-locked' : ''}" onclick="AtriaUI.mktOpen('${x.key}')"><div class="mk-pic">${x.img()}</div><p><b>${x.price == null ? '' : x.price + ' ATLO · '}</b>${c.esc(x.name)}</p><p class="mk-sub">${c.esc(buffDesc(c, x))}</p>${x.locked ? `<span class="mk-lock-badge">${c.esc(x.locked)}</span>` : ''}</div>`).join('') || `<p class="muted">${isId ? 'Belum ada barang.' : 'No items yet.'}</p>`}</div>`;
+    const deed = c.A.deed ? `<div class="mk-detail">${isId ? `Serah terima <b>${c.esc(c.A.deed.name)}</b> menunggu.` : `Handover for <b>${c.esc(c.A.deed.name)}</b> is waiting.`} ${mkBtn(isId ? 'Datang ke tempat' : 'Visit property', 'AtriaUI.goToDeed()')}</div>` : '';
     return `${deed}<div>${chips}</div>${body}`;
   }
   function goToDeed() {
@@ -2510,6 +2569,7 @@ const AtriaUI = (() => {
     if (c.studioPage) c.studioPage();
   }
   function buffDesc(c, item) {
+    const isId = c.A.lang === 'id';
     const id = item.id || item.tool || 'shelf';
     const ad = (AtriaData.PRINTER_ATTACHMENTS || []).find(a => a.id === id);
     if (ad) return `[${ad.host.toUpperCase()} Top] ${ad.desc}`;
@@ -2517,15 +2577,15 @@ const AtriaUI = (() => {
       const st = AtriaData.shopStylesForLevel ? AtriaData.shopStylesForLevel(c.A.shop?.lvl || 1, c.A.shop?.biz) : AtriaData.SHOP_DECOR_STYLES;
       const key = item.shopCat === 'ShopWall' ? 'walls' : item.shopCat === 'ShopFloor' ? 'floors' : 'decors';
       const it = (st[key] || []).find(y => y.id === id);
-      if (it) return (AtriaData.shopBuffText ? AtriaData.shopBuffText(it.buff) : 'Shop style') + ' · Ruko';
+      if (it) return (AtriaData.shopBuffText ? AtriaData.shopBuffText(it.buff) : 'Shop style') + (isId ? ' · Ruko' : ' · Shop');
     }
     for (const th of Object.values(AtriaData.ROOM_THEMES || {})) {
       const rw = (th.walls || []).find(y => y.id === id);
-      if (rw) return rw.buff ? `${c.buffTextPct(rw.buff)} · Wallpaper` : 'Default (tanpa buff)';
+      if (rw) return rw.buff ? `${c.buffTextPct(rw.buff)} · Wallpaper` : (isId ? 'Default (tanpa buff)' : 'Default (no buff)');
       const rf = (th.floors || []).find(y => y.id === id);
-      if (rf) return rf.buff ? `${c.buffTextPct(rf.buff)} · Floor` : 'Default (tanpa buff)';
+      if (rf) return rf.buff ? `${c.buffTextPct(rf.buff)} · ${isId ? 'Lantai' : 'Floor'}` : (isId ? 'Default (tanpa buff)' : 'Default (no buff)');
       const rd = (th.decors || []).find(y => y.id === id);
-      if (rd) return rd.buff ? `${c.buffTextPct(rd.buff)} · Decor` : 'Decor ruangan';
+      if (rd) return rd.buff ? `${c.buffTextPct(rd.buff)} · ${isId ? 'Dekor' : 'Decor'}` : (isId ? 'Dekor ruangan' : 'Room decor');
     }
     // Detailed real-marketplace style specs for Technology upgrades!
     if (id === 'pc') {
@@ -2534,11 +2594,13 @@ const AtriaUI = (() => {
       if (cur && nx) {
         const speedPct = Math.round((1 - nx.mult / cur.mult) * 100);
         const scoreAdd = nx.score - cur.score;
-        let d = `Lv.${curL}→${nxL} (${nx.name}): kecepatan modeling +${speedPct}%, kualitas +${scoreAdd} poin, slot antrean & modeling jadi ${nxL}, max klien jadi ${3 + nxL - 1}.`;
-        if (nxL === 6) d += ' Membuka fitur AI Assistant (otomatis model & print; biaya fee AI 10%, waktu +20%).';
+        let d = isId
+          ? `Lv.${curL}→${nxL} (${nx.name}): kecepatan modeling +${speedPct}%, kualitas +${scoreAdd} poin, slot antrean & modeling jadi ${nxL}, max klien jadi ${3 + nxL - 1}.`
+          : `Lv.${curL}→${nxL} (${nx.name}): modeling speed +${speedPct}%, quality +${scoreAdd} pts, queue & modeling slots ${nxL}, max clients ${3 + nxL - 1}.`;
+        if (nxL === 6) d += isId ? ' Membuka fitur AI Assistant (otomatis model & print; biaya fee AI 10%, waktu +20%).' : ' Unlocks AI Assistant (auto-model & print; 10% AI fee, +20% time).';
         else if (nxL > 6 && c.AI_STATS?.[nxL]) {
           const a0 = c.AI_STATS[curL], a1 = c.AI_STATS[nxL];
-          if (a0 && a1) d += ` Optimasi AI: fee AI turun ${a0.feePct}%→${a1.feePct}%, penalti waktu +${a0.timePct}%→+${a1.timePct}%.`;
+          if (a0 && a1) d += isId ? ` Optimasi AI: fee AI turun ${a0.feePct}%→${a1.feePct}%, penalti waktu +${a0.timePct}%→+${a1.timePct}%.` : ` AI tuning: fee ${a0.feePct}%→${a1.feePct}%, time penalty +${a0.timePct}%→+${a1.timePct}%.`;
         }
         return d;
       }
@@ -2551,53 +2613,71 @@ const AtriaUI = (() => {
         const speedPct = Math.round((1 - nx.mult / cur.mult) * 100);
         const scoreAdd = nx.score - cur.score;
         const kind = id === 'metalLvl' ? 'Metal 3D' : id === 'resinLvl' ? 'Resin UV' : 'FDM';
-        return `${kind} Lv.${curL}→${nxL} (${nx.name}): kecepatan cetak +${speedPct}%, skor kualitas +${scoreAdd} poin (peluang Grade A/S lebih tinggi).`;
+        return isId
+          ? `${kind} Lv.${curL}→${nxL} (${nx.name}): kecepatan cetak +${speedPct}%, skor kualitas +${scoreAdd} poin (peluang Grade A/S lebih tinggi).`
+          : `${kind} Lv.${curL}→${nxL} (${nx.name}): print speed +${speedPct}%, quality score +${scoreAdd} pts (better Grade A/S odds).`;
       }
     }
-    if (id === 'resinPrinter') return 'Mesin cetak Resin UV (khusus blueprint resin & Grade min C). Butuh Properti Lv.2+.';
-    if (id === 'ultraclean') return 'Stasiun cuci ultrasonik mandiri di samping Printer Resin (wajib untuk mencuci hasil cetakan resin sebelum disimpan). Butuh Resin UV Printer.';
-    if (id === 'metalPrinter') return 'Mesin cetak Metal 3D (khusus blueprint metal & Grade min C). Butuh Properti Lv.4+.';
+    if (id === 'resinPrinter') return isId ? 'Mesin cetak Resin UV (khusus blueprint resin & Grade min C). Butuh Properti Lv.2+.' : 'UV Resin printer (for resin blueprints, min Grade C). Requires Property Lv.2+.';
+    if (id === 'ultraclean') return isId ? 'Stasiun cuci ultrasonik mandiri di samping Printer Resin (wajib untuk mencuci hasil cetakan resin sebelum disimpan). Butuh Resin UV Printer.' : 'Standalone ultrasonic wash station next to your Resin Printer (required to wash resin prints). Requires Resin UV Printer.';
+    if (id === 'metalPrinter') return isId ? 'Mesin cetak Metal 3D (khusus blueprint metal & Grade min C). Butuh Properti Lv.4+.' : 'Metal 3D printer (for metal blueprints, min Grade C). Requires Property Lv.4+.';
     if (item.shopLvl && c.A.shop) {
       const curL = c.A.shop.lvl || 1, nxL = curL + 1;
-      return `Upgrade Ruko Lv.${curL}→${nxL}: kapasitas gudang naik jadi ${AtriaData.SHOP_WAREHOUSE_CAP?.[nxL] || 40} unit & tambah kapasitas karyawan/fitur toko.`;
+      return isId
+        ? `Upgrade Ruko Lv.${curL}→${nxL}: kapasitas gudang naik jadi ${AtriaData.SHOP_WAREHOUSE_CAP?.[nxL] || 40} unit & tambah kapasitas karyawan/fitur toko.`
+        : `Shop Upgrade Lv.${curL}→${nxL}: warehouse capacity becomes ${AtriaData.SHOP_WAREHOUSE_CAP?.[nxL] || 40} units & unlocks more staff/features.`;
     }
     if (c.SLOT_PRICE?.[id]) {
       const isRes = id.startsWith('resinSlot'), isMet = id.startsWith('metalSlot');
       const lbl = isRes ? 'Resin UV' : isMet ? 'Metal 3D' : 'FDM';
       const num = Number(id.slice(-1));
-      return `Tambah slot cetak ${lbl} menjadi ${num} job print bersamaan (maksimal 4 slot di ruangan ini).`;
+      return isId
+        ? `Tambah slot cetak ${lbl} menjadi ${num} job print bersamaan (maksimal 4 slot di ruangan ini).`
+        : `Expands ${lbl} capacity to ${num} parallel print jobs (max 4 slots per room).`;
     }
     if (item.tool && c.A.shop) {
       const curL = c.A.shop.tools?.[item.tool] || 1, nxL = curL + 1;
       const cap0 = AtriaData.SHOP_MACHINE_SLOT_CAP?.[curL] || curL + 1;
       const cap1 = AtriaData.SHOP_MACHINE_SLOT_CAP?.[nxL] || nxL + 1;
-      return `Upgrade mesin toko Lv.${curL}→${nxL}: kapasitas produksi naik dari ${cap0} menjadi ${cap1} slot sekaligus.${nxL === 2 ? ' Membuka produk baru!' : ''}`;
+      return isId
+        ? `Upgrade mesin toko Lv.${curL}→${nxL}: kapasitas produksi naik dari ${cap0} menjadi ${cap1} slot sekaligus.${nxL === 2 ? ' Membuka produk baru!' : ''}`
+        : `Shop machine Lv.${curL}→${nxL}: production capacity rises from ${cap0} to ${cap1} slots.${nxL === 2 ? ' Unlocks a new product!' : ''}`;
     }
     // Detailed real-marketplace style specs for Furniture upgrades!
     if (id === 'fridge') {
       const curL = c.A.fridgeLvl || 1, nxL = curL + 1;
       const cur = AtriaData.FRIDGE_TIERS[curL], nx = AtriaData.FRIDGE_TIERS[nxL];
-      if (cur && nx) return `Lv.${curL}→${nxL} (${nx.name}): slot kulkas ${cur.slots}→${nx.slots}, slot freezer ${cur.freezerSlots || 2}→${nx.freezerSlots || 4} (tiap slot muat s/d ${AtriaData.ING_STACK_MAX} tumpukan).`;
+      if (cur && nx) return isId
+        ? `Lv.${curL}→${nxL} (${nx.name}): slot kulkas ${cur.slots}→${nx.slots}, slot freezer ${cur.freezerSlots || 2}→${nx.freezerSlots || 4} (tiap slot muat s/d ${AtriaData.ING_STACK_MAX} tumpukan).`
+        : `Lv.${curL}→${nxL} (${nx.name}): fridge slots ${cur.slots}→${nx.slots}, freezer slots ${cur.freezerSlots || 2}→${nx.freezerSlots || 4} (up to ${AtriaData.ING_STACK_MAX} stack each).`;
     }
     if (id === 'kitchen') {
       const curL = c.A.kitchenLvl || 1, nxL = curL + 1;
       const cur = AtriaData.KITCHEN_TIERS[curL], nx = AtriaData.KITCHEN_TIERS[nxL];
-      if (cur && nx) return `Lv.${curL}→${nxL} (${nx.name}): kecepatan masak meningkat jadi ${Math.round((1 - nx.cookMult) * 100)}% lebih cepat (sebelumnya ${Math.round((1 - cur.cookMult) * 100)}%).`;
+      if (cur && nx) return isId
+        ? `Lv.${curL}→${nxL} (${nx.name}): kecepatan masak meningkat jadi ${Math.round((1 - nx.cookMult) * 100)}% lebih cepat (sebelumnya ${Math.round((1 - cur.cookMult) * 100)}%).`
+        : `Lv.${curL}→${nxL} (${nx.name}): cooking speed is now ${Math.round((1 - nx.cookMult) * 100)}% faster (was ${Math.round((1 - cur.cookMult) * 100)}%).`;
     }
     if (id === 'chair') {
       const curL = c.A.chairLvl || 1, nxL = curL + 1;
       const cur = c.CHAIR_TIERS[curL], nx = c.CHAIR_TIERS[nxL];
-      if (cur && nx) return `Lv.${curL}→${nxL} (${nx.name}): hemat energi modeling -${Math.round((1 - nx.energyMult) * 100)}% & waktu modeling lebih cepat -${Math.round((1 - nx.speedMult) * 100)}%.`;
+      if (cur && nx) return isId
+        ? `Lv.${curL}→${nxL} (${nx.name}): hemat energi modeling -${Math.round((1 - nx.energyMult) * 100)}% & waktu modeling lebih cepat -${Math.round((1 - nx.speedMult) * 100)}%.`
+        : `Lv.${curL}→${nxL} (${nx.name}): modeling energy -${Math.round((1 - nx.energyMult) * 100)}% & modeling time -${Math.round((1 - nx.speedMult) * 100)}%.`;
     }
     if (item.shelf && c.A.shop) {
       const curL = c.A.shop.shelfLvl || 1, nxL = curL + 1;
       const cap0 = AtriaData.SHOP_SHELF_CAP?.[curL] || curL * 2;
       const cap1 = AtriaData.SHOP_SHELF_CAP?.[nxL] || nxL * 2;
-      return `Upgrade showcase toko Lv.${curL}→${nxL}: kapasitas pajang naik dari ${cap0} menjadi ${cap1} slot produk.${nxL === 3 || nxL === 5 ? ' Membuka varian produk baru!' : ''}`;
+      return isId
+        ? `Upgrade showcase toko Lv.${curL}→${nxL}: kapasitas pajang naik dari ${cap0} menjadi ${cap1} slot produk.${nxL === 3 || nxL === 5 ? ' Membuka varian produk baru!' : ''}`
+        : `Shop showcase Lv.${curL}→${nxL}: display capacity rises from ${cap0} to ${cap1} slots.${nxL === 3 || nxL === 5 ? ' Unlocks new products!' : ''}`;
     }
     const all = [...AtriaData.COOKWARE, ...AtriaData.INTERACTIVES, ...c.ROOMS];
     const x = all.find(y => y.id === id) || {};
-    return x.desc || x.buff || x.perk || { Properti: 'Properti baru untuk ditinggali.', Teknologi: 'Upgrade peralatan.', Furniture: 'Menambah perlengkapan studio.', Decor: 'Mempercantik ruangan.' }[item.cat];
+    return x.desc || x.buff || x.perk || (isId
+      ? { Properti: 'Properti baru untuk ditinggali.', Teknologi: 'Upgrade peralatan.', Furniture: 'Menambah perlengkapan studio.', Decor: 'Mempercantik ruangan.' }[item.cat]
+      : { Properti: 'A new property to live in.', Teknologi: 'Equipment upgrade.', Furniture: 'Adds studio furnishings.', Decor: 'Decorates your room.' }[item.cat]);
   }
   // AtloPad: Atlo Boutique
   const BICON = '<svg viewBox="0 0 24 24" style="width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.8"><circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5L20 18M8.5 15.5L20 6"/></svg>';
@@ -2901,10 +2981,11 @@ const AtriaUI = (() => {
   }).forEach(([id, [text, art, sky]]) => { POSTS[id] = [text]; POST_ART[id] = [art]; SKY[id] = sky; });
   const seed = t => [...t].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
   function feedHtml(c, clients) {
+    const isId = c.A.lang === 'id';
     const today = c.day();
     const liked = c.A.likes?.d === today ? c.A.likes.ids : {};
     return [...clients].sort((a, b) => seed(today + a.id) - seed(today + b.id)).slice(0, 6).map(cli => {
-      const list = POSTS[cli.id] || [];
+      const list = (isId && POSTS_ID[cli.id]) ? POSTS_ID[cli.id] : (POSTS[cli.id] || []);
       if (!list.length) return '';
       const n = seed(cli.id + today) % list.length;
       const file = `posts/${cli.id}_${n + 1}.png`;
@@ -2912,7 +2993,7 @@ const AtriaUI = (() => {
         <div style="display:flex;gap:8px;align-items:center">${AtriaData.clientAvatar(cli.id)}<b>${c.esc(cli.name)}</b></div>
         <p style="margin:8px 0">${c.esc(list[n])}</p>
         <div style="aspect-ratio:4/3;border:2px dashed #b0b3b8;border-radius:8px;display:grid;place-items:center;overflow:hidden;font-size:11px;color:#65676b"><img src="${file}" alt="" style="width:100%;height:100%;object-fit:cover" onerror="this.hidden=true;this.nextElementSibling.style.display='block'"><div style="display:none;width:100%;height:100%">${postSvg(cli.id, n)}</div></div>
-        <button class="chip-btn" style="margin-top:8px;color:#1877f2;border:1px solid #cfd8e6;background:#fff" ${liked[cli.id] ? 'disabled' : ''} onclick="AtriaUI.likePost('${cli.id}')">${liked[cli.id] ? 'Liked' : 'Like (+1 Bond)'}</button>
+        <button class="chip-btn" style="margin-top:8px;color:#1877f2;border:1px solid #cfd8e6;background:#fff" ${liked[cli.id] ? 'disabled' : ''} onclick="AtriaUI.likePost('${cli.id}')">${liked[cli.id] ? (isId ? 'Disukai' : 'Liked') : (isId ? 'Suka (+1 Bond)' : 'Like (+1 Bond)')}</button>
       </div>`;
     }).join('');
   }
@@ -3446,6 +3527,12 @@ const AtriaUI = (() => {
       }
       arr.push(id);
       openKitchen();
+    },
+    kSetCat: cat => {
+      kRecCat = cat || 'all';
+      openKitchen('Recipes');
+      const kb = document.querySelector('#kitchenVeil .k-body');
+      if (kb) kb.scrollTop = 0;
     },
     kUseRecipe: rid => {
       const c = ctx();

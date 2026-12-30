@@ -61,6 +61,10 @@ window.AtriaI18n = (() => {
     ['← Back', '← Kembali'],
     ['Visit property', 'Datang ke tempat'],
     ['No items yet.', 'Belum ada barang.'],
+    ['Liked', 'Disukai'], ['Like (+1 Bond)', 'Suka (+1 Bond)'],
+    ['← Contacts', '← Kontak'], ['Chat (+1 Bond)', 'Ngobrol (+1 Bond)'], ['Chatted Today OK', 'Sudah Ngobrol'],
+    ['Prep', 'Olahan'], ['Bread & Pizza', 'Roti & Pizza'], ['Noodles', 'Mie'],
+    ['Soup', 'Sup'], ['Rice & Egg', 'Nasi & Telur'], ['Main', 'Lauk'],
     ['Pay Now', 'Bayar Sekarang'],
     ['Use this QR code to transfer to', 'Gunakan kode QR untuk transfer ke'],
     ['Requires Resin UV Printer', 'Butuh Resin UV Printer'],
@@ -534,6 +538,10 @@ window.AtriaI18n = (() => {
     const lg = lang || (typeof localStorage !== 'undefined' && localStorage.getItem('atria_lang') === 'id' ? 'id' : 'en');
     const exact = lg === 'id' ? TO_ID : TO_EN;
     if (exact.has(trim)) return str.replace(trim, exact.get(trim));
+    if (trim.startsWith('● ')) {
+      const bare = trim.slice(2).trim();
+      if (exact.has(bare)) return str.replace(bare, exact.get(bare));
+    }
     if (lg === 'id') {
       for (const [re, rep] of ID_TEMPLATES) {
         if (re.test(trim)) return str.replace(trim, trim.replace(re, rep));
