@@ -6977,7 +6977,14 @@
           <span>Dark</span>
           <input type="range" id="setTheme" min="0" max="1" step="1" value="${isLight() ? 1 : 0}" aria-label="Dark or Light theme">
           <span>Light</span>
+        </div>
+        <div class="set-home">
+          <button type="button" id="setTitle">Change title</button>
+          <button type="button" id="setCast">Change character</button>
         </div>`;
+      const openHome = fn => { panel.hidden = true; panel.classList.remove('open'); fn(); };
+      panel.querySelector('#setTitle').onclick = () => openHome(titleForm);
+      panel.querySelector('#setCast').onclick = () => openHome(castForm);
       panel.querySelector('#setBgm').onchange = e => AudioPrefs.set('bgm', e.target.checked);
       panel.querySelector('#setSfx').onchange = e => { AudioPrefs.set('sfx', e.target.checked); if (e.target.checked) sfx('tap'); };
       panel.querySelector('#setLangEn').onclick = () => { setLang('en'); renderPanel(); sfx('tap'); };

@@ -326,8 +326,8 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .biz-card{padding:9px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);text-align:left;display:grid;gap:4px}
 .biz-card .px-ico{width:34px;height:34px}.biz-card b{font-size:13px}.biz-card small{font-size:10.5px;color:var(--muted);line-height:1.3}
 .fin-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.fin-box{padding:9px 10px;border-radius:10px;border:1.5px solid #e2e8f0;background:#f8fafc;color:#1e293b}
-.fin-box small{display:block;font-size:10.5px;color:#64748b;text-transform:uppercase;letter-spacing:.4px}
+.fin-box{padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.fin-box small{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
 .fin-box b{font-size:16px}
 .fin-box.pos b{color:#15803d}.fin-box.neg b{color:#c93848}
 /* Atlo Finance (White + Red Top Strip) */
@@ -488,3 +488,10 @@ html.theme-fade,html.theme-fade body,html.theme-fade header,html.theme-fade nav,
 .edc-card small{font:700 6px/1 monospace;color:#dbeafe;letter-spacing:.05em}
 .edc-done-btn{width:248px;padding:10px;border-radius:12px;border:0;background:linear-gradient(180deg,#22c55e,#15803d);color:#fff;font:700 13.5px/1 system-ui,sans-serif;box-shadow:0 6px 18px rgba(21,128,61,.45)}
 .edc-cancel-btn{width:248px;padding:8px;border-radius:10px;border:1px solid #475569;background:transparent;color:#e2e8f0;font:600 12px/1 system-ui,sans-serif}
+
+.cover .logo{width:96px;height:96px;border-radius:22px;margin:0 auto 14px;display:block}
+.cover .duo{gap:12px}
+.cover .duo button{flex:0 1 128px;min-width:0;align-content:start}
+.cover .duo img{width:100%;height:auto;aspect-ratio:128/168}
+.set-home{display:grid;gap:6px;padding-top:8px;margin-top:8px;border-top:1px solid var(--line)}
+.set-home button{font-size:12px}
