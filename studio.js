@@ -2245,6 +2245,26 @@
     return 5;
   }
 
+  // Welcome gift: replaces today's daily gift, once. No second gift the same day.
+  window.atlasWelcomeGift = () => {
+    const pending = A.deliveries.find(d => d.id === 'gift_welcome');
+    if (pending) return pending.id;
+    const daily = d => d.isGift && String(d.id).startsWith('gift_');
+    if (A.welcomeGift || (A.lastLoginGiftDay === day() && !A.deliveries.some(daily))) return null;
+    const top = list => [...list].sort((a, b) => b.price - a.price)[0];
+    const items = [['Food', top(FOODS)], ['Drinks', top(DRINKS)]].map(([cat, x]) => ({ cat, id: x.id, name: x.name, qty: 2, price: 0 }));
+    const now = Date.now();
+    A.deliveries = A.deliveries.filter(d => !daily(d));
+    A.deliveries.push({ id: 'gift_welcome', pkgType: 'gift', isGift: true, roomKey: A.room || 'bedroom', giftCash: 150,
+      giftCardTitle: 'Welcome Gift', giftCardMsg: 'Selamat datang di Atlas! Your Work, Your World.', items, durMs: 0, start: now, end: now, notified: true });
+    A.lastLoginGiftDay = day();
+    A.welcomeGift = true;
+    keep();
+    return 'gift_welcome';
+  };
+
+  window.atlasWelcomeGiftPending = () => A.deliveries.some(d => d.id === 'gift_welcome');
+
   // Daily 03:00 AM Login Gift Box (boosted +50% & themed on real-life calendar events!)
   function maybeSpawnLoginGift(now = Date.now()) {
     const dObj = new Date(now);
