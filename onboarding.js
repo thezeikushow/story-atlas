@@ -4,7 +4,7 @@ const get=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){ret
 let S=get(),ev=null,root=null,raf=0;
 const put=p=>{Object.assign(S,p);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e});
-document.head.insertAdjacentHTML('beforeend',`<style>
+document.head.insertAdjacentHTML('beforeend',`<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap" crossorigin><style>
 body.ob-on #bakBar{display:none!important}
 .ob{position:fixed;inset:0;z-index:400}.ob *{box-sizing:border-box}
 .ob-full{background:var(--bg);overflow:auto;display:flex;padding:calc(24px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom))}
@@ -16,10 +16,11 @@ body.ob-on #bakBar{display:none!important}
 .ob-cards button{border:1px solid var(--line);background:var(--sheet);transition:.2s}
 .ob-cards button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);transform:scale(1.02)}
 .ob-art{width:110px;height:110px;border-radius:24px;margin-bottom:20px;animation:obfloat 6s ease-in-out infinite}
-.ob-hole{position:fixed;border:2px solid var(--accent);border-radius:12px;box-shadow:0 0 0 200vmax #000a;pointer-events:none;transition:all .4s cubic-bezier(.4,0,.2,1)}
-.ob-block{position:fixed;inset:0}
-.ob-tip{position:fixed;transition:top .4s;left:12px;right:12px;margin:auto;max-width:420px;max-height:45vh;overflow:auto;background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.ob-tip p{margin:4px 0}.ob-bar{height:3px;background:var(--line)}.ob-bar i{display:block;height:100%;background:var(--accent)}
+.ob-tour{pointer-events:none}.ob-hole{position:fixed;box-shadow:0 0 0 200vmax #000b}
+.ob-note{position:fixed;width:max-content;max-width:min(250px,78vw);white-space:pre-line;text-align:center;color:#fff;font:600 24px/1.15 Caveat,'Dancing Script',cursive;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .25s}
+.ob-note u{display:block;margin-top:10px;font-size:21px;pointer-events:none;cursor:pointer;padding:4px}
+.ob-note.on{opacity:1}.ob-note.on u{pointer-events:auto}
+.ob-arrow{position:fixed;inset:0;width:100%;height:100%;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .25s}.ob-arrow.on{opacity:1}
 @keyframes obin{from{opacity:0;transform:translateY(10px)}}@keyframes obfloat{50%{transform:translateY(-6px)}}
 @media(prefers-reduced-motion:reduce){.ob *{animation:none!important;transition:none!important}}
 </style>`);
@@ -47,61 +48,75 @@ $('#obv')?.addEventListener('input',keep)}
 function start(){try{const h=JSON.parse(localStorage.getItem('sa_home'))||{},p={...h};if(!h.title&&S.name)p.title=S.name;if(!h.motto&&S.motto)p.motto=S.motto;localStorage.setItem('sa_home',JSON.stringify(p))}catch(e){}tour(0)}
 
 const go=p=>{page=p;render()};
-const nav=p=>`#nav [data-page=${p}]`,add=['#modal','#addBtn','#fab summary'],lockBtn=['#main .toolbar button'];
-const count=t=>data.filter(x=>x.type===t).length;
+const nav=p=>`#nav [data-page=${p}]`;
 const pick=(k,t)=>byId(S[k])?S[k]:data.find(x=>x.type===t)?.id;
-function make(k,type,name){let x=data.find(y=>y.type===type&&y.name===name);if(!x){x={id:slug(name),name,type,status:'provisional',summary:'',details:'',tags:[],links:[]};data.push(x);save()}put({[k]:x.id})}
-const toPage=(p,text)=>({pg:null,text,sel:()=>[nav(p)],done:()=>page===p,must:1});
-const create=(k,type,name,pg,text)=>({pg,text,sel:()=>add,alt:['Pakai nama '+name,()=>make(k,type,name)],base:()=>count(type),done:n=>{const l=data.filter(x=>x.type===type);if(l.length>n){put({[k]:l[l.length-1].id});return true}},must:1,type});
-const mark=()=>[`#main g.m[data-id="${pick('pid','places')}"]`];
+let cur=null,box=null,typed=0;
+addEventListener('input',()=>typed=Date.now(),true);
+const ready=id=>{const i=$(id);return i&&i.value.trim()&&Date.now()-typed>1100};
+function make(k,type,name){let x=data.find(y=>y.type===type&&y.name===name);if(!x){x={id:slug(name),name,type,status:'provisional',summary:'',details:'',tags:[],links:[]};data.push(x);save()}put({[k]:x.id});cur.made=1;closeModal();render()}
+const toPage=(p,t,enter)=>({enter,path:()=>[[nav(p),t]],done:()=>page===p});
+const create=(k,type,name,pg,ask,menu,add)=>({pg,type,base:()=>data.filter(x=>x.type===type).length,
+done:m=>{const l=data.filter(x=>x.type===type);if(l.length>m.base){put({[k]:l[l.length-1].id});return true}return m.made},
+path:()=>[ready('#fn')?['#modal button.primary','Simpan, biar resmi jadi\nbagian duniamu']:['#fn',ask,['atau pakai nama '+name,()=>make(k,type,name)]],['#addBtn',add],['#fab summary',menu]]});
+const marker=()=>`#main g.m[data-id="${pick('pid','places')}"]`,lock='#main .toolbar button';
 const STEPS=[
-{opt:1,ok:1,pg:'home',text:'Di Beranda, kamu bisa ganti judul dan motto. Tap ⚙ lalu Change title.',sel:()=>['#modal','#setTitle','#themeBtn']},
-toPage('map','Tap Peta.'),
-{opt:1,pg:'map',text:'Mau pakai peta sendiri? Tap ⋯ lalu Upload map.',sel:()=>['#modal','#mapBtn','#fab summary']},
-create('cid','characters','Atria','map','Buat karakter pertamamu: ⋯ → Entri baru → isi nama → Simpan.'),
-{...toPage('graph','Tap Relasi.'),enter:()=>{gv='chars';fokus=null}},
-{pg:'graph',enter:()=>{gv='chars'},text:'Tap karaktermu 2×, lihat card-nya, lalu tutup (←).',sel:()=>['#veil .tc',`#main g.n[data-id="${pick('cid','characters')}"]`],done:()=>{if($('#veil'))cur.seen=1;else return !!cur.seen},must:1},
-create('pid','places','Atlas','graph','Sekarang buat tempat: ⋯ → Entri baru → isi nama → Simpan.'),
-toPage('map','Tap Peta.'),
-{pg:'map',text:'Taruh tempatmu di peta: tap ikon palu, lalu Build.',sel:()=>[`.inv button[onclick="build('${pick('pid','places')}')"]`,'button.build',...mark()],done:()=>!!byId(pick('pid','places'))?.map,must:1},
-{pg:'map',enter:()=>{drag=false;mapPage()},text:'Tap nama tempatmu.',sel:()=>['#veil .tc',...mark()],done:()=>!!$('#veil'),must:1,keep:1},
-{opt:1,pg:'map',text:'Ganti kategori tempat lewat ikon-ikon ini.',base:()=>byId(pick('pid','places'))?.map?.icon,done:i=>byId(pick('pid','places'))?.map?.icon!==i,sel:()=>['#veil .kinds',...mark()]},
-{pg:'map',text:'Tap gembok untuk Unlock.',sel:()=>lockBtn,done:()=>drag,must:1},
-{pg:'map',enter:()=>{if(!drag){drag=true;mapPage()}},text:'Geser tempatmu sampai puas, lalu tap gembok untuk Lock.',sel:()=>['#main .atlas'],more:'#main .toolbar button',done:()=>!drag,must:1},
-toPage('book','Tap Manuskrip.'),
-{opt:1,ok:1,pg:'book',text:'Tap ⋯ untuk buat manuskrip baru atau import dokumen.',sel:()=>['#modal','#mmenu','#fab summary']},
-toPage('home','Tap Beranda.'),
-{opt:1,ok:1,any:1,pg:'home',text:'Tap ⋯. Save data untuk backup, Insert data untuk memulihkan.',sel:()=>['#modal','#amenu','#fab summary']},
-toPage('studio','Tap Atria.'),
-{pg:'studio',enter:()=>{const id=window.atlasWelcomeGift?.();if(id)setTimeout(()=>AtriaUI.openDelivery(id),400)},text:'Ada hadiah welcome buat kamu! Tanda tangan untuk menerimanya.',sel:()=>['#sigPad','#delivVeil','#main'],done:()=>!$('#delivVeil #sigPad')&&!window.atlasWelcomeGiftPending(),must:1}];
-let cur=null,sized=null;
-function unsize(){if(sized){sized.style.maxHeight=sized.style.height='';sized=null}}
-function reset(){unsize();closeModal();if(typeof closeCard==='function')closeCard();$('#fab').open=false;const p=$('#setPanel');if(p){p.hidden=true;p.classList.remove('open')}}
+{pg:'home',ok:'#modal button.primary',path:()=>[['#modal','Kasih judul dan motto duniamu.\nUdah pas? Tap Confirm'],['#setTitle','Ganti judulnya di sini'],['#themeBtn','Ini rumahmu.\nBuka roda giginya, yuk']],done:m=>m.hit},
+toPage('map','Sekarang, intip petamu'),
+{pg:'map',ok:'#modal button.primary',path:()=>[['#modal button.primary','Belum punya map?\nTap Confirm, pakai yang bawaan dulu'],['#mapBtn','Upload map-mu sendiri di sini'],['#fab summary','Punya peta impian?\nBuka ini dulu']],done:m=>m.hit},
+create('cid','characters','Atria','map','Siapa nama tokoh pertamamu?','Duniamu masih sepi nih.\nKita isi, yuk','Lahirkan tokoh baru di sini'),
+toPage('graph','Lihat dia di sini',()=>{gv='chars';fokus=null}),
+{pg:'graph',path:()=>[['#veil .tc','Ini kartunya.\nTutup lewat panah kalau udah'],[`#main g.n[data-id="${pick('cid','characters')}"] circle`,fokus===pick('cid','characters')?'Sekali lagi!':'Kenalan dulu, tap dia']],done:m=>{if($('#veil'))m.seen=1;else return m.seen||!pick('cid','characters')}},
+create('pid','places','Atlas','graph','Mau dinamain apa\ntempat pertamamu?','Tokohmu butuh tempat tinggal','Bangun tempat baru di sini'),
+toPage('map','Balik ke peta, yuk'),
+{pg:'map',path:()=>[[`.inv button[onclick="build('${pick('pid','places')}')"]`,'Taruh dia di peta'],['button.build','Tempat barumu nunggu di sini']],done:()=>!pick('pid','places')||!!byId(pick('pid','places')).map},
+{pg:'map',enter:()=>{drag=false;mapPage()},ok:'#veil .kinds button',path:()=>[['#veil .kinds','Tempat macam apa ini?\nPilih ikonnya'],[marker(),'Tap namanya']],done:m=>m.hit},
+{pg:'map',path:()=>[[lock,'Mau pindah rumah?\nBuka gemboknya']],done:()=>drag},
+{pg:'map',enter:()=>{if(!drag){drag=true;mapPage()}},more:[lock,'#main .atlas'],base:()=>JSON.stringify(byId(pick('pid','places'))?.map),path:m=>[JSON.stringify(byId(pick('pid','places'))?.map)!==m.base?[lock,'Udah betah di situ?\nKunci lagi']:['#main .atlas','Geser sesukamu']],done:()=>!drag},
+toPage('book','Ceritamu ditulis di sini'),
+{pg:'book',ok:'#m_save',path:()=>[ready('#m_title')?['#m_save','Simpan naskahmu']:['#m_title','Judul ceritamu apa?',['atau pakai judul Atlas',()=>{$('#m_title').value='Atlas';cur.hit=1;$('#m_save').click()}]],['#mmenu button','Mulai naskah baru'],['#fab summary','Buka lembar kosongmu']],done:m=>m.hit},
+toPage('home','Pulang sebentar'),
+{pg:'home',ok:'#modal button',path:()=>[['#modal .modalhead button','Cadangan disimpan dari sini, kapan aja.\nTutup dulu, yuk'],['#exportBtn','Save data buat cadangan,\nInsert data buat balikin'],['#fab summary','Duniamu berharga.\nIni cara jaganya']],done:m=>m.hit},
+toPage('studio','Ada yang nunggu kamu'),
+{pg:'studio',enter:()=>{S.gift=window.atlasWelcomeGift?.()},path:m=>{if(!$('#sigPad')&&S.gift&&Date.now()-(m.opened||0)>1500){m.opened=Date.now();setTimeout(()=>cur===m&&AtriaUI.openDelivery(S.gift),500)}return[['#sigPad','Hadiah kecil buatmu.\nTanda tangan di sini']]},done:()=>!window.atlasWelcomeGiftPending?.()}];
+function reset(){closeModal();if(typeof closeCard==='function')closeCard();$('#fab').open=false;const p=$('#setPanel');if(p){p.hidden=true;p.classList.remove('open')}}
 const shown=e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&(e.checkVisibility?.()??true)};
-const find=()=>{for(const q of cur.s.sel()){const e=$(q);if(e&&shown(e))return e}};
-function guard(e){if(!cur||root?.querySelector('.ob-tip')?.contains(e.target))return;const el=find();const m=cur.s.more&&$(cur.s.more);if((el&&el.contains(e.target))||m?.contains(e.target)){
-if(cur.s.ok&&e.type==='click'&&e.target.closest('#modal button.primary')){const me=cur;setTimeout(()=>{if(cur===me&&(me.s.any||!shown($('#modal'))))tour(me.n+1)},600)}return}e.preventDefault();e.stopPropagation()}
+const vis=q=>{const e=$(q);return e&&shown(e)?e:null};
+const find=()=>{for(const p of cur.s.path(cur)){const e=vis(p[0]);if(e)return[e,p]}};
+function guard(e){if(!cur||e.target.closest?.('.ob-note'))return;const f=find();if(!f)return;
+const allow=[f[0].closest('g.n')||f[0],$('#modal'),$('#veil'),...(cur.s.more||[]).map($)];
+if(!e.target.closest?.('#delivClose')&&allow.some(a=>a?.contains(e.target))){const m=cur;if(e.type==='click'&&m.s.ok&&e.target.closest(m.s.ok))setTimeout(()=>m.hit=1,500);return}
+e.preventDefault();e.stopPropagation()}
 ['click','pointerdown'].forEach(t=>document.addEventListener(t,guard,true));
-function end(){cur=null;reset();clear()}
-function tour(n,jump){if(n>=STEPS.length){end();drag=false;return finish()}
-const s=STEPS[n],keep=cur?.s.keep;if(!keep)reset();else unsize();put({stage:'tour',step:n});
-if(s.enter)s.enter();if((jump||!cur)&&s.pg&&page!==s.pg)go(s.pg);
-if(!root?.classList.contains('ob-tour')){clear();root=document.createElement('div');root.className='ob ob-tour';root.style.pointerEvents='none';document.body.classList.add('ob-on');root.innerHTML='<div class="ob-hole"></div><div class="ob-tip" role="dialog" style="pointer-events:auto"></div>';document.body.append(root)}
-const base=s.base?.(),was=s.done?.(base),me=cur={s,n};
-const tip=root.querySelector('.ob-tip'),hole=root.querySelector('.ob-hole');
-const main=(was&&s.must&&!s.alt)||s.opt?btn('next','Lanjut',1):s.alt?btn('alt',s.alt[0],1):'';
-tip.innerHTML=`<div class="ob-bar"><i style="width:${(n+1)/STEPS.length*100}%"></i></div><p>${s.text}</p><div class="ob-row"><span>${n?btn('prev','Kembali'):''}${main}</span></div>`;
-bind({skip:()=>{put({stage:'skipped'});end();drag=false;render()},prev:()=>tour(n-1,true),next:()=>tour(n+1),alt:()=>{s.alt[1]();render();tour(n+1)}});
-cancelAnimationFrame(raf);let typed=false,leaving=false;
-(function place(){if(cur!==me)return;
-if(s.type){const t=$('#ft');if(t&&!typed&&shown(t)){t.value=s.type;typed=true}if(!t||!shown(t))typed=false}
-if(!leaving&&!was&&s.done?.(base)){leaving=true;setTimeout(()=>cur===me&&tour(n+1),250)}
-const el=find(),H=innerHeight,h=tip.offsetHeight;
-if(el){if(el.matches('#modal,.atlas')){const room=H-h-(el.id?24:el.getBoundingClientRect().top+20)+'px';sized=el;el.style.maxHeight=room;if(el.id)el.style.overflow='auto';else el.style.height=room}
-const r=el.getBoundingClientRect(),t=r.top-4,b=r.bottom+4;
-Object.assign(hole.style,{top:t+'px',left:Math.max(2,r.left-4)+'px',width:Math.min(innerWidth-4,r.width+8)+'px',height:r.height+8+'px'});
-tip.style.top=(H-b>=h+14?b+10:t>=h+14?t-h-10:el.id==='modal'?8:H-h-8)+'px'}
-raf=requestAnimationFrame(place)})()}
+function end(){cur=null;box=null;cancelAnimationFrame(raf);reset();clear()}
+function tour(n){if(n>=STEPS.length){end();drag=false;return finish()}
+const s=STEPS[n],first=!cur;reset();put({stage:'tour',step:n});s.enter?.();if(first&&s.pg&&page!==s.pg)go(s.pg);
+if(!root?.classList.contains('ob-tour')){clear();root=document.createElement('div');root.className='ob ob-tour';root.innerHTML='<div class="ob-hole"></div><svg class="ob-arrow"><path/></svg><div class="ob-note"></div>';document.body.append(root);document.body.classList.add('ob-on')}
+const me=cur={s,n};me.base=s.base?.();
+const hole=root.querySelector('.ob-hole'),note=root.querySelector('.ob-note'),svg=root.querySelector('.ob-arrow'),path=svg.firstChild;
+let key='',since=0,last=performance.now(),lost=last,leaving=false;
+const hide=()=>{note.classList.remove('on');svg.classList.remove('on')};hide();
+cancelAnimationFrame(raf);
+(function frame(now){if(cur!==me)return;const dt=Math.min(.032,Math.max(0,(now||last)-last)/1000);last=now||last;
+if(!leaving&&s.done(me)){leaving=true;hide();setTimeout(()=>cur===me&&tour(n+1),350)}
+const t=$('#ft');if(s.type&&t&&!t.dataset.ob){t.value=s.type;t.dataset.ob=1}
+const f=!leaving&&find();
+if(f){lost=last;const[el,[sel,text,alt]]=f,r=el.getBoundingClientRect(),W=innerWidth,H=innerHeight;
+const goal=[r.left-6,r.top-6,r.width+12,r.height+12];
+box=box||{v:[0,0,0,0],x:[0,0,W,H]};goal.forEach((g,i)=>{box.v[i]+=((g-box.x[i])*120-box.v[i]*22)*dt;box.x[i]+=box.v[i]*dt});
+const[x,y,w,h]=box.x;Object.assign(hole.style,{left:x+'px',top:y+'px',width:Math.max(0,w)+'px',height:Math.max(0,h)+'px',borderRadius:Math.max(12,Math.min(28,Math.min(w,h)/2))+'px'});
+const k=sel+text;if(k!==key){key=k;since=last;hide()}
+if(last-since>260&&!note.classList.contains('on')){note.textContent=text;if(alt){const a=document.createElement('u');a.textContent=alt[0];a.onclick=ev=>{ev.stopPropagation();alt[1]()};note.append(a)}note.classList.add('on');svg.classList.add('on')}
+const nw=note.offsetWidth,nh=note.offsetHeight,cx=r.left+r.width/2,up=r.top,down=H-r.bottom;
+const above=el.closest('#modal')?up>nh+40:up>down;
+const gap=Math.min(64,Math.max(24,(above?up:down)-nh-12));
+const nx=Math.max(12,Math.min(W-nw-12,cx-nw/2+(cx<W/2?55:-55)));
+const ny=Math.max(10,Math.min(H-nh-10,above?up-gap-nh:r.bottom+gap));
+note.style.left=nx+'px';note.style.top=ny+'px';
+const x1=nx+nw/2,y1=above?ny+nh+4:ny-4,x2=Math.max(r.left+8,Math.min(r.right-8,cx)),y2=above?r.top-12:r.bottom+12;
+if(above?y2>y1+10:y1>y2+10){const bend=x1<x2?-34:34,mx=(x1+x2)/2+bend,my=(y1+y2)/2,a=Math.atan2(y2-my,x2-mx),tip=d=>`${x2-13*Math.cos(a+d)} ${y2-13*Math.sin(a+d)}`;
+path.setAttribute('d',`M${x1} ${y1} Q${mx} ${my} ${x2} ${y2} M${tip(.5)} L${x2} ${y2} L${tip(-.5)}`)}else path.setAttribute('d','')}
+else if(!leaving){hide();if(last-lost>6000){leaving=true;tour(n+1);return}}
+raf=requestAnimationFrame(frame)})()}
 function finish(){put({stage:'done'});screen(`<h2>Your World Awaits.</h2><p>Your map is ready, your ideas have a home, and your journey starts here. There's so much more to discover.</p>${btn('go','Explore Atlas',1)}<p class="muted">You can always explore Atlas at your own pace.</p>`,{go:()=>{clear();install()}})}
 const installed=()=>navigator.standalone||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
 function install(){if(installed()||S.noInstall)return;screen(`<h2>Take Atlas With You</h2><p>Keep your creative world just one tap away. Add Atlas to your home screen for a more app-like experience.</p><p>Semua file tersimpan lokal di perangkatmu. Tidak ada data yang diunggah sama sekali.</p><p><b>Your Work, Your World.</b></p><p id="obh" class="muted"></p><div class="ob-row" style="justify-content:center">${btn('yes','Install Atlas',1)}${btn('no','Maybe Later')}</div>`,{
