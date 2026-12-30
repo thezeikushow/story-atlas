@@ -1754,6 +1754,18 @@ const AtriaArt = (() => {
       px(g, ix + 1, iy + 2, 5, 5, '#3b3532'); px(g, ix + 2, iy + 3, 3, 1, '#6e4730'); px(g, ix + 6, iy + 3, 1, 2, '#262220'); dot(g, ix + 3, iy, '#94a3b8');
     } else if (itemId === 'energydrink') {
       px(g, ix + 2, iy + 1, 4, 7, '#2e78b0'); px(g, ix + 3, iy + 2, 2, 5, '#4aa6d8'); px(g, ix + 3, iy + 3, 2, 2, '#ffe066');
+    } else if (/^(es_teh|es_kopi_susu|es_matcha|es_lemon|es_cokelat|es_cendol|susu_buah|smoothie_buah)$/.test(itemId)) {
+      const col = itemId === 'es_matcha' ? '#6bbd6f' : itemId === 'es_lemon' ? '#f5cf78' : itemId === 'susu_buah' || itemId === 'smoothie_buah' ? '#f29cb0' : itemId === 'es_cokelat' ? '#6b4431' : itemId === 'es_cendol' ? '#589c5c' : itemId === 'es_kopi_susu' ? '#a6764c' : '#c98b4a';
+      px(g, ix + 2, iy + 2, 4, 6, col); px(g, ix + 2, iy + 1, 4, 1, '#fff'); px(g, ix + 4, iy - 1, 1, 3, '#e05a6d');
+    } else if (/^(es_krim|es_krim_buah)$/.test(itemId)) {
+      px(g, ix + 2, iy + 4, 4, 4, '#d9952b'); px(g, ix + 1, iy + 2, 6, 3, itemId === 'es_krim_buah' ? '#f29cb0' : '#fff7ed'); px(g, ix + 3, iy + 1, 2, 1, '#e05a6d');
+    } else if (/^(kopi_panas|cokelat_panas|teh_jahe)$/.test(itemId)) {
+      const col = itemId === 'cokelat_panas' ? '#6b4431' : itemId === 'teh_jahe' ? '#d9a432' : '#4a2f1d';
+      px(g, ix + 1, iy + 3, 5, 4, '#e3d9cc'); px(g, ix + 2, iy + 3, 3, 2, col); px(g, ix + 6, iy + 4, 1, 2, '#8f8273'); dot(g, ix + 3, iy + 1, '#94a3b8');
+    } else if (itemId === 'ramen_susu') {
+      px(g, ix, iy + 4, 8, 4, '#c45247'); px(g, ix + 1, iy + 3, 6, 2, '#fff7ed'); px(g, ix + 3, iy + 2, 2, 1, '#f5cf78');
+    } else if (itemId === 'keju') {
+      px(g, ix + 1, iy + 3, 6, 4, '#f5cf78'); dot(g, ix + 2, iy + 5, '#d99f2b'); dot(g, ix + 5, iy + 4, '#d99f2b');
     } else {
       px(g, ix + 1, iy + 3, 6, 4, '#e0893d'); px(g, ix + 2, iy + 2, 4, 2, '#f5cf78');
     }
@@ -4978,6 +4990,28 @@ const AtriaArt = (() => {
       pkg_food: R(3,4,10,10,'#dc2626')+R(4,5,8,2,'#b91c1c')+R(6,2,1,2,'#fffaf2')+R(9,2,1,2,'#fffaf2')+R(6,2,4,1,'#fffaf2')+R(5,8,6,3,'#fffaf2')+R(6,9,4,1,'#dc2626'),
       pkg_produce: R(2,3,12,10,'#fffdf7')+R(2,3,12,2,'#d9f7e1')+R(7,8,2,4,'#8bc34a')+R(5,5,6,4,'#2e7d32')+R(4,6,8,2,'#388e3c'),
       pkg_meat: R(2,3,12,10,'#fffdf7')+R(2,3,12,2,'#2563eb')+R(4,6,8,5,'#dc2626')+R(5,7,6,1,'#ef4444')+R(8,8,2,2,'#fffaf2'),
+      // Water, Ice, Freezer, Milk, Drinks & Dairy Recipes
+      freezer: R(2,2,12,12,'#cbd5e1')+R(3,3,10,4,'#e0f2fe')+R(4,4,2,2,'#7dd3fc')+R(8,4,2,2,'#bae6fd')+R(3,8,10,5,'#94a3b8')+R(10,9,1,3,'#475569'),
+      air: R(4,3,8,11,'#7dd3fc')+R(5,2,6,2,'#2563eb')+R(5,5,2,7,'#e0f2fe')+R(4,7,8,2,'#fffaf2'),
+      es_batu: R(2,5,6,6,'#bae6fd')+R(3,6,2,2,'#fff')+R(8,7,6,6,'#7dd3fc')+R(9,8,2,2,'#fff')+R(6,3,5,4,'#e0f2fe'),
+      susu: R(4,4,8,10,'#fffdf7')+R(5,2,6,2,'#38bdf8')+R(4,7,8,2,'#93c5fd')+R(6,10,4,2,'#e2e8f0'),
+      teh: R(3,6,10,7,'#70a85c')+R(5,4,6,4,'#488c4b')+R(4,5,2,2,'#a8e6cf'),
+      kopi: R(4,4,4,8,'#5a3a28')+R(8,5,4,7,'#4a2f1d')+R(5,5,1,6,'#2d1b10')+R(9,6,1,5,'#2d1b10'),
+      lemon: R(3,4,10,8,'#facc15')+R(4,3,8,1,'#fde047')+R(4,12,8,1,'#ca8a04')+R(5,6,3,2,'#fef9c3'),
+      matcha: R(3,6,10,7,'#4d7c0f')+R(4,5,8,2,'#84cc16')+R(5,4,6,2,'#a3e635'),
+      cokelat: R(3,5,10,8,'#5c3a21')+R(4,4,8,2,'#7c4d2d')+R(5,7,2,2,'#8d5b37'),
+      keju: R(2,6,12,8,'#f5cf78')+R(3,4,9,3,'#fde047')+R(4,8,2,2,'#d99f2b')+R(9,10,2,2,'#d99f2b'),
+      ramen_susu: R(2,8,12,6,'#c45247')+R(3,6,10,3,'#fff7ed')+R(4,5,4,2,'#f5cf78')+R(9,5,3,2,'#f2c46d'),
+      es_krim: R(5,9,6,5,'#d9952b')+R(6,11,4,2,'#c4814b')+R(3,4,10,6,'#fff7ed')+R(5,2,6,3,'#f5eee4')+R(7,1,2,2,'#d94c4c'),
+      es_krim_buah: R(5,9,6,5,'#d9952b')+R(6,11,4,2,'#c4814b')+R(3,4,10,6,'#f29cb0')+R(5,2,6,3,'#fbcfe8')+R(7,1,2,2,'#e11d48'),
+      es_teh: R(4,4,8,10,'#e0f2fe')+R(5,6,6,7,'#c98b4a')+R(5,6,2,2,'#fff')+R(9,1,1,6,'#e05a6d'),
+      kopi_panas: R(3,6,8,7,'#e3d9cc')+R(4,6,6,2,'#4a2f1d')+R(11,7,2,4,'#8f8273')+R(6,2,1,3,'#94a3b8'),
+      es_kopi_susu: R(4,4,8,10,'#e0f2fe')+R(5,5,6,4,'#fff7ed')+R(5,9,6,4,'#6b4431')+R(9,1,1,5,'#262220'),
+      es_matcha: R(4,4,8,10,'#e0f2fe')+R(5,5,6,4,'#fff7ed')+R(5,9,6,4,'#6bbd6f')+R(9,1,1,5,'#3f6212'),
+      susu_buah: R(4,4,8,10,'#f9a8d4')+R(5,5,6,4,'#fbcfe8')+R(5,1,2,3,'#e11d48')+R(9,1,1,5,'#f43f5e'),
+      es_lemon: R(4,4,8,10,'#e0f2fe')+R(5,6,6,7,'#fef08a')+R(5,6,2,2,'#fff')+R(8,3,4,3,'#facc15'),
+      cokelat_panas: R(3,6,8,7,'#d9cfc1')+R(4,6,6,2,'#5c3a21')+R(11,7,2,4,'#8f8273')+R(6,2,1,3,'#94a3b8'),
+      es_cokelat: R(4,4,8,10,'#e0f2fe')+R(5,5,6,8,'#6b4431')+R(5,5,3,2,'#fff7ed')+R(9,1,1,5,'#4a2f1d'),
       pkg_cargo: R(2,3,12,10,'#94a3b8')+R(2,3,12,2,'#f59e0b')+R(2,7,12,1,'#64748b')+R(4,9,4,3,'#f8fafc'),
       pkg_gift: R(2,5,12,9,'#e11d48')+R(1,3,14,3,'#f43f5e')+R(7,3,2,11,'#facc15')+R(2,8,12,2,'#facc15')+R(4,1,3,2,'#fde047')+R(9,1,3,2,'#fde047'),
       // Dedicated Shopfront Material Icons (exact representations!)

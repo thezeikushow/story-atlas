@@ -149,12 +149,12 @@ const AtriaData = (() => {
   const MOVE_TRAVEL_SEC = 5;
   const moveTravelMin = (fromId, toId) => (fromId === toId ? 0 : 0);
 
-  // --- Fridge Upgrade Tiers (distinct item slots; ingredients still stack max 64!) ---
+  // --- Fridge Upgrade Tiers (distinct item slots + separate Freezer slots; ingredients stack max 64!) ---
   const FRIDGE_TIERS = [
     null,
-    { lvl: 1, name: 'Basic Fridge',        price: 0,   slots: 4 },
-    { lvl: 2, name: 'Family Fridge',       price: 120, slots: 8 },
-    { lvl: 3, name: 'Smart Studio Fridge', price: 280, slots: 12 }
+    { lvl: 1, name: 'Basic Fridge',        price: 0,   slots: 4,  freezerSlots: 2 },
+    { lvl: 2, name: 'Family Fridge',       price: 120, slots: 8,  freezerSlots: 4 },
+    { lvl: 3, name: 'Smart Studio Fridge', price: 280, slots: 12, freezerSlots: 6 }
   ];
 
   // --- Kitchen Counter Upgrade Tiers (visual upgrades + max 10% faster cooking!) ---
@@ -915,7 +915,8 @@ const AtriaData = (() => {
     { id: 'panggangan', name: 'Panggangan', price: 24, desc: 'Grill plate for searing & roasting.' },
     { id: 'oven',       name: 'Oven',       price: 42, desc: 'Cozy countertop oven for baking.' },
     { id: 'pisau',      name: 'Pisau',      price: 14, desc: 'Sharp chef knife for fresh prep & salads.' },
-    { id: 'blender',    name: 'Blender',    price: 30, desc: 'Blender for drinks, smoothies & purees.' }
+    { id: 'blender',    name: 'Blender',    price: 30, desc: 'Blender for drinks, smoothies & purees.' },
+    { id: 'freezer',    name: 'Freezer',    price: 0,  builtin: true, desc: 'Built-in fridge freezer for meat, ice & frozen desserts.' }
   ];
 
   // --- Cooking Ingredients (stored in Fridge!) ---
@@ -945,7 +946,16 @@ const AtriaData = (() => {
     { id: 'nasi',  name: 'Nasi',  cat: 'veg',  price: 3, desc: 'Steamed white rice.' },
     { id: 'buah',  name: 'Buah',  cat: 'veg',  price: 4, desc: 'Mixed fresh berries.' },
     { id: 'roti',  name: 'Roti',  cat: 'veg',  price: 3, desc: 'Thick bakery slice.' },
-    { id: 'mie',   name: 'Mie',   cat: 'veg',  price: 3, desc: 'Springy egg noodles.' }
+    { id: 'mie',   name: 'Mie',   cat: 'veg',  price: 3, desc: 'Springy egg noodles.' },
+    // Minuman & Olahan Susu / Freezer
+    { id: 'air',     name: 'Air Minum',     cat: 'liquid',  price: 2, desc: 'Clean water — drink base or freeze in Freezer into Es Batu (60s).' },
+    { id: 'es_batu', name: 'Es Batu',       cat: 'freezer', price: 8, desc: 'Ice cubes (4× water price). Freeze Air for free in Freezer!' },
+    { id: 'susu',    name: 'Susu',          cat: 'liquid',  price: 5, desc: 'Fresh creamy milk for drinks, keju, es krim & ramen susu.' },
+    { id: 'teh',     name: 'Daun Teh',      cat: 'veg',     price: 3, desc: 'Fragrant tea leaves for hot or iced tea.' },
+    { id: 'kopi',    name: 'Biji Kopi',     cat: 'veg',     price: 4, desc: 'Roasted coffee beans for café drinks.' },
+    { id: 'lemon',   name: 'Lemon',         cat: 'veg',     price: 3, desc: 'Bright zesty lemon for iced citrus drinks.' },
+    { id: 'matcha',  name: 'Bubuk Matcha',  cat: 'veg',     price: 5, desc: 'Stone-ground matcha powder.' },
+    { id: 'cokelat', name: 'Bubuk Cokelat', cat: 'veg',     price: 4, desc: 'Rich cocoa powder for hot or iced chocolate.' }
   ];
 
   // --- Seasonings / Bumbu (kept in Fridge; NOT consumed on burnt cook!) ---
@@ -1070,10 +1080,85 @@ const AtriaData = (() => {
       desc: 'Rich dark savory East Javanese beef stew.'
     },
     {
-      id: 'es_cendol', name: 'Es Cendol', cookSec: 11, energy: 42, bond: 4,
-      tools: ['blender'], ing: ['buah', 'nasi'], seas: ['gula'],
+      id: 'es_cendol', name: 'Es Cendol', cat: 'dessert', frozen: true, cookSec: 11, energy: 42, bond: 4,
+      tools: ['blender', 'freezer'], ing: ['buah', 'nasi', 'es_batu'], seas: ['gula'],
       buff: { stat: 'print', mult: 0.82 }, unlock: 'milestone', milestoneLabel: 'Upgrade Fridge to Lv.2',
       desc: 'Sweet chilled dessert drink from your smart fridge.'
+    },
+    // --- Olahan Susu ---
+    {
+      id: 'keju', name: 'Keju', cat: 'susu', cookSec: 16, energy: 30, bond: 3,
+      tools: ['panci'], ing: ['susu'], seas: ['garam'],
+      buff: { stat: 'energy', mult: 0.86 }, unlock: 'start',
+      desc: 'Creamy homemade cheese curdled gently from milk.'
+    },
+    {
+      id: 'ramen_susu', name: 'Ramen Susu', cat: 'susu', cookSec: 18, energy: 58, bond: 4,
+      tools: ['panci'], ing: ['mie', 'susu', 'telur', 'bawang_putih'], seas: ['garam'],
+      buff: { stat: 'all', mult: 0.84 }, unlock: 'shop', recipePrice: 24,
+      desc: 'Rich creamy milk-broth ramen topped with soft egg.'
+    },
+    // --- Dessert & Beku (Freezer) ---
+    {
+      id: 'es_krim', name: 'Es Krim Susu', cat: 'dessert', frozen: true, cookSec: 14, energy: 36, bond: 4,
+      tools: ['freezer', 'blender'], ing: ['susu', 'es_batu'], seas: ['gula'],
+      buff: { stat: 'energy', mult: 0.84 }, unlock: 'start',
+      desc: 'Silky cold vanilla milk ice cream churned with ice.'
+    },
+    {
+      id: 'es_krim_buah', name: 'Es Krim Buah', cat: 'dessert', frozen: true, cookSec: 16, energy: 44, bond: 4,
+      tools: ['freezer', 'blender'], ing: ['susu', 'buah', 'es_batu'], seas: ['gula'],
+      buff: { stat: 'model', mult: 0.82 }, unlock: 'shop', recipePrice: 22,
+      desc: 'Refreshing berry cream gelato from the Freezer.'
+    },
+    // --- Minuman Variatif ---
+    {
+      id: 'es_teh', name: 'Es Teh Manis', cat: 'minuman', cookSec: 6, energy: 18, bond: 2,
+      tools: ['panci', 'freezer'], ing: ['teh', 'air', 'es_batu'], seas: ['gula'],
+      buff: { stat: 'energy', mult: 0.88 }, unlock: 'start',
+      desc: 'Classic chilled sweet iced tea.'
+    },
+    {
+      id: 'kopi_panas', name: 'Kopi Panas', cat: 'minuman', cookSec: 6, energy: 16, bond: 2,
+      tools: ['panci'], ing: ['kopi', 'air'], seas: ['gula'],
+      buff: { stat: 'model', mult: 0.84 }, unlock: 'start',
+      desc: 'Freshly brewed aromatic hot coffee.'
+    },
+    {
+      id: 'es_kopi_susu', name: 'Es Kopi Susu', cat: 'minuman', cookSec: 7, energy: 24, bond: 3,
+      tools: ['blender', 'freezer'], ing: ['kopi', 'susu', 'es_batu'], seas: ['gula'],
+      buff: { stat: 'model', mult: 0.80 }, unlock: 'shop', recipePrice: 20,
+      desc: 'Creamy iced milk coffee — studio favorite!'
+    },
+    {
+      id: 'es_matcha', name: 'Es Matcha Latte', cat: 'minuman', cookSec: 8, energy: 26, bond: 3,
+      tools: ['blender', 'freezer'], ing: ['matcha', 'susu', 'es_batu'], seas: ['gula'],
+      buff: { stat: 'print', mult: 0.82 }, unlock: 'shop', recipePrice: 22,
+      desc: 'Smooth iced matcha milk latte.'
+    },
+    {
+      id: 'susu_buah', name: 'Strawberry Milk', cat: 'minuman', cookSec: 6, energy: 28, bond: 3,
+      tools: ['blender'], ing: ['susu', 'buah'], seas: ['gula'],
+      buff: { stat: 'energy', mult: 0.84 }, unlock: 'shop', recipePrice: 18,
+      desc: 'Sweet blended berry milk.'
+    },
+    {
+      id: 'es_lemon', name: 'Es Lemon Segar', cat: 'minuman', cookSec: 5, energy: 20, bond: 2,
+      tools: ['pisau', 'freezer'], ing: ['lemon', 'air', 'es_batu'], seas: ['gula'],
+      buff: { stat: 'energy', mult: 0.85 }, unlock: 'shop', recipePrice: 16,
+      desc: 'Crisp zesty iced lemonade.'
+    },
+    {
+      id: 'cokelat_panas', name: 'Cokelat Panas', cat: 'minuman', cookSec: 8, energy: 26, bond: 3,
+      tools: ['panci'], ing: ['cokelat', 'susu'], seas: ['gula'],
+      buff: { stat: 'print', mult: 0.82 }, unlock: 'shop', recipePrice: 18,
+      desc: 'Cozy velvety hot chocolate.'
+    },
+    {
+      id: 'es_cokelat', name: 'Es Cokelat', cat: 'minuman', cookSec: 7, energy: 28, bond: 3,
+      tools: ['blender', 'freezer'], ing: ['cokelat', 'susu', 'es_batu'], seas: ['gula'],
+      buff: { stat: 'all', mult: 0.85 }, unlock: 'shop', recipePrice: 19,
+      desc: 'Icy rich chocolate shake.'
     },
     {
       id: 'burnt', name: 'Burnt Dish', cookSec: 8, energy: 5, bond: -1,
@@ -1081,6 +1166,11 @@ const AtriaData = (() => {
       desc: 'Charcoal surprise... Oops! Try following a recipe.'
     }
   ];
+  RECIPES.forEach(r => {
+    if (!r.cat && r.id !== 'burnt') {
+      r.cat = (r.id === 'teh_jahe' || r.id === 'smoothie_buah') ? 'minuman' : 'utama';
+    }
+  });
 
   // --- 10 Distinct Atlobook Clients ---
   const CLIENTS = [
@@ -1377,11 +1467,41 @@ const AtriaData = (() => {
     [5,'farhan','Farhan','Aerospace Student','Eager & Bright','energydrink',{hair:'#2d2420',skin:'#d6ad8c',shirt:'#334155',acc:'glasses',style:'short'},['drone','prosthetic','gearbox','gimbal'],'Testing structural lightness for capstone!'],
     [5,'citra','Citra','Music Producer','Chill & Funky','ramen',{hair:'#be185d',skin:'#f5d0b5',shirt:'#6d28d9',acc:'none',style:'bob'},['keycap','cable','stand','lantern'],'Custom mounts for my synth & cable wall.']
   ];
-  EXTRA_CLIENTS_RAW.forEach(([propReq, id, name, job, trait, favFood, avatar, prefers, rsn]) => {
+  // Bond Lv.3 & Lv.5 exclusive rewards for the +20 property-unlocked clients!
+  const EXTRA_GIFT_POOL_L3 = [
+    ['recipe', 'es_kopi_susu', 'Es Kopi Susu recipe'],
+    ['recipe', 'ramen_susu', 'Ramen Susu recipe'],
+    ['recipe', 'es_krim_buah', 'Es Krim Buah recipe'],
+    ['recipe', 'es_matcha', 'Es Matcha Latte recipe'],
+    ['recipe', 'es_cokelat', 'Es Cokelat recipe'],
+    ['recipe', 'susu_buah', 'Strawberry Milk recipe'],
+    ['recipe', 'es_lemon', 'Es Lemon Segar recipe'],
+    ['recipe', 'cokelat_panas', 'Cokelat Panas recipe'],
+    ['recipe', 'ayam_panggang', 'Ayam Panggang recipe'],
+    ['recipe', 'udang_asam', 'Udang Asam recipe']
+  ];
+  const EXTRA_GIFT_POOL_L5 = [
+    ['model', 'r_chibi_drake', 'Crystal Drake (Resin) blueprint'],
+    ['model', 'm_turbine', 'Micro Turbine Rotor (Metal) blueprint'],
+    ['model', 'm_exoskel', 'Exo-Joint Hinge (Metal) blueprint'],
+    ['model', 'r_watch_case', 'Tourbillon Case (Resin) blueprint'],
+    ['model', 'r_crown', 'Royal Tiara Mold (Resin) blueprint'],
+    ['model', 'medcase', 'Emergency Med Case blueprint'],
+    ['model', 'gimbal', 'Micro Drone Gimbal blueprint'],
+    ['model', 'gearbox', 'Servo Gearbox blueprint'],
+    ['recipe', 'rawon_sapi', 'Rawon Sapi secret recipe'],
+    ['recipe', 'nasi_liwet', 'Nasi Liwet heirloom recipe']
+  ];
+  EXTRA_CLIENTS_RAW.forEach(([propReq, id, name, job, trait, favFood, avatar, prefers, rsn], idx) => {
     const reasons = {};
     prefers.forEach(p => { reasons[p] = rsn; });
+    const g3 = EXTRA_GIFT_POOL_L3[idx % EXTRA_GIFT_POOL_L3.length];
+    const g5 = EXTRA_GIFT_POOL_L5[idx % EXTRA_GIFT_POOL_L5.length];
     CLIENTS.push({
-      id, name, job, trait, favFood, propReq, gift: null, prefers, avatar, reasons,
+      id, name, job, trait, favFood, propReq,
+      gift: { type: g3[0], id: g3[1], bondReq: 210, label: g3[2] },
+      gift5: { type: g5[0], id: g5[1], bondReq: 350, label: g5[2] },
+      prefers, avatar, reasons,
       chats: {
         low:  [`Hi! I am ${name} (${job}). Heard great things about Atria Studio!`, `Nice to meet you — excited to work together.`],
         mid:  [`Always love checking in with you! How are the printers running?`, `My ${job.toLowerCase()} work gets so much easier with your prints.`],

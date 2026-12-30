@@ -96,17 +96,17 @@
   const BUFF_LABEL = { energy: 'Energy cost', print: 'Print time', model: 'Modeling time', all: 'Modeling & print time' };
   const buffText = (b, ms) => `${BUFF_LABEL[b.stat]} -${Math.round((1 - b.mult) * 100)}% · ${ms / 36e5}h`;
   const FOODS = [
-    { id: 'onigiri', name: 'Onigiri', price: 4, energy: 20, bond: 1, buff: { stat: 'energy', mult: 0.9 } },
-    { id: 'tea', name: 'Bubble Tea', price: 7, energy: 30, bond: 2, buff: { stat: 'model', mult: 0.9 } },
-    { id: 'cake', name: 'Matcha Cake', price: 10, energy: 40, bond: 3, buff: { stat: 'print', mult: 0.9 } },
-    { id: 'ramen', name: 'Hot Ramen', price: 14, energy: 55, bond: 3, buff: { stat: 'model', mult: 0.9 } },
-    { id: 'bento', name: 'Deluxe Bento', price: 22, energy: 80, bond: 5, buff: { stat: 'all', mult: 0.9 } }
+    { id: 'onigiri', name: 'Onigiri', price: 16, energy: 20, bond: 1, buff: { stat: 'energy', mult: 0.9 } },
+    { id: 'tea', name: 'Bubble Tea', price: 24, energy: 30, bond: 2, buff: { stat: 'model', mult: 0.9 } },
+    { id: 'cake', name: 'Matcha Cake', price: 36, energy: 40, bond: 3, buff: { stat: 'print', mult: 0.9 } },
+    { id: 'ramen', name: 'Hot Ramen', price: 48, energy: 55, bond: 3, buff: { stat: 'model', mult: 0.9 } },
+    { id: 'bento', name: 'Deluxe Bento', price: 72, energy: 80, bond: 5, buff: { stat: 'all', mult: 0.9 } }
   ];
   const DRINKS = [
-    { id: 'brewedtea', name: 'Hot Tea', price: 12, bond: 1, buff: { stat: 'energy', mult: 0.75 }, color: '#c98b4a', desc: 'Light energy use while modeling.' },
-    { id: 'chocolate', name: 'Hot Chocolate', price: 16, bond: 2, buff: { stat: 'print', mult: 0.75 }, color: '#6b4431', desc: 'Printer runs faster.' },
-    { id: 'coffee', name: 'Black Coffee', price: 18, bond: 2, buff: { stat: 'model', mult: 0.75 }, color: '#5a3a28', desc: '3D modeling runs faster.' },
-    { id: 'energydrink', name: 'Energy Drink', price: 26, bond: 2, buff: { stat: 'all', mult: 0.7 }, color: '#4aa6d8', desc: 'Modeling & printing faster.' }
+    { id: 'brewedtea', name: 'Hot Tea', price: 32, bond: 1, buff: { stat: 'energy', mult: 0.75 }, color: '#c98b4a', desc: 'Light energy use while modeling.' },
+    { id: 'chocolate', name: 'Hot Chocolate', price: 42, bond: 2, buff: { stat: 'print', mult: 0.75 }, color: '#6b4431', desc: 'Printer runs faster.' },
+    { id: 'coffee', name: 'Black Coffee', price: 48, bond: 2, buff: { stat: 'model', mult: 0.75 }, color: '#5a3a28', desc: '3D modeling runs faster.' },
+    { id: 'energydrink', name: 'Energy Drink', price: 68, bond: 2, buff: { stat: 'all', mult: 0.7 }, color: '#4aa6d8', desc: 'Modeling & printing faster.' }
   ];
 
   const HAIR = AtriaData.HAIR;
@@ -260,13 +260,15 @@
       inventory: [],
       market: [],
       fridge: {},
+      freezer: {},
+      freezingJobs: [],
       buff: null,
       deliveries: [],
       salon: null,
-      cookware: {},
+      cookware: { panci: 1, wajan: 1, freezer: 1 },
       cooking: null,
       unlockedModels: { stand: 1, cable: 1, grip: 1 },
-      unlockedRecipes: { telur_dadar: 1, telur_balado: 1, sup_sayur: 1 },
+      unlockedRecipes: { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, keju: 1, es_krim: 1, es_teh: 1, kopi_panas: 1 },
       printQueue: [],
       clients: {},
       orders: [],
@@ -293,10 +295,26 @@
     base.inventory = base.inventory || [];
     base.market = base.market || [];
     base.fridge = base.fridge || {};
+    base.freezer = base.freezer || {};
+    base.freezingJobs = Array.isArray(base.freezingJobs) ? base.freezingJobs : [];
     base.seasDur = base.seasDur || {};
     base.kitchenSpices = base.kitchenSpices || {};
     base.fridgeLvl = base.fridgeLvl || 1;
     base.kitchenLvl = base.kitchenLvl || 1;
+    base.cookware = { ...(base.cookware || {}), freezer: 1 };
+    // Migrate legacy meat / ice / frozen dishes from Fridge into Freezer!
+    AtriaData.INGREDIENTS.filter(i => i.cat === 'meat' || i.cat === 'freezer').forEach(fm => {
+      if ((base.fridge[fm.id] || 0) > 0) {
+        base.freezer[fm.id] = Math.min(AtriaData.ING_STACK_MAX, (base.freezer[fm.id] || 0) + base.fridge[fm.id]);
+        delete base.fridge[fm.id];
+      }
+    });
+    AtriaData.RECIPES.filter(r => r.frozen).forEach(fr => {
+      if ((base.fridge[fr.id] || 0) > 0) {
+        base.freezer[fr.id] = (base.freezer[fr.id] || 0) + base.fridge[fr.id];
+        delete base.fridge[fr.id];
+      }
+    });
     // Migrate legacy spices from Fridge onto Kitchen Counter!
     AtriaData.INGREDIENTS.filter(i => i.cat === 'spices').forEach(sp => {
       if ((base.fridge[sp.id] || 0) > 0) {
@@ -401,14 +419,21 @@
       }
       if (!base.roomsData[curRk].fridge) {
         base.roomsData[curRk].fridge = { ...(base.fridge || {}) };
+        base.roomsData[curRk].freezer = { ...(base.freezer || {}) };
+        base.roomsData[curRk].freezingJobs = [...(base.freezingJobs || [])];
         base.roomsData[curRk].kitchenSpices = { ...(base.kitchenSpices || {}) };
         base.roomsData[curRk].seasDur = { ...(base.seasDur || {}) };
+      } else if (!base.roomsData[curRk].freezer) {
+        base.roomsData[curRk].freezer = { ...(base.freezer || {}) };
+        base.roomsData[curRk].freezingJobs = [...(base.freezingJobs || [])];
       }
     }
     Object.keys(base.roomsData).forEach(rk => {
       if (rk === curRk) return;
       if (!base.roomsData[rk].spoolInv) Object.assign(base.roomsData[rk], mkEmptyMats());
       if (!base.roomsData[rk].fridge) base.roomsData[rk].fridge = {};
+      if (!base.roomsData[rk].freezer) base.roomsData[rk].freezer = {};
+      if (!Array.isArray(base.roomsData[rk].freezingJobs)) base.roomsData[rk].freezingJobs = [];
       if (!base.roomsData[rk].kitchenSpices) base.roomsData[rk].kitchenSpices = {};
       if (!base.roomsData[rk].seasDur) base.roomsData[rk].seasDur = {};
     });
@@ -428,7 +453,7 @@
     base.cart = base.cart || [];
     base.cookware = base.cookware || {};
     base.unlockedModels = { stand: 1, cable: 1, grip: 1, ...(base.unlockedModels || {}) };
-    base.unlockedRecipes = { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, ...(base.unlockedRecipes || {}) };
+    base.unlockedRecipes = { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, keju: 1, es_krim: 1, es_teh: 1, kopi_panas: 1, ...(base.unlockedRecipes || {}) };
     base.clients = base.clients || {};
     base.orders = base.orders || [];
     base.interactUsedDay = base.interactUsedDay || {};
@@ -1014,15 +1039,30 @@
     const it = AtriaData.INGREDIENTS.find(x => x.id === id);
     return !!it && it.cat === 'spices';
   };
-  const ingStock = id => isSpiceIng(id) ? (A.kitchenSpices[id] || 0) : (A.fridge[id] || 0);
+  const isFreezerItem = id => {
+    const ing = AtriaData.INGREDIENTS.find(x => x.id === id);
+    if (ing) return ing.cat === 'meat' || ing.cat === 'freezer';
+    const rec = AtriaData.RECIPES.find(x => x.id === id);
+    return !!rec?.frozen;
+  };
+  const ingStock = id => {
+    if (isSpiceIng(id)) return A.kitchenSpices[id] || 0;
+    if (isFreezerItem(id)) return (A.freezer?.[id] || 0) + (A.fridge[id] || 0);
+    return A.fridge[id] || 0;
+  };
   const setIngStock = (id, v) => {
-    const store = isSpiceIng(id) ? A.kitchenSpices : A.fridge;
+    const store = isSpiceIng(id) ? A.kitchenSpices : isFreezerItem(id) ? (A.freezer = A.freezer || {}) : A.fridge;
+    if (isFreezerItem(id) && A.fridge[id]) delete A.fridge[id];
     if (v <= 0) delete store[id];
     else store[id] = Math.min(AtriaData.ING_STACK_MAX, v);
   };
   const fridgeSlotMax = () => (AtriaData.FRIDGE_TIERS[A.fridgeLvl || 1] || AtriaData.FRIDGE_TIERS[1]).slots;
   const fridgeSlotCount = () => Object.keys(A.fridge || {}).filter(k => (A.fridge[k] || 0) > 0).length;
-  const canFitFridge = id => (A.fridge[id] || 0) > 0 || fridgeSlotCount() < fridgeSlotMax();
+  const freezerSlotMax = () => (AtriaData.FRIDGE_TIERS[A.fridgeLvl || 1] || AtriaData.FRIDGE_TIERS[1]).freezerSlots || 2;
+  const freezerSlotCount = () => Object.keys(A.freezer || {}).filter(k => (A.freezer[k] || 0) > 0).length + (A.freezingJobs || []).length;
+  const canFitFridge = id => isFreezerItem(id)
+    ? ((A.freezer?.[id] || 0) > 0 || freezerSlotCount() < freezerSlotMax())
+    : ((A.fridge[id] || 0) > 0 || fridgeSlotCount() < fridgeSlotMax());
   const kitchenCookMult = () => (AtriaData.KITCHEN_TIERS[A.kitchenLvl || 1] || AtriaData.KITCHEN_TIERS[1]).cookMult;
   const passiveBuffMult = stat => {
     const rk = A.room || 'bedroom';
@@ -1050,7 +1090,7 @@
     return act * passiveBuffMult(stat);
   };
   const buffActive = () => !!A.buff && A.buff.until > Date.now();
-  const fridgeTotal = () => Object.values(A.fridge || {}).reduce((s, n) => s + (n || 0), 0);
+  const fridgeTotal = () => Object.values(A.fridge || {}).reduce((s, n) => s + (n || 0), 0) + Object.values(A.freezer || {}).reduce((s, n) => s + (n || 0), 0);
   const getConsumable = id => {
     const f = FOODS.find(x => x.id === id);
     if (f) return { ...f, kind: 'food', durMs: FOOD_BUFF_MS };
@@ -1210,8 +1250,8 @@
     slot2: 0, slot3: 0, slot4: 0, resinSlot2: 0, resinSlot3: 0, resinSlot4: 0, metalSlot2: 0, metalSlot3: 0, metalSlot4: 0,
     fridgeLvl: 1, kitchenLvl: 1,
     resinPrinter: 0, ultraclean: 0, metalPrinter: 0,
-    cookware: { panci: 1, wajan: 1 }, // 2 basic kitchen tools on new property!
-    fridge: {}, kitchenSpices: {}, seasDur: {}, // Separate fridge & kitchen pantry per house!
+    cookware: { panci: 1, wajan: 1, freezer: 1 }, // 2 basic tools + built-in Freezer on new property!
+    fridge: {}, freezer: {}, freezingJobs: [], kitchenSpices: {}, seasDur: {}, // Separate fridge/freezer per house!
     modelJobs: [], blueprints: [], printJobs: [], printQueue: [],
     resinJobs: [], resinWash: [], metalJobs: [],
     ...freshMatInv()
@@ -1228,8 +1268,10 @@
       resinPrinter: A.own.resinPrinter ? 1 : 0,
       ultraclean: A.own.ultraclean ? 1 : 0,
       metalPrinter: A.own.metalPrinter ? 1 : 0,
-      cookware: { ...(A.cookware || {}) },
+      cookware: { ...(A.cookware || {}), freezer: 1 },
       fridge: { ...(A.fridge || {}) },
+      freezer: { ...(A.freezer || {}) },
+      freezingJobs: [...(A.freezingJobs || [])],
       kitchenSpices: { ...(A.kitchenSpices || {}) },
       seasDur: { ...(A.seasDur || {}) },
       modelJobs: A.modelJobs, blueprints: A.blueprints,
@@ -1258,8 +1300,10 @@
     A.own.metalPrinter = rd.metalPrinter ? 1 : 0;
     if (A.printerType === 'metal' && !A.own.metalPrinter) A.printerType = 'fdm';
     if (A.printerType === 'resin' && !A.own.resinPrinter) A.printerType = 'fdm';
-    A.cookware = rd.cookware || { panci: 1, wajan: 1 };
+    A.cookware = { ...(rd.cookware || { panci: 1, wajan: 1 }), freezer: 1 };
     A.fridge = rd.fridge || {};
+    A.freezer = rd.freezer || {};
+    A.freezingJobs = Array.isArray(rd.freezingJobs) ? rd.freezingJobs : [];
     A.kitchenSpices = rd.kitchenSpices || {};
     A.seasDur = rd.seasDur || {};
     A.modelJobs = rd.modelJobs || [];
@@ -1480,18 +1524,33 @@
       showToast(`Ding-dong! Package arrived at ${dName} — tap the door box to sign.`);
     }
 
-    // Complete cooking dish -> store inside Fridge (or burnt!)
+    // Complete cooking dish -> store inside Freezer (if frozen) or Fridge!
     if (A.cooking && A.cooking.end <= now) {
       const ck = A.cooking;
       A.cooking = null;
-      A.fridge[ck.recipeId] = (A.fridge[ck.recipeId] || 0) + 1;
+      const store = isFreezerItem(ck.recipeId) ? (A.freezer = A.freezer || {}) : A.fridge;
+      store[ck.recipeId] = (store[ck.recipeId] || 0) + 1;
       if (!ck.isBurnt && !A.unlockedRecipes[ck.recipeId]) {
         A.unlockedRecipes[ck.recipeId] = 1;
       }
       sfx(ck.isBurnt ? 'annoyed' : 'donePrint');
       showToast(ck.isBurnt
         ? `Oops… Burnt Dish! Ingredients lost (seasonings saved!).`
-        : `Finished cooking ${ck.name}! Stored in the Fridge.`);
+        : `Finished cooking ${ck.name}! Stored in the ${isFreezerItem(ck.recipeId) ? 'Freezer' : 'Fridge'}.`);
+    }
+
+    // Complete Freezer Water -> Ice Cube jobs (60s)!
+    if (Array.isArray(A.freezingJobs) && A.freezingJobs.length) {
+      const doneFreeze = A.freezingJobs.filter(j => j.end <= now);
+      if (doneFreeze.length) {
+        A.freezingJobs = A.freezingJobs.filter(j => j.end > now);
+        A.freezer = A.freezer || {};
+        doneFreeze.forEach(j => {
+          A.freezer.es_batu = Math.min(AtriaData.ING_STACK_MAX, (A.freezer.es_batu || 0) + (j.qty || 1));
+        });
+        sfx('donePrint');
+        showToast(`Es Batu selesai dibekukan di Freezer! (+${doneFreeze.reduce((s, j) => s + (j.qty || 1), 0)})`);
+      }
     }
 
     // Energy regeneration: 3 min per 1 Energy base (20/hr), 1.5x lounging, 2x sleeping, slight Bond bonus (max +25%)
@@ -1522,14 +1581,14 @@
       showToast('Buff ended. Eat or drink again for a new one.');
     }
 
-    // Food/Drink craving cloud: awake, working OR energy <= 20, and NO active buff!
-    const wantsCraving = !asleep && !A.salon && !A.moving && !buffActive() && (A.modelJobs.length > 0 || A.energy <= 20);
+    // Craving cloud: KITCHEN-ONLY recipes that Atria can ACTUALLY cook with owned cookware!
+    const craftableRecipes = AtriaData.RECIPES.filter(r => r.id !== 'burnt' && r.tools.every(t => t === 'freezer' || !!A.cookware[t]));
+    const wantsCraving = !asleep && !A.salon && !A.moving && !buffActive() && (A.modelJobs.length > 0 || A.energy <= 20) && craftableRecipes.length > 0;
     if (wantsCraving) {
-      if (!A.craving) {
-        const pool = [...FOODS, ...DRINKS];
-        A.craving = pool[Math.floor(Math.random() * pool.length)].id;
+      if (!A.craving || !craftableRecipes.some(r => r.id === A.craving)) {
+        A.craving = craftableRecipes[Math.floor(Math.random() * craftableRecipes.length)].id;
       }
-    } else if (A.craving && (asleep || A.salon || A.moving || buffActive())) {
+    } else if (A.craving && (asleep || A.salon || A.moving || buffActive() || !craftableRecipes.length)) {
       A.craving = null;
     }
     checkMilestones();
@@ -2257,7 +2316,11 @@
     const busy = new Set(A.orders.map(o => o.clientId));
     const pool = unlockedClients().filter(c => !busy.has(c.id));
     if (!pool.length) return;
-    const cli = pool[Math.floor(Math.random() * pool.length)];
+    // Gently prioritize newly-unlocked property clients (propReq > 1) so they actually order!
+    const newPool = pool.filter(c => (c.propReq || 1) > 1 && !(A.clients[c.id]?.ordersDone > 0));
+    const cli = (newPool.length && Math.random() < 0.6)
+      ? newPool[Math.floor(Math.random() * newPool.length)]
+      : pool[Math.floor(Math.random() * pool.length)];
     // Include ALL unlocked blueprints compatible with owned printers (FDM + Resin UV + Metal 3D)!
     const ownsResin = !!A.own.resinPrinter || Object.values(A.roomsData || {}).some(rd => !!rd?.resinPrinter);
     const ownsMetal = !!A.own.metalPrinter || Object.values(A.roomsData || {}).some(rd => !!rd?.metalPrinter);
@@ -2372,10 +2435,16 @@
     if (!cli) return;
     const cs = clientState(cid);
     if (cs.lastGiftDay === day()) return showToast(`Already sent a gift to ${cli.name} today! Come back tomorrow.`);
-    if ((A.fridge[dishId] || 0) < 1) return showToast('Dish not found in fridge.');
+    const haveDish = (A.fridge[dishId] || 0) + (A.freezer?.[dishId] || 0);
+    if (haveDish < 1) return showToast('Dish not found in fridge/freezer.');
     cs.lastGiftDay = day();
-    A.fridge[dishId] -= 1;
-    if (A.fridge[dishId] <= 0) delete A.fridge[dishId];
+    if ((A.freezer?.[dishId] || 0) > 0) {
+      A.freezer[dishId] -= 1;
+      if (A.freezer[dishId] <= 0) delete A.freezer[dishId];
+    } else {
+      A.fridge[dishId] -= 1;
+      if (A.fridge[dishId] <= 0) delete A.fridge[dishId];
+    }
     const isFav = dishId === cli.favFood;
     const gain = isFav ? 12 : 5;
     cs.bond = clamp(cs.bond + gain, 1, BOND_MAX);
@@ -3001,6 +3070,7 @@
     if (targetRk && !A.roomsData[targetRk]) A.roomsData[targetRk] = freshRoomData();
     const targetRd = targetRk ? A.roomsData[targetRk] : null;
     const targetFridge = targetRd ? (targetRd.fridge = targetRd.fridge || {}) : A.fridge;
+    const targetFreezer = targetRd ? (targetRd.freezer = targetRd.freezer || {}) : (A.freezer = A.freezer || {});
     const targetSpices = targetRd ? (targetRd.kitchenSpices = targetRd.kitchenSpices || {}) : A.kitchenSpices;
     const targetSeas = targetRd ? (targetRd.seasDur = targetRd.seasDur || {}) : A.seasDur;
     const targetCookware = targetRd ? (targetRd.cookware = targetRd.cookware || {}) : A.cookware;
@@ -3011,6 +3081,8 @@
       } else if (it.cat === 'Ingredients') {
         if (isSpiceIng(it.id)) {
           targetSpices[it.id] = Math.min(AtriaData.ING_STACK_MAX, (targetSpices[it.id] || 0) + (it.qty || 1));
+        } else if (isFreezerItem(it.id)) {
+          targetFreezer[it.id] = Math.min(AtriaData.ING_STACK_MAX, (targetFreezer[it.id] || 0) + (it.qty || 1));
         } else {
           targetFridge[it.id] = Math.min(AtriaData.ING_STACK_MAX, (targetFridge[it.id] || 0) + (it.qty || 1));
         }
@@ -3254,8 +3326,9 @@
     tick();
     const item = getConsumable(itemId);
     if (!item) return;
-    if ((A.fridge[itemId] || 0) < 1) {
-      return showToast(`No ${item.name} left in the fridge.`);
+    const storeOf = isFreezerItem(itemId) ? (A.freezer = A.freezer || {}) : A.fridge;
+    if ((storeOf[itemId] || 0) < 1 && (A.fridge[itemId] || 0) < 1) {
+      return showToast(`No ${item.name} left in the fridge/freezer.`);
     }
     const hasBuff = buffActive();
     let applyBuff = !!item.buff;
@@ -3277,8 +3350,13 @@
       }
     }
     const now = Date.now();
-    A.fridge[itemId] -= 1;
-    if (A.fridge[itemId] <= 0) delete A.fridge[itemId];
+    if (isFreezerItem(itemId) && (A.freezer?.[itemId] || 0) > 0) {
+      A.freezer[itemId] -= 1;
+      if (A.freezer[itemId] <= 0) delete A.freezer[itemId];
+    } else {
+      A.fridge[itemId] -= 1;
+      if (A.fridge[itemId] <= 0) delete A.fridge[itemId];
+    }
     if (item.kind === 'food') {
       A.energy = clamp(A.energy + item.energy);
     }
@@ -3310,7 +3388,23 @@
     if (page === 'studio') studioPage();
   }
 
-  // --- Clickable Fridge Modal (Food, Drinks, Cooked Dishes, Spices, Veg, Meat, Seasonings!) ---
+  // Freeze Water -> Es Batu inside the Freezer box (60s)!
+  function freezeWater() {
+    tick();
+    if ((A.fridge.air || 0) < 1) return showToast('Butuh Air Minum di kulkas! Beli dulu di Atlopedia → Ingredients.');
+    if (!canFitFridge('es_batu')) return showToast(`Freezer penuh (${freezerSlotCount()}/${freezerSlotMax()} slot)! Upgrade Kulkas.`);
+    A.fridge.air -= 1;
+    if (A.fridge.air <= 0) delete A.fridge.air;
+    A.freezer = A.freezer || {};
+    A.freezingJobs = A.freezingJobs || [];
+    const now = Date.now();
+    A.freezingJobs.push({ id: 'frz_' + now.toString(36) + Math.random().toString(36).slice(2, 4), qty: 1, start: now, end: now + 60000 });
+    keep(); sfx('tap');
+    showToast('Air Minum dimasukkan ke Freezer → jadi Es Batu dalam 60s!');
+    if (document.getElementById('fridgeVeil')) openFridge();
+  }
+
+  // --- Clickable Fridge Modal (Fridge + separate Freezer Box with Water → Ice Cube!) ---
   let fridgeFilter = 'all';
   function openFridge(filter) {
     if (A.location === 'shop') return showToast('Go home through the front door to open your Fridge.');
@@ -3333,12 +3427,17 @@
 
     const ownedDrinks = DRINKS.filter(d => (A.fridge[d.id] || 0) > 0);
     const ownedFoods = FOODS.filter(f => (A.fridge[f.id] || 0) > 0);
-    const ownedDishes = AtriaData.RECIPES.filter(r => (A.fridge[r.id] || 0) > 0);
-    const ownedIng = AtriaData.INGREDIENTS.filter(i => i.cat !== 'spices' && (A.fridge[i.id] || 0) > 0);
+    const ownedDishes = AtriaData.RECIPES.filter(r => !r.frozen && (A.fridge[r.id] || 0) > 0);
+    const ownedFrozenDishes = AtriaData.RECIPES.filter(r => r.frozen && (A.freezer?.[r.id] || 0) > 0);
+    const ownedIng = AtriaData.INGREDIENTS.filter(i => i.cat !== 'spices' && !isFreezerItem(i.id) && (A.fridge[i.id] || 0) > 0);
+    const ownedFrozenIng = AtriaData.INGREDIENTS.filter(i => isFreezerItem(i.id) && (A.freezer?.[i.id] || 0) > 0);
+    const frzJobs = A.freezingJobs || [];
     const showReady = fridgeFilter === 'all' || fridgeFilter === 'ready';
     const showDishes = fridgeFilter === 'all' || fridgeFilter === 'dishes';
     const showPantry = fridgeFilter === 'all' || fridgeFilter === 'pantry';
+    const showFreezer = fridgeFilter === 'all' || fridgeFilter === 'freezer';
     const slotUsed = fridgeSlotCount(), slotMax = fridgeSlotMax();
+    const frzUsed = freezerSlotCount(), frzMax = freezerSlotMax();
 
     const drinkRows = ownedDrinks.map(d => `
       <div class="fridge-row">
@@ -3361,25 +3460,34 @@
     const pantryRows = ownedIng.map(x => `
       <div class="fridge-row">
         <div class="item-l">${AtriaArt.icon(x.id)}<div><b>${x.name}</b> <span class="qty-b">${A.fridge[x.id]}/${AtriaData.ING_STACK_MAX}</span><small>${esc(x.desc)}</small></div></div>
-        <small class="muted">Fridge</small>
+        ${x.id === 'air' ? `<button class="chip-btn" onclick="freezeWater()" ${frzUsed >= frzMax && !(A.freezer?.es_batu > 0) ? 'disabled' : ''}>Bekukan</button>` : '<small class="muted">Fridge</small>'}
       </div>`).join('');
+
+    const freezerRows = [
+      ...frzJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon('es_batu')}<div><b>Membekukan Air → Es Batu</b><small><span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">FREEZE</span></div>`),
+      ...ownedFrozenDishes.map(r => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(r.id)}<div><b>${r.name}</b> <span class="qty-b">×${A.freezer[r.id]}</span><small>+${r.energy} ${AtriaArt.ICONS.energy} · Beku${r.buff ? ` · ${active ? 'Energy only' : buffText(r.buff, FOOD_BUFF_MS)}` : ''}</small></div></div><button class="btn-solid" onclick="consume('${r.id}')">Eat</button></div>`),
+      ...ownedFrozenIng.map(x => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(x.id)}<div><b>${x.name}</b> <span class="qty-b">${A.freezer[x.id]}/${AtriaData.ING_STACK_MAX}</span><small>${esc(x.desc)}</small></div></div><small class="muted">Freezer</small></div>`)
+    ].join('');
 
     const html = `
       <div class="fridge-card">
         <div class="ship-top">
-          <div class="fridge-title">${AtriaArt.icon('fridge')}<div><h3>Fridge · ${esc((ROOMS.find(r => r.id === A.room) || {}).name || 'Studio')} (Lv.${A.fridgeLvl || 1}/3)</h3><small>Slots: <b>${slotUsed}/${slotMax}</b> · Kulkas terpisah per rumah</small></div></div>
+          <div class="fridge-title">${AtriaArt.icon('fridge')}<div><h3>Fridge · ${esc((ROOMS.find(r => r.id === A.room) || {}).name || 'Studio')} (Lv.${A.fridgeLvl || 1}/3)</h3><small>Kulkas: <b>${slotUsed}/${slotMax}</b> · Freezer: <b>${frzUsed}/${frzMax}</b></small></div></div>
           <button class="ship-x" id="fridgeClose">✕</button>
         </div>
         ${buffBanner}
         <div class="chips fridge-tabs" style="margin:0">
-          ${[['all', 'All'], ['ready', 'Ready'], ['dishes', 'Dishes'], ['pantry', 'Pantry']].map(([k, lbl]) => `<button class="${fridgeFilter === k ? 'primary' : ''}" onclick="openFridge('${k}')">${lbl}</button>`).join('')}
+          ${[['all', 'All'], ['freezer', 'Freezer'], ['ready', 'Ready'], ['dishes', 'Dishes'], ['pantry', 'Pantry']].map(([k, lbl]) => `<button class="${fridgeFilter === k ? 'primary' : ''}" onclick="openFridge('${k}')">${lbl}</button>`).join('')}
         </div>
         <div class="fridge-list">
+          ${showFreezer ? `<div class="fridge-sec" style="color:#0369a1">Freezer Box (${frzUsed}/${frzMax} slot · Daging, Es Batu & Dessert Beku)</div>
+            ${(A.fridge.air || 0) > 0 ? `<div class="fridge-row" style="background:#e0f2fe;border-color:#7dd3fc"><div class="item-l">${AtriaArt.icon('air')}<div><b>Bekukan Air → Es Batu (60s)</b><small>Punya ${A.fridge.air} Air Minum di kulkas</small></div></div><button class="btn-solid" style="background:#0284c7" onclick="freezeWater()">Freeze</button></div>` : ''}
+            ${freezerRows || '<p class="muted" style="font-size:11.5px;margin:2px 0 6px">Freezer kosong — taruh Air untuk jadi Es Batu atau simpan daging.</p>'}` : ''}
           ${showReady && ownedDrinks.length ? `<div class="fridge-sec">Drinks (Stronger Buff · 3h · No Energy)</div>${drinkRows}` : ''}
           ${showReady && ownedFoods.length ? `<div class="fridge-sec">Food (Restores Energy · Light Buff · 1h)</div>${foodRows}` : ''}
           ${showDishes && ownedDishes.length ? `<div class="fridge-sec">Cooked Dishes (Not sellable)</div>${dishRows}` : ''}
-          ${showPantry && pantryRows ? `<div class="fridge-sec">Ingredients & Seasonings (Spices/Veg/Meat/Seasonings)</div>${pantryRows}` : ''}
-          ${!total ? `<div class="empty-fridge"><p class="muted">The fridge is empty!</p><div class="actions" style="justify-content:center;gap:8px"><button class="btn-solid" id="fridgeGoShop">Open Atlopedia</button><button class="chip-btn" id="fridgeGoKitchen">Open Kitchen</button></div></div>` : ''}
+          ${showPantry && pantryRows ? `<div class="fridge-sec">Pantry (Air, Susu, Sayur, Buah)</div>${pantryRows}` : ''}
+          ${!total && !frzJobs.length ? `<div class="empty-fridge"><p class="muted">The fridge is empty!</p><div class="actions" style="justify-content:center;gap:8px"><button class="btn-solid" id="fridgeGoShop">Open Atlopedia</button><button class="chip-btn" id="fridgeGoKitchen">Open Kitchen</button></div></div>` : ''}
         </div>
         <div class="confirm-acts">
           <button class="chip-btn" id="fridgeBtnKitchen">Open Kitchen</button>
@@ -5855,6 +5963,24 @@
       return showToast(`Going to the salon… (${fmtTime(A.salon.end - Date.now())} left)`);
     }
     const isIdleLike = ['idle', 'sweep', 'stretch', 'read', 'winddown'].includes(sc.pose);
+    const hitCloud = !!A.craving && !buffActive() && (
+      (isIdleLike && Math.abs(x - walkX) <= 18 && y >= 48 && y <= 80) ||
+      (sc.pose === 'lounge' && x >= 10 && x <= 42 && y >= 32 && y <= 58) ||
+      (sc.pose === 'sofa' && x >= 18 && x <= 46 && y >= 72 && y <= 98)
+    );
+    if (hitCloud) {
+      const rec = AtriaData.RECIPES.find(r => r.id === A.craving);
+      const cName = rec ? rec.name : A.craving;
+      sfx('tap');
+      quoteOverride = `Lagi ngidam banget dibuatin ${cName} di dapur…`;
+      emoteUntil = Date.now() + 4500;
+      tapEmote = '♥';
+      showToast(`Atria lagi ngidam: ${cName}! Masak di Dapur untuk +2 Bond.`);
+      paintLive();
+      const q = document.querySelector('.atria-quote');
+      if (q) q.textContent = `“${quoteOverride}”`;
+      return AtriaUI.openKitchen('Recipes');
+    }
     const hitIdle = isIdleLike && Math.abs(x - walkX) <= 18 && y >= 76 && y <= 118;
     const hitLounge = sc.pose === 'lounge' && x >= 8 && x <= 46 && y >= 50 && y <= 96;
     const hitSofa = sc.pose === 'sofa' && x >= 20 && x <= 46 && y >= 96 && y <= 128;
@@ -6740,7 +6866,7 @@
     startSalon, equipPrinterAddon, setPcTheme, addonById, activeAddon, addonSpeedMult, addonMatPct, printerUpgradeCost, AI_STATS, aiStats,
     buy, addToCart, updateCartQty, clearCart, cartCount, cartTotal, checkoutCart, deliveryDurMs, pkgTypeOf, PKG_META, isDelivForRoom, delivDestName, claimDelivery, applyHairDye,
     RESIN_MAP, RESIN_PROD_MAP, METAL_MAP, METAL_PROD_MAP, ALL_PROD_MAP, MAT_MAP, isResinMat, isMetalMat, matPool, roomLevel, freshRoomData, sendPropertyCongrats, washResinItem, startMetalPrint, startMoveRoom, buffTextPct, setRoomStyle, setPrinterType, syncScrollLock,
-    isSpiceIng, ingStock, fridgeSlotCount, fridgeSlotMax, kitchenCookMult,
+    isSpiceIng, isFreezerItem, ingStock, fridgeSlotCount, fridgeSlotMax, freezerSlotCount, freezerSlotMax, canFitFridge, freezeWater, kitchenCookMult,
     getConsumable, consume,
     findMatchingRecipe, startCooking,
     clientState, clientPerk, chatClient, giftFoodToClient, acceptOrder, declineOrder, deliverOrder, pcNotifCount,
@@ -6772,6 +6898,7 @@
     applyHairDye,
     openPrintCard,
     openFridge,
+    freezeWater,
     consume,
     onRoomTap,
     setRoomStyle,
