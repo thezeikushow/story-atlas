@@ -1313,6 +1313,36 @@ const AtriaData = (() => {
       desc: 'Icy rich chocolate shake.'
     },
     {
+      id: 'nasi_uduk', name: 'Nasi Uduk Komplit', cat: 'nasi', cookSec: 18, energy: 66, bond: 4,
+      tools: ['panci'], ing: ['nasi', 'telur', 'ayam'], seas: ['garam'],
+      buff: { stat: 'energy', mult: 0.82 }, unlock: 'shop', recipePrice: 20,
+      desc: 'Fragrant rice with egg & chicken.'
+    },
+    {
+      id: 'sup_tomat', name: 'Sup Krim Tomat', cat: 'sup', cookSec: 15, energy: 50, bond: 3,
+      tools: ['panci'], ing: ['tomat', 'susu', 'bawang_putih'], seas: ['garam', 'merica'],
+      buff: { stat: 'model', mult: 0.85 }, unlock: 'shop', recipePrice: 18,
+      desc: 'Velvety creamy tomato soup.'
+    },
+    {
+      id: 'sup_tahu_jamur', name: 'Sup Tahu Jamur', cat: 'sup', cookSec: 14, energy: 46, bond: 3,
+      tools: ['panci'], ing: ['tahu', 'jamur', 'air'], seas: ['garam', 'kecap'],
+      buff: { stat: 'print', mult: 0.85 }, unlock: 'shop', recipePrice: 17,
+      desc: 'Warm savory tofu & mushroom broth.'
+    },
+    {
+      id: 'es_krim_cokelat', name: 'Es Krim Cokelat', cat: 'dessert', frozen: true, cookSec: 14, energy: 48, bond: 4,
+      tools: ['blender'], ing: ['susu', 'cokelat', 'telur', 'es_batu'], seas: ['gula'],
+      buff: { stat: 'all', mult: 0.86 }, unlock: 'shop', recipePrice: 22,
+      desc: 'Rich custard chocolate ice cream.'
+    },
+    {
+      id: 'es_krim_matcha', name: 'Es Krim Matcha', cat: 'dessert', frozen: true, cookSec: 14, energy: 48, bond: 4,
+      tools: ['blender'], ing: ['susu', 'matcha', 'telur', 'es_batu'], seas: ['gula'],
+      buff: { stat: 'model', mult: 0.82 }, unlock: 'shop', recipePrice: 22,
+      desc: 'Smooth creamy matcha ice cream.'
+    },
+    {
       id: 'burnt', name: 'Burnt Dish', cookSec: 8, energy: 5, bond: -1,
       tools: [], ing: [], seas: [], buff: null, unlock: 'hidden',
       desc: 'Charcoal surprise... Oops! Try following a recipe.'

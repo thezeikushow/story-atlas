@@ -1773,23 +1773,14 @@ const AtriaUI = (() => {
           </div>`;
       }).join('');
 
-      const lockedMilestones = modeKey === 'fdm' ? c.PRODUCTS.filter(p => p.unlock === 'milestone' && !c.isModelUnlocked(p.id)).map(p => `
-        <div class="fridge-row" style="opacity:.78">
-          <div class="item-l">${AtriaArt.icon(p.id)}<div>
-            <b>${c.esc(p.name)}</b> <span class="qty-b">LOCKED</span>
-            <small>Locked: ${c.esc(p.milestoneLabel || 'Upgrade studio equipment')}</small>
-          </div></div>
-        </div>`).join('') : '';
-
       body = `
         ${aiBanner}
         ${sleepNote}
         ${salonNote}
         ${busyHtml}
-        <div class="fridge-sec">${modeLbl} Blueprints (${unlocked.length}/${modeProds.length}) · Modeling (${c.A.modelJobs.length}/${maxM})</div>
-        ${bpCards || `<p class="muted" style="font-size:12px;margin:4px 0">Belum ada blueprint <b>${modeLbl}</b>. Beli di Atlopedia → Recipes.</p>`}
-        ${lockedMilestones ? `<div class="fridge-sec">Locked Milestone Blueprints</div>${lockedMilestones}` : ''}
-        <button class="chip-btn" style="width:100%" onclick="closeId_s3d();AtriaUI.openAtlopedia('Recipes')">Buy More ${modeLbl} Blueprints in Atlopedia</button>`;
+        <div class="fridge-sec">${modeLbl} Blueprints (${unlocked.length}) · Modeling (${c.A.modelJobs.length}/${maxM})</div>
+        ${bpCards || `<p class="muted" style="font-size:12px;margin:4px 0">${c.A.lang === 'id' ? `Belum ada blueprint <b>${modeLbl}</b>. Beli di Atlopedia → Resep.` : `No <b>${modeLbl}</b> blueprints unlocked yet. Buy in Atlopedia → Recipes.`}</p>`}
+        <button class="chip-btn" style="width:100%" onclick="closeId_s3d();AtriaUI.openAtlopedia('Recipes')">${c.A.lang === 'id' ? `Beli Blueprint ${modeLbl} di Atlopedia` : `Buy More ${modeLbl} Blueprints in Atlopedia`}</button>`;
     } else {
       const compatBps = modeReadyBps;
       const refPid = compatBps[0]?.pid || selP.id;
@@ -1834,16 +1825,15 @@ const AtriaUI = (() => {
           return `<button class="s3d-fil ${on ? 'on' : ''}" onclick="AtriaUI.s3dMetal('${m.id}')">${AtriaArt.icon(m.id)}<span><b>${m.name.split(' ')[0]}</b><small>${arr.length ? `${arr.length}/5 (${totalPct}%)` : '0/5 Empty'}</small></span></button>`;
         }).join('')}</div>
         <div class="fridge-sec">Metal Blueprints (${compatBps.length} ready)</div>
-        ${AtriaData.METAL_PRODUCTS.map(p => {
-          const ownedBp = c.isModelUnlocked(p.id);
+        ${AtriaData.METAL_PRODUCTS.filter(p => c.isModelUnlocked(p.id)).map(p => {
           const readyBp = compatBps.find(b => b.pid === p.id);
           const tot = (c.A.metalInv[selMat.id] || []).reduce((s, v) => s + v, 0);
           const lack = tot < p.matPct;
           const canStartM = c.A.metalJobs.length < metMax;
           const qFull = c.A.printQueue.length >= maxQ;
-          const btnLabel = !ownedBp ? 'Locked' : !readyBp ? 'Model First' : lack ? `Need ${p.matPct}%` : canStartM ? 'Sinter' : qFull ? 'Queue Full' : 'Queue';
-          return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(p.id)}<div><b>${c.esc(p.name)}</b><small>${c.esc(p.desc)}<br>Uses <b>${p.matPct}% ${selMat.name}</b> · Base ${p.base} ATLO · ${canStartM ? `Slot ${c.A.metalJobs.length}/${metMax}` : `Queue (${c.A.printQueue.length}/${maxQ})`}${!ownedBp ? ' · Buy blueprint in Atlopedia' : !readyBp ? ' · Model in Blueprint tab' : ''}</small></div></div><button class="btn-solid" onclick="AtriaUI.s3dPrintMetal('${p.id}','${selMat.id}','${readyBp ? readyBp.id : ''}')" ${(lack || !readyBp || (!canStartM && qFull)) ? 'disabled' : ''}>${btnLabel}</button></div>`;
-        }).join('')}
+          const btnLabel = !readyBp ? 'Model First' : lack ? `Need ${p.matPct}%` : canStartM ? 'Sinter' : qFull ? 'Queue Full' : 'Queue';
+          return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(p.id)}<div><b>${c.esc(p.name)}</b><small>${c.esc(p.desc)}<br>Uses <b>${p.matPct}% ${selMat.name}</b> · Base ${p.base} ATLO · ${canStartM ? `Slot ${c.A.metalJobs.length}/${metMax}` : `Queue (${c.A.printQueue.length}/${maxQ})`}${!readyBp ? ' · Model in Blueprint tab' : ''}</small></div></div><button class="btn-solid" onclick="AtriaUI.s3dPrintMetal('${p.id}','${selMat.id}','${readyBp ? readyBp.id : ''}')" ${(lack || !readyBp || (!canStartM && qFull)) ? 'disabled' : ''}>${btnLabel}</button></div>`;
+        }).join('') || `<p class="muted" style="font-size:12px;margin:4px 0">${c.A.lang === 'id' ? 'Belum ada blueprint Metal. Beli di Atlopedia → Resep.' : 'No Metal blueprints unlocked yet. Buy in Atlopedia → Recipes.'}</p>`}
         ${c.A.metalJobs.length ? `<div class="fridge-sec">Sintering Now (${c.A.metalJobs.length}/${metMax})</div>` + c.A.metalJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">METAL</span></div>`).join('') : ''}
         ${c.A.printQueue.length ? `<div class="fridge-sec">Queued (${c.A.printQueue.length}/${maxQ})</div>` + c.A.printQueue.map((q, i) => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(q.pid)}<div><b>#${i + 1} ${c.esc(c.ALL_PROD_MAP[q.pid]?.name)}</b><small>${c.MAT_MAP[q.fil]?.name} (-${q.pctUsed || 25}%)</small></div></div><button class="chip-btn" onclick="AtriaUI.s3dCancelQ('${q.id}')">Cancel</button></div>`).join('') : ''}` : `
         ${aiBanner}
@@ -2185,6 +2175,7 @@ const AtriaUI = (() => {
     const matchRec = c.findMatchingRecipe(kTools, kSeas, kIng);
     let body = '';
 
+    let recChips = '';
     if (kTab === 'Cook') {
       const toolBtns = AtriaData.COOKWARE.map(t => {
         const owned = !!c.A.cookware[t.id];
@@ -2243,7 +2234,7 @@ const AtriaUI = (() => {
         ['dessert', isId ? 'Dessert & Beku' : 'Desserts & Frozen', 'Dessert'],
         ['minuman', isId ? 'Minuman' : 'Drinks', isId ? 'Minuman' : 'Drinks']
       ];
-      const recChips = `<div class="chips atlo-cats" style="margin:0 0 8px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px">
+      recChips = `<div class="chips atlo-cats" style="flex:none;flex-wrap:nowrap;overflow-x:auto;padding:8px 12px 6px;border-bottom:1px solid rgba(45,31,38,.08);background:#fbf5e6">
         <button class="${kRecCat === 'all' ? 'on' : ''}" onclick="AtriaUI.kSetCat('all')">${isId ? 'Semua' : 'All'}</button>
         ${CAT_ORDER.map(([cid, , shortLbl]) => `<button class="${kRecCat === cid ? 'on' : ''}" onclick="AtriaUI.kSetCat('${cid}')">${shortLbl}</button>`).join('')}
       </div>`;
@@ -2269,10 +2260,11 @@ const AtriaUI = (() => {
         </div>`;
       };
       const showCats = kRecCat === 'all' ? CAT_ORDER : CAT_ORDER.filter(([cid]) => cid === kRecCat);
-      body = recChips + showCats.map(([cid, label]) => {
-        const list = AtriaData.RECIPES.filter(r => r.id !== 'burnt' && (r.cat || 'lauk') === cid);
-        return list.length ? `<div class="k-sec">${label} (${list.length})</div>${list.map(recCard).join('')}` : '';
-      }).join('');
+      body = showCats.map(([cid, label]) => {
+        const list = AtriaData.RECIPES.filter(r => r.id !== 'burnt' && (r.cat || 'lauk') === cid && !!c.A.unlockedRecipes[r.id]);
+        if (!list.length) return '';
+        return kRecCat === 'all' ? `<div class="k-sec">${label}</div>${list.map(recCard).join('')}` : list.map(recCard).join('');
+      }).join('') || `<p class="muted" style="text-align:center;padding:18px 8px;font-size:12px">${isId ? 'Belum ada resep yang dimiliki di kategori ini. Beli buku resep di Atlopedia → Resep!' : 'No unlocked recipes in this category yet. Buy recipe books in Atlopedia → Recipes!'}</p>`;
     }
 
     makeVeil('kitchenVeil', `
@@ -2282,6 +2274,7 @@ const AtriaUI = (() => {
           <button class="${kTab === 'Cook' ? 'on' : ''}" onclick="AtriaUI.openKitchen('Cook')">Cook</button>
           <button class="${kTab === 'Recipes' ? 'on' : ''}" onclick="AtriaUI.openKitchen('Recipes')">Recipes</button>
         </div>
+        ${recChips}
         <div class="k-body">${body}</div>
       </div>`);
     document.getElementById('kClose').onclick = () => closeId('kitchenVeil');

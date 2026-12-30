@@ -1375,6 +1375,41 @@ window.AtriaIcons = (() => {
       b.rect(4, 8, 16, 11, '#fffaf2');
       b.rect(10, 10, 4, 7, '#dc2626'); b.rect(8, 12, 8, 3, '#dc2626');
     },
+    es_krim_matcha: b => {
+      // Matcha double-scoop ice cream in crisp waffle cone
+      b.line(8, 13, 12, 21, '#b87132'); b.line(16, 13, 12, 21, '#9c5a22');
+      b.rect(9, 13, 6, 4, '#d99552'); b.rect(10, 17, 4, 2, '#c27a38'); b.rect(11, 19, 2, 2, '#a86424');
+      b.dots([[10,14],[13,14],[11,16],[14,16],[12,18]], '#8a4d1e');
+      b.ell(12, 11.4, 4.6, 3.4, '#22a34a'); b.ell(11.4, 10.6, 3.6, 2.4, '#4ade80');
+      b.ell(12, 7.6, 3.8, 3.2, '#16a34a'); b.ell(11.2, 6.8, 2.6, 2.0, '#86efac');
+      b.set(14, 5, '#e11d48'); b.set(10, 6, '#dcfce7'); b.outline(O);
+    },
+    es_krim_cokelat: b => {
+      // Rich chocolate double-scoop ice cream in crisp waffle cone
+      b.line(8, 13, 12, 21, '#b87132'); b.line(16, 13, 12, 21, '#9c5a22');
+      b.rect(9, 13, 6, 4, '#d99552'); b.rect(10, 17, 4, 2, '#c27a38'); b.rect(11, 19, 2, 2, '#a86424');
+      b.dots([[10,14],[13,14],[11,16],[14,16],[12,18]], '#8a4d1e');
+      b.ell(12, 11.4, 4.6, 3.4, '#451a03'); b.ell(11.4, 10.6, 3.6, 2.4, '#78350f');
+      b.ell(12, 7.6, 3.8, 3.2, '#5c2d16'); b.ell(11.2, 6.8, 2.6, 2.0, '#9a5b32');
+      b.dots([[13,8],[10,11],[14,11]], '#facc15'); b.set(10, 6, '#fde68a'); b.outline(O);
+    },
+    sup_tomat: b => {
+      drawBowl(b, '#dc2626', '#ef4444', '#fffdf9', '#cbd5e1', '#f8fafc');
+      b.ell(11.5, 10.4, 2.2, 1.3, '#fef3c7');
+      b.dots([[9,10],[14,11]], '#22c55e'); b.set(11, 10, '#ffffff');
+    },
+    sup_tahu_jamur: b => {
+      drawBowl(b, '#92400e', '#b45309', '#57534e', '#292524', '#d6d3d1');
+      b.rect(8, 9, 3, 3, '#fffdf5'); b.ell(14, 10.5, 2.0, 1.4, '#a86424');
+      b.dots([[12,9],[11,11]], '#4ade80');
+    },
+    nasi_uduk: b => {
+      drawPlate(b, 14);
+      b.ell(11.5, 11.4, 4.8, 3.4, '#e2e8f0'); b.ell(11.5, 10.8, 4.2, 2.8, '#fffdf9');
+      b.ell(7.6, 12.6, 2.0, 1.5, '#facc15'); b.set(8, 12, '#fffdf9');
+      b.ell(15.2, 12.4, 2.4, 1.8, '#b86832'); b.set(15, 12, '#e39a5c');
+      b.dots([[10,9],[12,11]], '#22c55e');
+    },
     // Printer Top Attachments
     fdm_dryer: b => { b.rect(3, 6, 18, 13, O); b.rect(4, 7, 16, 11, '#334155'); b.rect(6, 9, 9, 7, '#f97316'); b.rect(7, 10, 7, 5, '#fed7aa'); b.rect(16, 10, 3, 4, '#38bdf8'); },
     fdm_storage: b => { b.rect(3, 6, 18, 13, O); b.rect(4, 7, 16, 11, '#475569'); b.rect(5, 9, 14, 7, '#dbeafe'); b.rect(6, 10, 3, 5, '#38bdf8'); b.rect(10, 10, 3, 5, '#f97316'); b.rect(14, 10, 3, 5, '#4ade80'); },
