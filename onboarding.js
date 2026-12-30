@@ -16,11 +16,11 @@ body.ob-on #bakBar{display:none!important}
 .ob-cards button{border:1px solid var(--line);background:var(--sheet);transition:.2s}
 .ob-cards button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);transform:scale(1.02)}
 .ob-art{width:110px;height:110px;border-radius:24px;margin-bottom:20px;animation:obfloat 6s ease-in-out infinite}
-.ob-tour{pointer-events:none}.ob-hole{position:fixed;box-shadow:0 0 0 200vmax #000b}
-.ob-note{position:fixed;width:max-content;max-width:min(250px,78vw);white-space:pre-line;text-align:center;color:#fff;font:600 24px/1.15 Caveat,'Dancing Script',cursive;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .25s}
+.ob-in{animation:obin .6s ease}.ob-out{opacity:0;transition:opacity .45s}.ob-tour{pointer-events:none}.ob-hole{position:fixed;box-shadow:0 0 0 200vmax #000b}
+.ob-note{position:fixed;width:max-content;max-width:min(250px,78vw);white-space:pre-line;text-align:center;color:#fff;font:600 24px/1.15 Caveat,'Dancing Script',cursive;text-shadow:0 0 3px #000,0 0 6px #000,0 0 12px #000;opacity:0;transition:opacity .25s}
 .ob-note u{display:block;margin-top:10px;font-size:21px;pointer-events:none;cursor:pointer;padding:4px}
 .ob-note.on{opacity:1}.ob-note.on u{pointer-events:auto}
-.ob-arrow{position:fixed;inset:0;width:100%;height:100%;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .25s}.ob-arrow.on{opacity:1}
+.ob-arrow{position:fixed;inset:0;width:100%;height:100%;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px #000);opacity:0;transition:opacity .25s}.ob-arrow.on{opacity:1}
 @keyframes obin{from{opacity:0;transform:translateY(10px)}}@keyframes obfloat{50%{transform:translateY(-6px)}}
 @media(prefers-reduced-motion:reduce){.ob *{animation:none!important;transition:none!important}}
 </style>`);
@@ -53,11 +53,12 @@ const pick=(k,t)=>byId(S[k])?S[k]:data.find(x=>x.type===t)?.id;
 let cur=null,box=null,typed=0;
 addEventListener('input',()=>typed=Date.now(),true);
 const ready=id=>{const i=$(id);return i&&i.value.trim()&&Date.now()-typed>1100};
-function make(k,type,name){let x=data.find(y=>y.type===type&&y.name===name);if(!x){x={id:slug(name),name,type,status:'provisional',summary:'',details:'',tags:[],links:[]};data.push(x);save()}put({[k]:x.id});cur.made=1;closeModal();render()}
+function make(k,type,name){let x=data.find(y=>y.type===type&&y.name===name);if(!x){x={id:slug(name),name,type,status:'provisional',summary:'',details:'',tags:[],links:[]};data.push(x);save()}if(type==='places'){const c=pick('cid','characters');if(c&&!x.links.includes(c)){x.links.push(c);save()}}put({[k]:x.id});cur.made=1;closeModal();render()}
 const toPage=(p,t,enter)=>({enter,path:()=>[[nav(p),t]],done:()=>page===p});
 const create=(k,type,name,pg,ask,menu,add)=>({pg,type,base:()=>data.filter(x=>x.type===type).length,
 done:m=>{const l=data.filter(x=>x.type===type);if(l.length>m.base){put({[k]:l[l.length-1].id});return true}return m.made},
-path:()=>[ready('#fn')?['#modal button.primary','Simpan, biar resmi jadi\nbagian duniamu']:['#fn',ask,['atau pakai nama '+name,()=>make(k,type,name)]],['#addBtn',add],['#fab summary',menu]]});
+path:()=>[...(type==='places'&&ready('#fn')&&$(tick())&&!$(tick()).checked?[[tick(),'Centang dia,\nbiar mereka terhubung']]:[]),ready('#fn')?['#modal button.primary','Simpan, biar resmi jadi\nbagian duniamu']:['#fn',ask,['atau pakai nama '+name,()=>make(k,type,name)]],['#addBtn',add],['#fab summary',menu]]});
+const tick=()=>`#pick input[value="${pick('cid','characters')}"]`;
 const marker=()=>`#main g.m[data-id="${pick('pid','places')}"]`,lock='#main .toolbar button';
 const STEPS=[
 {pg:'home',ok:'#modal button.primary',path:()=>[['#modal','Kasih judul dan motto duniamu.\nUdah pas? Tap Confirm'],['#setTitle','Ganti judulnya di sini'],['#themeBtn','Ini rumahmu.\nBuka roda giginya, yuk']],done:m=>m.hit},
@@ -67,61 +68,78 @@ create('cid','characters','Atria','map','Siapa nama tokoh pertamamu?','Duniamu m
 toPage('graph','Lihat dia di sini',()=>{gv='chars';fokus=null}),
 {pg:'graph',path:()=>[['#veil .tc','Ini kartunya.\nTutup lewat panah kalau udah'],[`#main g.n[data-id="${pick('cid','characters')}"] circle`,fokus===pick('cid','characters')?'Sekali lagi!':'Kenalan dulu, tap dia']],done:m=>{if($('#veil'))m.seen=1;else return m.seen||!pick('cid','characters')}},
 create('pid','places','Atlas','graph','Mau dinamain apa\ntempat pertamamu?','Tokohmu butuh tempat tinggal','Bangun tempat baru di sini'),
-toPage('map','Balik ke peta, yuk'),
+{pg:'graph',enter:()=>{gv='chars';fokus=pick('cid','characters');if(page==='graph')render()},path:()=>page==='graph'?[[`#main g.n[data-id="${pick('cid','characters')}"] circle`,'Lihat, mereka udah terhubung',null,{hi:['#main',nav('map')],next:[nav('map'),'ketuk untuk melanjutkan']}]]:[[nav('graph'),'Cek, mereka udah nyambung?']],done:()=>page==='map'},
 {pg:'map',path:()=>[[`.inv button[onclick="build('${pick('pid','places')}')"]`,'Taruh dia di peta'],['button.build','Tempat barumu nunggu di sini']],done:()=>!pick('pid','places')||!!byId(pick('pid','places')).map},
-{pg:'map',enter:()=>{drag=false;mapPage()},ok:'#veil .kinds button',path:()=>[['#veil .kinds','Tempat macam apa ini?\nPilih ikonnya'],[marker(),'Tap namanya']],done:m=>m.hit},
+{pg:'map',enter:()=>{drag=false;mapPage()},path:()=>[['#veil .kinds','Ganti ikonnya sesukamu',null,{hi:['#veil'],next:['#veil [data-x]','ketuk untuk melanjutkan']}],[marker(),'Tap namanya']],done:m=>m.ready2&&!$('#veil')},
 {pg:'map',path:()=>[[lock,'Mau pindah rumah?\nBuka gemboknya']],done:()=>drag},
-{pg:'map',enter:()=>{if(!drag){drag=true;mapPage()}},more:[lock,'#main .atlas'],base:()=>JSON.stringify(byId(pick('pid','places'))?.map),path:m=>[JSON.stringify(byId(pick('pid','places'))?.map)!==m.base?[lock,'Udah betah di situ?\nKunci lagi']:['#main .atlas','Geser sesukamu']],done:()=>!drag},
+{pg:'map',enter:()=>{if(!drag){drag=true;mapPage()}},path:()=>[['#main .atlas','Geser tempatmu sesukamu',null,{hi:[lock,'#main .atlas'],next:[lock,'Udah pas?\nKunci di sini']}]],done:()=>!drag},
 toPage('book','Ceritamu ditulis di sini'),
 {pg:'book',ok:'#m_save',path:()=>[ready('#m_title')?['#m_save','Simpan naskahmu']:['#m_title','Judul ceritamu apa?',['atau pakai judul Atlas',()=>{$('#m_title').value='Atlas';cur.hit=1;$('#m_save').click()}]],['#mmenu button','Mulai naskah baru'],['#fab summary','Buka lembar kosongmu']],done:m=>m.hit},
-toPage('home','Pulang sebentar'),
-{pg:'home',ok:'#modal button',path:()=>[['#modal .modalhead button','Cadangan disimpan dari sini, kapan aja.\nTutup dulu, yuk'],['#exportBtn','Save data buat cadangan,\nInsert data buat balikin'],['#fab summary','Duniamu berharga.\nIni cara jaganya']],done:m=>m.hit},
 toPage('studio','Ada yang nunggu kamu'),
-{pg:'studio',enter:()=>{S.gift=window.atlasWelcomeGift?.()},path:m=>{if(!$('#sigPad')&&S.gift&&Date.now()-(m.opened||0)>1500){m.opened=Date.now();setTimeout(()=>cur===m&&AtriaUI.openDelivery(S.gift),500)}return[['#sigPad','Hadiah kecil buatmu.\nTanda tangan di sini']]},done:()=>!window.atlasWelcomeGiftPending?.()}];
+{pg:'studio',intro:1},
+{pg:'studio',enter:()=>{window.atlasWelcomeGift?.();render()},path:()=>[['#sigPad','Tanda tangan di sini',null,{hi:['#delivVeil']}],[giftBox,'Klaim hadiah',null,{hi:['#main']}]],done:()=>!window.atlasWelcomeGiftPending?.()}];
+// Delivery box hitbox inside the room canvas (same numbers as onRoomTap).
+function giftBox(){const c=$('#room');if(!c||!shown(c))return null;const r=c.getBoundingClientRect(),kx=r.width/AtriaArt.W,ky=r.height/AtriaArt.H;return{el:c,rect:new DOMRect(r.left+94*kx,r.top+114*ky,38*kx,26*ky)}}
+function intro(n){cur=null;cancelAnimationFrame(raf);box=null;reset();
+screen(`<img class="ob-art" src="icon-192.png" alt=""><h2>Kenalin, Atria</h2><p>Partner digitalmu yang bantu track pekerjaan dan nemenin kamu berkarya.</p>${btn('go','Lanjutkan',1)}`,{go:()=>{const el=root;el.classList.add('ob-out');setTimeout(()=>{if(root===el)tour(n+1)},450)}});root.classList.add('ob-in')}
 function reset(){closeModal();if(typeof closeCard==='function')closeCard();$('#fab').open=false;const p=$('#setPanel');if(p){p.hidden=true;p.classList.remove('open')}}
 const shown=e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&(e.checkVisibility?.()??true)};
 const vis=q=>{const e=$(q);return e&&shown(e)?e:null};
-const find=()=>{for(const p of cur.s.path(cur)){const e=vis(p[0]);if(e)return[e,p]}};
-function guard(e){if(!cur||e.target.closest?.('.ob-note'))return;const f=find();if(!f)return;
-const allow=[f[0].closest('g.n')||f[0],$('#modal'),$('#veil'),...(cur.s.more||[]).map($)];
-if(!e.target.closest?.('#delivClose')&&allow.some(a=>a?.contains(e.target))){const m=cur;if(e.type==='click'&&m.s.ok&&e.target.closest(m.s.ok))setTimeout(()=>m.hit=1,500);return}
+const locate=q=>{if(typeof q==='function')return q();const e=vis(q);return e&&{el:e,rect:e.getBoundingClientRect()}};
+const find=()=>{for(const p of cur.s.path(cur)){const t=locate(p[0]);if(t)return[t,p]}};
+const inside=(r,e)=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+function guard(e){if(!cur||e.target.closest?.('.ob-note'))return;const f=find();if(!f)return;const[t,[sel,,,o]]=f,m=cur;
+let ok;
+if(typeof sel==='function')ok=t.el===e.target&&inside(t.rect,e);
+else{const allow=[t.el.closest('g.n')||t.el.closest('label')||t.el,$('#modal'),...(o?.hi||[]).map($),!o&&$('#veil')];ok=allow.some(a=>a?.contains(e.target));
+if(o?.next&&!m.ready2&&(e.target.closest(o.next[0])||e.target.id==='veil'))ok=false;
+if(o?.next&&m.ready2&&e.target.closest(o.next[0]))ok=true}
+if(ok){if(e.type==='click'&&m.s.ok&&e.target.closest(m.s.ok))setTimeout(()=>m.hit=1,500);return}
 e.preventDefault();e.stopPropagation()}
 ['click','pointerdown'].forEach(t=>document.addEventListener(t,guard,true));
 function end(){cur=null;box=null;cancelAnimationFrame(raf);reset();clear()}
 function tour(n){if(n>=STEPS.length){end();drag=false;return finish()}
-const s=STEPS[n],first=!cur;reset();put({stage:'tour',step:n});s.enter?.();if(first&&s.pg&&page!==s.pg)go(s.pg);
-if(!root?.classList.contains('ob-tour')){clear();root=document.createElement('div');root.className='ob ob-tour';root.innerHTML='<div class="ob-hole"></div><svg class="ob-arrow"><path/></svg><div class="ob-note"></div>';document.body.append(root);document.body.classList.add('ob-on')}
+const s=STEPS[n],first=!cur;if(s.intro){put({stage:'tour',step:n});if(first&&page!==s.pg)go(s.pg);return intro(n)}reset();put({stage:'tour',step:n});s.enter?.();if(first&&s.pg&&page!==s.pg)go(s.pg);
+if(!root?.classList.contains('ob-tour')){clear();root=document.createElement('div');root.className='ob ob-tour';root.innerHTML='<div class="ob-hole"></div><svg class="ob-arrow"><path/></svg><div class="ob-note"></div><svg class="ob-arrow"><path/></svg><div class="ob-note"></div>';document.body.append(root);document.body.classList.add('ob-on')}
 const me=cur={s,n};me.base=s.base?.();
-const hole=root.querySelector('.ob-hole'),note=root.querySelector('.ob-note'),svg=root.querySelector('.ob-arrow'),path=svg.firstChild;
-let key='',since=0,last=performance.now(),lost=last,leaving=false;
-const hide=()=>{note.classList.remove('on');svg.classList.remove('on')};hide();
+const hole=root.querySelector('.ob-hole'),[a,b]=[...root.querySelectorAll('.ob-note')].map(note=>({note,svg:note.previousSibling,key:'',since:0}));
+let last=performance.now(),lost=last,leaving=false,seen=0;
+const hide=p=>{p.note.classList.remove('on');p.svg.classList.remove('on')};hide(a);hide(b);
 cancelAnimationFrame(raf);
 (function frame(now){if(cur!==me)return;const dt=Math.min(.032,Math.max(0,(now||last)-last)/1000);last=now||last;
-if(!leaving&&s.done(me)){leaving=true;hide();setTimeout(()=>cur===me&&tour(n+1),350)}
+if(!leaving&&s.done(me)){leaving=true;hide(a);hide(b);setTimeout(()=>cur===me&&tour(n+1),350)}
 const t=$('#ft');if(s.type&&t&&!t.dataset.ob){t.value=s.type;t.dataset.ob=1}
 const f=!leaving&&find();
-if(f){lost=last;const[el,[sel,text,alt]]=f,r=el.getBoundingClientRect(),W=innerWidth,H=innerHeight;
-const goal=[r.left-6,r.top-6,r.width+12,r.height+12];
+if(f){lost=last;const[tg,[sel,text,alt,o]]=f;
+if(tg.el.matches('input[type=checkbox]')&&!tg.el.dataset.ob){tg.el.dataset.ob=1;tg.el.scrollIntoView({block:'center'})}
+const rs=o?.hi?o.hi.map(vis).filter(Boolean).map(e=>e.getBoundingClientRect()):[tg.rect],W=innerWidth,H=innerHeight;
+const l=Math.min(...rs.map(r=>r.left)),u=Math.min(...rs.map(r=>r.top));
+const goal=[l-6,u-6,Math.max(...rs.map(r=>r.right))-l+12,Math.max(...rs.map(r=>r.bottom))-u+12];
 box=box||{v:[0,0,0,0],x:[0,0,W,H]};goal.forEach((g,i)=>{box.v[i]+=((g-box.x[i])*120-box.v[i]*22)*dt;box.x[i]+=box.v[i]*dt});
 const[x,y,w,h]=box.x;Object.assign(hole.style,{left:x+'px',top:y+'px',width:Math.max(0,w)+'px',height:Math.max(0,h)+'px',borderRadius:Math.max(12,Math.min(28,Math.min(w,h)/2))+'px'});
-const k=sel+text;if(k!==key){key=k;since=last;hide()}
-if(last-since>260&&!note.classList.contains('on')){note.textContent=text;if(alt){const a=document.createElement('u');a.textContent=alt[0];a.onclick=ev=>{ev.stopPropagation();alt[1]()};note.append(a)}note.classList.add('on');svg.classList.add('on')}
-const nw=note.offsetWidth,nh=note.offsetHeight,cx=r.left+r.width/2,up=r.top,down=H-r.bottom;
-const above=el.closest('#modal')?up>nh+40:up>down;
+draw(a,tg,text,alt,last);
+const nx=o?.next&&locate(o.next[0]);
+if(nx){seen=seen||last;if(last-seen>3000){me.ready2=1;draw(b,nx,o.next[1],null,last)}}else{seen=0;hide(b);b.key=''}}
+else if(!leaving){hide(a);hide(b);if(last-lost>6000){leaving=true;tour(n+1);return}}
+raf=requestAnimationFrame(frame)})();
+function draw(p,{el,rect:r},text,alt,now){const{note,svg}=p,W=innerWidth,H=innerHeight;
+if(p.key!==text){p.key=text;p.since=now;hide(p)}
+if(now-p.since>260&&!note.classList.contains('on')){note.textContent=text;if(alt){const k=document.createElement('u');k.textContent=alt[0];k.onclick=ev=>{ev.stopPropagation();alt[1]()};note.append(k)}note.classList.add('on');svg.classList.add('on')}
+const nw=note.offsetWidth,nh=note.offsetHeight,cx=r.left+r.width/2,up=r.top,down=H-r.bottom,big=Math.max(up,down)<nh+40;
+const above=big||(el.closest('#modal')?up>nh+40:el.closest('#veil')?down<nh+40:up>down);
 const gap=Math.min(64,Math.max(24,(above?up:down)-nh-12));
-const nx=Math.max(12,Math.min(W-nw-12,cx-nw/2+(cx<W/2?55:-55)));
-const ny=Math.max(10,Math.min(H-nh-10,above?up-gap-nh:r.bottom+gap));
-note.style.left=nx+'px';note.style.top=ny+'px';
-const x1=nx+nw/2,y1=above?ny+nh+4:ny-4,x2=Math.max(r.left+8,Math.min(r.right-8,cx)),y2=above?r.top-12:r.bottom+12;
-if(above?y2>y1+10:y1>y2+10){const bend=x1<x2?-34:34,mx=(x1+x2)/2+bend,my=(y1+y2)/2,a=Math.atan2(y2-my,x2-mx),tip=d=>`${x2-13*Math.cos(a+d)} ${y2-13*Math.sin(a+d)}`;
-path.setAttribute('d',`M${x1} ${y1} Q${mx} ${my} ${x2} ${y2} M${tip(.5)} L${x2} ${y2} L${tip(-.5)}`)}else path.setAttribute('d','')}
-else if(!leaving){hide();if(last-lost>6000){leaving=true;tour(n+1);return}}
-raf=requestAnimationFrame(frame)})()}
+const x0=Math.max(12,Math.min(W-nw-12,cx-nw/2+(cx<W/2?55:-55)));
+const y0=Math.max(10,Math.min(H-nh-10,big?r.top+r.height*.2:above?up-gap-nh:r.bottom+gap));
+note.style.left=x0+'px';note.style.top=y0+'px';
+const x1=x0+nw/2,y1=above?y0+nh+4:y0-4,x2=Math.max(r.left+8,Math.min(r.right-8,cx)),y2=big?r.top+r.height/2:above?r.top-10:r.bottom+10;
+const d=svg.firstChild;
+if(above?y2>y1+10:y1>y2+10){const mx=(x1+x2)/2+(x1<x2?-34:34),my=(y1+y2)/2,an=Math.atan2(y2-my,x2-mx),tip=q=>`${x2-13*Math.cos(an+q)} ${y2-13*Math.sin(an+q)}`;
+d.setAttribute('d',`M${x1} ${y1} Q${mx} ${my} ${x2} ${y2} M${tip(.5)} L${x2} ${y2} L${tip(-.5)}`)}else d.setAttribute('d','')}}
 function finish(){put({stage:'done'});screen(`<h2>Your World Awaits.</h2><p>Your map is ready, your ideas have a home, and your journey starts here. There's so much more to discover.</p>${btn('go','Explore Atlas',1)}<p class="muted">You can always explore Atlas at your own pace.</p>`,{go:()=>{clear();install()}})}
 const installed=()=>navigator.standalone||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
 function install(){if(installed()||S.noInstall)return;screen(`<h2>Take Atlas With You</h2><p>Keep your creative world just one tap away. Add Atlas to your home screen for a more app-like experience.</p><p>Semua file tersimpan lokal di perangkatmu. Tidak ada data yang diunggah sama sekali.</p><p><b>Your Work, Your World.</b></p><p id="obh" class="muted"></p><div class="ob-row" style="justify-content:center">${btn('yes','Install Atlas',1)}${btn('no','Maybe Later')}</div>`,{
 no:()=>{put({noInstall:true});clear()},
-yes:async b=>{if(ev){const e=ev;ev=null;e.prompt();await e.userChoice;put({noInstall:true});clear()}else{$('#obh').textContent='Open your browser menu (⋮ or the Share button) and choose “Add to Home screen”.';b.hidden=true}}})}
+yes:async b=>{for(let i=0;i<30&&!(ev||window.atlasInstall);i++)await new Promise(r=>setTimeout(r,100));ev=ev||window.atlasInstall;if(ev){const e=ev;ev=window.atlasInstall=null;e.prompt();await e.userChoice;put({noInstall:true});clear()}else{$('#obh').textContent='Open your browser menu (⋮ or the Share button) and choose “Add to Home screen”.';b.hidden=true}}})}
 
 const replay=document.createElement('button');replay.textContent='Atlas tour';
 replay.onclick=()=>{$('#fab').open=false;tour(S.stage==='skipped'?S.step||0:0)};$('#amenu').append(replay);
