@@ -4648,23 +4648,37 @@
       const slotOwned = slotId.length === 3 ? !!shop.f2Tools?.[slotId] : !!shop.tools?.[slotId];
       if (!slotOwned) continue;
       const cap = shopMachineCap(shop, slotId);
-      const busy = shopMachineActiveCount(shop, slotId);
-      // Fair slot cap per staff sharing this exact machine slot (no greedy hogging!)
+      let busy = shopMachineActiveCount(shop, slotId);
+      // Fair slot cap across staff who are ACTUALLY runnable or active on this slot
+      // (so idle/mat-blocked staff never lock out empty machine slots!)
       const sharers = activeTasks.filter(t2 => {
         const p2 = biz.products.find(x => x.id === t2.prodId);
         if (!p2) return false;
         const s2 = shop.staff.find(x => x.id === t2.staffId);
-        return pickStaffMachineSlot(shop, s2, p2.steps[0].tool) === slotId;
-      }).length;
-      const myActive = shop.crafting.filter(j => j.taskId === task.id && j.status === 'active' && (j.machineSlot || firstTool) === slotId).length;
-      const myCap = Math.max(1, Math.floor(cap / Math.max(1, sharers)));
-      const missingOne = checkShopMissingMats(shop, prod, 1);
-      if (!missingOne.length && busy < cap && myActive < myCap) {
+        if (pickStaffMachineSlot(shop, s2, p2.steps[0].tool) !== slotId) return false;
+        const hasAct = shop.crafting.some(j => j.taskId === t2.id && j.status === 'active' && (j.machineSlot || p2.steps[0].tool) === slotId);
+        if (hasAct) return true;
+        const inF2 = shop.crafting.filter(j => j.taskId === t2.id).length;
+        if (t2.qty - (t2.done || 0) - inF2 <= 0) return false;
+        return !checkShopMissingMats(shop, p2, 1).length;
+      });
+      const nSharers = Math.max(1, sharers.length);
+      const myIdx = Math.max(0, sharers.findIndex(t2 => t2.id === task.id));
+      const myCap = sharers.length
+        ? Math.max(1, Math.floor(cap / nSharers) + (myIdx < (cap % nSharers) ? 1 : 0))
+        : cap;
+      let myActive = shop.crafting.filter(j => j.taskId === task.id && j.status === 'active' && (j.machineSlot || firstTool) === slotId).length;
+      let remToQueue = remaining;
+      let startedAny = false;
+      while (remToQueue > 0 && busy < cap && myActive < myCap && !checkShopMissingMats(shop, prod, 1).length) {
         startShopCraft(task.prodId, { silent: true, viaStaff: true, staffId: task.staffId, taskId: task.id, machineSlot: slotId, channel: task.channel || 'offline', useNutrient: task.useNutrient });
-        task.status = 'Working';
-      } else if (!missingOne.length && busy >= cap) {
-        task.status = 'Waiting';
+        startedAny = true;
+        remToQueue -= 1;
+        busy += 1;
+        myActive += 1;
       }
+      if (startedAny) task.status = 'Working';
+      else if (!checkShopMissingMats(shop, prod, 1).length && busy >= cap) task.status = 'Waiting';
       // Recalculate remaining missing mats AFTER starting craft (prevents phantom duplicate alerts!)
       const activeForTaskNow = shop.crafting.filter(j => j.taskId === task.id && j.status === 'active').length;
       const remAfter = Math.max(0, task.qty - (task.done || 0) - activeForTaskNow);
