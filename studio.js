@@ -5929,6 +5929,33 @@
       return AtriaUI.openPrinter();
     }
 
+    // 0. Craving cloud tapped (checked BEFORE PC/Printer so tapping the cloud while seated at desk works!)
+    const isIdleLike = ['idle', 'sweep', 'stretch', 'read', 'winddown'].includes(sc.pose);
+    const hitCloud = !!A.craving && !buffActive() && !A.salon && (
+      (sc.pose === 'desk' && x >= 56 && x <= 88 && y >= 20 && y <= 54) ||
+      (isIdleLike && Math.abs(x - walkX) <= 18 && y >= 48 && y <= 80) ||
+      (sc.pose === 'lounge' && x >= 10 && x <= 42 && y >= 32 && y <= 58) ||
+      (sc.pose === 'sofa' && x >= 18 && x <= 46 && y >= 72 && y <= 98)
+    );
+    if (hitCloud) {
+      const rec = AtriaData.RECIPES.find(r => r.id === A.craving);
+      const cName = rec ? rec.name : A.craving;
+      const idLang = getLang() === 'id';
+      sfx('tap');
+      quoteOverride = idLang
+        ? `Lagi pengen banget dibuatin ${cName} nih…`
+        : `Really craving some ${cName} right now…`;
+      emoteUntil = Date.now() + 4500;
+      tapEmote = '♥';
+      showToast(idLang
+        ? `Atria lagi ngidam: ${cName}! Masak di Dapur buat +2 Bond.`
+        : `Atria is craving: ${cName}! Cook it in Kitchen for +2 Bond.`);
+      paintLive();
+      const q = document.querySelector('.atria-quote');
+      if (q) q.textContent = `“${quoteOverride}”`;
+      return AtriaUI.openKitchen('Recipes');
+    }
+
     // 1. Single 3D Printer Slot (between PC Desk & Kitchen Counter) -> open 3D Printer modal!
     if (x >= 102 && x <= 142 && y >= 36 && y <= 84) {
       sfx('tap');
@@ -6062,25 +6089,6 @@
     // 4. Atria tapped (if sleeping, wake her up for 1 minute! If lounging, special doom-scroll line!)
     if (A.salon) {
       return showToast(`Going to the salon… (${fmtTime(A.salon.end - Date.now())} left)`);
-    }
-    const isIdleLike = ['idle', 'sweep', 'stretch', 'read', 'winddown'].includes(sc.pose);
-    const hitCloud = !!A.craving && !buffActive() && (
-      (isIdleLike && Math.abs(x - walkX) <= 18 && y >= 48 && y <= 80) ||
-      (sc.pose === 'lounge' && x >= 10 && x <= 42 && y >= 32 && y <= 58) ||
-      (sc.pose === 'sofa' && x >= 18 && x <= 46 && y >= 72 && y <= 98)
-    );
-    if (hitCloud) {
-      const rec = AtriaData.RECIPES.find(r => r.id === A.craving);
-      const cName = rec ? rec.name : A.craving;
-      sfx('tap');
-      quoteOverride = `Lagi ngidam banget dibuatin ${cName} di dapur…`;
-      emoteUntil = Date.now() + 4500;
-      tapEmote = '♥';
-      showToast(`Atria lagi ngidam: ${cName}! Masak di Dapur untuk +2 Bond.`);
-      paintLive();
-      const q = document.querySelector('.atria-quote');
-      if (q) q.textContent = `“${quoteOverride}”`;
-      return AtriaUI.openKitchen('Recipes');
     }
     const hitIdle = isIdleLike && Math.abs(x - walkX) <= 18 && y >= 76 && y <= 118;
     const hitLounge = sc.pose === 'lounge' && x >= 8 && x <= 46 && y >= 50 && y <= 96;
