@@ -942,11 +942,15 @@ const AtriaData = (() => {
     { id: 'ikan',  name: 'Ikan',  cat: 'meat', price: 8, desc: 'Fresh market fish.' },
     { id: 'udang', name: 'Udang', cat: 'meat', price: 10, desc: 'Sweet sea shrimp.' },
     { id: 'tahu',  name: 'Tahu',  cat: 'meat', price: 3, desc: 'Soft white tofu.' },
-    // Extra Pantry Staples (Fruits/Carbs)
-    { id: 'nasi',  name: 'Nasi',  cat: 'veg',  price: 3, desc: 'Steamed white rice.' },
-    { id: 'buah',  name: 'Buah',  cat: 'veg',  price: 4, desc: 'Mixed fresh berries.' },
-    { id: 'roti',  name: 'Roti',  cat: 'veg',  price: 3, desc: 'Thick bakery slice.' },
-    { id: 'mie',   name: 'Mie',   cat: 'veg',  price: 3, desc: 'Springy egg noodles.' },
+    // Extra Pantry Staples (Fruits/Carbs) & Bahan Dasar
+    { id: 'nasi',    name: 'Nasi',          cat: 'veg',     price: 3,  desc: 'Steamed white rice.' },
+    { id: 'buah',    name: 'Buah',          cat: 'veg',     price: 4,  desc: 'Mixed fresh berries.' },
+    { id: 'tepung',  name: 'Tepung Terigu', cat: 'veg',     price: 3,  desc: 'Tepung dasar untuk buat Roti (×2) & Mie (×4) lebih hemat!' },
+    // Olahan (bisa dibuat sendiri di dapur; harga Atlopedia 2× lebih mahal!)
+    { id: 'roti',       name: 'Roti',       cat: 'olahan', price: 10, desc: 'Roti jadi (2× lebih mahal — buat sendiri dari Tepung + Air jadi ×2!).' },
+    { id: 'mie',        name: 'Mie',        cat: 'olahan', price: 6,  desc: 'Mie jadi (2× lebih mahal — buat sendiri dari Tepung + Air jadi ×4!).' },
+    { id: 'keju',       name: 'Keju',       cat: 'olahan', price: 12, desc: 'Keju jadi (2× lebih mahal — buat sendiri dari Susu + Garam!).' },
+    { id: 'saus_tomat', name: 'Saus Tomat', cat: 'olahan', price: 10, desc: 'Saus tomat jadi (2× lebih mahal — buat dari Tomat + Bawang Putih jadi ×2!).' },
     // Minuman & Olahan Susu / Freezer
     { id: 'air',     name: 'Air Minum',     cat: 'liquid',  price: 2, desc: 'Clean water — drink base or freeze in Freezer into Es Batu (60s).' },
     { id: 'es_batu', name: 'Es Batu',       cat: 'freezer', price: 8, desc: 'Ice cubes (4× water price). Freeze Air for free in Freezer!' },
@@ -1014,10 +1018,40 @@ const AtriaData = (() => {
       desc: 'Silky sweet chilled berry blend.'
     },
     {
-      id: 'mie_goreng', name: 'Mie Goreng', cookSec: 15, energy: 48, bond: 3,
+      id: 'mie_goreng', name: 'Mie Goreng', cat: 'mie', cookSec: 15, energy: 48, bond: 3,
       tools: ['wajan'], ing: ['mie', 'telur', 'cabai'], seas: ['kecap', 'msg'],
       buff: { stat: 'all', mult: 0.88 }, unlock: 'shop', recipePrice: 22,
       desc: 'Smoky street-style fried noodles.'
+    },
+    {
+      id: 'mie_kuah', name: 'Mie Kuah Telur', cat: 'mie', cookSec: 13, energy: 44, bond: 3,
+      tools: ['panci'], ing: ['mie', 'telur', 'bayam', 'bawang_putih'], seas: ['garam'],
+      buff: { stat: 'energy', mult: 0.86 }, unlock: 'start',
+      desc: 'Warm savory egg noodle soup with greens.'
+    },
+    {
+      id: 'mie_ayam', name: 'Mie Ayam', cat: 'mie', cookSec: 18, energy: 56, bond: 4,
+      tools: ['panci', 'wajan'], ing: ['mie', 'ayam', 'bawang_putih'], seas: ['kecap', 'garam'],
+      buff: { stat: 'energy', mult: 0.82 }, unlock: 'shop', recipePrice: 24,
+      desc: 'Classic Indonesian sweet-soy chicken noodles.'
+    },
+    {
+      id: 'mie_jamur', name: 'Mie Jamur', cat: 'mie', cookSec: 14, energy: 46, bond: 3,
+      tools: ['wajan'], ing: ['mie', 'jamur', 'bawang_putih'], seas: ['saus_tiram'],
+      buff: { stat: 'model', mult: 0.84 }, unlock: 'shop', recipePrice: 20,
+      desc: 'Glossy oyster-sauce mushroom noodles.'
+    },
+    {
+      id: 'mie_keju', name: 'Mie Keju Pedas', cat: 'mie', cookSec: 15, energy: 54, bond: 4,
+      tools: ['panci'], ing: ['mie', 'keju', 'cabai', 'susu'], seas: ['garam'],
+      buff: { stat: 'print', mult: 0.84 }, unlock: 'shop', recipePrice: 22,
+      desc: 'Creamy spicy cheesy noodles — 2-step dish (make Keju & Mie first!).'
+    },
+    {
+      id: 'mie_udang', name: 'Mie Udang', cat: 'mie', cookSec: 19, energy: 62, bond: 4,
+      tools: ['wajan', 'panci'], ing: ['mie', 'udang', 'tomat', 'cabai'], seas: ['saus_tiram'],
+      buff: { stat: 'all', mult: 0.82 }, unlock: 'shop', recipePrice: 28,
+      desc: 'Rich tomato-chili shrimp noodles.'
     },
     {
       id: 'nasi_goreng', name: 'Nasi Goreng', cookSec: 14, energy: 46, bond: 3,
@@ -1026,10 +1060,40 @@ const AtriaData = (() => {
       desc: 'Classic aromatic Indonesian fried rice.'
     },
     {
-      id: 'roti_bakar', name: 'Roti Bakar', cookSec: 9, energy: 28, bond: 2,
+      id: 'roti_bakar', name: 'Roti Bakar', cat: 'roti', cookSec: 9, energy: 28, bond: 2,
       tools: ['oven'], ing: ['roti'], seas: ['gula'],
       buff: { stat: 'print', mult: 0.9 }, unlock: 'shop', recipePrice: 16,
-      desc: 'Toasty golden sweet bakery toast.'
+      desc: 'Toasty golden sweet toast (make Roti first or buy!).'
+    },
+    {
+      id: 'roti_keju', name: 'Roti Bakar Keju', cat: 'roti', cookSec: 11, energy: 40, bond: 3,
+      tools: ['oven'], ing: ['roti', 'keju'], seas: ['garam'],
+      buff: { stat: 'print', mult: 0.86 }, unlock: 'start',
+      desc: 'Melty toasted cheese bread — 2-step dish (make Roti & Keju first!).'
+    },
+    {
+      id: 'roti_bawang', name: 'Roti Bawang Panggang', cat: 'roti', cookSec: 12, energy: 36, bond: 3,
+      tools: ['oven'], ing: ['roti', 'bawang_putih'], seas: ['garam'],
+      buff: { stat: 'model', mult: 0.87 }, unlock: 'shop', recipePrice: 18,
+      desc: 'Crispy fragrant garlic bread slices.'
+    },
+    {
+      id: 'sandwich_telur', name: 'Sandwich Telur Keju', cat: 'roti', cookSec: 13, energy: 50, bond: 3,
+      tools: ['panggangan'], ing: ['roti', 'telur', 'keju', 'tomat'], seas: ['merica'],
+      buff: { stat: 'energy', mult: 0.84 }, unlock: 'shop', recipePrice: 22,
+      desc: 'Warm cafe egg-and-cheese melt sandwich.'
+    },
+    {
+      id: 'pizza_keju', name: 'Pizza Keju', cat: 'roti', cookSec: 20, energy: 66, bond: 5,
+      tools: ['oven'], ing: ['roti', 'saus_tomat', 'keju'], seas: ['garam'],
+      buff: { stat: 'all', mult: 0.82 }, unlock: 'start',
+      desc: 'Golden cheesy pizza — 2-step dish (Roti + Saus Tomat + Keju!).'
+    },
+    {
+      id: 'pizza_jamur', name: 'Pizza Jamur Keju', cat: 'roti', cookSec: 22, energy: 74, bond: 5,
+      tools: ['oven'], ing: ['roti', 'saus_tomat', 'keju', 'jamur'], seas: ['garam', 'merica'],
+      buff: { stat: 'all', mult: 0.80 }, unlock: 'shop', recipePrice: 28,
+      desc: 'Savory mushroom cheese pizza baked crisp.'
     },
     {
       id: 'kentang_panggang', name: 'Kentang Panggang', cookSec: 18, energy: 36, bond: 3,
@@ -1085,15 +1149,33 @@ const AtriaData = (() => {
       buff: { stat: 'print', mult: 0.82 }, unlock: 'milestone', milestoneLabel: 'Upgrade Fridge to Lv.2',
       desc: 'Sweet chilled dessert drink from your smart fridge.'
     },
-    // --- Olahan Susu ---
+    // --- Bahan Olahan (2-Step Prep — lebih hemat dari Atlopedia!) ---
     {
-      id: 'keju', name: 'Keju', cat: 'susu', cookSec: 16, energy: 30, bond: 3,
+      id: 'keju', name: 'Keju', cat: 'olahan', outputIng: 'keju', yield: 1, cookSec: 16, energy: 30, bond: 3,
       tools: ['panci'], ing: ['susu'], seas: ['garam'],
       buff: { stat: 'energy', mult: 0.86 }, unlock: 'start',
-      desc: 'Creamy homemade cheese curdled gently from milk.'
+      desc: 'Creamy homemade cheese (1 Susu → 1 Keju, dipakai untuk Pizza/Roti/Mie Keju!).'
     },
     {
-      id: 'ramen_susu', name: 'Ramen Susu', cat: 'susu', cookSec: 18, energy: 58, bond: 4,
+      id: 'make_roti', name: 'Roti Tawar', cat: 'olahan', outputIng: 'roti', yield: 2, cookSec: 14, energy: 22, bond: 2,
+      tools: ['oven'], ing: ['tepung', 'air'], seas: ['garam'],
+      buff: null, unlock: 'start',
+      desc: '1 Tepung + Air → ×2 Roti segar (lebih hemat dari Atlopedia!).'
+    },
+    {
+      id: 'make_mie', name: 'Mie Segar', cat: 'olahan', outputIng: 'mie', yield: 4, cookSec: 12, energy: 20, bond: 2,
+      tools: ['panci'], ing: ['tepung', 'air'], seas: ['garam'],
+      buff: null, unlock: 'start',
+      desc: '1 Tepung + Air → ×4 Mie segar (jauh lebih murah dari Atlopedia!).'
+    },
+    {
+      id: 'make_saus_tomat', name: 'Saus Tomat', cat: 'olahan', outputIng: 'saus_tomat', yield: 2, cookSec: 10, energy: 14, bond: 2,
+      tools: ['panci'], ing: ['tomat', 'bawang_putih'], seas: ['garam'],
+      buff: null, unlock: 'start',
+      desc: 'Tomat + Bawang Putih → ×2 Saus Tomat untuk Pizza!'
+    },
+    {
+      id: 'ramen_susu', name: 'Ramen Susu', cat: 'mie', cookSec: 18, energy: 58, bond: 4,
       tools: ['panci'], ing: ['mie', 'susu', 'telur', 'bawang_putih'], seas: ['garam'],
       buff: { stat: 'all', mult: 0.84 }, unlock: 'shop', recipePrice: 24,
       desc: 'Rich creamy milk-broth ramen topped with soft egg.'
@@ -1168,7 +1250,10 @@ const AtriaData = (() => {
   ];
   RECIPES.forEach(r => {
     if (!r.cat && r.id !== 'burnt') {
-      r.cat = (r.id === 'teh_jahe' || r.id === 'smoothie_buah') ? 'minuman' : 'utama';
+      if (r.id === 'teh_jahe' || r.id === 'smoothie_buah') r.cat = 'minuman';
+      else if (r.id === 'sup_sayur' || r.id === 'soto_ayam' || r.id === 'rawon_sapi') r.cat = 'sup';
+      else if (r.id === 'telur_dadar' || r.id === 'telur_balado' || r.id === 'nasi_goreng' || r.id === 'nasi_liwet') r.cat = 'nasi';
+      else r.cat = 'lauk';
     }
   });
 

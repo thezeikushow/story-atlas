@@ -268,7 +268,7 @@
       cookware: { panci: 1, wajan: 1, freezer: 1 },
       cooking: null,
       unlockedModels: { stand: 1, cable: 1, grip: 1 },
-      unlockedRecipes: { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, keju: 1, es_krim: 1, es_teh: 1, kopi_panas: 1 },
+      unlockedRecipes: { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, keju: 1, make_roti: 1, make_mie: 1, make_saus_tomat: 1, roti_keju: 1, pizza_keju: 1, mie_kuah: 1, es_krim: 1, es_teh: 1, kopi_panas: 1 },
       printQueue: [],
       clients: {},
       orders: [],
@@ -453,7 +453,7 @@
     base.cart = base.cart || [];
     base.cookware = base.cookware || {};
     base.unlockedModels = { stand: 1, cable: 1, grip: 1, ...(base.unlockedModels || {}) };
-    base.unlockedRecipes = { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, keju: 1, es_krim: 1, es_teh: 1, kopi_panas: 1, ...(base.unlockedRecipes || {}) };
+    base.unlockedRecipes = { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, keju: 1, make_roti: 1, make_mie: 1, make_saus_tomat: 1, roti_keju: 1, pizza_keju: 1, mie_kuah: 1, es_krim: 1, es_teh: 1, kopi_panas: 1, ...(base.unlockedRecipes || {}) };
     base.clients = base.clients || {};
     base.orders = base.orders || [];
     base.interactUsedDay = base.interactUsedDay || {};
@@ -1524,19 +1524,21 @@
       showToast(`Ding-dong! Package arrived at ${dName} — tap the door box to sign.`);
     }
 
-    // Complete cooking dish -> store inside Freezer (if frozen) or Fridge!
+    // Complete cooking dish -> store inside Freezer (if frozen) or Fridge (supports yield & outputIng!)
     if (A.cooking && A.cooking.end <= now) {
       const ck = A.cooking;
       A.cooking = null;
-      const store = isFreezerItem(ck.recipeId) ? (A.freezer = A.freezer || {}) : A.fridge;
-      store[ck.recipeId] = (store[ck.recipeId] || 0) + 1;
+      const outId = ck.outputIng || ck.recipeId;
+      const qty = Math.max(1, ck.yield || 1);
+      const store = isFreezerItem(outId) ? (A.freezer = A.freezer || {}) : A.fridge;
+      store[outId] = Math.min(AtriaData.ING_STACK_MAX, (store[outId] || 0) + qty);
       if (!ck.isBurnt && !A.unlockedRecipes[ck.recipeId]) {
         A.unlockedRecipes[ck.recipeId] = 1;
       }
       sfx(ck.isBurnt ? 'annoyed' : 'donePrint');
       showToast(ck.isBurnt
         ? `Oops… Burnt Dish! Ingredients lost (seasonings saved!).`
-        : `Finished cooking ${ck.name}! Stored in the ${isFreezerItem(ck.recipeId) ? 'Freezer' : 'Fridge'}.`);
+        : `Finished cooking ${ck.name}${qty > 1 ? ` (×${qty})` : ''}! Stored in the ${isFreezerItem(outId) ? 'Freezer' : 'Fridge'}.`);
     }
 
     // Complete Freezer Water -> Ice Cube jobs (60s)!
@@ -1581,8 +1583,8 @@
       showToast('Buff ended. Eat or drink again for a new one.');
     }
 
-    // Craving cloud: KITCHEN-ONLY recipes that Atria can ACTUALLY cook with owned cookware!
-    const craftableRecipes = AtriaData.RECIPES.filter(r => r.id !== 'burnt' && r.tools.every(t => t === 'freezer' || !!A.cookware[t]));
+    // Craving cloud: KITCHEN-ONLY finished dishes/drinks (not raw prep items like make_roti/make_mie) that Atria can cook!
+    const craftableRecipes = AtriaData.RECIPES.filter(r => r.id !== 'burnt' && !r.outputIng && r.tools.every(t => t === 'freezer' || !!A.cookware[t]));
     const wantsCraving = !asleep && !A.salon && !A.moving && !buffActive() && (A.modelJobs.length > 0 || A.energy <= 20) && craftableRecipes.length > 0;
     if (wantsCraving) {
       if (!A.craving || !craftableRecipes.some(r => r.id === A.craving)) {
@@ -2502,7 +2504,13 @@
     const baseSec = rec ? rec.cookSec : 8;
     const dur = Math.max(3000, Math.round(baseSec * 1000 * kitchenCookMult()));
     const now = Date.now();
-    A.cooking = { recipeId: isBurnt ? 'burnt' : rec.id, name: isBurnt ? 'Burnt Dish' : rec.name, start: now, dur, end: now + dur, isBurnt };
+    A.cooking = {
+      recipeId: isBurnt ? 'burnt' : rec.id,
+      outputIng: (!isBurnt && rec.outputIng) ? rec.outputIng : null,
+      yield: (!isBurnt && rec.yield) ? rec.yield : 1,
+      name: isBurnt ? 'Burnt Dish' : rec.name,
+      start: now, dur, end: now + dur, isBurnt
+    };
     keep();
     sfx('startPrint');
     showToast(`Cooking started… (~${Math.round(dur / 1000)}s)`);
@@ -3427,7 +3435,7 @@
 
     const ownedDrinks = DRINKS.filter(d => (A.fridge[d.id] || 0) > 0);
     const ownedFoods = FOODS.filter(f => (A.fridge[f.id] || 0) > 0);
-    const ownedDishes = AtriaData.RECIPES.filter(r => !r.frozen && (A.fridge[r.id] || 0) > 0);
+    const ownedDishes = AtriaData.RECIPES.filter(r => !r.frozen && !r.outputIng && (A.fridge[r.id] || 0) > 0);
     const ownedFrozenDishes = AtriaData.RECIPES.filter(r => r.frozen && (A.freezer?.[r.id] || 0) > 0);
     const ownedIng = AtriaData.INGREDIENTS.filter(i => i.cat !== 'spices' && !isFreezerItem(i.id) && (A.fridge[i.id] || 0) > 0);
     const ownedFrozenIng = AtriaData.INGREDIENTS.filter(i => isFreezerItem(i.id) && (A.freezer?.[i.id] || 0) > 0);

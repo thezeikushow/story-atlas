@@ -1925,9 +1925,9 @@ const AtriaUI = (() => {
         body = `<small class="atlo-note">Delivery: 10s · No Energy · Strong 3h buff · Add to Cart first</small>` +
           c.DRINKS.filter(x => match(x.name)).map(x => card(x.id, x.name, `${c.esc(x.desc)} · ${c.buffText(x.buff, c.DRINK_BUFF_MS)}`, x.price, '', `AtriaUI.shopAdd('Drinks','${x.id}')`, false, 'Drinks', x.id)).join('');
       } else if (shopCat === 'Ingredients') {
-        const grp = { spices: 'Spices (Kitchen Counter)', liquid: 'Minuman & Susu (Fridge)', veg: 'Sayur, Buah & Bahan (Fridge)', meat: 'Daging & Protein (Freezer)', freezer: 'Es & Beku (Freezer)' };
+        const grp = { spices: 'Spices (Kitchen Counter)', liquid: 'Minuman & Susu (Fridge)', veg: 'Tepung, Sayur & Buah (Fridge)', olahan: 'Bahan Olahan (2× lebih mahal — buat sendiri hemat!)', meat: 'Daging & Protein (Freezer)', freezer: 'Es & Beku (Freezer)' };
         body = `<small class="atlo-note">Delivery: 10s · Max ${AtriaData.ING_STACK_MAX}/stack · Kulkas: ${c.fridgeSlotCount()}/${c.fridgeSlotMax()} · Freezer: ${c.freezerSlotCount()}/${c.freezerSlotMax()}</small>`;
-        for (const k of ['liquid', 'freezer', 'spices', 'veg', 'meat']) {
+        for (const k of ['veg', 'liquid', 'olahan', 'freezer', 'spices', 'meat']) {
           const items = AtriaData.INGREDIENTS.filter(x => x.cat === k && match(x.name + ' ' + x.desc));
           if (!items.length) continue;
           const place = k === 'spices' ? 'Kitchen' : (k === 'meat' || k === 'freezer') ? 'Freezer' : 'Fridge';
@@ -2229,7 +2229,16 @@ const AtriaUI = (() => {
         <div class="k-sec">Ingredients (Fridge ${c.fridgeSlotCount()}/${c.fridgeSlotMax()} · Freezer ${c.freezerSlotCount()}/${c.freezerSlotMax()})</div>
         <div class="k-pantry">${ownedFridgeIng.length ? ownedFridgeIng.map(i => `<button class="k-item" onclick="AtriaUI.kAdd('ing','${i.id}')">${AtriaArt.icon(i.id)}<small>${i.name} ×${c.ingStock(i.id)}</small></button>`).join('') : '<small class="muted">No ingredients in Fridge/Freezer — buy in Atlopedia.</small>'}</div>`;
     } else {
-      const CAT_ORDER = [['minuman', 'Minuman'], ['dessert', 'Dessert & Beku'], ['susu', 'Olahan Susu'], ['utama', 'Makanan Utama']];
+      const CAT_ORDER = [
+        ['olahan', 'Bahan Olahan (Buat Dulu)'],
+        ['roti', 'Roti & Pizza'],
+        ['mie', 'Mie & Ramen'],
+        ['sup', 'Sup & Kuah'],
+        ['nasi', 'Nasi & Telur'],
+        ['lauk', 'Lauk & Sayur'],
+        ['dessert', 'Dessert & Beku'],
+        ['minuman', 'Minuman']
+      ];
       const recCard = r => {
         const known = !!c.A.unlockedRecipes[r.id];
         const isCrave = c.A.craving === r.id;
@@ -2237,10 +2246,11 @@ const AtriaUI = (() => {
         const toolTxt = r.tools.map(t => AtriaData.COOKWARE.find(x => x.id === t)?.name).join(' + ');
         const ingTxt = r.ing.map(i => AtriaData.INGREDIENTS.find(x => x.id === i)?.name).join(' + ');
         const seaTxt = r.seas.length ? ' · Bumbu: ' + r.seas.map(s => AtriaData.SEASONINGS.find(x => x.id === s)?.name).join(', ') : '';
+        const yTag = r.yield > 1 ? ` · Hasil ×${r.yield}` : '';
         return `<div class="k-rec"${isCrave ? ' style="border-color:#e0447c;background:#fff1f5"' : ''}>
           ${AtriaArt.icon(r.id)}
           <div style="flex:1;min-width:0">
-            <b>${r.name}${isCrave ? ' <span class="qty-b" style="background:#ffe4ec;color:#be123c">NGIDAM</span>' : ''}</b> <small>(${r.cookSec}s · +${r.energy} ${AtriaArt.ICONS.energy})</small>
+            <b>${r.name}${r.yield > 1 ? ` ×${r.yield}` : ''}${isCrave ? ' <span class="qty-b" style="background:#ffe4ec;color:#be123c">NGIDAM</span>' : ''}</b> <small>(${r.cookSec}s · +${r.energy} ${AtriaArt.ICONS.energy}${yTag})</small>
             <small>${known ? `${toolTxt} → ${ingTxt}${seaTxt}` : `Locked: ${src}`}</small>
           </div>
           ${known ? `<div class="k-rec-acts">
@@ -2250,7 +2260,7 @@ const AtriaUI = (() => {
         </div>`;
       };
       body = CAT_ORDER.map(([cid, label]) => {
-        const list = AtriaData.RECIPES.filter(r => r.id !== 'burnt' && (r.cat || 'utama') === cid);
+        const list = AtriaData.RECIPES.filter(r => r.id !== 'burnt' && (r.cat || 'lauk') === cid);
         return list.length ? `<div class="k-sec">${label} (${list.length})</div>${list.map(recCard).join('')}` : '';
       }).join('');
     }

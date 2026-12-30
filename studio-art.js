@@ -1766,6 +1766,12 @@ const AtriaArt = (() => {
       px(g, ix, iy + 4, 8, 4, '#c45247'); px(g, ix + 1, iy + 3, 6, 2, '#fff7ed'); px(g, ix + 3, iy + 2, 2, 1, '#f5cf78');
     } else if (itemId === 'keju') {
       px(g, ix + 1, iy + 3, 6, 4, '#f5cf78'); dot(g, ix + 2, iy + 5, '#d99f2b'); dot(g, ix + 5, iy + 4, '#d99f2b');
+    } else if (/^(pizza_keju|pizza_jamur)$/.test(itemId)) {
+      px(g, ix + 1, iy + 3, 6, 4, '#d9952b'); px(g, ix + 1, iy + 2, 6, 2, '#dc2626'); px(g, ix + 2, iy + 2, 4, 2, '#f5cf78'); if (itemId === 'pizza_jamur') dot(g, ix + 3, iy + 3, '#6b4431');
+    } else if (/^(roti_keju|roti_bawang|sandwich_telur)$/.test(itemId)) {
+      px(g, ix + 1, iy + 3, 6, 4, '#d9a441'); px(g, ix + 2, iy + 4, 4, 2, '#f5cf78');
+    } else if (/^mie_/.test(itemId)) {
+      px(g, ix, iy + 4, 8, 4, '#3b82f6'); px(g, ix + 1, iy + 3, 6, 2, '#f5cf78'); px(g, ix + 2, iy + 2, 2, 1, '#fff');
     } else {
       px(g, ix + 1, iy + 3, 6, 4, '#e0893d'); px(g, ix + 2, iy + 2, 4, 2, '#f5cf78');
     }
@@ -5012,6 +5018,22 @@ const AtriaArt = (() => {
       es_lemon: R(4,4,8,10,'#e0f2fe')+R(5,6,6,7,'#fef08a')+R(5,6,2,2,'#fff')+R(8,3,4,3,'#facc15'),
       cokelat_panas: R(3,6,8,7,'#d9cfc1')+R(4,6,6,2,'#5c3a21')+R(11,7,2,4,'#8f8273')+R(6,2,1,3,'#94a3b8'),
       es_cokelat: R(4,4,8,10,'#e0f2fe')+R(5,5,6,8,'#6b4431')+R(5,5,3,2,'#fff7ed')+R(9,1,1,5,'#4a2f1d'),
+      // Tepung, Saus Tomat, Prep & 2-Step Recipes
+      tepung: R(3,4,10,10,'#f5efe6')+R(4,2,8,2,'#d9ceb8')+R(5,7,6,3,'#e2e8f0')+R(6,8,4,1,'#94a3b8'),
+      saus_tomat: R(5,3,6,11,'#dc2626')+R(6,1,4,2,'#70a85c')+R(6,7,4,3,'#fffaf2')+R(7,8,2,1,'#dc2626'),
+      make_roti: R(2,5,12,8,'#d99532')+R(3,4,10,3,'#f5cf78')+R(4,7,8,5,'#fde68a')+R(6,6,1,1,'#b45309'),
+      make_mie: R(2,7,12,6,'#f5cf78')+R(3,5,10,3,'#fde047')+R(4,9,8,1,'#d99f2b')+R(3,11,10,1,'#d99f2b'),
+      make_saus_tomat: R(5,3,6,11,'#dc2626')+R(6,1,4,2,'#70a85c')+R(6,7,4,3,'#fffaf2')+R(7,8,2,1,'#dc2626'),
+      mie_kuah: R(2,7,12,6,'#3b82f6')+R(3,5,10,3,'#f5cf78')+R(9,5,3,2,'#fff')+R(4,6,2,2,'#589c5c'),
+      mie_ayam: R(2,7,12,6,'#0ea5e9')+R(3,5,10,3,'#f5cf78')+R(5,4,6,3,'#a16207')+R(9,6,2,2,'#589c5c'),
+      mie_jamur: R(2,7,12,6,'#475569')+R(3,5,10,3,'#f5cf78')+R(4,4,3,3,'#6b4431')+R(9,5,3,2,'#8d5b37'),
+      mie_keju: R(2,7,12,6,'#dc2626')+R(3,5,10,3,'#fde047')+R(4,6,8,1,'#f59e0b')+R(10,4,2,2,'#ef4444'),
+      mie_udang: R(2,7,12,6,'#e05a6d')+R(3,5,10,3,'#f5cf78')+R(5,4,5,3,'#fb923c')+R(10,5,2,2,'#ef4444'),
+      roti_keju: R(2,6,12,7,'#d99532')+R(3,5,10,3,'#f5cf78')+R(4,8,8,4,'#fde68a')+R(5,6,6,1,'#d99f2b'),
+      roti_bawang: R(2,6,12,7,'#b45309')+R(3,5,10,3,'#f5cf78')+R(5,6,2,2,'#589c5c')+R(9,6,2,2,'#fffaf2'),
+      sandwich_telur: R(2,8,12,5,'#d99532')+R(3,7,10,2,'#f5cf78')+R(3,6,10,1,'#dc2626')+R(2,3,12,3,'#e3b46b'),
+      pizza_keju: R(2,5,12,8,'#d99532')+R(3,6,10,6,'#dc2626')+R(4,7,8,4,'#f5cf78')+R(5,8,2,1,'#fde047')+R(9,9,2,1,'#fde047'),
+      pizza_jamur: R(2,5,12,8,'#d99532')+R(3,6,10,6,'#dc2626')+R(4,7,8,4,'#f5cf78')+R(5,8,2,2,'#6b4431')+R(9,8,2,2,'#6b4431'),
       pkg_cargo: R(2,3,12,10,'#94a3b8')+R(2,3,12,2,'#f59e0b')+R(2,7,12,1,'#64748b')+R(4,9,4,3,'#f8fafc'),
       pkg_gift: R(2,5,12,9,'#e11d48')+R(1,3,14,3,'#f43f5e')+R(7,3,2,11,'#facc15')+R(2,8,12,2,'#facc15')+R(4,1,3,2,'#fde047')+R(9,1,3,2,'#fde047'),
       // Dedicated Shopfront Material Icons (exact representations!)
