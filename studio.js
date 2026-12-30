@@ -828,7 +828,51 @@
     ],
     tail: ["Um... that is all.", "Any plans for today?", "Let us spend some of it together!", "I am glad I get to share it with you.", "Stay close to me today, love.", "Our day, darling. Just us at home."]
   };
-  const eventLine = ev => pickLine(ev[['low', 'low', 'mid', 'high', 'high', 'high'][voiceLv()]]) + ' ' + VOICE.tail[voiceLv()];
+  const VOICE_ID = {
+    morning: [
+      ["E-eh… pagi. Aku nggak nyangka ada yang datang sepagi ini.", "Emm, pagi. Aku lanjut kerja di meja ya."],
+      ["Pagi. Tadi tidurnya nyenyak?", "Pagi. Duduk aja kalau mau."],
+      ["Pagi! Aku bikin teh cukup buat berdua kok.", "Pagi! Mau liat rencana kerjaku hari ini?"],
+      ["Pagi! Dari tadi nungguin kamu mampir duluan.", "Nah akhirnya datang. Sarapan bareng yuk?"],
+      ["Pagi, sayang. Rasanya hari baru mulai sekarang.", "Baru bangun langsung kepikiran kamu. Pagi."],
+      ["Pagi, sayang. Lima menit lagi deh nemenin aku.", "Pagi, cinta. Udah aku siapin tempat kamu di meja."]
+    ],
+    afternoon: [
+      ["Ah… ada perlu sesuatu?", "Aku lagi kerja. Liatin aja nggak apa-apa sih."],
+      ["Hari ini gimana, lancar?", "Menurut kamu warna mana yang lebih cocok?"],
+      ["Pas banget, aku lagi pengen minta pendapat!", "Istirahat ngemil bentar yuk? Aku bagi kok."],
+      ["Dari tadi bolak-balik liatin pintu nungguin kamu.", "Duduk deketan aja, rasanya lebih fokus."],
+      ["Sandar bentar yuk, sayang.", "Lagi sibuk sih, tapi nggak pernah sesibuk itu buat kamu."],
+      ["Sayang, sini liat hasil kerjaku.", "Rumah rasanya lengkap banget kalau kamu ada."]
+    ],
+    night: [
+      ["Udah mulai malam… hati-hati di jalan nanti.", "Emm, selamat malam ya."],
+      ["Masih bangun? Jangan terlalu diporsir.", "Istirahat yang cukup ya."],
+      ["Satu print lagi habis itu kita tidur. Oke?", "Seru ya hari ini. Besok lanjut lagi?"],
+      ["Jangan buru-buru pergi dulu. Sebentar lagi aja?", "Nanti kabarin ya kalau udah mau tidur."],
+      ["Jangan pergi dulu deh malam ini, sayang.", "Bagian paling enak dari hari ini tuh sore sama malam bareng kamu."],
+      ["Tidur yuk, sayang. Printer bisa nunggu besok.", "Bentar lagi matiin lampu ya. Pegang tanganku dulu."]
+    ],
+    poke: [
+      ["J-jangan gitu dong…", "Eh! Kaget tahu."],
+      ["Heh, geli. Udah dong.", "Iseng banget sih kamu."],
+      ["Oi! Aku bales colek nih!", "Iya iya, aku dengerin kok!"],
+      ["Kalau kangen tinggal bilang aja kali.", "Hehe, udah dong isengnya."],
+      ["Colek terus nanti aku minta peluk beneran nih.", "Nggak bosen ya gangguin aku terus?"],
+      ["Sayang, kita kan udah nikah. Nggak usah colek-colek malu.", "Masih aja isengin istri sendiri. Lucu sih."]
+    ],
+    lounge: [
+      ["Emm… cuma rebahan bentar. Jangan diliatin terus."],
+      ["Kalau mau duduk di ujung sana juga boleh kok."],
+      ["Sini ikut scroll, tadi ada video lucu banget."],
+      ["Geser sini dikit, enak buat sandaran."],
+      ["Selimutnya bagi dua ya, sayang. Sini peluk."],
+      ["Enaknya udah nikah tuh bisa rebahan santai bareng gini.", "Eh liat HP-ku deh, lucu banget ini!"]
+    ],
+    tail: ["Emm… itu aja sih.", "Ada rencana hari ini?", "Nanti bareng-bareng yuk!", "Senang bisa ngejalaninnya bareng kamu.", "Deket-deket terus hari ini ya, sayang.", "Hari kita berdua di rumah aja."]
+  };
+  const activeVoice = () => getLang() === 'id' ? VOICE_ID : VOICE;
+  const eventLine = ev => pickLine(ev[['low', 'low', 'mid', 'high', 'high', 'high'][voiceLv()]]) + ' ' + activeVoice().tail[voiceLv()];
 
   const FEED_LINES = {
     food: {
@@ -859,6 +903,33 @@
         'Warm {name} from my favorite person — best studio boost ever.'
       ]
     }
+  };
+  const FEED_LINES_ID = {
+    food: {
+      low: ['Oh… buat aku? Makasih ya, aku makan {name}-nya.', 'Emm, makasih udah bawain {name}. Baik banget…'],
+      mid: ['Wah, {name}! Makasih banyak — pas banget lagi butuh tenaga!', 'Enak banget {name}-nya! Selalu tau aja yang pas!'],
+      high: ['Bawain aku {name}? Kamu manjain aku terus deh. Makasih ya!', 'Mmm, {name} rasanya makin enak kalau dari kamu.']
+    },
+    drink: {
+      low: ['Oh, {name}… makasih ya. Aku taruh di meja.', 'Makasih buat {name}-nya. Lumayan bantu biar fokus.'],
+      mid: ['Asik! {name} di meja — siap ngebut kerja!', 'Makasih! {name} ini bikin tahan 3 jam ke depan!'],
+      high: ['Aww, dibikinin {name}? Aku taruh sebelah laptop selama 3 jam ya!', '{name} dari orang favoritku — booster paling ampuh.']
+    }
+  };
+  const TRAVEL_LINES_ID = {
+    low: ['Lagi di jalan nih.', 'Liat jalan dulu… bentar lagi sampai.'],
+    mid: ['Angin di luar enak ya! Sebentar lagi sampai.', 'Seru juga jalan gini! Bentar lagi nyampe.'],
+    high: ['Pergi bareng kamu tuh rasanya nggak kerasa jauh.', 'Pegangan ya — bentar lagi sampai!']
+  };
+  const DRIVE_POKE_LINES_ID = {
+    low: ['Jangan diganggu dulu ya, aku lagi nyetir.', 'Aku lagi fokus nyetir sebentar.'],
+    mid: ['Eh aku lagi nyetir! Tunggu sampai parkir dulu dong!', 'Jangan colek-colek! Lagi fokus belok nih!'],
+    high: ['Sayang, jangan ganggu pas nyetir dong! Nanti aja ya habis sampai!', 'Aduh aku jadi salah fokus nyetirnya!']
+  };
+  const CLOSED_ATRIA_ID = {
+    low: ['Tokonya lagi tutup. Nanti kita pulang aja kalau kamu udah siap.', 'Belum ada pelanggan karena lagi tutup.'],
+    mid: ['Toko udah tutup nih! Sepi enak juga ya — mau pulang sebentar lagi?', 'Udah tutup buat malam ini. Tinggal beresin dikit habis itu pulang.'],
+    high: ['Tinggal kita berdua di toko yang udah tutup… tenang ya? Pulang yuk?', 'Semua udah aman dikunci. Sini pegang tanganku, kita pulang istirahat.']
   };
 
   // --- Cozy Web Audio Engine (BGM + SFX, 100% offline procedural audio!) ---
@@ -3390,11 +3461,12 @@
     }
     eatUntil = now + 4500;
     const tier = bondTier();
+    const fTbl = getLang() === 'id' ? FEED_LINES_ID : FEED_LINES;
     quoteOverride = metCraving
-      ? `Whoa! ${item.name} was EXACTLY what I was craving! Thank you so much!! (+2 Bond)`
-      : item.id === 'burnt' ? 'Ugh… it’s burnt, but I’ll eat it anyway.'
-      : (item.buff && !applyBuff) ? `Yum, ${item.name}! Got the Energy boost (kept my ${A.buff.name} buff).`
-      : pickLine(FEED_LINES[item.kind][tier]).replace('{name}', item.name);
+      ? (getLang() === 'id' ? `Wah! ${item.name} itu persis yang lagi aku pengen banget! Makasih banyak!! (+2 Bond)` : `Whoa! ${item.name} was EXACTLY what I was craving! Thank you so much!! (+2 Bond)`)
+      : item.id === 'burnt' ? (getLang() === 'id' ? 'Yah… agak gosong, tapi tetap aku makan deh.' : 'Ugh… it’s burnt, but I’ll eat it anyway.')
+      : (item.buff && !applyBuff) ? (getLang() === 'id' ? `Enak, ${item.name}! Lumayan isi Energi (buff ${A.buff.name} tetap jalan).` : `Yum, ${item.name}! Got the Energy boost (kept my ${A.buff.name} buff).`)
+      : pickLine(fTbl[item.kind][tier]).replace('{name}', item.name);
     emoteUntil = now + 4500;
     tapEmote = metCraving ? '♥' : item.id === 'burnt' ? '?!' : item.kind === 'drink' ? '✦' : '♥';
     keep();
@@ -5617,11 +5689,13 @@
       if (tapCount >= 3) {
         sfx('annoyed');
         tapEmote = Math.random() < 0.5 ? '💢' : '?!';
-        quoteOverride = pickLine(AtriaData.DRIVE_POKE_LINES?.[tier] || AtriaData.DRIVE_POKE_LINES.low);
+        const dTbl = getLang() === 'id' ? DRIVE_POKE_LINES_ID : AtriaData.DRIVE_POKE_LINES;
+        quoteOverride = pickLine(dTbl?.[tier] || dTbl.low);
       } else {
         sfx('tap');
         tapEmote = tier === 'high' ? '♥' : '♪';
-        quoteOverride = pickLine(AtriaData.TRAVEL_LINES?.[tier] || AtriaData.TRAVEL_LINES.low);
+        const tTbl = getLang() === 'id' ? TRAVEL_LINES_ID : AtriaData.TRAVEL_LINES;
+        quoteOverride = pickLine(tTbl?.[tier] || tTbl.low);
       }
       return studioPage();
     }
@@ -6020,26 +6094,27 @@
       walkPause = 10; // stop and look at us!
       emoteUntil = now + 3200;
       const tier = bondTier();
+      const vTbl = activeVoice();
       if (tapCount >= 3) {
         sfx('annoyed');
         tapEmote = Math.random() < 0.5 ? '💢' : '?!';
-        quoteOverride = pickLine(VOICE.poke[voiceLv()]);
+        quoteOverride = pickLine(vTbl.poke[voiceLv()]);
         A.bond = clamp(A.bond - 0.5, 20, BOND_MAX);
         keep();
       } else if (hitLounge) {
         sfx('tap');
-        quoteOverride = pickLine(VOICE.lounge[voiceLv()]);
+        quoteOverride = pickLine(vTbl.lounge[voiceLv()]);
         tapEmote = (A.married || tier === 'high') ? '♥' : '♪';
       } else {
         sfx('tap');
         const realEv = todayRealEvent(new Date(now));
         const period = dayPeriod(hr);
-        const useEvent = !!realEv && (eventShownCount === 0 || Math.random() < 0.5);
+        const useEvent = !!realEv && getLang() !== 'id' && (eventShownCount === 0 || Math.random() < 0.5);
         if (useEvent) {
           eventShownCount++;
           quoteOverride = eventLine(realEv);
         } else {
-          quoteOverride = pickLine(VOICE[period][voiceLv()]);
+          quoteOverride = pickLine(vTbl[period][voiceLv()]);
         }
         if (tier === 'low') tapEmote = Math.random() < 0.5 ? '!' : '...';
         else if (tier === 'mid') tapEmote = Math.random() < 0.5 ? '?' : '♪';
@@ -6117,54 +6192,56 @@
   function shopDialogueLine() {
     if (!A.shop) return 'Welcome!';
     if (Date.now() < emoteUntil && quoteOverride) return quoteOverride;
+    const idLang = getLang() === 'id';
     const onShift = shopStaffOnShift(A.shop);
     const activeCnt = (A.shop.crafting || []).filter(j => j.status === 'active').length;
     const supplyReady = (A.shop.supplyOrders || []).some(o => o.end <= Date.now());
-    if (supplyReady) return 'AT-GO Supply package is waiting at the front door! Tap it to sign.';
+    if (supplyReady) return idLang ? 'Paket AT-GO Supply udah sampai di pintu depan! Ketuk buat tanda tangan.' : 'AT-GO Supply package is waiting at the front door! Tap it to sign.';
     if (activeCnt > 0) {
       const perkStaff = onShift.find(s => s.perk && s.perk !== 'none');
-      if (perkStaff && AtriaData.SHOP_STAFF_LINES?.atriaPerk?.[perkStaff.perk]) {
+      if (!idLang && perkStaff && AtriaData.SHOP_STAFF_LINES?.atriaPerk?.[perkStaff.perk]) {
         return AtriaData.SHOP_STAFF_LINES.atriaPerk[perkStaff.perk];
       }
-      return `Checking ${A.shop.name} — ${activeCnt} item${activeCnt > 1 ? 's' : ''} growing in the machines!`;
+      return idLang ? `Lagi ngecek ${A.shop.name} — ada ${activeCnt} barang lagi diproses di mesin.` : `Checking ${A.shop.name} — ${activeCnt} item${activeCnt > 1 ? 's' : ''} growing in the machines!`;
     }
-    if (onShift.length === 0) return pickLine(AtriaData.SHOP_STAFF_LINES.closedAtria?.[bondTier()] || AtriaData.SHOP_STAFF_LINES.closedAtria.low);
-    if (onShift.length > 0 && A.shop.display.length > 0) return `${A.shop.display.length} item${A.shop.display.length > 1 ? 's' : ''} looking lovely on the Showcase!`;
-    return `Welcome to ${A.shop.name}! Register holds ${fmtAtlo(A.shop.cash || 0)} ATLO until midnight.`;
+    if (onShift.length === 0) return pickLine((idLang ? CLOSED_ATRIA_ID : AtriaData.SHOP_STAFF_LINES.closedAtria)?.[bondTier()] || (idLang ? CLOSED_ATRIA_ID.low : AtriaData.SHOP_STAFF_LINES.closedAtria.low));
+    if (onShift.length > 0 && A.shop.display.length > 0) return idLang ? `Ada ${A.shop.display.length} barang terpajang rapi di etalase!` : `${A.shop.display.length} item${A.shop.display.length > 1 ? 's' : ''} looking lovely on the Showcase!`;
+    return idLang ? `Selamat datang di ${A.shop.name}! Kasir pegang ${fmtAtlo(A.shop.cash || 0)} ATLO sampai tengah malam.` : `Welcome to ${A.shop.name}! Register holds ${fmtAtlo(A.shop.cash || 0)} ATLO until midnight.`;
   }
 
   function dialogueLine(sc) {
+    const idLang = getLang() === 'id';
     if (A.moving || A.trip) {
       if (Date.now() < emoteUntil && quoteOverride) return quoteOverride;
       const tier = bondTier();
-      const lines = AtriaData.TRAVEL_LINES?.[tier] || AtriaData.TRAVEL_LINES.low;
+      const lines = (idLang ? TRAVEL_LINES_ID : AtriaData.TRAVEL_LINES)?.[tier] || (idLang ? TRAVEL_LINES_ID.low : AtriaData.TRAVEL_LINES.low);
       const label = A.moving
-        ? `On the way to ${(ROOMS.find(r => r.id === A.moving.to) || {}).name || 'new room'}…`
-        : `${A.trip.label || 'On the way…'}`;
+        ? (idLang ? `Menuju ${(ROOMS.find(r => r.id === A.moving.to) || {}).name || 'properti baru'}…` : `On the way to ${(ROOMS.find(r => r.id === A.moving.to) || {}).name || 'new room'}…`)
+        : `${A.trip.label || (idLang ? 'Dalam perjalanan…' : 'On the way…')}`;
       return `${lines[0]} (${label})`;
     }
-    if (A.salon) return `Going to the salon for ${A.salon.hairName}… (${fmtTime(A.salon.end - Date.now())})`;
+    if (A.salon) return idLang ? `Menuju salon buat ${A.salon.hairName}… (${fmtTime(A.salon.end - Date.now())})` : `Going to the salon for ${A.salon.hairName}… (${fmtTime(A.salon.end - Date.now())})`;
     if (A.location === 'shop' && A.shop) return shopDialogueLine();
     if (Date.now() < emoteUntil && quoteOverride) return quoteOverride;
-    if (Date.now() < eatUntil) return quoteOverride || 'Mmm, that hits the spot! Thanks!';
+    if (Date.now() < eatUntil) return quoteOverride || (idLang ? 'Mmm, enak banget! Makasih ya!' : 'Mmm, that hits the spot! Thanks!');
     if (A.sleepLock) {
       const rem = sleepEtaMs(25);
       const wakeAt = new Date(Date.now() + rem).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      return `Zzz… deep nap (2x regen, ${Math.round(A.energy)}/25 Energy · wakes ~${wakeAt}).`;
+      return idLang ? `Zzz… tidur siang bentar (2x regen, ${Math.round(A.energy)}/25 Energi · bangun ~${wakeAt}).` : `Zzz… deep nap (2x regen, ${Math.round(A.energy)}/25 Energy · wakes ~${wakeAt}).`;
     }
-    if (sc.pose === 'lounge') return 'Doom-scrolling in bed (1.5x regen)… tap me to chat!';
-    if (sc.modeling) return `Modeling ${ALL_PROD_MAP[A.modelJobs[0].pid]?.name} right now…`;
-    if (A.energy < 5 && !isNightSleepHour()) return 'Exhausted… tap the bed so I can sleep.';
-    if (sc.printing) return `Printer is humming! ${sc.readyCount ? sc.readyCount + ' finished on shelf.' : 'Watching the first layer.'}`;
-    if (sc.pose === 'sleep') return bondTier() === 'high' ? 'Zzz… sweet dreams, love.' : 'Zzz… recharging for tomorrow.';
-    if (sc.pose === 'sweep') return 'Sweeping up the filament dust! Keeping the studio tidy.';
-    if (sc.pose === 'stretch') return 'Big stretch! Remember to loosen your shoulders too.';
-    if (sc.pose === 'read') return 'Skimming some design notes while it is quiet…';
-    if (sc.pose === 'winddown') return bondTier() === 'high' ? 'Winding down for tonight… come sleep soon too, okay?' : 'Winding down with a warm cup before bedtime.';
-    if (dailyDone()) return 'Daily goal cleared! Shop sales & client deliveries are open.';
+    if (sc.pose === 'lounge') return idLang ? 'Lagi rebahan sambil scroll HP (1.5x regen)… ketuk aku buat ngobrol!' : 'Doom-scrolling in bed (1.5x regen)… tap me to chat!';
+    if (sc.modeling) return idLang ? `Lagi bikin model ${ALL_PROD_MAP[A.modelJobs[0].pid]?.name}…` : `Modeling ${ALL_PROD_MAP[A.modelJobs[0].pid]?.name} right now…`;
+    if (A.energy < 5 && !isNightSleepHour()) return idLang ? 'Capek banget… ketuk kasur biar aku bisa tidur.' : 'Exhausted… tap the bed so I can sleep.';
+    if (sc.printing) return idLang ? `Printer lagi jalan! ${sc.readyCount ? sc.readyCount + ' hasil selesai di rak.' : 'Nunggu lapisan awal.'}` : `Printer is humming! ${sc.readyCount ? sc.readyCount + ' finished on shelf.' : 'Watching the first layer.'}`;
+    if (sc.pose === 'sleep') return idLang ? (bondTier() === 'high' ? 'Zzz… mimpi indah ya, sayang.' : 'Zzz… istirahat buat besok.') : (bondTier() === 'high' ? 'Zzz… sweet dreams, love.' : 'Zzz… recharging for tomorrow.');
+    if (sc.pose === 'sweep') return idLang ? 'Lagi nyapu debu filamen biar rumah tetap bersih.' : 'Sweeping up the filament dust! Keeping the studio tidy.';
+    if (sc.pose === 'stretch') return idLang ? 'Peregangan dulu! Jangan lupa lemesin bahu kamu juga.' : 'Big stretch! Remember to loosen your shoulders too.';
+    if (sc.pose === 'read') return idLang ? 'Lagi baca catatan desain mumpung sepi…' : 'Skimming some design notes while it is quiet…';
+    if (sc.pose === 'winddown') return idLang ? (bondTier() === 'high' ? 'Udah mau tidur nih… nanti nyusul ya.' : 'Minum hangat sebentar sebelum tidur.') : (bondTier() === 'high' ? 'Winding down for tonight… come sleep soon too, okay?' : 'Winding down with a warm cup before bedtime.');
+    if (dailyDone()) return idLang ? 'Target harian selesai! Jualan & pengiriman klien udah terbuka.' : 'Daily goal cleared! Shop sales & client deliveries are open.';
     const realEv = todayRealEvent();
-    if (realEv) return realEv[['low', 'low', 'mid', 'high', 'high', 'high'][voiceLv()]][0] + ' ' + VOICE.tail[voiceLv()];
-    return VOICE[dayPeriod()][voiceLv()][0];
+    if (realEv && !idLang) return realEv[['low', 'low', 'mid', 'high', 'high', 'high'][voiceLv()]][0] + ' ' + VOICE.tail[voiceLv()];
+    return activeVoice()[dayPeriod()][voiceLv()][0];
   }
 
   function paintLive() {
@@ -6816,6 +6893,8 @@
   function setLang(lang) {
     const next = lang === "id" ? "id" : "en";
     try { localStorage.setItem("atria_lang", next); } catch (e) {}
+    quoteOverride = '';
+    emoteUntil = 0;
     document.documentElement.lang = next;
     applyLang(document.body);
     if (typeof page !== "undefined" && page === "studio" && typeof studioPage === "function") studioPage();
