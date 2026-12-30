@@ -45,8 +45,16 @@ window.AtriaIcons = (() => {
       }
     };
     const dots = (arr, c) => arr.forEach(([x, y]) => set(x, y, c));
-    const toSvg = (cls = 'px-ico', bgCol = BG) => {
-      let s = bgCol ? `<rect width="24" height="24" rx="3" fill="${bgCol}"/>` : '';
+    const clearEll = (cx, cy, rx, ry) => {
+      for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) {
+          const dx = (x - cx) / rx, dy = (y - cy) / ry;
+          if (dx * dx + dy * dy <= 1.0 && x >= 0 && x < 24 && y >= 0 && y < 24) px[y * 24 + x] = null;
+        }
+      }
+    };
+    const toRects = () => {
+      const out = [];
       for (let y = 0; y < 24; y++) {
         let x = 0;
         while (x < 24) {
@@ -54,10 +62,15 @@ window.AtriaIcons = (() => {
           if (!c) { x++; continue; }
           let w = 1;
           while (x + w < 24 && px[y * 24 + x + w] === c) w++;
-          s += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${c}"/>`;
+          out.push([x, y, w, c]);
           x += w;
         }
       }
+      return out;
+    };
+    const toSvg = (cls = 'px-ico', bgCol = BG) => {
+      let s = bgCol ? `<rect width="24" height="24" rx="3" fill="${bgCol}"/>` : '';
+      for (const [x, y, w, c] of toRects()) s += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${c}"/>`;
       return `<svg class="${cls}" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true">${s}</svg>`;
     };
     const grid = (rows, pal, ox = 0, oy = 0) => {
@@ -68,7 +81,7 @@ window.AtriaIcons = (() => {
         }
       });
     };
-    return { set, get, rect, ell, outline, line, dots, grid, toSvg };
+    return { set, get, rect, ell, outline, line, dots, clearEll, grid, toRects, toSvg };
   }
 
   // --- Shared Reference-Style Ceramic Dish Helpers ---
@@ -1371,12 +1384,574 @@ window.AtriaIcons = (() => {
     res_mixer: b => { b.rect(4, 6, 16, 13, O); b.rect(5, 7, 14, 11, '#334155'); b.rect(6, 10, 5, 6, '#38bdf8'); b.rect(13, 10, 5, 6, '#a78bfa'); },
     met_depowder: b => { b.rect(3, 6, 18, 13, O); b.rect(4, 7, 16, 11, '#334155'); b.rect(6, 9, 9, 7, '#0f172a'); b.rect(16, 9, 3, 7, '#f59e0b'); },
     met_sinter: b => { b.rect(3, 5, 18, 15, O); b.rect(4, 6, 16, 13, '#292524'); b.rect(6, 9, 12, 7, '#dc2626'); b.rect(8, 11, 8, 3, '#fde047'); },
-    met_heat: b => { b.rect(3, 6, 18, 13, O); b.rect(4, 7, 16, 11, '#451a03'); b.rect(6, 9, 12, 7, '#f97316'); b.rect(8, 11, 8, 3, '#fde68a'); }
+    met_heat: b => { b.rect(3, 6, 18, 13, O); b.rect(4, 7, 16, 11, '#451a03'); b.rect(6, 9, 12, 7, '#f97316'); b.rect(8, 11, 8, 3, '#fde68a'); },
+
+    // =========================================================================
+    // SHOP PRODUCTS (96/96): Plants (21) · Bakery (25) · Copy & Print (25) · Electronics (25)
+    // =========================================================================
+    // --- Plants (21/21) ---
+    ...(() => {
+      const pot = (b, tier = 0) => {
+        const body = tier === 2 ? '#263042' : tier === 1 ? '#5b6b7d' : '#b86842';
+        const hi   = tier === 2 ? '#475569' : tier === 1 ? '#8fa1b5' : '#d98a62';
+        const rim  = tier === 2 ? '#eab308' : tier === 1 ? '#94a3b8' : '#c9754c';
+        const sh   = tier === 2 ? '#111827' : tier === 1 ? '#3b4754' : '#854529';
+        b.rect(7, 15, 10, 5, body); b.rect(8, 15, 3, 5, hi); b.rect(14, 15, 3, 5, sh);
+        b.rect(6, 13, 12, 2, rim); b.rect(7, 13, 8, 1, tier === 2 ? '#fef08a' : hi);
+        b.rect(8, 20, 8, 1, sh);
+      };
+      return {
+        plant_aloe: b => {
+          b.line(12, 13, 12, 4, '#4e9a54'); b.line(11, 13, 11, 5, '#6fc274'); b.line(13, 13, 13, 6, '#37733c');
+          b.line(10, 13, 6, 7, '#55a85b'); b.line(11, 13, 7, 8, '#7ad180');
+          b.line(14, 13, 18, 7, '#3f8745'); b.line(13, 13, 17, 9, '#62b869');
+          b.rect(8, 11, 2, 3, '#4e9a54'); b.rect(14, 11, 2, 3, '#37733c');
+          pot(b, 0); b.outline(O);
+        },
+        plant_cactus: b => {
+          b.rect(10, 5, 4, 9, '#2f8249'); b.rect(11, 5, 2, 8, '#4bb36a');
+          b.rect(6, 8, 4, 2, '#2f8249'); b.rect(6, 6, 2, 4, '#4bb36a');
+          b.rect(14, 9, 4, 2, '#2f8249'); b.rect(16, 7, 2, 4, '#4bb36a');
+          b.dots([[11,7],[12,10],[10,12],[13,8]], '#dcfce7');
+          b.rect(11, 3, 2, 2, '#f472b6'); b.set(12, 3, '#fce7f3');
+          pot(b, 0); b.outline(O);
+        },
+        plant_succ: b => {
+          b.ell(12, 11.5, 6.2, 3.0, '#0f766e'); b.ell(12, 10.6, 5.2, 2.5, '#14b8a6');
+          b.ell(12, 9.6, 3.6, 2.0, '#2dd4bf'); b.ell(12, 9.0, 2.2, 1.3, '#5eead4');
+          b.dots([[6,11],[18,11],[9,8],[15,8],[12,8]], '#fda4af');
+          pot(b, 0); b.outline(O);
+        },
+        plant_air: b => {
+          b.line(12, 13, 12, 4, '#7dd3fc'); b.line(10, 13, 5, 7, '#67e8f9');
+          b.line(14, 13, 19, 7, '#38bdf8'); b.line(11, 12, 7, 5, '#a7f3d0');
+          b.line(13, 12, 17, 5, '#99f6e4'); b.ell(12, 12, 3.2, 2.0, '#86efac');
+          pot(b, 0); b.outline(O);
+        },
+        plant_moss: b => {
+          b.ell(12, 9.6, 5.2, 4.6, '#3f6212'); b.ell(11.4, 9.0, 4.4, 3.8, '#65a30d');
+          b.ell(10.4, 7.6, 2.6, 2.0, '#a3e635'); b.dots([[14,10],[12,12],[8,11]], '#4d7c0f');
+          b.dots([[10,6],[13,7]], '#d9f99d');
+          pot(b, 0); b.outline(O);
+        },
+        plant_fern: b => {
+          b.line(12, 13, 4, 8, '#2d7a3a'); b.line(12, 13, 20, 8, '#2d7a3a');
+          b.line(12, 13, 6, 5, '#3fa34d'); b.line(12, 13, 18, 5, '#3fa34d');
+          b.line(12, 13, 12, 4, '#52be63');
+          b.dots([[5,7],[8,6],[16,6],[19,7],[11,5],[13,5],[7,10],[17,10]], '#86efac');
+          pot(b, 1); b.outline(O);
+        },
+        plant_pothos: b => {
+          b.ell(12, 9.8, 5.2, 3.6, '#4d7c0f'); b.ell(11.5, 9.2, 4.4, 3.0, '#84cc16');
+          // Cascading vine strands left & right of pot!
+          b.line(7, 11, 5, 19, '#3f6212'); b.dots([[5,14],[4,16],[5,18]], '#a3e635');
+          b.line(17, 11, 19, 17, '#3f6212'); b.dots([[19,13],[18,16]], '#65a30d');
+          b.dots([[10,8],[14,8]], '#bef264');
+          pot(b, 1); b.outline(O);
+        },
+        plant_rose: b => {
+          b.rect(11, 8, 2, 6, '#15803d'); b.rect(7, 10, 4, 2, '#22c55e'); b.rect(13, 11, 4, 2, '#22c55e');
+          b.ell(12, 6.8, 4.0, 3.2, '#be123c'); b.ell(11.6, 6.4, 3.0, 2.4, '#e11d48');
+          b.ell(11.5, 6.2, 1.8, 1.4, '#fb7185'); b.set(12, 6, '#881337'); b.set(10, 5, '#fecdd3');
+          pot(b, 1); b.outline(O);
+        },
+        plant_sunflower: b => {
+          b.rect(11, 9, 2, 5, '#15803d'); b.rect(7, 11, 4, 2, '#22c55e'); b.rect(13, 11, 4, 2, '#22c55e');
+          b.ell(12, 6.8, 4.8, 4.2, '#eab308'); b.ell(12, 6.6, 4.2, 3.6, '#facc15');
+          b.ell(12, 6.8, 2.3, 2.1, '#713f12'); b.dots([[11,6],[13,7]], '#a16207');
+          pot(b, 1); b.outline(O);
+        },
+        plant_snake: b => {
+          // Tall upright sword blades with golden margins
+          b.rect(7, 5, 3, 9, '#2f6b47'); b.line(7, 5, 7, 13, '#fde047');
+          b.rect(11, 3, 3, 11, '#438a5e'); b.line(13, 3, 13, 13, '#fde047');
+          b.rect(14, 6, 3, 8, '#255739'); b.line(16, 6, 16, 13, '#facc15');
+          b.dots([[8,8],[12,7],[12,10],[15,9]], '#1b432b');
+          pot(b, 1); b.outline(O);
+        },
+        plant_lily: b => {
+          b.ell(7.5, 11.2, 3.4, 2.0, '#166534'); b.ell(16.5, 11.2, 3.4, 2.0, '#166534');
+          b.rect(11, 9, 2, 5, '#15803d');
+          b.ell(12, 6.8, 3.2, 3.8, '#e2e8f0'); b.ell(11.6, 6.4, 2.4, 3.0, '#ffffff');
+          b.rect(11, 6, 2, 3, '#facc15'); b.set(11, 5, '#fef08a');
+          pot(b, 1); b.outline(O);
+        },
+        plant_calathea: b => {
+          b.ell(7.5, 8.6, 3.4, 4.2, '#1f6e38'); b.ell(16.5, 8.6, 3.4, 4.2, '#1f6e38');
+          b.ell(12, 7.6, 3.6, 4.4, '#701a42'); b.ell(11.6, 7.4, 2.8, 3.4, '#a22c62');
+          b.line(12, 4, 12, 12, '#f9a8d4'); b.dots([[7,7],[8,9],[16,7],[15,9]], '#fbcfe8');
+          pot(b, 2); b.outline(O);
+        },
+        plant_monstera: b => {
+          b.rect(11, 10, 2, 4, '#14532d');
+          b.ell(8.4, 8.4, 4.0, 4.2, '#15803d'); b.ell(15.2, 7.6, 4.2, 4.4, '#22c55e');
+          b.line(8, 6, 8, 11, '#86efac'); b.line(15, 5, 15, 11, '#86efac');
+          // Iconic monstera fenestration cuts!
+          b.dots([[6,8],[10,7],[17,6],[13,9],[18,9]], '#14532d');
+          pot(b, 2); b.outline(O);
+        },
+        plant_jade: b => {
+          b.rect(11, 9, 2, 5, '#784824'); b.line(11, 11, 8, 9, '#784824'); b.line(13, 10, 16, 8, '#784824');
+          b.ell(7.2, 7.8, 3.0, 2.2, '#15803d'); b.ell(7.0, 7.4, 2.0, 1.4, '#4ade80');
+          b.ell(16.6, 7.2, 3.0, 2.2, '#15803d'); b.ell(16.4, 6.8, 2.0, 1.4, '#4ade80');
+          b.ell(12, 5.2, 3.6, 2.4, '#22c55e'); b.ell(11.6, 4.6, 2.2, 1.4, '#86efac');
+          pot(b, 2); b.outline(O);
+        },
+        plant_orchid: b => {
+          b.line(12, 13, 10, 6, '#15803d'); b.line(10, 6, 15, 4, '#15803d');
+          b.ell(9, 7.4, 2.6, 2.2, '#e879f9'); b.ell(13.5, 4.8, 2.8, 2.2, '#f0abfc');
+          b.ell(16.5, 6.8, 2.4, 2.0, '#d946ef');
+          b.dots([[9,7],[13,5],[16,7]], '#fde047');
+          pot(b, 2); b.outline(O);
+        },
+        plant_fiddle: b => {
+          b.rect(11, 9, 2, 5, '#6e4328');
+          b.ell(7.6, 8.2, 3.4, 3.0, '#166534'); b.ell(16.4, 8.2, 3.4, 3.0, '#15803d');
+          b.ell(12, 5.4, 3.8, 3.2, '#22c55e');
+          b.line(12, 3, 12, 8, '#86efac'); b.line(7, 7, 9, 9, '#4ade80'); b.line(17, 7, 15, 9, '#4ade80');
+          pot(b, 2); b.outline(O);
+        },
+        plant_albo: b => {
+          // Rare half-moon variegated monstera (emerald left, pure cream right!)
+          b.rect(11, 10, 2, 4, '#14532d');
+          b.ell(8.6, 8.2, 4.2, 4.4, '#15803d'); b.line(7, 7, 9, 7, '#064e3b');
+          b.ell(15.2, 7.8, 4.2, 4.4, '#f8fafc'); b.line(15, 6, 17, 6, '#cbd5e1');
+          b.dots([[14,7],[14,9],[16,10]], '#4ade80');
+          pot(b, 2); b.outline(O);
+        },
+        plant_spiritus: b => {
+          b.line(12, 13, 12, 4, '#0f766e');
+          b.ell(12, 6.4, 2.8, 4.6, '#0284c7'); b.ell(12, 6.0, 1.8, 3.4, '#38bdf8');
+          b.ell(7.2, 9.8, 3.2, 1.8, '#0ea5e9'); b.ell(16.8, 9.8, 3.2, 1.8, '#0d9488');
+          b.line(12, 4, 12, 9, '#bae6fd');
+          pot(b, 2); b.outline(O);
+        },
+        plant_royal: b => {
+          b.line(11, 13, 8, 5, '#15803d'); b.line(13, 13, 16, 5, '#15803d');
+          b.ell(7.8, 5.4, 3.2, 2.4, '#be185d'); b.ell(16.2, 5.4, 3.2, 2.4, '#e11d48');
+          b.ell(12, 7.8, 3.4, 2.6, '#f43f5e');
+          b.dots([[8,5],[16,5],[12,8]], '#fde047'); b.dots([[6,5],[18,5]], '#fecdd3');
+          pot(b, 2); b.outline(O);
+        },
+        plant_crystal: b => {
+          b.rect(11, 10, 2, 4, '#64748b');
+          b.ell(8, 7.6, 3.2, 3.2, '#0284c7'); b.ell(16, 7.6, 3.2, 3.2, '#38bdf8');
+          b.ell(12, 5.0, 3.8, 3.2, '#7dd3fc');
+          b.dots([[11,3],[12,4],[16,6],[7,6]], '#ffffff');
+          pot(b, 2); b.outline(O);
+        },
+        plant_lotus: b => {
+          b.ell(12, 10.6, 6.4, 2.6, '#eab308');
+          b.ell(7.4, 8.8, 2.8, 3.2, '#facc15'); b.ell(16.6, 8.8, 2.8, 3.2, '#facc15');
+          b.ell(12, 7.2, 3.4, 4.2, '#fef08a'); b.ell(12, 6.8, 2.0, 2.6, '#fffdf7');
+          b.set(12, 8, '#f59e0b'); b.set(11, 9, '#f59e0b'); b.set(13, 9, '#f59e0b');
+          pot(b, 2); b.outline(O);
+        }
+      };
+    })(),
+
+    // --- Bakery (25/25) ---
+    bk_white_loaf: b => {
+      b.ell(12, 8, 6.5, 3.0, '#c27a38'); b.rect(6, 9, 12, 9, '#d99552');
+      b.rect(7, 10, 10, 7, '#fffdf5'); b.line(8, 12, 16, 12, '#efe5cc');
+      b.rect(16, 9, 2, 9, '#a86424'); b.outline(O);
+    },
+    bk_butter_roll: b => {
+      b.ell(12, 12.8, 7.2, 4.2, '#c27a28'); b.ell(12, 11.8, 6.2, 3.4, '#f5b84c');
+      b.line(9, 9, 8, 14, '#b86818'); b.line(15, 9, 16, 14, '#b86818');
+      b.ell(12, 10.6, 2.6, 1.4, '#fde68a'); b.outline(O);
+    },
+    bk_cookie_jar: b => {
+      b.rect(8, 4, 8, 3, '#b87a3e'); b.rect(9, 4, 6, 1, '#dfb074');
+      b.rect(6, 7, 12, 12, '#dbeafe'); b.rect(7, 8, 10, 10, '#f0f9ff');
+      b.ell(10, 14, 2.6, 2.2, '#b87a3e'); b.ell(14, 15, 2.6, 2.2, '#c98a4a'); b.ell(12, 11, 2.4, 2.0, '#d99b5c');
+      b.dots([[9,14],[11,13],[14,15],[12,11]], '#451a03'); b.line(8, 8, 8, 17, '#ffffff');
+      b.outline(O);
+    },
+    bk_choco_croissant: b => {
+      b.ell(12, 13.0, 7.4, 4.2, '#a86424'); b.ell(12, 11.6, 6.6, 3.4, '#e39e46');
+      b.rect(8, 9, 8, 5, '#451a03'); b.line(9, 9, 14, 13, '#78350f'); b.line(12, 9, 15, 11, '#78350f');
+      b.set(10, 10, '#fde68a'); b.outline(O);
+    },
+    bk_garlic_bread: b => {
+      b.ell(12, 12, 7.4, 4.6, '#b87132'); b.ell(12, 11.4, 6.2, 3.4, '#f5d06c');
+      b.line(8, 9, 11, 14, '#c27a28'); b.line(13, 9, 16, 14, '#c27a28');
+      b.dots([[9,11],[12,11],[15,12],[10,13]], '#16a34a'); b.set(11, 10, '#fef9c3'); b.outline(O);
+    },
+    bk_milk_brioche: b => {
+      b.ell(12, 14.0, 6.6, 3.6, '#b86c28'); b.ell(12, 10.6, 5.8, 4.4, '#e39a44');
+      b.ell(11.4, 9.2, 3.6, 2.4, '#f7c873'); b.dots([[10,8],[13,8],[12,10]], '#fffdf7');
+      b.outline(O);
+    },
+    bk_cinnamon_roll: b => {
+      b.ell(12, 13.0, 6.6, 4.2, '#b86e2e'); b.ell(12, 11.8, 5.8, 3.4, '#eab060');
+      b.ell(12, 11.4, 4.0, 2.4, '#78350f'); b.ell(12, 11.2, 2.8, 1.6, '#f5d08a');
+      b.set(12, 11, '#78350f'); b.dots([[9,9],[12,8],[15,10],[10,13]], '#fffdf9');
+      b.outline(O);
+    },
+    bk_cream_puff: b => {
+      b.ell(12, 14.2, 6.0, 3.2, '#a86424'); b.rect(7, 11, 10, 3, '#fffdf5');
+      b.ell(12, 9.8, 5.8, 3.6, '#e39e46'); b.ell(11, 8.8, 3.0, 1.8, '#fde68a');
+      b.dots([[9,12],[14,12]], '#f8fafc'); b.outline(O);
+    },
+    bk_fruit_danish: b => {
+      b.rect(5, 8, 14, 9, '#d9913c'); b.rect(7, 10, 10, 5, '#fef08a');
+      b.ell(10, 12, 2.0, 1.8, '#ef4444'); b.ell(14, 12.5, 1.8, 1.6, '#4338ca');
+      b.dots([[10,11],[14,11]], '#ffffff'); b.outline(O);
+    },
+    bk_sourdough_loaf: b => {
+      b.ell(12, 13.2, 7.6, 5.2, '#9c5a22'); b.ell(12, 12.0, 6.6, 4.4, '#c98242');
+      b.line(8, 10, 16, 13, '#78350f'); b.line(9, 10, 16, 12, '#f5d5a4');
+      b.dots([[10,9],[13,9],[8,12],[14,14]], '#fff8eb'); b.outline(O);
+    },
+    bk_matcha_mille: b => {
+      b.rect(5, 10, 14, 8, '#3f8f4b');
+      b.rect(6, 11, 12, 1, '#fffdf5'); b.rect(6, 13, 12, 1, '#fffdf5'); b.rect(6, 15, 12, 1, '#fffdf5');
+      b.rect(5, 8, 14, 3, '#4ade80'); b.rect(6, 8, 12, 1, '#bbf7d0'); b.outline(O);
+    },
+    bk_focaccia_herb: b => {
+      b.rect(4, 9, 16, 8, '#c27a28'); b.rect(5, 8, 14, 7, '#eab352');
+      b.dots([[7,10],[12,11],[16,10],[10,13],[14,13]], '#dc2626');
+      b.line(8, 12, 11, 10, '#15803d'); b.line(13, 11, 16, 13, '#15803d'); b.outline(O);
+    },
+    bk_cheese_tart: b => {
+      b.ell(12, 14.0, 6.4, 3.8, '#b87128'); b.ell(12, 12.0, 6.2, 3.4, '#d9913c');
+      b.ell(12, 11.4, 4.6, 2.4, '#facc15'); b.ell(11.4, 11.0, 2.6, 1.4, '#fef08a');
+      b.dots([[14,11],[10,12]], '#ea580c'); b.outline(O);
+    },
+    bk_baguette_box: b => {
+      b.line(7, 13, 11, 5, '#d9913c'); b.line(8, 13, 12, 5, '#f5c060');
+      b.line(13, 13, 16, 5, '#c27a28'); b.line(14, 13, 17, 5, '#eab352');
+      b.rect(6, 11, 12, 9, '#b8834a'); b.rect(7, 12, 10, 7, '#d9a870');
+      b.rect(8, 15, 8, 2, '#991b1b'); b.outline(O);
+    },
+    bk_layer_cake: b => {
+      b.rect(5, 11, 14, 8, '#f472b6'); b.rect(6, 13, 12, 2, '#fffdf7'); b.rect(6, 16, 12, 2, '#fffdf7');
+      b.rect(5, 8, 14, 4, '#fffdf9'); b.ell(12, 6.2, 2.0, 1.8, '#dc2626'); b.set(11, 5, '#ffffff');
+      b.dots([[7,11],[11,12],[15,11]], '#f9a8d4'); b.outline(O);
+    },
+    bk_tiramisu_cup: b => {
+      b.rect(6, 10, 12, 9, '#e2e8f0'); b.rect(7, 15, 10, 3, '#451a03');
+      b.rect(7, 12, 10, 3, '#fef3c7'); b.rect(7, 10, 10, 2, '#78350f');
+      b.dots([[9,10],[12,10],[15,10]], '#451a03'); b.rect(14, 5, 2, 6, '#94a3b8'); b.outline(O);
+    },
+    bk_berry_entremet: b => {
+      b.ell(12, 13.0, 6.4, 4.6, '#9f1239'); b.ell(11.6, 12.0, 5.4, 3.8, '#e11d48');
+      b.ell(10.2, 10.6, 2.4, 1.4, '#fda4af'); b.set(13, 8, '#facc15'); b.rect(11, 7, 2, 2, '#22c55e');
+      b.rect(6, 16, 12, 2, '#451a03'); b.outline(O);
+    },
+    bk_pretzel_twist: b => {
+      b.ell(8.6, 11.4, 3.6, 3.6, '#92400e');
+      b.ell(15.4, 11.4, 3.6, 3.6, '#92400e');
+      b.line(8, 15, 16, 15, '#b45309'); b.line(10, 9, 14, 14, '#d97706'); b.line(14, 9, 10, 14, '#d97706');
+      b.clearEll(8.4, 11.4, 1.5, 1.5); b.clearEll(15.6, 11.4, 1.5, 1.5);
+      b.dots([[7,10],[12,11],[16,10],[10,15],[14,15]], '#fffdf9'); b.outline(O);
+    },
+    bk_macaron_set: b => {
+      // Trio of colorful pastel macarons!
+      b.ell(7.2, 13.0, 3.2, 2.6, '#f472b6'); b.rect(5, 13, 5, 1, '#fffdf9');
+      b.ell(16.8, 13.0, 3.2, 2.6, '#4ade80'); b.rect(14, 13, 5, 1, '#fffdf9');
+      b.ell(12.0, 9.6, 3.4, 2.8, '#facc15'); b.rect(9, 10, 6, 1, '#fffdf9');
+      b.dots([[6,12],[16,12],[11,8]], '#ffffff'); b.outline(O);
+    },
+    bk_almond_galette: b => {
+      b.ell(12, 13.0, 7.2, 4.4, '#b87128'); b.ell(12, 12.2, 5.2, 2.8, '#eab352');
+      b.dots([[9,11],[12,11],[15,12],[11,13],[14,11]], '#fff3d6'); b.outline(O);
+    },
+    bk_wedding_tier: b => {
+      b.rect(4, 15, 16, 4, '#fffdf9'); b.rect(6, 11, 12, 4, '#fff8eb'); b.rect(8, 7, 8, 4, '#fffdf9');
+      b.dots([[6,15],[10,15],[14,15],[18,15],[8,11],[12,11],[16,11]], '#f472b6');
+      b.rect(11, 4, 2, 3, '#facc15'); b.outline(O);
+    },
+    bk_gold_croissant: b => {
+      b.ell(12, 13.0, 7.4, 4.2, '#b45309'); b.ell(12, 11.6, 6.6, 3.4, '#eab308');
+      b.ell(12, 10.6, 4.2, 2.2, '#facc15'); b.dots([[9,10],[12,9],[15,11]], '#fef9c3');
+      b.set(17, 7, '#fef08a'); b.set(7, 8, '#fef08a'); b.outline(O);
+    },
+    bk_truffle_loaf: b => {
+      b.ell(12, 8.2, 6.5, 3.0, '#292524'); b.rect(6, 9, 12, 9, '#44403c');
+      b.rect(7, 10, 10, 7, '#57534e'); b.line(8, 12, 15, 14, '#d6d3d1'); b.line(11, 10, 15, 12, '#a8a29e');
+      b.dots([[9,7],[13,7]], '#a8a29e'); b.outline(O);
+    },
+    bk_chef_pastry_box: b => {
+      b.rect(4, 10, 16, 9, '#fda4af'); b.rect(5, 11, 14, 7, '#fff1f2');
+      b.rect(4, 8, 16, 3, '#e11d48'); b.rect(11, 8, 2, 11, '#facc15');
+      b.rect(9, 6, 3, 2, '#facc15'); b.rect(12, 6, 3, 2, '#facc15'); b.outline(O);
+    },
+    bk_opera_cake: b => {
+      b.rect(4, 8, 16, 9, '#451a03');
+      b.rect(5, 10, 14, 2, '#fde68a'); b.rect(5, 13, 14, 2, '#78350f');
+      b.rect(5, 8, 14, 2, '#1c1917'); b.line(7, 9, 13, 9, '#facc15'); b.outline(O);
+    },
+
+    // --- Copy & Print (25/25) ---
+    cp_doc_copies: b => {
+      b.rect(5, 5, 12, 14, '#cbd5e1'); b.rect(7, 4, 12, 14, '#f8fafc');
+      for (let y = 7; y <= 14; y += 2) b.line(9, y, 16, y, '#64748b');
+      b.outline(O);
+    },
+    cp_color_flyers: b => {
+      b.rect(4, 6, 10, 12, '#38bdf8'); b.rect(7, 5, 10, 12, '#facc15');
+      b.rect(10, 6, 10, 12, '#fb7185'); b.rect(12, 8, 6, 4, '#fff1f2'); b.line(12, 14, 18, 14, '#ffe4e6');
+      b.outline(O);
+    },
+    cp_trimmed_cards: b => {
+      b.rect(4, 8, 16, 10, '#cbd5e1'); b.rect(5, 6, 15, 9, '#fffdf9');
+      b.rect(6, 7, 4, 4, '#2563eb'); b.line(11, 8, 18, 8, '#475569'); b.line(11, 10, 16, 10, '#94a3b8');
+      b.outline(O);
+    },
+    cp_spiral_notes: b => {
+      b.rect(7, 4, 12, 16, '#0284c7'); b.rect(8, 5, 10, 14, '#38bdf8');
+      b.rect(10, 7, 6, 3, '#e0f2fe'); for (let y = 5; y <= 18; y += 3) b.rect(5, y, 3, 1, '#cbd5e1');
+      b.outline(O);
+    },
+    cp_id_print_set: b => {
+      b.line(12, 3, 8, 7, '#dc2626'); b.line(12, 3, 16, 7, '#dc2626');
+      b.rect(6, 7, 12, 13, '#f8fafc'); b.rect(6, 7, 12, 3, '#1d4ed8');
+      b.rect(8, 12, 4, 4, '#60a5fa'); b.line(13, 12, 16, 12, '#64748b'); b.line(13, 14, 16, 14, '#94a3b8');
+      b.line(8, 18, 16, 18, '#0f172a'); b.outline(O);
+    },
+    cp_thesis_bind: b => {
+      b.rect(5, 3, 14, 18, '#1e3a8a'); b.rect(6, 4, 2, 16, '#0f172a');
+      b.rect(10, 7, 7, 2, '#facc15'); b.line(10, 12, 16, 12, '#fde047'); b.line(10, 14, 15, 14, '#fde047');
+      b.outline(O);
+    },
+    cp_menu_cards: b => {
+      b.rect(4, 5, 8, 14, '#7c2d12'); b.rect(12, 5, 8, 14, '#fff8eb');
+      b.line(14, 8, 18, 8, '#c2410c'); b.line(14, 11, 18, 11, '#78716c'); b.line(14, 14, 18, 14, '#78716c');
+      b.ell(8, 11, 2, 2, '#facc15'); b.outline(O);
+    },
+    cp_brochure_pack: b => {
+      b.rect(4, 6, 5, 13, '#0d9488'); b.rect(9, 5, 6, 13, '#fff8eb'); b.rect(15, 6, 5, 13, '#f43f5e');
+      b.line(10, 8, 14, 8, '#475569'); b.line(10, 11, 14, 11, '#94a3b8'); b.outline(O);
+    },
+    cp_poster_a2: b => {
+      b.rect(5, 4, 14, 16, '#0ea5e9'); b.ell(14, 9, 2.5, 2.5, '#facc15');
+      b.rect(5, 13, 14, 7, '#22c55e'); b.rect(4, 17, 16, 3, '#e2e8f0'); b.outline(O);
+    },
+    cp_full_booklet: b => {
+      b.rect(4, 6, 16, 12, '#fffdf9'); b.line(12, 6, 12, 18, '#94a3b8');
+      b.rect(6, 8, 4, 4, '#38bdf8'); b.line(6, 14, 10, 14, '#64748b');
+      b.line(14, 8, 18, 8, '#e11d48'); b.line(14, 11, 18, 11, '#64748b'); b.line(14, 14, 18, 14, '#64748b');
+      b.outline(O);
+    },
+    cp_art_zine_run: b => {
+      b.rect(6, 4, 12, 16, '#4f46e5'); b.ell(12, 11, 4.0, 4.0, '#f472b6');
+      b.rect(8, 13, 8, 5, '#facc15'); b.line(8, 6, 15, 6, '#e0e7ff'); b.outline(O);
+    },
+    cp_office_pack: b => {
+      b.rect(4, 9, 16, 10, '#d9a870'); b.rect(5, 6, 8, 5, '#f8fafc');
+      b.rect(14, 5, 2, 6, '#ef4444'); b.rect(17, 6, 2, 5, '#3b82f6');
+      b.rect(7, 12, 10, 4, '#fff8eb'); b.outline(O);
+    },
+    cp_hardcover_set: b => {
+      b.rect(4, 14, 16, 4, '#15803d'); b.rect(5, 10, 14, 4, '#1d4ed8'); b.rect(6, 6, 12, 4, '#9f1239');
+      b.line(6, 15, 18, 15, '#f8fafc'); b.line(7, 11, 17, 11, '#f8fafc'); b.line(8, 7, 16, 7, '#facc15');
+      b.outline(O);
+    },
+    cp_label_sheets: b => {
+      b.rect(5, 4, 14, 16, '#f8fafc');
+      b.dots([[8,7],[9,7],[14,7],[15,7]], '#ef4444');
+      b.dots([[8,11],[9,11],[14,11],[15,11]], '#22c55e');
+      b.dots([[8,15],[9,15],[14,15],[15,15]], '#3b82f6'); b.outline(O);
+    },
+    cp_manual_bind: b => {
+      b.rect(6, 4, 13, 16, '#475569'); b.rect(6, 11, 13, 3, '#f59e0b');
+      for (let y = 5; y <= 18; y += 3) b.rect(4, y, 3, 1, '#e2e8f0');
+      b.ell(12.5, 8, 2.0, 2.0, '#cbd5e1'); b.outline(O);
+    },
+    cp_catalog_print: b => {
+      b.rect(3, 6, 18, 12, '#fffdf9'); b.line(12, 6, 12, 18, '#64748b');
+      b.rect(5, 8, 5, 4, '#f97316'); b.rect(14, 8, 5, 4, '#0284c7');
+      b.rect(5, 13, 5, 3, '#22c55e'); b.rect(14, 13, 5, 3, '#a855f7'); b.outline(O);
+    },
+    cp_foil_invites: b => {
+      b.rect(4, 7, 16, 11, '#fff8eb'); b.line(4, 7, 12, 13, '#e8dcc0'); b.line(20, 7, 12, 13, '#e8dcc0');
+      b.ell(12, 12.5, 2.2, 2.2, '#b91c1c'); b.set(12, 12, '#f87171');
+      b.line(6, 16, 18, 16, '#eab308'); b.outline(O);
+    },
+    cp_sticker_cut: b => {
+      b.rect(5, 4, 14, 16, '#e2e8f0');
+      b.ell(9, 9, 2.5, 2.5, '#facc15'); b.ell(15, 9, 2.5, 2.5, '#fb7185');
+      b.ell(12, 15, 3.0, 2.5, '#38bdf8'); b.set(12, 14, '#ffffff'); b.outline(O);
+    },
+    cp_yearbook_run: b => {
+      b.rect(5, 4, 14, 16, '#881337'); b.rect(6, 5, 2, 14, '#4c0519');
+      b.rect(10, 8, 7, 3, '#facc15'); b.rect(12, 11, 3, 2, '#facc15'); b.line(10, 16, 17, 16, '#fde68a');
+      b.outline(O);
+    },
+    cp_blueprint_set: b => {
+      b.rect(5, 6, 14, 5, '#2563eb'); b.rect(4, 11, 16, 6, '#1d4ed8');
+      b.rect(5, 6, 2, 5, '#dbeafe'); b.rect(4, 11, 2, 6, '#dbeafe');
+      b.rect(10, 9, 4, 10, '#ef4444'); b.outline(O);
+    },
+    cp_corp_press_kit: b => {
+      b.rect(4, 5, 16, 14, '#1e293b'); b.rect(6, 7, 12, 10, '#334155');
+      b.rect(12, 12, 5, 3, '#cbd5e1'); b.set(8, 9, '#38bdf8'); b.line(8, 11, 15, 11, '#94a3b8');
+      b.outline(O);
+    },
+    cp_indie_manga: b => {
+      b.rect(6, 4, 12, 16, '#f8fafc'); b.rect(6, 4, 12, 4, '#0f172a');
+      b.rect(8, 9, 8, 8, '#334155'); b.line(8, 11, 16, 15, '#ffffff'); b.set(14, 11, '#f43f5e');
+      b.outline(O);
+    },
+    cp_archival_book: b => {
+      b.rect(5, 3, 14, 18, '#78350f'); b.rect(6, 4, 3, 16, '#451a03');
+      b.rect(16, 10, 4, 3, '#facc15'); b.rect(10, 7, 5, 5, '#eab308'); b.rect(11, 8, 3, 3, '#78350f');
+      b.outline(O);
+    },
+    cp_event_signage: b => {
+      b.line(7, 19, 10, 5, '#92400e'); b.line(17, 19, 14, 5, '#92400e');
+      b.rect(8, 6, 8, 10, '#fffdf9'); b.rect(9, 7, 6, 4, '#ef4444'); b.line(9, 13, 15, 13, '#334155');
+      b.outline(O);
+    },
+    cp_bulk_contract: b => {
+      b.rect(4, 7, 16, 12, '#b8834a'); b.rect(5, 8, 14, 10, '#d9a870');
+      b.rect(4, 12, 16, 2, '#f59e0b'); b.rect(11, 7, 2, 12, '#e2e8f0'); b.outline(O);
+    },
+
+    // --- Electronics (25/25) ---
+    el_usb_cable: b => {
+      b.ell(12, 12.0, 5.8, 4.6, '#ea580c'); b.clearEll(12, 12.0, 3.0, 2.0);
+      b.rect(15, 6, 4, 3, '#cbd5e1'); b.rect(19, 7, 2, 1, '#94a3b8');
+      b.rect(5, 15, 4, 3, '#cbd5e1'); b.rect(3, 16, 2, 1, '#94a3b8'); b.outline(O);
+    },
+    el_led_strip: b => {
+      b.ell(12, 12.0, 6.2, 4.8, '#1e293b'); b.clearEll(12, 12.0, 3.4, 2.2);
+      b.dots([[8,9],[12,7],[16,9],[17,13],[12,16],[7,13]], '#f472b6');
+      b.dots([[10,8],[14,8],[16,11],[14,15],[10,15],[8,11]], '#22d3ee'); b.outline(O);
+    },
+    el_fuse_pack: b => {
+      b.rect(4, 5, 16, 14, '#cbd5e1'); b.rect(5, 6, 14, 12, '#e0f2fe');
+      for (const y of [8, 11, 14]) { b.rect(7, y, 2, 2, '#eab308'); b.rect(9, y, 6, 2, '#f8fafc'); b.rect(15, y, 2, 2, '#eab308'); }
+      b.outline(O);
+    },
+    el_phone_repair: b => {
+      b.rect(5, 4, 10, 16, '#1e293b'); b.rect(6, 5, 8, 14, '#0284c7'); b.line(7, 6, 10, 9, '#7dd3fc');
+      b.line(17, 17, 19, 7, '#cbd5e1'); b.rect(18, 5, 3, 4, '#ef4444'); b.outline(O);
+    },
+    el_power_plug: b => {
+      b.rect(7, 4, 2, 5, '#cbd5e1'); b.rect(15, 4, 2, 5, '#cbd5e1');
+      b.rect(6, 9, 12, 10, '#f8fafc'); b.rect(7, 10, 10, 8, '#e2e8f0');
+      b.set(12, 14, '#22c55e'); b.outline(O);
+    },
+    el_relay_module: b => {
+      b.rect(4, 6, 16, 12, '#15803d'); b.rect(6, 8, 9, 8, '#0284c7'); b.rect(7, 9, 7, 2, '#7dd3fc');
+      b.dots([[17,9],[17,12],[17,15]], '#f59e0b'); b.outline(O);
+    },
+    el_audio_jack: b => {
+      b.line(6, 18, 11, 13, '#334155'); b.rect(10, 10, 5, 5, '#1e293b');
+      b.line(14, 10, 18, 6, '#facc15'); b.set(16, 8, '#0f172a'); b.set(18, 6, '#fef08a');
+      b.outline(O);
+    },
+    el_battery_cell: b => {
+      b.rect(10, 4, 4, 2, '#cbd5e1'); b.rect(7, 6, 10, 14, '#0f766e');
+      b.rect(8, 7, 8, 12, '#14b8a6'); b.rect(7, 14, 10, 5, '#f59e0b');
+      b.line(11, 9, 13, 9, '#fef08a'); b.line(12, 8, 12, 10, '#fef08a'); b.outline(O);
+    },
+    el_mini_fan: b => {
+      b.rect(4, 4, 16, 16, '#1e293b'); b.ell(12, 12, 6.2, 6.2, '#0f172a');
+      b.line(12, 7, 14, 12, '#38bdf8'); b.line(12, 17, 10, 12, '#38bdf8');
+      b.line(7, 12, 12, 10, '#7dd3fc'); b.line(17, 12, 12, 14, '#7dd3fc');
+      b.ell(12, 12, 2.0, 2.0, '#64748b'); b.dots([[5,5],[18,5],[5,18],[18,18]], '#94a3b8'); b.outline(O);
+    },
+    el_sensor_kit: b => {
+      b.rect(4, 7, 16, 10, '#15803d');
+      b.ell(8.5, 12, 3.2, 3.2, '#cbd5e1'); b.ell(8.5, 12, 1.8, 1.8, '#0f172a');
+      b.ell(15.5, 12, 3.2, 3.2, '#cbd5e1'); b.ell(15.5, 12, 1.8, 1.8, '#0f172a');
+      b.dots([[10,17],[12,17],[14,17]], '#facc15'); b.outline(O);
+    },
+    el_wifi_board: b => {
+      b.rect(5, 6, 14, 12, '#0f172a'); b.rect(7, 9, 8, 6, '#334155'); b.rect(8, 10, 6, 4, '#64748b');
+      b.line(15, 7, 18, 7, '#facc15'); b.line(18, 7, 18, 11, '#facc15'); b.set(6, 15, '#22d3ee');
+      b.outline(O);
+    },
+    el_led_lamp: b => {
+      b.rect(6, 17, 10, 3, '#334155'); b.line(9, 16, 7, 9, '#94a3b8'); b.line(7, 9, 14, 6, '#cbd5e1');
+      b.rect(12, 5, 7, 4, '#1e293b'); b.rect(13, 9, 5, 2, '#fef08a'); b.dots([[14,12],[16,13]], '#fde68a');
+      b.outline(O);
+    },
+    el_usb_hub: b => {
+      b.rect(3, 9, 18, 7, '#475569'); b.rect(4, 10, 16, 5, '#64748b');
+      for (let x = 6; x <= 15; x += 3) b.rect(x, 12, 2, 2, '#22d3ee');
+      b.line(3, 12, 1, 12, '#1e293b'); b.outline(O);
+    },
+    el_power_bank: b => {
+      b.rect(6, 4, 12, 16, '#1e3a8a'); b.rect(7, 5, 10, 14, '#1d4ed8');
+      b.rect(9, 7, 6, 2, '#0f172a'); b.dots([[10,8],[12,8],[14,8]], '#4ade80');
+      b.line(11, 14, 13, 14, '#93c5fd'); b.outline(O);
+    },
+    el_cable_tester: b => {
+      b.rect(6, 4, 12, 16, '#eab308'); b.rect(7, 5, 10, 14, '#facc15');
+      b.rect(8, 7, 8, 5, '#1e293b'); b.dots([[9,9],[11,9],[13,9],[15,9]], '#22c55e');
+      b.rect(9, 14, 6, 4, '#475569'); b.outline(O);
+    },
+    el_smart_switch: b => {
+      b.rect(5, 4, 14, 16, '#e2e8f0'); b.rect(6, 5, 12, 14, '#f8fafc');
+      b.ell(12, 12, 3.6, 3.6, '#38bdf8'); b.ell(12, 12, 2.0, 2.0, '#f8fafc'); b.outline(O);
+    },
+    el_mini_drone_kit: b => {
+      b.line(6, 7, 18, 17, '#334155'); b.line(18, 7, 6, 17, '#334155');
+      b.rect(9, 9, 6, 6, '#15803d'); b.set(12, 12, '#facc15');
+      b.dots([[6,7],[18,7],[6,17],[18,17]], '#ef4444'); b.outline(O);
+    },
+    el_audio_amp: b => {
+      b.rect(3, 7, 18, 11, '#334155'); b.rect(4, 8, 16, 9, '#475569');
+      b.rect(6, 10, 6, 4, '#fef3c7'); b.line(8, 13, 10, 10, '#ef4444');
+      b.ell(16, 12.5, 2.4, 2.4, '#cbd5e1'); b.set(16, 11, '#0f172a'); b.outline(O);
+    },
+    el_solar_pack: b => {
+      b.rect(4, 6, 16, 12, '#1e3a8a'); b.line(5, 10, 18, 10, '#93c5fd'); b.line(5, 14, 18, 14, '#93c5fd');
+      b.line(9, 7, 9, 16, '#93c5fd'); b.line(15, 7, 15, 16, '#93c5fd'); b.set(6, 8, '#ffffff');
+      b.outline(O);
+    },
+    el_iot_node: b => {
+      b.line(8, 9, 8, 3, '#475569'); b.line(16, 9, 16, 3, '#475569');
+      b.rect(5, 9, 14, 9, '#1e293b'); b.rect(6, 10, 12, 7, '#334155');
+      b.dots([[9,13],[12,13]], '#22c55e'); b.set(15, 13, '#38bdf8'); b.outline(O);
+    },
+    el_pro_controller: b => {
+      b.rect(4, 8, 16, 8, '#1e293b'); b.rect(4, 13, 4, 5, '#334155'); b.rect(16, 13, 4, 5, '#334155');
+      b.rect(6, 11, 3, 1, '#94a3b8'); b.rect(7, 10, 1, 3, '#94a3b8');
+      b.dots([[16,10],[17,11],[15,11],[16,12]], '#38bdf8');
+      b.dots([[10,13],[14,13]], '#cbd5e1'); b.outline(O);
+    },
+    el_workstation_hub: b => {
+      b.rect(2, 10, 20, 8, '#475569'); b.rect(3, 11, 18, 6, '#64748b');
+      b.line(4, 16, 19, 16, '#22d3ee'); b.dots([[5,13],[8,13],[11,13],[14,13],[17,13]], '#0f172a');
+      b.outline(O);
+    },
+    el_server_fan_kit: b => {
+      b.rect(3, 7, 9, 10, '#1e293b'); b.rect(12, 7, 9, 10, '#1e293b');
+      b.ell(7.5, 12, 3.0, 3.0, '#38bdf8'); b.ell(16.5, 12, 3.0, 3.0, '#38bdf8');
+      b.set(7, 12, '#0f172a'); b.set(16, 12, '#0f172a'); b.line(9, 17, 15, 17, '#ef4444'); b.outline(O);
+    },
+    el_drone_esc_set: b => {
+      b.rect(5, 7, 14, 10, '#1e293b'); b.rect(6, 8, 12, 8, '#334155');
+      b.dots([[7,8],[16,8],[7,15],[16,15]], '#f59e0b');
+      b.rect(15, 4, 4, 4, '#facc15'); b.outline(O);
+    },
+    el_smart_bundle: b => {
+      b.rect(4, 9, 16, 10, '#1e3a8a'); b.rect(5, 10, 14, 8, '#2563eb');
+      b.rect(4, 7, 16, 3, '#38bdf8'); b.rect(11, 7, 2, 12, '#facc15');
+      b.set(8, 13, '#ffffff'); b.set(16, 13, '#4ade80'); b.outline(O);
+    }
   };
 
-  // Cache generated SVGs so repeated renders stay blazing fast!
+  // Cache generated SVGs & merged pixel rects so repeated renders (incl. showcase Canvas!) stay blazing fast!
   const CACHE = new Map();
+  const RECTS_CACHE = new Map();
   const has = id => Object.prototype.hasOwnProperty.call(MAP, id);
+  function getRects(id) {
+    if (RECTS_CACHE.has(id)) return RECTS_CACHE.get(id);
+    const fn = MAP[id];
+    if (!fn) return null;
+    const b = buf();
+    fn(b);
+    const out = b.toRects();
+    RECTS_CACHE.set(id, out);
+    return out;
+  }
   function svg(id, cls = 'px-ico', bgCol = BG) {
     const key = `${id}|${cls}|${bgCol}`;
     if (CACHE.has(key)) return CACHE.get(key);
@@ -1388,6 +1963,18 @@ window.AtriaIcons = (() => {
     CACHE.set(key, out);
     return out;
   }
+  // Draw crisp 24x24 pixel sprite directly onto a 2D Canvas context at (x, y) scaled to `size` px!
+  function drawCanvas(id, g, x, y, size) {
+    const rects = getRects(id);
+    if (!rects) return false;
+    const step = size / 24;
+    for (let i = 0; i < rects.length; i++) {
+      const [rx, ry, rw, c] = rects[i];
+      g.fillStyle = c;
+      g.fillRect(x + rx * step, y + ry * step, rw * step + 0.06, step + 0.06);
+    }
+    return true;
+  }
 
-  return { has, svg };
+  return { has, svg, getRects, drawCanvas };
 })();

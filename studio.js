@@ -5865,7 +5865,7 @@
         return AtriaUI.openRegisterApps();
       }
       // 3. Showcase Shelf (right side) -> Showcase tab
-      if (x >= 186 && x <= 224 && y >= 34 && y <= 88) {
+      if (x >= 181 && x <= 224 && y >= 30 && y <= 88) {
         sfx('tap');
         return AtriaUI.openShopMgmt('Showcase');
       }

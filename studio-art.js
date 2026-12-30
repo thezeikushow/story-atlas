@@ -4413,10 +4413,10 @@ const AtriaArt = (() => {
       drawMachineUpgrades(g, slot.x, 48, shop.tools[slot.id], activeSet.has(slot.id), frame);
     }
 
-    // 6. Upgradeable Display Shelf Showcase (distinct designs Lv.1-5 + REQUIRED animation on Lv.3, 4, 5!)
+    // 6. Upgradeable Display Shelf Showcase (distinct designs Lv.1-5 + REAL product sprites, NO overlap!)
     const shelfLvl = Math.max(1, Math.min(5, shop.shelfLvl || 1));
-    const sx = 188, sy = shelfLvl >= 4 ? 34 : 40;
-    const shH = shelfLvl >= 4 ? 48 : 42;
+    const sx = 182, sw = 38, sy = shelfLvl >= 4 ? 32 : 40;
+    const shH = shelfLvl >= 4 ? 50 : 42;
     const isLv5Plants = shelfLvl >= 5 && shop.biz === 'plants';
     const isLv5Bakery = shelfLvl >= 5 && shop.biz === 'bakery';
     const isLv5Copy   = shelfLvl >= 5 && shop.biz === 'copyshop';
@@ -4430,30 +4430,34 @@ const AtriaArt = (() => {
       : shelfLvl === 2 ? '#7c5338'
       : '#694a36';
     const shelfOut = shelfLvl >= 5 ? '#475569' : OUT;
-    shd(g, sx - 1, sy + shH, 32, 4.5, 0.26);
-    rbox(g, sx, sy, 30, shH, shelfBody, shelfOut);
-    spx(g, sx + 1, sy + 1, 28, 1.5, shelfLvl >= 5 ? '#ffffff' : mix(shelfBody, '#ffffff', 0.28));
+    shd(g, sx - 1, sy + shH, sw + 2, 4.5, 0.26);
+    rbox(g, sx, sy, sw, shH, shelfBody, shelfOut);
+    spx(g, sx + 1, sy + 1, sw - 2, 1.5, shelfLvl >= 5 ? '#ffffff' : mix(shelfBody, '#ffffff', 0.28));
     spx(g, sx + 1, sy + 2, 1.2, shH - 4, mix(shelfBody, '#ffffff', 0.22));
     if (isLv5Plants) {
       // White UV glass-door fridge showcase!
-      spx(g, sx + 1, sy + 2.5, 28, 1.8, frame % 2 ? '#a855f7' : '#c084fc'); // top UV light bar
-      spx(g, sx + 2, sy + 4.2, 26, shH - 6.5, '#1e1b2e');
+      spx(g, sx + 1, sy + 2.5, sw - 2, 1.8, frame % 2 ? '#a855f7' : '#c084fc'); // top UV light bar
+      spx(g, sx + 2, sy + 4.2, sw - 4, shH - 6.5, '#1e1b2e');
     } else if (isLv5Bakery) {
       // Brushed stainless heated showcase with glowing warm orange coils!
-      spx(g, sx + 2, sy + 4, 26, shH - 6, '#3b2416');
-      spx(g, sx + 4, sy + shH - 4.2, 22, 1.6, frame % 2 ? '#f97316' : '#fb923c');
+      spx(g, sx + 2, sy + 4, sw - 4, shH - 6, '#3b2416');
+      spx(g, sx + 4, sy + shH - 4.2, sw - 8, 1.6, frame % 2 ? '#f97316' : '#fb923c');
     } else if (isLv5Copy) {
       // White-blue illuminated kiosk showcase!
-      spx(g, sx + 2, sy + 4, 26, shH - 6, '#0f2540');
-      spx(g, sx + 1, sy + 2.2, 28, 1.5, '#38bdf8');
+      spx(g, sx + 2, sy + 4, sw - 4, shH - 6, '#0f2540');
+      spx(g, sx + 1, sy + 2.2, sw - 2, 1.5, '#38bdf8');
     } else if (isLv5Elec) {
       // White-slate anti-static showcase with pulsing UV/RGB strip!
-      spx(g, sx + 2, sy + 4, 26, shH - 6, '#0f172a');
-      spx(g, sx + 1, sy + 2.2, 28, 1.5, frame % 2 ? '#74e8ff' : '#a78bfa');
+      spx(g, sx + 2, sy + 4, sw - 4, shH - 6, '#0f172a');
+      spx(g, sx + 1, sy + 2.2, sw - 2, 1.5, frame % 2 ? '#74e8ff' : '#a78bfa');
     }
-    const dispCnt = (shop.display || []).length;
+    const dispList = shop.display || [];
+    const dispCnt = dispList.length;
     const rows = shelfLvl >= 4 ? 4 : 3;
     const rowH = Math.floor((shH - 6) / rows);
+    const cols = 4;
+    const cellW = (sw - 4) / cols; // 34 / 4 = 8.5px per cubby -> clean non-overlapping gaps!
+    const drawSz = Math.min(cellW - 0.9, rowH - 3.6);
     for (let r = 0; r < rows; r++) {
       const bayBg = isLv5Plants ? '#221c38'
         : isLv5Bakery ? '#2e1d12'
@@ -4462,97 +4466,79 @@ const AtriaArt = (() => {
         : shelfLvl === 4 ? '#1e293b'
         : shelfLvl === 3 ? '#3b2c25'
         : '#2d1e15';
-      px(g, sx + 2, sy + 4 + r * rowH, 26, rowH - 3, bayBg);
-      // Interior strip light (bright UV on plants Lv.5, warm gold on bakery, cyan on copy/elec)
+      px(g, sx + 2, sy + 4 + r * rowH, sw - 4, rowH - 2.5, bayBg);
       const stripCol = isLv5Plants ? 'rgba(192,132,252,0.52)'
         : isLv5Bakery ? 'rgba(251,146,60,0.42)'
         : (isLv5Copy || isLv5Elec) ? 'rgba(116,232,255,0.44)'
         : shelfLvl >= 3 ? 'rgba(255,244,200,0.42)'
         : 'rgba(255,244,200,0.22)';
-      spx(g, sx + 2.5, sy + 4.3 + r * rowH, 25, 0.9, stripCol);
-      spx(g, sx + 2, sy + 4 + r * rowH + (rowH - 3.6), 26, 1.2, mix(shelfBody, '#fffaf0', 0.25));
-      for (let c = 0; c < 4; c++) {
-        if (r * 4 + c < dispCnt) {
-          const item = shop.display[r * 4 + c];
-          const sxp = sx + 3 + c * 6, syp = sy + 5.2 + r * rowH;
-          const potH = Math.max(3, Math.floor((rowH - 5) / 2));
-          if (shop.biz === 'plants') {
-            const sp = item?.sprite || item?.prodId || '';
-            const potC = sp.includes('lotus') || sp.includes('crystal') || sp.includes('royal') || sp.includes('orchid') || sp.includes('monstera') || sp.includes('calathea') || sp.includes('jade') || sp.includes('fiddle')
-              ? '#475569' : sp.includes('aloe') || sp.includes('cactus') ? '#bf6f4a' : '#8b8f94';
-            const leafC = sp.includes('sunflower') ? '#facc15' : sp.includes('rose') ? '#e11d48'
-              : sp.includes('orchid') || sp.includes('royal') ? '#d946ef'
-              : sp.includes('lotus') ? '#fde047' : sp.includes('crystal') ? '#7dd3fc'
-              : sp.includes('lily') ? '#f8fafc' : sp.includes('albo') ? '#e2f5e6'
-              : sp.includes('snake') ? '#2f6b47' : '#58a85c';
-            spx(g, sxp + 0.8, syp + potH - 0.5, 3.4, 2.8, potC);
-            spx(g, sxp + 0.5, syp + potH - 0.5, 4, 0.9, mix(potC, '#fff', 0.28));
-            disc(g, sxp + 2.5, syp + potH * 0.35, 2.1, leafC);
-            spx(g, sxp + 1.4, syp + potH * 0.15, 1.2, 1.1, mix(leafC, '#ffffff', 0.35));
-            if (sp.includes('sunflower')) spx(g, sxp + 1.8, syp + potH * 0.2, 1.4, 1.4, '#78350f');
-          } else if (shop.biz === 'bakery') {
-            const bCol = item?.grade === 'S' ? '#f59e0b' : '#d99532';
-            rbox(g, sxp, syp + 1.6, 5, Math.max(3.5, rowH - 7), bCol, '#5c3312');
-            spx(g, sxp + 0.8, syp + 2.4, 3.4, 1, item?.grade === 'S' ? '#fff3b0' : '#fde68a');
-            spx(g, sxp + 1.6, syp + 3.8, 1.8, 0.6, '#8f551e');
-          } else if (shop.biz === 'copyshop') {
-            const cCol = item?.grade === 'S' ? '#3b82f6' : item?.grade === 'A' ? '#0ea5e9' : '#e2e8f0';
-            rbox(g, sxp + 0.3, syp + 0.4, 4.4, Math.max(4, rowH - 5.5), cCol, OUT);
-            spx(g, sxp + 1, syp + 1, 0.9, Math.max(2.6, rowH - 7), 'rgba(255,255,255,0.5)');
-            spx(g, sxp + 2.4, syp + 2, 1.8, 0.8, '#fffaf2');
-          } else {
-            const eCol = item?.grade === 'S' ? '#c45274' : item?.grade === 'A' ? '#38bdf8' : '#334155';
-            rbox(g, sxp, syp + 0.8, 5, Math.max(4, rowH - 6), eCol, OUT);
-            spx(g, sxp + 1, syp + 2, 3, 1.6, '#0f172a');
-            spx(g, sxp + 1.6, syp + 2.4, 1.4, 0.8, frame % 2 ? '#4ade80' : '#74e8ff');
-          }
+      spx(g, sx + 2.5, sy + 4.3 + r * rowH, sw - 5, 0.8, stripCol);
+      // Warm wood/metal shelf plank divider
+      spx(g, sx + 2, sy + 4 + r * rowH + (rowH - 2.8), sw - 4, 1.3, mix(shelfBody, '#fffaf0', 0.25));
+      for (let c = 0; c < cols; c++) {
+        const idx = r * cols + c;
+        if (idx >= dispCnt) continue;
+        const item = dispList[idx];
+        const spId = item?.sprite || item?.prodId || '';
+        const sxp = sx + 2 + c * cellW + (cellW - drawSz) / 2;
+        const shelfTopY = sy + 4 + r * rowH + (rowH - 2.8);
+        const syp = shelfTopY - drawSz + 0.3;
+        // Subtle pedestal tint under S-grade items
+        if (item?.grade === 'S') spx(g, sxp, shelfTopY - 0.8, drawSz, 0.8, '#facc15');
+        const drew = (typeof AtriaIcons !== 'undefined' && AtriaIcons.drawCanvas && spId)
+          ? AtriaIcons.drawCanvas(spId, g, sxp, syp, drawSz)
+          : false;
+        if (!drew) {
+          rbox(g, sxp + 0.4, syp + 0.8, drawSz - 0.8, drawSz - 1.2, item?.grade === 'S' ? '#f59e0b' : '#94a3b8', OUT);
         }
       }
+    }
+    // Overflow badge if >16 items stocked (Lv.5 holds up to 25 — NEVER stack on top!)
+    if (dispCnt > rows * cols) {
+      const extra = dispCnt - rows * cols;
+      rbox(g, sx + sw - 9, sy - 4, 10, 6, '#e11d48', OUT);
+      g.fillStyle = '#ffffff'; g.font = 'bold 4.4px monospace'; g.textAlign = 'center';
+      g.fillText(`+${extra}`, sx + sw - 4, sy + 0.6); g.textAlign = 'left';
     }
     // REQUIRED live animations for Showcase Lv.3, Lv.4, Lv.5!
     if (shelfLvl >= 3) {
       // Subtle glass door vertical reflection sheen
-      spx(g, sx + 4, sy + 5, 1.6, shH - 10, 'rgba(225,245,255,0.18)');
+      spx(g, sx + 4, sy + 5, 1.6, shH - 10, 'rgba(225,245,255,0.16)');
       if (shelfLvl === 3 || shelfLvl === 4) {
         // Gentle sweeping highlight / circulation light
         const sweepY = sy + 5 + ((frame * 4) % (shH - 12));
-        spx(g, sx + 2, sweepY, 26, 1.2, shelfLvl === 4 ? 'rgba(116,232,255,0.42)' : 'rgba(255,244,190,0.34)');
+        spx(g, sx + 2, sweepY, sw - 4, 1.2, shelfLvl === 4 ? 'rgba(116,232,255,0.38)' : 'rgba(255,244,190,0.30)');
       }
     }
     if (isLv5Plants) {
       // 30-second cycle automated watering rail sliding LEFT <-> RIGHT like a 3D printer nozzle!
       const sec30 = (Math.floor(Date.now() / 1000) % 30);
-      const spraying = sec30 < 8 || true; // keep rail visibly gliding; denser mist during watering burst
+      const spraying = sec30 < 8 || true;
       const t = (frame % 12) / 11;
       const pingPong = t <= 0.5 ? t * 2 : (1 - t) * 2;
-      const nozX = sx + 4 + pingPong * 20;
-      spx(g, sx + 2, sy + 5.6, 26, 0.9, '#94a3b8'); // overhead stainless rail
+      const nozX = sx + 4 + pingPong * (sw - 10);
+      spx(g, sx + 2, sy + 5.6, sw - 4, 0.9, '#94a3b8'); // overhead stainless rail
       spx(g, nozX - 1.5, sy + 4.8, 3.2, 2.8, '#e2e8f0'); // moving nozzle carriage
       spx(g, nozX - 0.6, sy + 7.5, 1.2, 1.2, '#38bdf8'); // nozzle tip
-      // Animated mist spray drops falling onto the plants!
       const dCount = sec30 < 10 ? 5 : 3;
       for (let d = 0; d < dCount; d++) {
         const dy = sy + 9 + ((frame * 3 + d * 7) % (shH - 14));
         const dx = nozX + ((d % 3) - 1) * 1.4;
         spx(g, dx, dy, 0.9, 1.8, spraying ? 'rgba(186,230,253,0.88)' : 'rgba(186,230,253,0.45)');
       }
-      // Fridge glass door handle on left edge
-      spx(g, sx + 27.6, sy + 16, 1.2, 14, '#64748b');
+      spx(g, sx + sw - 2.4, sy + 16, 1.2, 14, '#64748b');
     } else if (isLv5Bakery) {
-      // Rising warm steam wisps inside stainless heated display
       for (let w = 0; w < 3; w++) {
-        const wx = sx + 7 + w * 7;
+        const wx = sx + 8 + w * 9;
         const wy = sy + shH - 10 - ((frame * 2 + w * 6) % (shH - 16));
-        spx(g, wx, wy, 1.4, 2.4, 'rgba(255,250,240,0.58)');
+        spx(g, wx, wy, 1.4, 2.4, 'rgba(255,250,240,0.52)');
       }
-      spx(g, sx + 14.5, sy + 5, 0.9, shH - 9, 'rgba(255,255,255,0.22)');
+      spx(g, sx + sw / 2 - 0.5, sy + 5, 0.9, shH - 9, 'rgba(255,255,255,0.20)');
     } else if (isLv5Copy) {
-      // Animated cyan LED scanner bar sweeping top to bottom
       const scY = sy + 5 + ((frame * 3) % (shH - 11));
-      spx(g, sx + 2.5, scY, 25, 1.4, 'rgba(56,189,248,0.68)');
+      spx(g, sx + 2.5, scY, sw - 5, 1.3, 'rgba(56,189,248,0.62)');
     } else if (isLv5Elec) {
-      // Spinning miniature cooling fan in top corner + pulsing RGB glow
-      const fx = sx + 24, fy = sy + 7;
+      const fx = sx + sw - 6, fy = sy + 7;
       spx(g, fx - 2, fy - 2, 4, 4, '#1e293b');
       if (frame % 2 === 0) { spx(g, fx - 1.5, fy - 0.4, 3, 0.8, '#74e8ff'); spx(g, fx - 0.4, fy - 1.5, 0.8, 3, '#74e8ff'); }
       else { spx(g, fx - 1.2, fy - 1.2, 1, 1, '#a78bfa'); spx(g, fx + 0.3, fy + 0.3, 1, 1, '#a78bfa'); spx(g, fx + 0.3, fy - 1.2, 1, 1, '#74e8ff'); spx(g, fx - 1.2, fy + 0.3, 1, 1, '#74e8ff'); }
