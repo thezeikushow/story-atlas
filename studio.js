@@ -5287,7 +5287,13 @@
     return true;
   }
 
-  function goToShopfront() {
+  function goToShopfront(idx) {
+    ensureShops();
+    if (typeof idx === 'number' && idx >= 0 && idx < A.shops.length) {
+      A.activeShopIdx = idx;
+      A.shop = A.shops[idx];
+      migrateShop(A.shop);
+    }
     if (!A.shop) return showToast('Buy a Shopfront first!');
     if (A.trip || A.moving || A.salon) return showToast('Already busy traveling or at the salon!');
     const now = Date.now();
@@ -5399,8 +5405,12 @@
     const r = await Atlo.spend(cost, 'shoplvl:' + (A.shop.lvl + 1) + ':' + Date.now(), `Shopfront upgrade to Lv.${A.shop.lvl + 1}`);
     if (!r.ok) return showToast(`Need ${fmtAtlo(cost)} ATLO.`);
     A.shop.lvl += 1;
+    const newBiz = AtriaData.SHOP_BIZ[A.shop.biz];
+    const unlockedTools = (newBiz?.tools || []).filter(t => t.unlockLvl === A.shop.lvl && !A.shop.tools?.[t.id]).map(t => t.name);
     keep(); updateHud(); sfx('donePrint');
-    showToast(`${A.shop.name} upgraded to Lv.${A.shop.lvl}!`);
+    showToast(unlockedTools.length
+      ? `${A.shop.name} upgraded to Lv.${A.shop.lvl}! Mesin baru (${unlockedTools.join(', ')}) terbuka di Atlo Supply.`
+      : `${A.shop.name} upgraded to Lv.${A.shop.lvl}!`);
     studioPage();
   }
 
@@ -6787,9 +6797,13 @@
       </div>`;
     })() : '';
 
+    const shopsList = (ensureShops(), A.shops || []);
+    const shopSwitcher = (inShop && shopsList.length > 1)
+      ? `<select class="shop-switch-sel" onchange="window.__atriaCtx.switchShop(+this.value)" aria-label="Switch Shop">${shopsList.map((s, i) => `<option value="${i}"${i === A.activeShopIdx ? ' selected' : ''}>${esc(s.name)} (Lv.${s.lvl || 1})</option>`).join('')}</select>`
+      : '';
     main.innerHTML = `
       <div class="atria-head">
-        <div><h2>${inShop ? esc(A.shop.name) : `Atria${realEv ? ` <span class="event-pill">${esc(realEv.name)}</span>` : ''}`}</h2><div class="atria-meta"><small class="muted">${season} · ${ev.name} · ${phase} · ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small>${heartsTop}</div></div>
+        <div><h2>${inShop ? `${esc(A.shop.name)}${shopSwitcher}` : `Atria${realEv ? ` <span class="event-pill">${esc(realEv.name)}</span>` : ''}`}</h2><div class="atria-meta"><small class="muted">${season} · ${ev.name} · ${phase} · ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small>${heartsTop}</div></div>
         <div class="head-acts">
           ${inShop
             ? `<button class="fridge-btn" onclick="AtriaUI.openWarehouse()" aria-label="Open Warehouse">${AtriaArt.icon('warehouse')}<span>Warehouse</span></button>

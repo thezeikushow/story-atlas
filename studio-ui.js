@@ -90,20 +90,29 @@ const AtriaUI = (() => {
       </button>`;
     }).join('');
 
-    // No "Balik ke <nama properti>" row inside Business Shopfront — pick any house straight from Your Property!
-    const shopRow = (inShopNow || inSalonNow)
+    // List ALL owned shops in Front Door; from inside a shop, list the other owned shops for direct switching!
+    if (c.ensureShops) c.ensureShops();
+    const allShops = Array.isArray(c.A.shops) && c.A.shops.length ? c.A.shops : (c.A.shop ? [c.A.shop] : []);
+    const activeShopIdx = c.A.activeShopIdx || 0;
+    const shopRow = inSalonNow
       ? ''
-      : c.A.shop
-        ? `<button class="door-row" onclick="AtriaUI.closeTop();window.__atriaCtx.goToShopfront()">
-            ${AtriaArt.icon(c.A.shop.biz)}
-            <div><b>${c.esc(c.A.shop.name)}</b><small>${AtriaData.SHOP_BIZ[c.A.shop.biz]?.name} · Lv.${c.A.shop.lvl} · Trip: 5s</small></div>
-            <span class="qty-b">Visit</span>
-          </button>`
-        : `<button class="door-row" onclick="AtriaUI.openShopBizPicker()">
-            ${AtriaArt.icon('shopfront')}
-            <div><b>Buy Shopfront</b><small>Open passive-income store (Lv.1-5) · ${c.fmtAtlo(nextShopPrice)} ATLO</small></div>
-            <span class="qty-b">${c.fmtAtlo(nextShopPrice)}</span>
-          </button>`;
+      : inShopNow
+        ? allShops.map((s, idx) => idx === activeShopIdx ? '' : `<button class="door-row" onclick="AtriaUI.switchShopHere(${idx})">
+            ${AtriaArt.icon(s.biz)}
+            <div><b>${c.esc(s.name)}</b><small>${AtriaData.SHOP_BIZ[s.biz]?.name} · Lv.${s.lvl || 1} · Pindah toko</small></div>
+            <span class="qty-b">Switch</span>
+          </button>`).join('')
+        : allShops.length
+          ? allShops.map((s, idx) => `<button class="door-row" onclick="AtriaUI.closeTop();window.__atriaCtx.goToShopfront(${idx})">
+              ${AtriaArt.icon(s.biz)}
+              <div><b>${c.esc(s.name)}</b><small>${AtriaData.SHOP_BIZ[s.biz]?.name} · Lv.${s.lvl || 1} · Trip: 5s</small></div>
+              <span class="qty-b">Visit</span>
+            </button>`).join('')
+          : `<button class="door-row" onclick="AtriaUI.openShopBizPicker()">
+              ${AtriaArt.icon('shopfront')}
+              <div><b>Buy Shopfront</b><small>Open passive-income store (Lv.1-5) · ${c.fmtAtlo(nextShopPrice)} ATLO</small></div>
+              <span class="qty-b">${c.fmtAtlo(nextShopPrice)}</span>
+            </button>`;
 
     makeVeil('doorVeil', `
       <div class="fridge-card">
@@ -265,7 +274,8 @@ const AtriaUI = (() => {
         return rows ? `<div class="fridge-sec">${title}</div>${rows}` : '';
       }).join('');
 
-      const toolRows = biz.tools.map(t => {
+      const unlockedNewTools = biz.tools.filter(t => !shop.tools?.[t.id] && shop.lvl >= t.unlockLvl);
+      const toolRowHtml = t => {
         const owned = !!shop.tools?.[t.id];
         const inCart = cart.some(x => x.kind === 'tool' && x.id === t.id);
         const inTransit = orders.some(o => (o.items || []).some(i => i.kind === 'tool' && i.id === t.id));
@@ -280,9 +290,12 @@ const AtriaUI = (() => {
           <div class="item-l">${AtriaArt.icon(toolIcon(biz, t.id))}<div><b>${c.esc(t.name)}</b> <span class="qty-b">Lv.${t.unlockLvl}</span><small>${c.esc(t.desc)}</small></div></div>
           ${btn}
         </div>`;
-      }).join('');
+      };
+      const newToolRows = unlockedNewTools.map(toolRowHtml).join('');
+      const toolRows = biz.tools.map(toolRowHtml).join('');
 
       body = `<small class="muted" style="display:block;font-size:11px">Purchasing &amp; sourcing only — delivered goods go into your separate Warehouse.</small>
+              ${newToolRows ? `<div class="fridge-sec">Mesin Baru Siap Dibeli!</div>${newToolRows}` : ''}
               <div class="fridge-sec">${shop.biz === 'plants' ? 'Bibit, Pot & Pupuk' : 'Materials'} (10 Mnt)</div>${matRows}
               <div class="fridge-sec">Production Machines (unlock by shop level)</div>${toolRows}`;
     } else if (supTab === 'Cart') {
@@ -470,16 +483,6 @@ const AtriaUI = (() => {
         </div>`).join('')}` : '';
 
     const ruko = c.rukoUnlockInfo ? c.rukoUnlockInfo() : { max: 1, used: shop ? 1 : 0, extraSlots: 0, lvl3: false, lvl5: false, canOpenNew: false };
-    const shops = Array.isArray(c.A.shops) ? c.A.shops : (shop ? [shop] : []);
-    const activeIdx = c.A.activeShopIdx || 0;
-    const acctBar = (shops.length > 0 || ruko.canOpenNew) ? `
-      <div class="fin-acct-bar">
-        ${shops.map((s, idx) => `
-          <button class="fin-acct ${idx === activeIdx ? 'on' : ''}" onclick="AtriaUI.switchShop(${idx})" title="${c.esc(s.name)}">
-            ${AtriaArt.icon(s.biz)}<span><b>${c.esc(s.name)}</b><small>Lv.${s.lvl || 1}</small></span>
-          </button>`).join('')}
-        ${ruko.canOpenNew ? `<button class="fin-acct add" onclick="AtriaUI.openShopBizPicker()"><span><b>+ Ruko Baru</b><small>${ruko.used}/${ruko.max}</small></span></button>` : ''}
-      </div>` : '';
     const rukoBanner = ruko.canOpenNew ? `
       <div class="fin-ruko-banner">
         <div>
@@ -517,8 +520,7 @@ const AtriaUI = (() => {
           <div class="atlo-logo">${AtriaArt.icon('atlofinance')}<span><b>Atlo Finance</b><small style="color:#ffe4e6">${shop ? c.esc(shop.name) : 'No Shopfront Yet'}${ruko.canOpenNew ? ` · +${ruko.extraSlots} Ruko Baru` : ''}</small></span></div>
           <button class="ship-x" style="color:#fff" id="finClose">x</button>
         </div>
-        ${acctBar}
-        <div style="display:flex;gap:4px;padding:6px 8px">${['Overall', 'Staff', 'Report', 'Business'].map((t, i) => `<button class="chip-btn" data-fintab="${i}" style="flex:1;color:#1e2b20;border:1.5px solid #fda4af">${t}${i === 3 && ruko.canOpenNew ? ` <i class="pc-badge inline" style="background:#15803d">+${ruko.extraSlots}</i>` : ''}</button>`).join('')}</div>
+        <div class="fin-tabs">${['Overall', 'Staff', 'Report', 'Business'].map((t, i) => `<button data-fintab="${i}">${t}${i === 3 && ruko.canOpenNew ? ` <i class="pc-badge inline" style="background:#15803d">+${ruko.extraSlots}</i>` : ''}</button>`).join('')}</div>
         <div class="fin-body">
           <div data-finpane="0">
           ${rukoBanner}
@@ -541,7 +543,7 @@ const AtriaUI = (() => {
     const showFin = n => {
       finTab = n;
       document.querySelectorAll('#financeVeil [data-finpane]').forEach(x => { x.hidden = +x.dataset.finpane !== n; });
-      document.querySelectorAll('#financeVeil [data-fintab]').forEach(x => { x.style.background = +x.dataset.fintab === n ? '#fecdd3' : '#fff'; });
+      document.querySelectorAll('#financeVeil [data-fintab]').forEach(x => { x.classList.toggle('on', +x.dataset.fintab === n); });
     };
     document.querySelectorAll('#financeVeil [data-fintab]').forEach(x => { x.onclick = () => showFin(+x.dataset.fintab); });
     showFin(finTab);
@@ -713,10 +715,11 @@ const AtriaUI = (() => {
     makeVeil('machineVeil', `
       <div class="fridge-card">
         <div class="ship-top">
-          <div class="fridge-title">${AtriaArt.icon(toolIcon(biz, t.id))}<div><h3>${c.esc(t.name)}</h3><small>${lvl ? `Level ${lvl}/5 · Max Capacity: ${cap} simultaneous` : `Locked — unlocks at Shop Lv.${t.unlockLvl}`}</small></div></div>
+          <div class="fridge-title">${AtriaArt.icon(toolIcon(biz, t.id))}<div><h3>${c.esc(t.name)}</h3><small>${lvl ? `Level ${lvl}/5 · Max Capacity: ${cap} simultaneous` : (shop.lvl >= t.unlockLvl ? `Terbuka di Lv.${t.unlockLvl} — beli di Atlo Supply (${c.fmtAtlo(t.buyPrice)} ATLO)` : `Locked — unlocks at Shop Lv.${t.unlockLvl}`)}</small></div></div>
           <button class="ship-x" id="machClose">x</button>
         </div>
         <div class="fridge-list">
+          ${(!lvl && shop.lvl >= t.unlockLvl) ? `<div class="fridge-row" style="margin-bottom:8px;padding:8px 10px"><div><b>${c.esc(t.name)} siap dibeli!</b><small>Harga ${c.fmtAtlo(t.buyPrice)} ATLO di Atlo Supply.</small></div><button class="btn-solid" onclick="AtriaUI.closeTop();AtriaUI.openAtloSupply('Shop')">Beli</button></div>` : ''}
           <div class="fin-grid">
             <div class="fin-box"><small>Activity</small><b style="font-size:12px">${c.esc(activity)}</b></div>
             <div class="fin-box"><small>Capacity</small><b>${activeJobs.length}/${cap}</b></div>
@@ -3404,6 +3407,7 @@ const AtriaUI = (() => {
     },
     setStaffShiftType: (sid, sk) => { ctx().setStaffShiftType(sid, sk); openAtloFinance(); },
     switchShop: idx => { if (ctx().switchShop(idx)) openAtloFinance(); },
+    switchShopHere: idx => { closeId('doorVeil'); ctx().switchShop(idx); },
     setShift: sid => {
       const a = document.getElementById('shIn_' + sid)?.value ?? 8;
       const b = document.getElementById('shOut_' + sid)?.value ?? 20;
