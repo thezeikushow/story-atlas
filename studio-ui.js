@@ -2222,8 +2222,8 @@ const AtriaUI = (() => {
           <button class="btn-solid" style="background:#c49538;color:#fff" onclick="AtriaUI.kCook()" ${cooking || !kTools.length || !kIng.length ? 'disabled' : ''}>Cook</button>
           <button class="chip-btn" onclick="AtriaUI.kClear()" ${cooking ? 'disabled' : ''}>Clear</button>
         </div>
-        <div class="k-sec">Rak Seasonings (Kitchen Counter)</div>
-        <div class="k-pantry">${ownedSeas.length ? ownedSeas.map(s => `<button class="k-item" onclick="AtriaUI.kAdd('seas','${s.id}')">${AtriaArt.icon(s.id)}<small>${s.name} ${c.A.seasDur[s.id]}%</small></button>`).join('') : '<small class="muted">No seasonings — buy in Atlopedia → Seasonings.</small>'}</div>
+        <div class="k-sec">Kitchen Counter (Bumbu, Tepung &amp; Ragi)</div>
+        <div class="k-pantry">${ownedSeas.length ? ownedSeas.map(s => `<button class="k-item" onclick="AtriaUI.kAdd('seas','${s.id}')">${AtriaArt.icon(s.id)}<small>${s.name} ${c.A.seasDur[s.id]}%</small></button>`).join('') : '<small class="muted">Kosong — beli di Atlopedia → Seasonings.</small>'}</div>
         <div class="k-sec">Spices (Kitchen Counter · max 64)</div>
         <div class="k-pantry">${ownedSpices.length ? ownedSpices.map(i => `<button class="k-item" onclick="AtriaUI.kAdd('ing','${i.id}')">${AtriaArt.icon(i.id)}<small>${i.name} ×${c.A.kitchenSpices[i.id]}</small></button>`).join('') : '<small class="muted">No spices — buy in Atlopedia → Ingredients.</small>'}</div>
         <div class="k-sec">Ingredients (Fridge ${c.fridgeSlotCount()}/${c.fridgeSlotMax()} · Freezer ${c.freezerSlotCount()}/${c.freezerSlotMax()})</div>
@@ -2231,7 +2231,7 @@ const AtriaUI = (() => {
     } else {
       const CAT_ORDER = [
         ['olahan', 'Bahan Olahan (Buat Dulu)'],
-        ['roti', 'Roti & Pizza'],
+        ['roti', 'Roti, Pancake & Pizza'],
         ['mie', 'Mie & Ramen'],
         ['sup', 'Sup & Kuah'],
         ['nasi', 'Nasi & Telur'],
@@ -2245,12 +2245,13 @@ const AtriaUI = (() => {
         const src = r.unlock === 'milestone' ? (r.milestoneLabel || 'Studio upgrade milestone') : r.unlock === 'client' ? `Gift from ${AtriaData.CLIENTS.find(x => x.id === r.clientId)?.name || 'client'} Bond` : r.unlock === 'shop' ? 'Buy in Atlopedia → Recipes' : 'Starter';
         const toolTxt = r.tools.map(t => AtriaData.COOKWARE.find(x => x.id === t)?.name).join(' + ');
         const ingTxt = r.ing.map(i => AtriaData.INGREDIENTS.find(x => x.id === i)?.name).join(' + ');
-        const seaTxt = r.seas.length ? ' · Bumbu: ' + r.seas.map(s => AtriaData.SEASONINGS.find(x => x.id === s)?.name).join(', ') : '';
+        const seaTxt = r.seas.length ? ' · Counter: ' + r.seas.map(s => { const so = AtriaData.SEASONINGS.find(x => x.id === s); const pct = so?.usePct || AtriaData.SEAS_USE_PCT; return `${so?.name || s} (${pct}%)`; }).join(', ') : '';
         const yTag = r.yield > 1 ? ` · Hasil ×${r.yield}` : '';
+        const fTag = (r.frozen && !r.tools.includes('freezer')) ? ' · Beku +30s' : '';
         return `<div class="k-rec"${isCrave ? ' style="border-color:#e0447c;background:#fff1f5"' : ''}>
           ${AtriaArt.icon(r.id)}
           <div style="flex:1;min-width:0">
-            <b>${r.name}${r.yield > 1 ? ` ×${r.yield}` : ''}${isCrave ? ' <span class="qty-b" style="background:#ffe4ec;color:#be123c">NGIDAM</span>' : ''}</b> <small>(${r.cookSec}s · +${r.energy} ${AtriaArt.ICONS.energy}${yTag})</small>
+            <b>${r.name}${r.yield > 1 ? ` ×${r.yield}` : ''}${isCrave ? ' <span class="qty-b" style="background:#ffe4ec;color:#be123c">NGIDAM</span>' : ''}</b> <small>(${r.cookSec}s${fTag} · +${r.energy} ${AtriaArt.ICONS.energy}${yTag})</small>
             <small>${known ? `${toolTxt} → ${ingTxt}${seaTxt}` : `Locked: ${src}`}</small>
           </div>
           ${known ? `<div class="k-rec-acts">
@@ -3396,7 +3397,8 @@ const AtriaUI = (() => {
       const max = type === 'seas' ? 3 : 6;
       const used = arr.filter(x => x === id).length;
       if (type === 'seas') {
-        if (arr.length >= max || used >= 1 || (c.A.seasDur[id] || 0) < AtriaData.SEAS_USE_PCT) return;
+        const pct = AtriaData.seasUsePct ? AtriaData.seasUsePct(id) : AtriaData.SEAS_USE_PCT;
+        if (arr.length >= max || used >= 1 || (c.A.seasDur[id] || 0) < pct) return;
       } else {
         if (arr.length >= max || used >= c.ingStock(id)) return;
       }
@@ -3408,7 +3410,7 @@ const AtriaUI = (() => {
       const r = AtriaData.RECIPES.find(x => x.id === rid);
       if (!r) return;
       const missTools = r.tools.filter(t => t !== 'freezer' && !c.A.cookware[t]).map(t => AtriaData.COOKWARE.find(x => x.id === t)?.name || t);
-      const missSeas = r.seas.filter(s => (c.A.seasDur[s] || 0) < AtriaData.SEAS_USE_PCT).map(s => AtriaData.SEASONINGS.find(x => x.id === s)?.name || s);
+      const missSeas = r.seas.filter(s => (c.A.seasDur[s] || 0) < (AtriaData.seasUsePct ? AtriaData.seasUsePct(s) : AtriaData.SEAS_USE_PCT)).map(s => AtriaData.SEASONINGS.find(x => x.id === s)?.name || s);
       const missIng = r.ing.filter(i => c.ingStock(i) <= 0).map(i => AtriaData.INGREDIENTS.find(x => x.id === i)?.name || i);
       const allMiss = [...missTools, ...missSeas, ...missIng];
       if (allMiss.length) {

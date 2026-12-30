@@ -1772,6 +1772,8 @@ const AtriaArt = (() => {
       px(g, ix + 1, iy + 3, 6, 4, '#d9a441'); px(g, ix + 2, iy + 4, 4, 2, '#f5cf78');
     } else if (/^mie_/.test(itemId)) {
       px(g, ix, iy + 4, 8, 4, '#3b82f6'); px(g, ix + 1, iy + 3, 6, 2, '#f5cf78'); px(g, ix + 2, iy + 2, 2, 1, '#fff');
+    } else if (/^pancake/.test(itemId)) {
+      px(g, ix + 1, iy + 4, 6, 3, '#c4814b'); px(g, ix + 1, iy + 3, 6, 2, '#e3b46b'); px(g, ix + 2, iy + 2, 4, 1, itemId === 'pancake_matcha' ? '#6bbd6f' : itemId === 'pancake_cokelat' ? '#5c3a21' : itemId === 'pancake_buah' ? '#f29cb0' : '#f5cf78');
     } else {
       px(g, ix + 1, iy + 3, 6, 4, '#e0893d'); px(g, ix + 2, iy + 2, 4, 2, '#f5cf78');
     }
@@ -5034,6 +5036,15 @@ const AtriaArt = (() => {
       sandwich_telur: R(2,8,12,5,'#d99532')+R(3,7,10,2,'#f5cf78')+R(3,6,10,1,'#dc2626')+R(2,3,12,3,'#e3b46b'),
       pizza_keju: R(2,5,12,8,'#d99532')+R(3,6,10,6,'#dc2626')+R(4,7,8,4,'#f5cf78')+R(5,8,2,1,'#fde047')+R(9,9,2,1,'#fde047'),
       pizza_jamur: R(2,5,12,8,'#d99532')+R(3,6,10,6,'#dc2626')+R(4,7,8,4,'#f5cf78')+R(5,8,2,2,'#6b4431')+R(9,8,2,2,'#6b4431'),
+      // Ragi, Es Batu recipe & Pancake line
+      ragi: R(3,3,10,11,'#fef3c7')+R(3,3,10,3,'#d97706')+R(5,7,6,4,'#fde68a')+R(7,8,2,2,'#b45309'),
+      make_es_batu: R(2,5,6,6,'#bae6fd')+R(3,6,2,2,'#fff')+R(8,7,6,6,'#7dd3fc')+R(9,8,2,2,'#fff')+R(6,3,5,4,'#e0f2fe'),
+      pancake: R(2,8,12,5,'#b45309')+R(2,6,12,3,'#d99532')+R(3,5,10,2,'#fde68a')+R(6,4,4,2,'#facc15'),
+      make_pancake: R(2,8,12,5,'#b45309')+R(2,6,12,3,'#d99532')+R(3,5,10,2,'#fde68a')+R(6,4,4,2,'#facc15'),
+      pancake_keju: R(2,8,12,5,'#b45309')+R(2,6,12,3,'#d99532')+R(3,5,10,2,'#f5cf78')+R(5,4,6,2,'#fde047'),
+      pancake_buah: R(2,8,12,5,'#b45309')+R(2,6,12,3,'#d99532')+R(3,5,10,2,'#fde68a')+R(4,3,3,2,'#e11d48')+R(9,3,3,2,'#f43f5e'),
+      pancake_cokelat: R(2,8,12,5,'#b45309')+R(2,6,12,3,'#d99532')+R(2,5,12,2,'#5c3a21')+R(4,7,2,2,'#5c3a21')+R(10,7,2,2,'#5c3a21'),
+      pancake_matcha: R(2,8,12,5,'#b45309')+R(2,6,12,3,'#d99532')+R(3,5,10,2,'#6bbd6f')+R(5,4,6,1,'#fff7ed'),
       pkg_cargo: R(2,3,12,10,'#94a3b8')+R(2,3,12,2,'#f59e0b')+R(2,7,12,1,'#64748b')+R(4,9,4,3,'#f8fafc'),
       pkg_gift: R(2,5,12,9,'#e11d48')+R(1,3,14,3,'#f43f5e')+R(7,3,2,11,'#facc15')+R(2,8,12,2,'#facc15')+R(4,1,3,2,'#fde047')+R(9,1,3,2,'#fde047'),
       // Dedicated Shopfront Material Icons (exact representations!)

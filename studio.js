@@ -268,7 +268,7 @@
       cookware: { panci: 1, wajan: 1, freezer: 1 },
       cooking: null,
       unlockedModels: { stand: 1, cable: 1, grip: 1 },
-      unlockedRecipes: { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, keju: 1, make_roti: 1, make_mie: 1, make_saus_tomat: 1, roti_keju: 1, pizza_keju: 1, mie_kuah: 1, es_krim: 1, es_teh: 1, kopi_panas: 1 },
+      unlockedRecipes: { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, keju: 1, make_roti: 1, make_mie: 1, make_pancake: 1, make_es_batu: 1, make_saus_tomat: 1, roti_keju: 1, pizza_keju: 1, pancake_keju: 1, pancake_buah: 1, mie_kuah: 1, es_krim: 1, es_teh: 1, kopi_panas: 1 },
       printQueue: [],
       clients: {},
       orders: [],
@@ -324,7 +324,7 @@
     });
     // Force eventPreview to auto (manual switcher removed)
     base.eventPreview = 'auto';
-    // Migrate legacy count-based seasonings into durability (%)
+    // Migrate legacy count-based seasonings & tepung into durability (%)
     AtriaData.SEASONINGS.forEach(s => {
       if ((base.fridge[s.id] || 0) > 0) {
         if ((base.seasDur[s.id] || 0) <= 0) base.seasDur[s.id] = 100;
@@ -453,7 +453,7 @@
     base.cart = base.cart || [];
     base.cookware = base.cookware || {};
     base.unlockedModels = { stand: 1, cable: 1, grip: 1, ...(base.unlockedModels || {}) };
-    base.unlockedRecipes = { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, keju: 1, make_roti: 1, make_mie: 1, make_saus_tomat: 1, roti_keju: 1, pizza_keju: 1, mie_kuah: 1, es_krim: 1, es_teh: 1, kopi_panas: 1, ...(base.unlockedRecipes || {}) };
+    base.unlockedRecipes = { telur_dadar: 1, telur_balado: 1, sup_sayur: 1, keju: 1, make_roti: 1, make_mie: 1, make_pancake: 1, make_es_batu: 1, make_saus_tomat: 1, roti_keju: 1, pizza_keju: 1, pancake_keju: 1, pancake_buah: 1, mie_kuah: 1, es_krim: 1, es_teh: 1, kopi_panas: 1, ...(base.unlockedRecipes || {}) };
     base.clients = base.clients || {};
     base.orders = base.orders || [];
     base.interactUsedDay = base.interactUsedDay || {};
@@ -1524,34 +1524,43 @@
       showToast(`Ding-dong! Package arrived at ${dName} — tap the door box to sign.`);
     }
 
-    // Complete cooking dish -> store inside Freezer (if frozen) or Fridge (supports yield & outputIng!)
+    // Complete cooking dish -> frozen dishes made outside Freezer wait 30s inside Freezer before ready to eat!
     if (A.cooking && A.cooking.end <= now) {
       const ck = A.cooking;
       A.cooking = null;
       const outId = ck.outputIng || ck.recipeId;
       const qty = Math.max(1, ck.yield || 1);
-      const store = isFreezerItem(outId) ? (A.freezer = A.freezer || {}) : A.fridge;
-      store[outId] = Math.min(AtriaData.ING_STACK_MAX, (store[outId] || 0) + qty);
       if (!ck.isBurnt && !A.unlockedRecipes[ck.recipeId]) {
         A.unlockedRecipes[ck.recipeId] = 1;
       }
-      sfx(ck.isBurnt ? 'annoyed' : 'donePrint');
-      showToast(ck.isBurnt
-        ? `Oops… Burnt Dish! Ingredients lost (seasonings saved!).`
-        : `Finished cooking ${ck.name}${qty > 1 ? ` (×${qty})` : ''}! Stored in the ${isFreezerItem(outId) ? 'Freezer' : 'Fridge'}.`);
+      if (!ck.isBurnt && ck.frozenAfter) {
+        A.freezingJobs = A.freezingJobs || [];
+        A.freezingJobs.push({ id: 'frz_' + now.toString(36) + Math.random().toString(36).slice(2, 4), outId, name: ck.name, qty, start: now, end: now + 30000 });
+        sfx('tap');
+        showToast(`${ck.name} selesai diolah — membeku 30s di Freezer sebelum bisa dimakan!`);
+      } else {
+        const store = isFreezerItem(outId) ? (A.freezer = A.freezer || {}) : A.fridge;
+        store[outId] = Math.min(AtriaData.ING_STACK_MAX, (store[outId] || 0) + qty);
+        sfx(ck.isBurnt ? 'annoyed' : 'donePrint');
+        showToast(ck.isBurnt
+          ? `Oops… Burnt Dish! Ingredients lost (seasonings saved!).`
+          : `Finished cooking ${ck.name}${qty > 1 ? ` (×${qty})` : ''}! Stored in the ${isFreezerItem(outId) ? 'Freezer' : 'Fridge'}.`);
+      }
     }
 
-    // Complete Freezer Water -> Ice Cube jobs (60s)!
+    // Complete Freezer 30s jobs (Ice Cubes, Ice Cream, Es Cendol)!
     if (Array.isArray(A.freezingJobs) && A.freezingJobs.length) {
       const doneFreeze = A.freezingJobs.filter(j => j.end <= now);
       if (doneFreeze.length) {
         A.freezingJobs = A.freezingJobs.filter(j => j.end > now);
         A.freezer = A.freezer || {};
         doneFreeze.forEach(j => {
-          A.freezer.es_batu = Math.min(AtriaData.ING_STACK_MAX, (A.freezer.es_batu || 0) + (j.qty || 1));
+          const id = j.outId || 'es_batu';
+          A.freezer[id] = Math.min(AtriaData.ING_STACK_MAX, (A.freezer[id] || 0) + (j.qty || 1));
         });
+        const first = doneFreeze[0];
         sfx('donePrint');
-        showToast(`Es Batu selesai dibekukan di Freezer! (+${doneFreeze.reduce((s, j) => s + (j.qty || 1), 0)})`);
+        showToast(`${first.name || 'Es Batu'} selesai dibekukan di Freezer! Siap dipakai/dimakan.`);
       }
     }
 
@@ -2484,12 +2493,13 @@
     }
     const seaNeed = countMap(seas);
     for (const [id, n] of Object.entries(seaNeed)) {
-      if (n > 1 || (A.seasDur[id] || 0) < AtriaData.SEAS_USE_PCT) {
-        showToast(`Need ${id} seasoning (check durability on Kitchen Counter).`);
+      const pct = AtriaData.seasUsePct ? AtriaData.seasUsePct(id) : AtriaData.SEAS_USE_PCT;
+      if (n > 1 || (A.seasDur[id] || 0) < pct) {
+        showToast(`Need ${id} (${pct}% min on Kitchen Counter).`);
         return false;
       }
     }
-    // Consume ingredients (from Kitchen Counter for spices, Fridge for others); seasonings ONLY lose % on valid recipe!
+    // Consume ingredients (from Kitchen Counter for spices, Fridge/Freezer for others); counter % ONLY drops on valid recipe!
     for (const [id, n] of Object.entries(ingNeed)) {
       setIngStock(id, ingStock(id) - n);
     }
@@ -2497,7 +2507,8 @@
     const isBurnt = !rec;
     if (!isBurnt) {
       for (const id of Object.keys(seaNeed)) {
-        A.seasDur[id] = Math.max(0, (A.seasDur[id] || 0) - AtriaData.SEAS_USE_PCT);
+        const pct = AtriaData.seasUsePct ? AtriaData.seasUsePct(id) : AtriaData.SEAS_USE_PCT;
+        A.seasDur[id] = Math.max(0, (A.seasDur[id] || 0) - pct);
         if (A.seasDur[id] <= 0) delete A.seasDur[id];
       }
     }
@@ -2508,6 +2519,7 @@
       recipeId: isBurnt ? 'burnt' : rec.id,
       outputIng: (!isBurnt && rec.outputIng) ? rec.outputIng : null,
       yield: (!isBurnt && rec.yield) ? rec.yield : 1,
+      frozenAfter: !!(rec && !isBurnt && rec.frozen && !rec.tools.includes('freezer')),
       name: isBurnt ? 'Burnt Dish' : rec.name,
       start: now, dur, end: now + dur, isBurnt
     };
@@ -3468,11 +3480,11 @@
     const pantryRows = ownedIng.map(x => `
       <div class="fridge-row">
         <div class="item-l">${AtriaArt.icon(x.id)}<div><b>${x.name}</b> <span class="qty-b">${A.fridge[x.id]}/${AtriaData.ING_STACK_MAX}</span><small>${esc(x.desc)}</small></div></div>
-        ${x.id === 'air' ? `<button class="chip-btn" onclick="freezeWater()" ${frzUsed >= frzMax && !(A.freezer?.es_batu > 0) ? 'disabled' : ''}>Bekukan</button>` : '<small class="muted">Fridge</small>'}
+        <small class="muted">Fridge</small>
       </div>`).join('');
 
     const freezerRows = [
-      ...frzJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon('es_batu')}<div><b>Membekukan Air → Es Batu</b><small><span data-end="${j.end}">${fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">FREEZE</span></div>`),
+      ...frzJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.outId || 'es_batu')}<div><b>Membekukan ${esc(j.name || 'Es Batu')}</b><small><span data-end="${j.end}">${fmtTime(j.end - now)}</span> — belum bisa dimakan</small></div></div><span class="qty-b">FREEZE</span></div>`),
       ...ownedFrozenDishes.map(r => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(r.id)}<div><b>${r.name}</b> <span class="qty-b">×${A.freezer[r.id]}</span><small>+${r.energy} ${AtriaArt.ICONS.energy} · Beku${r.buff ? ` · ${active ? 'Energy only' : buffText(r.buff, FOOD_BUFF_MS)}` : ''}</small></div></div><button class="btn-solid" onclick="consume('${r.id}')">Eat</button></div>`),
       ...ownedFrozenIng.map(x => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(x.id)}<div><b>${x.name}</b> <span class="qty-b">${A.freezer[x.id]}/${AtriaData.ING_STACK_MAX}</span><small>${esc(x.desc)}</small></div></div><small class="muted">Freezer</small></div>`)
     ].join('');
@@ -3489,8 +3501,7 @@
         </div>
         <div class="fridge-list">
           ${showFreezer ? `<div class="fridge-sec" style="color:#0369a1">Freezer Box (${frzUsed}/${frzMax} slot · Daging, Es Batu & Dessert Beku)</div>
-            ${(A.fridge.air || 0) > 0 ? `<div class="fridge-row" style="background:#e0f2fe;border-color:#7dd3fc"><div class="item-l">${AtriaArt.icon('air')}<div><b>Bekukan Air → Es Batu (60s)</b><small>Punya ${A.fridge.air} Air Minum di kulkas</small></div></div><button class="btn-solid" style="background:#0284c7" onclick="freezeWater()">Freeze</button></div>` : ''}
-            ${freezerRows || '<p class="muted" style="font-size:11.5px;margin:2px 0 6px">Freezer kosong — taruh Air untuk jadi Es Batu atau simpan daging.</p>'}` : ''}
+            ${freezerRows || '<p class="muted" style="font-size:11.5px;margin:2px 0 6px">Freezer kosong — buat Es Batu di Dapur (Air + Freezer, 30s) atau simpan daging.</p>'}` : ''}
           ${showReady && ownedDrinks.length ? `<div class="fridge-sec">Drinks (Stronger Buff · 3h · No Energy)</div>${drinkRows}` : ''}
           ${showReady && ownedFoods.length ? `<div class="fridge-sec">Food (Restores Energy · Light Buff · 1h)</div>${foodRows}` : ''}
           ${showDishes && ownedDishes.length ? `<div class="fridge-sec">Cooked Dishes (Not sellable)</div>${dishRows}` : ''}

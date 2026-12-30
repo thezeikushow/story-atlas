@@ -945,15 +945,15 @@ const AtriaData = (() => {
     // Extra Pantry Staples (Fruits/Carbs) & Bahan Dasar
     { id: 'nasi',    name: 'Nasi',          cat: 'veg',     price: 3,  desc: 'Steamed white rice.' },
     { id: 'buah',    name: 'Buah',          cat: 'veg',     price: 4,  desc: 'Mixed fresh berries.' },
-    { id: 'tepung',  name: 'Tepung Terigu', cat: 'veg',     price: 3,  desc: 'Tepung dasar untuk buat Roti (×2) & Mie (×4) lebih hemat!' },
     // Olahan (bisa dibuat sendiri di dapur; harga Atlopedia 2× lebih mahal!)
-    { id: 'roti',       name: 'Roti',       cat: 'olahan', price: 10, desc: 'Roti jadi (2× lebih mahal — buat sendiri dari Tepung + Air jadi ×2!).' },
-    { id: 'mie',        name: 'Mie',        cat: 'olahan', price: 6,  desc: 'Mie jadi (2× lebih mahal — buat sendiri dari Tepung + Air jadi ×4!).' },
-    { id: 'keju',       name: 'Keju',       cat: 'olahan', price: 12, desc: 'Keju jadi (2× lebih mahal — buat sendiri dari Susu + Garam!).' },
+    { id: 'roti',       name: 'Roti',       cat: 'olahan', price: 10, desc: 'Roti jadi (2× lebih mahal — buat sendiri dari Tepung 25% + Ragi + Air!).' },
+    { id: 'mie',        name: 'Mie',        cat: 'olahan', price: 6,  desc: 'Mie jadi (2× lebih mahal — 25% Tepung + Air = 1 Mie!).' },
+    { id: 'pancake',    name: 'Pancake',    cat: 'olahan', price: 14, desc: 'Pancake polos jadi (2× lebih mahal — buat dari Tepung 25% + Susu + Telur!).' },
+    { id: 'keju',       name: 'Keju',       cat: 'olahan', price: 12, desc: 'Keju jadi (2× lebih mahal — buat dari Susu + Ragi + Garam!).' },
     { id: 'saus_tomat', name: 'Saus Tomat', cat: 'olahan', price: 10, desc: 'Saus tomat jadi (2× lebih mahal — buat dari Tomat + Bawang Putih jadi ×2!).' },
     // Minuman & Olahan Susu / Freezer
-    { id: 'air',     name: 'Air Minum',     cat: 'liquid',  price: 2, desc: 'Clean water — drink base or freeze in Freezer into Es Batu (60s).' },
-    { id: 'es_batu', name: 'Es Batu',       cat: 'freezer', price: 8, desc: 'Ice cubes (4× water price). Freeze Air for free in Freezer!' },
+    { id: 'air',     name: 'Air Minum',     cat: 'liquid',  price: 2, desc: 'Clean water — masak di Dapur (Air + Freezer, 30s) jadi Es Batu!' },
+    { id: 'es_batu', name: 'Es Batu',       cat: 'freezer', price: 8, desc: 'Ice cubes (4× water price). Buat gratis di Dapur: Air + Freezer (30s)!' },
     { id: 'susu',    name: 'Susu',          cat: 'liquid',  price: 5, desc: 'Fresh creamy milk for drinks, keju, es krim & ramen susu.' },
     { id: 'teh',     name: 'Daun Teh',      cat: 'veg',     price: 3, desc: 'Fragrant tea leaves for hot or iced tea.' },
     { id: 'kopi',    name: 'Biji Kopi',     cat: 'veg',     price: 4, desc: 'Roasted coffee beans for café drinks.' },
@@ -962,15 +962,18 @@ const AtriaData = (() => {
     { id: 'cokelat', name: 'Bubuk Cokelat', cat: 'veg',     price: 4, desc: 'Rich cocoa powder for hot or iced chocolate.' }
   ];
 
-  // --- Seasonings / Bumbu (kept in Fridge; NOT consumed on burnt cook!) ---
+  // --- Kitchen Counter Dry Goods & Seasonings (durability %, 0% on burnt cook!) ---
   const SEASONINGS = [
-    { id: 'garam',      name: 'Garam',       price: 3, desc: 'Pinch of sea salt.' },
-    { id: 'gula',       name: 'Gula',        price: 3, desc: 'Sweet cane sugar.' },
-    { id: 'kecap',      name: 'Kecap Manis', price: 5, desc: 'Thick sweet soy sauce.' },
-    { id: 'merica',     name: 'Merica',      price: 4, desc: 'Ground white pepper.' },
-    { id: 'msg',        name: 'MSG',         price: 4, desc: 'Savory umami boost.' },
-    { id: 'saus_tiram', name: 'Saus Tiram',  price: 6, desc: 'Rich oyster sauce.' }
+    { id: 'garam',      name: 'Garam',         price: 3, desc: 'Sea salt (-20%/cook).' },
+    { id: 'gula',       name: 'Gula',          price: 3, desc: 'Cane sugar (-20%/cook).' },
+    { id: 'tepung',     name: 'Tepung Terigu', price: 4, usePct: 25, desc: 'Tepung dasar (-25%/cook · 1 bungkus = 4× pakai untuk Mie/Roti/Pancake!).' },
+    { id: 'ragi',       name: 'Ragi',          price: 4, usePct: 20, desc: 'Ragi & kultur fermentasi (-20%/cook · wajib untuk Roti & Keju!).' },
+    { id: 'kecap',      name: 'Kecap Manis',   price: 5, desc: 'Thick sweet soy sauce (-20%/cook).' },
+    { id: 'merica',     name: 'Merica',        price: 4, desc: 'Ground white pepper (-20%/cook).' },
+    { id: 'msg',        name: 'MSG',           price: 4, desc: 'Savory umami boost (-20%/cook).' },
+    { id: 'saus_tiram', name: 'Saus Tiram',    price: 6, desc: 'Rich oyster sauce (-20%/cook).' }
   ];
+  const seasUsePct = id => (SEASONINGS.find(s => s.id === id)?.usePct) || SEAS_USE_PCT;
 
   // --- Cooking Recipes (all under 30s! Combos match tools + ingredients + optional seasonings) ---
   // Note: cannot be sold on Atlopedia Marketplace — eat for buff or gift to clients!
@@ -1145,28 +1148,40 @@ const AtriaData = (() => {
     },
     {
       id: 'es_cendol', name: 'Es Cendol', cat: 'dessert', frozen: true, cookSec: 11, energy: 42, bond: 4,
-      tools: ['blender', 'freezer'], ing: ['buah', 'nasi', 'es_batu'], seas: ['gula'],
+      tools: ['blender'], ing: ['buah', 'nasi', 'es_batu'], seas: ['gula'],
       buff: { stat: 'print', mult: 0.82 }, unlock: 'milestone', milestoneLabel: 'Upgrade Fridge to Lv.2',
-      desc: 'Sweet chilled dessert drink from your smart fridge.'
+      desc: 'Sweet chilled dessert drink (beku 30s di Freezer sebelum dimakan!).'
     },
     // --- Bahan Olahan (2-Step Prep — lebih hemat dari Atlopedia!) ---
     {
+      id: 'make_es_batu', name: 'Es Batu', cat: 'olahan', outputIng: 'es_batu', yield: 1, frozen: true, cookSec: 30, energy: 0, bond: 0,
+      tools: ['freezer'], ing: ['air'], seas: [],
+      buff: null, unlock: 'start',
+      desc: 'Air Minum + Freezer (30s) → 1 Es Batu segar!'
+    },
+    {
       id: 'keju', name: 'Keju', cat: 'olahan', outputIng: 'keju', yield: 1, cookSec: 16, energy: 30, bond: 3,
-      tools: ['panci'], ing: ['susu'], seas: ['garam'],
+      tools: ['panci'], ing: ['susu'], seas: ['ragi', 'garam'],
       buff: { stat: 'energy', mult: 0.86 }, unlock: 'start',
-      desc: 'Creamy homemade cheese (1 Susu → 1 Keju, dipakai untuk Pizza/Roti/Mie Keju!).'
+      desc: 'Susu + Ragi + Garam → 1 Keju (dipakai untuk Pizza/Roti/Pancake/Mie Keju!).'
     },
     {
       id: 'make_roti', name: 'Roti Tawar', cat: 'olahan', outputIng: 'roti', yield: 2, cookSec: 14, energy: 22, bond: 2,
-      tools: ['oven'], ing: ['tepung', 'air'], seas: ['garam'],
+      tools: ['oven'], ing: ['air'], seas: ['tepung', 'ragi', 'garam'],
       buff: null, unlock: 'start',
-      desc: '1 Tepung + Air → ×2 Roti segar (lebih hemat dari Atlopedia!).'
+      desc: 'Tepung 25% + Ragi + Garam + Air → ×2 Roti segar!'
     },
     {
-      id: 'make_mie', name: 'Mie Segar', cat: 'olahan', outputIng: 'mie', yield: 4, cookSec: 12, energy: 20, bond: 2,
-      tools: ['panci'], ing: ['tepung', 'air'], seas: ['garam'],
+      id: 'make_mie', name: 'Mie Segar', cat: 'olahan', outputIng: 'mie', yield: 1, cookSec: 10, energy: 20, bond: 2,
+      tools: ['panci'], ing: ['air'], seas: ['tepung', 'garam'],
       buff: null, unlock: 'start',
-      desc: '1 Tepung + Air → ×4 Mie segar (jauh lebih murah dari Atlopedia!).'
+      desc: 'Tepung 25% + Air + Garam → 1 Mie segar (1 bungkus Tepung = 4 Mie!).'
+    },
+    {
+      id: 'make_pancake', name: 'Pancake Polos', cat: 'olahan', outputIng: 'pancake', yield: 2, cookSec: 10, energy: 24, bond: 2,
+      tools: ['panggangan'], ing: ['susu', 'telur'], seas: ['tepung', 'gula'],
+      buff: null, unlock: 'start',
+      desc: 'Tepung 25% + Susu + Telur + Gula → ×2 Pancake polos (bisa diolah lagi!).'
     },
     {
       id: 'make_saus_tomat', name: 'Saus Tomat', cat: 'olahan', outputIng: 'saus_tomat', yield: 2, cookSec: 10, energy: 14, bond: 2,
@@ -1174,31 +1189,56 @@ const AtriaData = (() => {
       buff: null, unlock: 'start',
       desc: 'Tomat + Bawang Putih → ×2 Saus Tomat untuk Pizza!'
     },
+    // --- Olahan Pancake (2-Step Dishes!) ---
+    {
+      id: 'pancake_keju', name: 'Pancake Keju', cat: 'roti', cookSec: 9, energy: 46, bond: 4,
+      tools: ['panggangan'], ing: ['pancake', 'keju'], seas: ['gula'],
+      buff: { stat: 'energy', mult: 0.84 }, unlock: 'start',
+      desc: 'Fluffy pancake topped with melted homemade cheese.'
+    },
+    {
+      id: 'pancake_buah', name: 'Pancake Buah', cat: 'roti', cookSec: 8, energy: 44, bond: 4,
+      tools: ['panggangan'], ing: ['pancake', 'buah'], seas: ['gula'],
+      buff: { stat: 'model', mult: 0.85 }, unlock: 'start',
+      desc: 'Warm golden pancake stacked with sweet berries.'
+    },
+    {
+      id: 'pancake_cokelat', name: 'Pancake Cokelat', cat: 'roti', cookSec: 10, energy: 50, bond: 4,
+      tools: ['panggangan'], ing: ['pancake', 'cokelat', 'susu'], seas: ['gula'],
+      buff: { stat: 'all', mult: 0.84 }, unlock: 'shop', recipePrice: 20,
+      desc: 'Velvety chocolate-sauce pancake stack.'
+    },
+    {
+      id: 'pancake_matcha', name: 'Pancake Matcha', cat: 'roti', cookSec: 10, energy: 48, bond: 4,
+      tools: ['panggangan'], ing: ['pancake', 'matcha', 'susu'], seas: ['gula'],
+      buff: { stat: 'print', mult: 0.83 }, unlock: 'shop', recipePrice: 22,
+      desc: 'Japanese-style airy matcha cream pancake.'
+    },
     {
       id: 'ramen_susu', name: 'Ramen Susu', cat: 'mie', cookSec: 18, energy: 58, bond: 4,
       tools: ['panci'], ing: ['mie', 'susu', 'telur', 'bawang_putih'], seas: ['garam'],
       buff: { stat: 'all', mult: 0.84 }, unlock: 'shop', recipePrice: 24,
       desc: 'Rich creamy milk-broth ramen topped with soft egg.'
     },
-    // --- Dessert & Beku (Freezer) ---
+    // --- Dessert & Beku (wajib beku 30s di Freezer!) ---
     {
-      id: 'es_krim', name: 'Es Krim Susu', cat: 'dessert', frozen: true, cookSec: 14, energy: 36, bond: 4,
-      tools: ['freezer', 'blender'], ing: ['susu', 'es_batu'], seas: ['gula'],
+      id: 'es_krim', name: 'Es Krim Susu', cat: 'dessert', frozen: true, cookSec: 12, energy: 36, bond: 4,
+      tools: ['blender'], ing: ['susu', 'es_batu'], seas: ['gula'],
       buff: { stat: 'energy', mult: 0.84 }, unlock: 'start',
-      desc: 'Silky cold vanilla milk ice cream churned with ice.'
+      desc: 'Blend lalu beku 30s di Freezer sebelum bisa dimakan!'
     },
     {
-      id: 'es_krim_buah', name: 'Es Krim Buah', cat: 'dessert', frozen: true, cookSec: 16, energy: 44, bond: 4,
-      tools: ['freezer', 'blender'], ing: ['susu', 'buah', 'es_batu'], seas: ['gula'],
+      id: 'es_krim_buah', name: 'Es Krim Buah', cat: 'dessert', frozen: true, cookSec: 14, energy: 44, bond: 4,
+      tools: ['blender'], ing: ['susu', 'buah', 'es_batu'], seas: ['gula'],
       buff: { stat: 'model', mult: 0.82 }, unlock: 'shop', recipePrice: 22,
-      desc: 'Refreshing berry cream gelato from the Freezer.'
+      desc: 'Berry cream gelato — beku 30s di Freezer sebelum dimakan!'
     },
-    // --- Minuman Variatif ---
+    // --- Minuman Variatif (pakai Es Batu, tanpa perlu Freezer!) ---
     {
       id: 'es_teh', name: 'Es Teh Manis', cat: 'minuman', cookSec: 6, energy: 18, bond: 2,
-      tools: ['panci', 'freezer'], ing: ['teh', 'air', 'es_batu'], seas: ['gula'],
+      tools: ['panci'], ing: ['teh', 'air', 'es_batu'], seas: ['gula'],
       buff: { stat: 'energy', mult: 0.88 }, unlock: 'start',
-      desc: 'Classic chilled sweet iced tea.'
+      desc: 'Classic chilled sweet iced tea (Air + Teh + Gula + Es Batu).'
     },
     {
       id: 'kopi_panas', name: 'Kopi Panas', cat: 'minuman', cookSec: 6, energy: 16, bond: 2,
@@ -1208,13 +1248,13 @@ const AtriaData = (() => {
     },
     {
       id: 'es_kopi_susu', name: 'Es Kopi Susu', cat: 'minuman', cookSec: 7, energy: 24, bond: 3,
-      tools: ['blender', 'freezer'], ing: ['kopi', 'susu', 'es_batu'], seas: ['gula'],
+      tools: ['blender'], ing: ['kopi', 'susu', 'es_batu'], seas: ['gula'],
       buff: { stat: 'model', mult: 0.80 }, unlock: 'shop', recipePrice: 20,
       desc: 'Creamy iced milk coffee — studio favorite!'
     },
     {
       id: 'es_matcha', name: 'Es Matcha Latte', cat: 'minuman', cookSec: 8, energy: 26, bond: 3,
-      tools: ['blender', 'freezer'], ing: ['matcha', 'susu', 'es_batu'], seas: ['gula'],
+      tools: ['blender'], ing: ['matcha', 'susu', 'es_batu'], seas: ['gula'],
       buff: { stat: 'print', mult: 0.82 }, unlock: 'shop', recipePrice: 22,
       desc: 'Smooth iced matcha milk latte.'
     },
@@ -1226,7 +1266,7 @@ const AtriaData = (() => {
     },
     {
       id: 'es_lemon', name: 'Es Lemon Segar', cat: 'minuman', cookSec: 5, energy: 20, bond: 2,
-      tools: ['pisau', 'freezer'], ing: ['lemon', 'air', 'es_batu'], seas: ['gula'],
+      tools: ['pisau'], ing: ['lemon', 'air', 'es_batu'], seas: ['gula'],
       buff: { stat: 'energy', mult: 0.85 }, unlock: 'shop', recipePrice: 16,
       desc: 'Crisp zesty iced lemonade.'
     },
@@ -1238,7 +1278,7 @@ const AtriaData = (() => {
     },
     {
       id: 'es_cokelat', name: 'Es Cokelat', cat: 'minuman', cookSec: 7, energy: 28, bond: 3,
-      tools: ['blender', 'freezer'], ing: ['cokelat', 'susu', 'es_batu'], seas: ['gula'],
+      tools: ['blender'], ing: ['cokelat', 'susu', 'es_batu'], seas: ['gula'],
       buff: { stat: 'all', mult: 0.85 }, unlock: 'shop', recipePrice: 19,
       desc: 'Icy rich chocolate shake.'
     },
@@ -1633,7 +1673,7 @@ const AtriaData = (() => {
   }
 
   return {
-    ING_STACK_MAX, SPOOL_STACK_MAX, SEAS_USE_PCT,
+    ING_STACK_MAX, SPOOL_STACK_MAX, SEAS_USE_PCT, seasUsePct,
     HEART_SIZE, MAX_HEARTS, BOND_MAX, BOND_STAGES, BOND_REWARDS, CLIENT_PERKS, ENGAGEMENT_RING,
     DATE_SPOTS, REST_MENU, SCENE_TALKS,
     SHOP_PRICE, SHOP_PRICES, shopNextPrice, SHOP_FLOOR2_PRICE, SHOP_FLOOR2_TOOLS, SHOP_F2_DECORS, SHOP_STAFF_PER_FLOOR, baseToolId, SHOP_RENAME_TAX, SHOP_DEMOLISH_PRICE, SHOP_TRAVEL_SEC, SUPPLY_DELIV_MS,
