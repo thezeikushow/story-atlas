@@ -314,7 +314,7 @@ const AtriaData = (() => {
 
   // --- Date Spots (unlocked via Door! Fixed 5s travel, 1x/day!) ---
   const DATE_SPOTS = [
-    { id: 'park', name: 'Park', minBond: 0, travelSec: 5, energyCost: 20, bondGain: 10, timeRule: 'Sunrise - Sunset only (closed at night)', desc: 'Seasonal park stroll with bench, fountain & trees.' },
+    { id: 'park', name: 'Park', minBond: 0, travelSec: 5, energyCost: 20, bondGain: 10, timeRule: 'Sunrise - Sunset only (closed at night)', desc: 'Quiet afternoon stroll and fresh air.' },
     { id: 'restaurant', name: 'Fine Dining', minBond: 70, travelSec: 5, energyCost: 28, bondGain: 12, timeRule: 'Night dinner only (18:00 - 20:00)', desc: 'Candlelit luxury dining with exclusive cutscene menu.' },
     { id: 'beach', name: 'Beach', minBond: 140, travelSec: 5, energyCost: 32, bondGain: 15, timeRule: 'Sunrise (05-07) or Sunset (17-18:45)', desc: 'Golden waves, seashells, sandcastles & lantern pier.' }
   ];
@@ -835,48 +835,78 @@ const AtriaData = (() => {
     }
   ];
 
-  // --- Scene Conversation Topics ---
+  // --- Scene Conversation Topics (natural human dialogue, EN + ID) ---
   const SCENE_TALKS = {
     park: [
-      { id: 'weather', label: 'Admire the view', lines: {
-        low: 'The breeze feels nice today… glad we stepped out of the studio.',
-        mid: 'This season makes the trees look like a painting! Good choice coming here.',
-        high: 'The park is pretty, sure… though honestly I keep looking at you instead.',
-        married: 'Holding your hand under these trees never gets old.'
+      { id: 'weather', label: 'Chat about the day', labelId: 'Ngobrol santai', lines: {
+        low: 'Good thing we stepped out for a bit. My head feels lighter already.',
+        mid: 'Honestly I didn’t realize how tired my eyes were until we got out here.',
+        high: 'I’m glad we came… though I think I’ve been smiling at you more than anything.',
+        married: 'Just walking around with you like this is honestly my favorite kind of day.'
+      }, linesId: {
+        low: 'Untung kita keluar sebentar ya. Kepalaku rasanya jadi agak ringan.',
+        mid: 'Baru sadar mataku capek banget pas akhirnya keluar ruangan gini.',
+        high: 'Senang deh diajak ke sini… dari tadi aku malah lebih sering liatin kamu.',
+        married: 'Jalan santai berdua gini tuh tetap jadi hari favoritku sih.'
       }},
-      { id: 'future', label: 'Talk about projects', lines: {
-        low: 'Oh, I have a few 3D ideas sketched out. Maybe we can try them later.',
-        mid: 'Fresh air gives me way better ideas than staring at the monitor all day!',
-        high: 'Whatever we build next, doing it side by side with you is the best part.',
-        married: 'I love our quiet little life and our busy studio dreams equally.'
+      { id: 'future', label: 'Talk about projects', labelId: 'Bahas rencana', lines: {
+        low: 'I’ve been mulling over a couple of ideas. Maybe I’ll try them when we’re back.',
+        mid: 'Funny how ideas finally click the moment I stop staring at the screen.',
+        high: 'I don’t even care what we make next, as long as we’re figuring it out together.',
+        married: 'I love that we can dream up big stuff and still enjoy quiet afternoons like this.'
+      }, linesId: {
+        low: 'Tadi kepikiran beberapa ide sih. Nanti dicoba pas udah balik aja.',
+        mid: 'Lucu ya, ide justru muncul pas udah nggak melototin layar terus.',
+        high: 'Mau bikin apa pun berikutnya nggak masalah, yang penting bareng kamu.',
+        married: 'Enak ya, kita bisa punya banyak rencana tapi tetap santai gini.'
       }}
     ],
     restaurant: [
-      { id: 'mood', label: 'Compliment the vibe', lines: {
-        low: 'The chandeliers are really pretty… thanks for inviting me somewhere nice.',
-        mid: 'I feel like we’re in a movie right now! Glad we dressed up a bit.',
-        high: 'Just the two of us by candlelight… my heart is definitely beating faster.',
-        married: 'Every time we sit at this table, I fall in love with you all over again.'
+      { id: 'mood', label: 'Talk about the evening', labelId: 'Nikmati suasana', lines: {
+        low: 'Thanks for inviting me out tonight. Feels nice to eat somewhere quiet.',
+        mid: 'Okay, I definitely feel a little fancy right now. Good call coming here.',
+        high: 'It’s so calm in here… honestly a little distracting sitting right across from you.',
+        married: 'Still gets me how easy it feels sitting across from you like this.'
+      }, linesId: {
+        low: 'Makasih udah ngajak makan di luar malam ini. Tenang banget rasanya.',
+        mid: 'Jadi berasa agak rapi dan niat banget malam ini. Bagus deh pilih tempat ini.',
+        high: 'Tempatnya tenang banget… jadi agak salah fokus duduk di depan kamu.',
+        married: 'Masih aja senang tiap bisa duduk berhadapan santai kayak gini sama kamu.'
       }},
-      { id: 'toast', label: 'Make a toast', lines: {
-        low: 'Cheers to a peaceful evening and smooth prints.',
-        mid: 'Cheers to us getting closer and surviving deadlines!',
-        high: 'Cheers to you — thank you for always being so warm to me.',
-        married: 'Cheers to forever, my love.'
+      { id: 'toast', label: 'Make a toast', labelId: 'Bersulang', lines: {
+        low: 'To a good week ahead — and less stress.',
+        mid: 'To surviving all those deadlines without losing our minds!',
+        high: 'To you. Thanks for always making rough days easier.',
+        married: 'To us. Still wouldn’t trade this for anything.'
+      }, linesId: {
+        low: 'Buat minggu yang lancar dan nggak terlalu bikin pusing.',
+        mid: 'Buat kita yang masih waras meski dikejar deadline terus!',
+        high: 'Buat kamu. Makasih ya udah selalu bikin hari berat jadi ringan.',
+        married: 'Buat kita. Nggak akan aku tuker sama apa pun deh.'
       }}
     ],
     beach: [
-      { id: 'waves', label: 'Listen to waves', lines: {
-        low: 'The waves sound really calming at this hour… thanks for coming here.',
-        mid: 'Sunset on the water looks unreal! Let’s remember this color palette!',
-        high: 'Watch the sky fade with me a little longer… I don’t want this moment to end.',
-        married: 'Listening to the ocean with my spouse feels like pure peace.'
+      { id: 'waves', label: 'Take a quiet moment', labelId: 'Dengar ombak', lines: {
+        low: 'Pretty calm out here today. Thanks for bringing me along.',
+        mid: 'Whoa, the colors right now are crazy good. Don’t rush back yet, okay?',
+        high: 'Stay quiet with me for a minute… I just want to soak this in with you.',
+        married: 'Whenever life gets loud, I want us to keep coming back to quiet moments like this.'
+      }, linesId: {
+        low: 'Tenang banget ya hari ini. Makasih udah ngajak ke sini.',
+        mid: 'Eh, warna langitnya bagus banget sekarang. Jangan buru-buru pulang dulu ya.',
+        high: 'Diam sebentar bareng aku yuk… mau nikmatin aja rasanya.',
+        married: 'Kalau lagi ramai dan capek, enak banget bisa balik ke momen tenang gini sama kamu.'
       }},
-      { id: 'wish', label: 'Share a wish', lines: {
-        low: 'I just hope tomorrow goes well for both of us.',
-        mid: 'I wish we can visit the coast together more often!',
-        high: 'My wish? Staying right beside you through every sunrise and sunset.',
-        married: 'I don’t need to wish for much anymore — I already have you.'
+      { id: 'wish', label: 'Share a wish', labelId: 'Cerita harapan', lines: {
+        low: 'Mostly just hoping tomorrow goes a bit smoother for both of us.',
+        mid: 'Wish we had more days off where we don’t have to watch the clock.',
+        high: 'Honestly? Just more evenings like this with you.',
+        married: 'I used to make big wishes. Now I mostly just want more of what we already have.'
+      }, linesId: {
+        low: 'Paling cuma berharap besok semuanya lancar aja buat kita berdua.',
+        mid: 'Andai kita bisa lebih sering libur tanpa harus liat jam terus.',
+        high: 'Jujur? Pengen lebih banyak sore kayak gini aja bareng kamu.',
+        married: 'Dulu pengennya banyak banget. Sekarang cukup lebih lama aja kayak gini.'
       }}
     ]
   };

@@ -5555,7 +5555,8 @@
     const topics = AtriaData.SCENE_TALKS[loc] || [];
     const t = topics.find(x => x.id === topicId);
     if (!t) return;
-    const line = t.lines[talkTier()] || t.lines.low;
+    const tbl = (getLang() === 'id' && t.linesId) ? t.linesId : t.lines;
+    const line = tbl[talkTier()] || tbl.low;
     quoteOverride = line;
     emoteUntil = Date.now() + 5000;
     tapEmote = A.married || bondTier() === 'high' ? '♥' : '♪';
@@ -5633,10 +5634,13 @@
     // Interactive items when visiting Taman (Park) or Pantai (Beach)!
     if (A.location === 'park') {
       const today = day();
+      const idLang = getLang() === 'id';
       A.sceneUsedDay = A.sceneUsedDay || {};
       if (x >= 16 && x <= 60 && y >= 82 && y <= 112) {
         parkSit = !parkSit;
-        quoteOverride = parkSit ? 'Sitting on this park bench with you makes the whole day feel peaceful.' : 'Let’s stroll around the park a little more!';
+        quoteOverride = parkSit
+          ? (idLang ? 'Duh, akhirnya bisa duduk sebentar… enak ya santai di sini bareng kamu.' : 'Whew, my legs needed a break… nice just sitting here with you.')
+          : (idLang ? 'Yuk jalan pelan-pelan sebentar lagi.' : 'Let’s walk around a little longer.');
         tapEmote = parkSit ? '♪' : '✦'; emoteUntil = Date.now() + 3500; sfx('tap');
         return studioPage();
       }
@@ -5644,14 +5648,14 @@
         if (A.sceneUsedDay.park_fountain !== today) {
           A.sceneUsedDay.park_fountain = today;
           A.bond = clamp(A.bond + 2, 20, BOND_MAX); checkBondRewards(); keep();
-          quoteOverride = 'Made a wish together at the fountain! (+2 Bond)';
-          showToast('Tossed a wish at the fountain (+2 Bond, 1x/day)!');
-        } else quoteOverride = 'The fountain sparkles nicely in this light.';
+          quoteOverride = idLang ? 'Oke, aku udah bikin harapan… rahasia dong, nggak boleh tau! (+2 Bond)' : 'Okay, I made a wish… no, I’m not telling you what it is! (+2 Bond)';
+          showToast(idLang ? 'Berharap bareng di taman (+2 Bond, 1x/hari)!' : 'Made a wish together (+2 Bond, 1x/day)!');
+        } else quoteOverride = idLang ? 'Denger suara airnya bikin pikiran agak tenang ya.' : 'Feels good just listening to the water for a bit.';
         tapEmote = '✦'; emoteUntil = Date.now() + 3500; sfx('coin');
         return studioPage();
       }
       if (x >= 170 && x <= 220 && y >= 24 && y <= 108) {
-        quoteOverride = 'Look at the seasonal tree… let’s take a mental snapshot!';
+        quoteOverride = idLang ? 'Anginnya adem banget ya… betah deh lama-lama di luar gini.' : 'The wind sounds so soft right now. I could stay out here all afternoon.';
         tapEmote = '♥'; emoteUntil = Date.now() + 3500; sfx('tap');
         return studioPage();
       }
@@ -5659,10 +5663,13 @@
     }
     if (A.location === 'beach') {
       const today = day();
+      const idLang = getLang() === 'id';
       A.sceneUsedDay = A.sceneUsedDay || {};
       if (x >= 32 && x <= 74 && y >= 82 && y <= 116) {
         beachSit = !beachSit;
-        quoteOverride = beachSit ? 'Lounging under this beach umbrella with the ocean breeze… perfect.' : 'Let’s walk along the warm sand!';
+        quoteOverride = beachSit
+          ? (idLang ? 'Akhirnya nggak kepanasan… angin pantainya seger banget.' : 'Finally out of the sun… this breeze feels amazing.')
+          : (idLang ? 'Yuk jalan santai di pinggir air.' : 'Let’s walk closer to the water.');
         tapEmote = beachSit ? '♥' : '♪'; emoteUntil = Date.now() + 3500; sfx('tap');
         return studioPage();
       }
@@ -5670,19 +5677,19 @@
         if (A.sceneUsedDay.beach_shell !== today) {
           A.sceneUsedDay.beach_shell = today;
           A.bond = clamp(A.bond + 2, 20, BOND_MAX); checkBondRewards(); keep();
-          quoteOverride = 'Found a pearly pink seashell! Keeping this as a souvenir. (+2 Bond)';
-          showToast('Collected a seashell (+2 Bond, 1x/day)!');
-        } else quoteOverride = 'The shells here shimmer in the sunset!';
+          quoteOverride = idLang ? 'Eh, warnanya bagus banget — aku simpan ah! (+2 Bond)' : 'Whoa, the color on this one is so nice — I’m keeping it! (+2 Bond)';
+          showToast(idLang ? 'Nemu kerang bagus (+2 Bond, 1x/hari)!' : 'Found a nice shell (+2 Bond, 1x/day)!');
+        } else quoteOverride = idLang ? 'Tiap ke sini pasti pulangnya bawa banyak beginian.' : 'I always end up grabbing way too many of these.';
         tapEmote = '✦'; emoteUntil = Date.now() + 3500; sfx('tap');
         return studioPage();
       }
       if (x >= 118 && x <= 156 && y >= 94 && y <= 126) {
-        quoteOverride = 'Look at our sandcastle! Almost as detailed as a 3D print!';
+        quoteOverride = idLang ? 'Haha, agak miring sih, tapi lumayan lah ya hasilnya.' : 'Haha, it’s a little lopsided, isn’t it? Still proud of it though.';
         tapEmote = '♪'; emoteUntil = Date.now() + 3500; sfx('tap');
         return studioPage();
       }
       if (x >= 164 && x <= 224 && y >= 50 && y <= 106) {
-        quoteOverride = 'The lantern pier glows so warmly over the waves… stay close?';
+        quoteOverride = idLang ? 'Udah mulai sepi ya… bentar lagi aja yuk di sini?' : 'It’s getting quiet out here… stay a little longer?';
         tapEmote = '♥'; emoteUntil = Date.now() + 3500; sfx('tap');
         return studioPage();
       }
@@ -5866,16 +5873,17 @@
     const today = day();
     const nowMs = Date.now();
     if (iOwn.sofa && x >= 10 && x <= 56 && y >= 106 && y <= 132 && !A.modelJobs.length) {
+      const idLang = getLang() === 'id';
       A.sofaUntil = nowMs + 20000;
       const gotBuff = A.interactUsedDay.sofa !== today;
       if (gotBuff) {
         A.interactUsedDay.sofa = today;
         A.energy = clamp(A.energy + 4);
-        quoteOverride = 'Ahh, this sofa is so comfy… daily rest boost (+4 Energy)!';
-        showToast('Relaxing on the sofa (+4 Energy, 1x/day used)!');
+        quoteOverride = idLang ? 'Mmm… akhirnya bisa rebahan bentar, pegal juga tadi. (+4 Energy)' : 'Mmm… five minutes off my feet feels amazing. (+4 Energy)';
+        showToast(idLang ? 'Rebahan sebentar (+4 Energy, 1x/hari)!' : 'Took a quick rest (+4 Energy, 1x/day)!');
       } else {
-        quoteOverride = 'Still super comfy to lounge on… (daily Energy boost already claimed today!)';
-        showToast('Sofa daily boost already claimed today — come back tomorrow!');
+        quoteOverride = idLang ? 'Masih enak buat santai sih… lumayan ngelurusin punggung.' : 'Still nice to kick back for a minute.';
+        showToast(idLang ? 'Bonus istirahat harian sudah diambil hari ini.' : 'Daily rest bonus already claimed today.');
       }
       emoteUntil = nowMs + 4000;
       tapEmote = '♪';
@@ -5883,19 +5891,18 @@
       return studioPage();
     }
     if (iOwn.coffee_table && x >= 60 && x <= 82 && y >= 114 && y <= 132) {
+      const idLang = getLang() === 'id';
       const gotBuff = A.interactUsedDay.coffee_table !== today;
       if (gotBuff) {
         A.interactUsedDay.coffee_table = today;
         keep();
-        quoteOverride = pickLine([
-          'A clean little coffee table makes the studio feel so homey.',
-          'Saving room here for snacks and sketchbooks!',
-          'Cozy break corner achieved.'
-        ]);
-        showToast('Cozy coffee table break (1x/day used)!');
+        quoteOverride = pickLine(idLang
+          ? ['Enak nih buat naro minum sambil bengong sebentar.', 'Lumayan lah buat istirahat mata bentar.']
+          : ['Feels nice having a quiet spot to set my mug down.', 'Good excuse to take a breather.']);
+        showToast(idLang ? 'Istirahat sebentar (1x/hari)!' : 'Quick coffee break (1x/day)!');
       } else {
-        quoteOverride = 'Already had my coffee break here today — cozy vibes still active!';
-        showToast('Coffee table daily break already claimed today!');
+        quoteOverride = idLang ? 'Tadi udah ngopi bentar di sini sih, sekarang lanjut santai aja.' : 'Already had my break here today — just chilling now.';
+        showToast(idLang ? 'Bonus istirahat harian sudah diambil hari ini.' : 'Daily break already claimed today.');
       }
       emoteUntil = nowMs + 3500; tapEmote = '♪'; sfx('tap');
       paintLive();
@@ -5904,17 +5911,18 @@
       return;
     }
     if (iOwn.plushie && x >= 138 && x <= 160 && y >= 112 && y <= 132) {
+      const idLang = getLang() === 'id';
       const gotBuff = A.interactUsedDay.plushie !== today;
       if (gotBuff) {
         A.interactUsedDay.plushie = today;
         A.bond = clamp(A.bond + 0.5, 20, BOND_MAX);
         checkBondRewards();
         keep();
-        quoteOverride = 'So soft and cute… Miku-chan says keep making awesome art! (+0.5 Bond)';
-        showToast('Petted Miku Studio Plushie (+0.5 Bond, 1x/day used)!');
+        quoteOverride = idLang ? 'Hehe, entah kenapa tiap liat ini jadi ikut senyum. (+0.5 Bond)' : 'Hehe, still makes me smile every time I walk past it. (+0.5 Bond)';
+        showToast(idLang ? 'Main bareng boneka (+0.5 Bond, 1x/hari)!' : 'Daily cozy bonus (+0.5 Bond, 1x/day)!');
       } else {
-        quoteOverride = 'Miku plushie is smiling from the cushion! (daily Bond bonus already claimed)';
-        showToast('Plushie daily bonus already claimed today!');
+        quoteOverride = idLang ? 'Lucu banget sih, jadi nggak berasa sendirian di rumah.' : 'Still glad I put this in here.';
+        showToast(idLang ? 'Bonus harian sudah diambil hari ini.' : 'Daily bonus already claimed today.');
       }
       emoteUntil = nowMs + 3500; tapEmote = '✦'; sfx('tap');
       paintLive();
@@ -6651,10 +6659,16 @@
       const sp = AtriaData.DATE_SPOTS.find(x => x.id === loc);
       const topics = AtriaData.SCENE_TALKS[loc] || [];
       const canPropose = loc === 'restaurant' && !!A.own.engagementRing && !A.married;
-      const hint = loc === 'park' ? 'Tap bench (sit), fountain (+2 Bond), or tree!' : loc === 'beach' ? 'Tap beach chair (sit), seashell (+2 Bond), sandcastle, or pier!' : 'Order an exclusive dine-in dish (1x/day, cutscene)!';
+      const idLang = getLang() === 'id';
+      const hint = loc === 'park'
+        ? (idLang ? 'Ketuk kursi (duduk), air mancur (+2 Bond), atau pohon.' : 'Tap bench (sit), fountain (+2 Bond), or tree.')
+        : loc === 'beach'
+          ? (idLang ? 'Ketuk kursi pantai (duduk), kerang (+2 Bond), atau dermaga.' : 'Tap beach chair (sit), seashell (+2 Bond), or pier.')
+          : (idLang ? 'Pesan menu spesial di tempat (1x/hari).' : 'Order a special dine-in dish (1x/day).');
+      const homeLabel = (ROOMS.find(r => r.id === A.room) || {}).name || 'Studio';
       return `<div class="scene-panel">
-        <div class="scene-top"><div><b>${esc(sp?.name || loc)}</b><small>${hint}</small></div><button class="chip-btn" onclick="returnHome()" style="display:inline-flex;align-items:center;gap:5px">${AtriaArt.ICONS.car}<span>Balik ke &quot;${esc((ROOMS.find(r => r.id === A.room) || {}).name || 'Studio')}&quot;</span></button></div>
-        <div class="talk-chips">${topics.map(t => `<button onclick="talkAtScene('${t.id}')">${esc(t.label)}</button>`).join('')}</div>
+        <div class="scene-top"><div><b>${esc(sp?.name || loc)}</b><small>${hint}</small></div><button class="chip-btn" onclick="returnHome()" style="display:inline-flex;align-items:center;gap:5px">${AtriaArt.ICONS.car}<span>${idLang ? `Pulang ke ${esc(homeLabel)}` : `Back to ${esc(homeLabel)}`}</span></button></div>
+        <div class="talk-chips">${topics.map(t => `<button onclick="talkAtScene('${t.id}')">${esc((idLang && t.labelId) ? t.labelId : t.label)}</button>`).join('')}</div>
         <div class="scene-acts">
           ${loc === 'restaurant' ? `<button class="btn-solid" onclick="AtriaUI.openRestMenu()">Exclusive Menu</button>` : ''}
           ${canPropose ? `<button class="propose-btn" onclick="startProposal()">Propose</button>` : ''}
@@ -6792,7 +6806,129 @@
   });
   Atlo.onChange(updateHud);
 
-  // --- Pixel-Art Gear Settings Dropdown (BGM / SFX / Dark↔Light Slider) ---
+  // --- Language System (EN | ID toggle in Settings + DOM translator for zero mixed text) ---
+  function getLang() {
+    try { return localStorage.getItem('atria_lang') === 'id' ? 'id' : 'en'; } catch (e) { return 'en'; }
+  }
+  const UI_PAIRS = [
+    // Navigation & Tabs
+    ['Front Door', 'Pintu Depan'], ['Date Spots (1x/day)', 'Tempat Kencan (1x/hari)'],
+    ['Your Property', 'Properti Kamu'], ['Business Shopfront', 'Toko Usaha'],
+    ['Buy Shopfront', 'Beli Ruko'], ['Go Home', 'Pulang'],
+    ['Pergi ke Salon', 'Go to Salon'], ['Go to Salon', 'Pergi ke Salon'],
+    ['Kitchen', 'Dapur'], ['Cook', 'Masak'], ['Recipes', 'Resep'], ['Clear', 'Kosongkan'],
+    ['Fridge', 'Kulkas'], ['Freezer', 'Freezer'], ['Ready', 'Siap'], ['Dishes', 'Masakan'], ['Pantry', 'Bahan'],
+    ['Open Kitchen', 'Buka Dapur'], ['Shop Atlopedia', 'Belanja Atlopedia'],
+    ['Open Atlopedia', 'Buka Atlopedia'], ['Buy Materials', 'Beli Bahan'],
+    ['Upgrade Slot', 'Upgrade Slot'], ['Open PC 3D Studio', 'Buka PC 3D Studio'],
+    ['Shop Equipment', 'Peralatan Toko'], ['Studio Equipment', 'Peralatan Studio'],
+    ['Active Bench', 'Sedang Dikerjakan'], ['Active Bench (Machines)', 'Mesin Aktif'],
+    ['Deliveries', 'Pengiriman'], ['Orders', 'Pesanan'], ['Sales', 'Jualan'], ['Cart', 'Keranjang'],
+    ['View Cart ›', 'Lihat Keranjang ›'], ['Checkout', 'Bayar'], ['Shop', 'Toko'],
+    ['Ingredients', 'Bahan'], ['Seasonings', 'Bumbu & Tepung'], ['Cookware', 'Alat Masak'],
+    ['Food', 'Makanan'], ['Drinks', 'Minuman'], ['Style', 'Gaya'], ['Upgrades', 'Upgrade'],
+    ['Properti', 'Property'], ['Teknologi', 'Tech'], ['Bahan Olahan (Buat Dulu)', 'Prep Ingredients (2-Step)'],
+    ['Roti, Pancake & Pizza', 'Bread, Pancake & Pizza'], ['Mie & Ramen', 'Noodles & Ramen'],
+    ['Sup & Kuah', 'Soups & Stews'], ['Nasi & Telur', 'Rice & Eggs'],
+    ['Lauk & Sayur', 'Main Dishes & Veggies'], ['Dessert & Beku', 'Desserts & Frozen'],
+    ['Minuman', 'Drinks'], ['Kitchen Counter (Bumbu, Tepung & Ragi)', 'Kitchen Counter (Seasonings, Flour & Yeast)'],
+    ['Spices (Kitchen Counter · max 64)', 'Spices (Kitchen Counter · max 64)'],
+    ['Staff', 'Staf'], ['Showcase', 'Etalase'], ['Warehouse', 'Gudang'], ['Register', 'Kasir'],
+    ['Cancel', 'Batal'], ['Close', 'Tutup'], ['Confirm', 'Konfirmasi'], ['Apply', 'Pakai'],
+    ['Owned', 'Dimiliki'], ['Active', 'Aktif'], ['Locked', 'Terkunci'], ['Sign', 'Tanda Tangan'],
+    ['Assign Task', 'Beri Tugas'], ['Monitor', 'Pantau'], ['Send', 'Kirim'], ['Drink', 'Minum'], ['Eat', 'Makan'], ['Feed', 'Beri Makan'],
+    ['Atur task baru', 'Assign new task'], ['Bayar Sekarang', 'Pay Now'], ['Batal', 'Cancel'],
+    ['Apakah ini masih ada?', 'Is this still available?'], ['Nggak dulu', 'Maybe later'],
+    ['COD di balai kota', 'Meet at Town Hall (COD)'], ['← Kembali', '← Back'],
+    ['Datang ke tempat', 'Visit property'], ['Belum ada barang.', 'No items yet.'],
+    ['No active supply deliveries.', 'Belum ada pengiriman suplai.'],
+    ['No AT-GO deliveries in transit.', 'Belum ada pengiriman AT-GO.'],
+    ['Your cart is empty!', 'Keranjang kosong!'], ['Your supply cart is empty.', 'Keranjang suplai kosong.'],
+    ['Pulang ke rumah atau ruko dulu untuk berangkat.', 'Head home or to your shop first to leave.'],
+    ['Butuh Resin UV Printer', 'Requires Resin UV Printer'],
+    ['Butuh Metal 3D Printer', 'Requires Metal 3D Printer'],
+    ['Butuh Properti Lv.2+', 'Requires Property Lv.2+'],
+    ['Butuh Properti Lv.4+', 'Requires Property Lv.4+'],
+    ['NGIDAM', 'CRAVING']
+  ];
+  const LANG_TO_ID = new Map(UI_PAIRS);
+  const LANG_TO_EN = new Map(UI_PAIRS.map(([en, id]) => [id, en]));
+  // Bidirectional normalization pairs where Indonesian was hardcoded in English mode
+  const FORCE_EN = [
+    ['Pergi ke Salon', 'Go to Salon'], ['Pulang ke rumah atau ruko dulu untuk berangkat.', 'Head home or to your shop first to leave.'],
+    ['Apakah ini masih ada?', 'Is this still available?'], ['Nggak dulu', 'Maybe later'],
+    ['COD di balai kota', 'Meet at Town Hall (COD)'], ['← Kembali', '← Back'],
+    ['Datang ke tempat', 'Visit property'], ['Belum ada barang.', 'No items yet.'],
+    ['Atur task baru', 'Assign new task'], ['Bayar Sekarang', 'Pay Now'],
+    ['Butuh Resin UV Printer', 'Requires Resin UV Printer'], ['Butuh Metal 3D Printer', 'Requires Metal 3D Printer'],
+    ['Butuh Properti Lv.2+', 'Requires Property Lv.2+'], ['Butuh Properti Lv.4+', 'Requires Property Lv.4+'],
+    ['Bahan Olahan (Buat Dulu)', 'Prep Ingredients (2-Step)'], ['Roti, Pancake & Pizza', 'Bread, Pancake & Pizza'],
+    ['Mie & Ramen', 'Noodles & Ramen'], ['Sup & Kuah', 'Soups & Stews'], ['Nasi & Telur', 'Rice & Eggs'],
+    ['Lauk & Sayur', 'Main Dishes & Veggies'], ['Dessert & Beku', 'Desserts & Frozen'], ['Minuman', 'Drinks'],
+    ['Kitchen Counter (Bumbu, Tepung & Ragi)', 'Kitchen Counter (Seasonings, Flour & Yeast)'],
+    ['Di pintu ', 'At door of '], ['Dalam perjalanan ke toko.', 'On the way to the shop.'],
+    ['Siap diambil di pintu toko!', 'Ready at the shop door!'], ['NGIDAM', 'CRAVING']
+  ];
+  const FORCE_ID = [
+    ['Go to Salon', 'Pergi ke Salon'], ['At door of ', 'Di pintu '], ['CRAVING', 'NGIDAM'],
+    ['Prep Ingredients (2-Step)', 'Bahan Olahan (Buat Dulu)'], ['Bread, Pancake & Pizza', 'Roti, Pancake & Pizza'],
+    ['Noodles & Ramen', 'Mie & Ramen'], ['Soups & Stews', 'Sup & Kuah'], ['Rice & Eggs', 'Nasi & Telur'],
+    ['Main Dishes & Veggies', 'Lauk & Sayur'], ['Desserts & Frozen', 'Dessert & Beku'],
+    ['Kitchen Counter (Seasonings, Flour & Yeast)', 'Kitchen Counter (Bumbu, Tepung & Ragi)']
+  ];
+  let _langBusy = false;
+  function translateText(str, lang) {
+    if (!str || !str.trim()) return str;
+    const trim = str.trim();
+    const map = lang === 'id' ? LANG_TO_ID : LANG_TO_EN;
+    if (map.has(trim)) return str.replace(trim, map.get(trim));
+    const rules = lang === 'id' ? FORCE_ID : FORCE_EN;
+    for (const [a, b] of rules) {
+      if (str.includes(a)) str = str.split(a).join(b);
+    }
+    return str;
+  }
+  function applyLang(root = document.body) {
+    if (_langBusy || !root || !document.createTreeWalker) return;
+    _langBusy = true;
+    try {
+      const lang = getLang();
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const p = node.parentNode;
+        if (!p || p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || p.nodeName === 'TEXTAREA') continue;
+        const orig = node.__atriaOrig ?? node.nodeValue;
+        const cur = translateText(orig, lang);
+        if (node.nodeValue !== cur) {
+          if (node.__atriaOrig == null) node.__atriaOrig = orig;
+          node.nodeValue = cur;
+        }
+      }
+    } finally {
+      _langBusy = false;
+    }
+  }
+  function setLang(lang) {
+    const next = lang === 'id' ? 'id' : 'en';
+    try { localStorage.setItem('atria_lang', next); } catch (e) {}
+    document.documentElement.lang = next;
+    applyLang(document.body);
+    if (typeof page !== 'undefined' && page === 'studio' && typeof studioPage === 'function') studioPage();
+    showToast(next === 'id' ? 'Bahasa diubah ke Indonesia.' : 'Language set to English.');
+  }
+  if (typeof MutationObserver !== 'undefined' && document.body) {
+    let _langRaf = false;
+    new MutationObserver(() => {
+      if (_langBusy || _langRaf) return;
+      _langRaf = true;
+      queueMicrotask(() => { _langRaf = false; applyLang(document.body); });
+    }).observe(document.body, { childList: true, subtree: true });
+    document.documentElement.lang = getLang();
+    applyLang(document.body);
+  }
+
+  // --- Pixel-Art Gear Settings Dropdown (BGM / SFX / EN|ID / Dark↔Light Slider) ---
   function initSettingsMenu() {
     const btn = document.getElementById('themeBtn');
     if (!btn || !btn.parentNode) return;
@@ -6812,9 +6948,14 @@
     const isLight = () => document.documentElement.dataset.theme === 'light';
     const renderPanel = () => {
       const a = AudioPrefs.get();
+      const lg = getLang();
       panel.innerHTML = `
         <div class="set-row"><label><input type="checkbox" id="setBgm" ${a.bgm ? 'checked' : ''}><span>BGM</span></label></div>
         <div class="set-row"><label><input type="checkbox" id="setSfx" ${a.sfx ? 'checked' : ''}><span>SFX</span></label></div>
+        <div class="set-lang" role="group" aria-label="Language">
+          <button type="button" id="setLangEn" class="${lg === 'en' ? 'on' : ''}">EN</button>
+          <button type="button" id="setLangId" class="${lg === 'id' ? 'on' : ''}">ID</button>
+        </div>
         <div class="set-theme">
           <span>Dark</span>
           <input type="range" id="setTheme" min="0" max="1" step="1" value="${isLight() ? 1 : 0}" aria-label="Dark or Light theme">
@@ -6822,6 +6963,8 @@
         </div>`;
       panel.querySelector('#setBgm').onchange = e => AudioPrefs.set('bgm', e.target.checked);
       panel.querySelector('#setSfx').onchange = e => { AudioPrefs.set('sfx', e.target.checked); if (e.target.checked) sfx('tap'); };
+      panel.querySelector('#setLangEn').onclick = () => { setLang('en'); renderPanel(); sfx('tap'); };
+      panel.querySelector('#setLangId').onclick = () => { setLang('id'); renderPanel(); sfx('tap'); };
       panel.querySelector('#setTheme').oninput = e => {
         const mode = +e.target.value === 1 ? 'light' : 'dark';
         if (document.documentElement.dataset.theme === mode) return;
@@ -6878,7 +7021,7 @@
     A, PRODUCTS, PROD_MAP, FILAMENTS, FIL_MAP, PC_TIERS, PRINTER_TIERS, CHAIR_TIERS,
     FOODS, DRINKS, HAIR, HAIR_DYES, TOPS, ACCS, ROOMS, DECOR,
     FOOD_BUFF_MS, DRINK_BUFF_MS, STORAGE_MAX,
-    tick, keep, esc, fmtTime, fmtAtlo, day, hashStr, buffText, sfx, showToast, startProposalBgm, stopProposalBgm, studioPage,
+    tick, keep, esc, fmtTime, fmtAtlo, day, hashStr, buffText, sfx, showToast, startProposalBgm, stopProposalBgm, studioPage, getLang, setLang,
     modelCost, modelDurMs, printDurMs, gradeDistribution, salePrice,
     isModelUnlocked, maxQueueLen, maxModelSlots, maxClients, ownedPropCount, rukoUnlockInfo, ensureShops, switchShop, unlockedClients, startModel, queueOrPrint, cancelQueue, printerMaxSlots, SLOT_KEYS, SLOT_PRICE,
     resolveShopItem,
