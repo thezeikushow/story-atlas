@@ -15,7 +15,7 @@ body.ob-on #bakBar{display:none!important}
 .ob-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .ob-cards button{border:1px solid var(--line);background:var(--sheet);transition:.2s}
 .ob-cards button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);transform:scale(1.02)}
-.ob-art{width:110px;height:110px;border-radius:24px;margin-bottom:20px;animation:obfloat 6s ease-in-out infinite}
+.ob button:disabled{opacity:.4}.ob-art{width:110px;height:110px;border-radius:24px;margin-bottom:20px;animation:obfloat 6s ease-in-out infinite}
 .ob-in{animation:obin .6s ease}.ob-out{opacity:0;transition:opacity .45s}.ob-tour{pointer-events:none}.ob-hole{position:fixed;box-shadow:0 0 0 200vmax #000b}
 .ob-note{position:fixed;width:max-content;max-width:min(250px,78vw);white-space:pre-line;text-align:center;color:#fff;font:600 24px/1.15 Caveat,'Dancing Script',cursive;text-shadow:0 0 3px #000,0 0 6px #000,0 0 12px #000;opacity:0;transition:opacity .25s}
 .ob-note u{display:block;margin-top:10px;font-size:21px;pointer-events:none;cursor:pointer;padding:4px}
@@ -39,12 +39,13 @@ const pages=[
 ['Choose your creative direction.','What kind of project are you working on? You can select multiple options.',`<div class="ob-cards">${TYPES.map(t=>`<button data-a="pick" aria-pressed="${S.types.includes(t)}">${t}</button>`).join('')}</div>`],
 ['Ready to begin?','Here is your world.',`<h3>${esc(S.name||'Atlas')}</h3><p>${esc(S.motto||'No motto yet')}</p><p class="muted">${esc(S.types.join(', ')||'No direction chosen')}</p>`]];
 const[h,d,body]=pages[n];
+const sync=()=>{if(n===2)root.querySelector('[data-a=next]').disabled=!S.types.length};
 const keep=()=>{const v=$('#obv');if(v)put({[n?'motto':'name']:v.value.trim()})};
 screen(`<h2>${h}</h2><p>${d}</p>${body}${nav(n===3?'Start Your World':'Continue')}`,{
 back:()=>{keep();n?setup(n-1):welcome()},
 next:()=>{keep();if(n<3)return setup(n+1);start()},
-pick:b=>{const t=b.textContent,on=!S.types.includes(t);put({types:on?[...S.types,t]:S.types.filter(x=>x!==t)});b.setAttribute('aria-pressed',on)}});
-$('#obv')?.addEventListener('input',keep)}
+pick:b=>{const t=b.textContent,on=!S.types.includes(t);put({types:on?[...S.types,t]:S.types.filter(x=>x!==t)});b.setAttribute('aria-pressed',on);sync()}});
+sync();$('#obv')?.addEventListener('input',keep)}
 function start(){try{const h=JSON.parse(localStorage.getItem('sa_home'))||{},p={...h};if(!h.title&&S.name)p.title=S.name;if(!h.motto&&S.motto)p.motto=S.motto;localStorage.setItem('sa_home',JSON.stringify(p))}catch(e){}tour(0)}
 
 const go=p=>{page=p;render()};
@@ -61,27 +62,40 @@ path:()=>[...(type==='places'&&ready('#fn')&&$(tick())&&!$(tick()).checked?[[tic
 const tick=()=>`#pick input[value="${pick('cid','characters')}"]`;
 const marker=()=>`#main g.m[data-id="${pick('pid','places')}"]`,lock='#main .toolbar button';
 const STEPS=[
-{pg:'home',ok:'#modal button.primary',path:()=>[['#modal','Kasih judul dan motto duniamu.\nUdah pas? Tap Confirm'],['#setTitle','Ganti judulnya di sini'],['#themeBtn','Ini rumahmu.\nBuka roda giginya, yuk']],done:m=>m.hit},
+{pg:'home',ok:'#modal button.primary',path:()=>{const k=['skip',()=>cur.hit=1];return[['#modal','Kasih judul dan motto duniamu.\nUdah pas? Tap Confirm',k],['#setTitle','Ganti judulnya di sini',k],['#themeBtn','Ini rumahmu.\nBuka roda giginya, yuk',k]]},done:m=>m.hit},
 toPage('map','Sekarang, intip petamu'),
-{pg:'map',ok:'#modal button.primary',path:()=>[['#modal button.primary','Belum punya map?\nTap Confirm, pakai yang bawaan dulu'],['#mapBtn','Upload map-mu sendiri di sini'],['#fab summary','Punya peta impian?\nBuka ini dulu']],done:m=>m.hit},
+{pg:'map',ok:'#modal button.primary',path:()=>{const up=!!mapCfg().img;return[['#h_mapfile',up?'Petamu udah terpasang!':'Upload petamu di sini',null,{hi:['#modal'],ms:0,next:['#modal button.primary',up?'Tap Confirm':'Belum punya?\nTap Confirm aja']}],['#mapBtn','Upload map-mu sendiri di sini'],['#fab summary','Punya peta impian?\nBuka ini dulu']]},done:m=>m.hit},
 create('cid','characters','Atria','map','Siapa nama tokoh pertamamu?','Duniamu masih sepi nih.\nKita isi, yuk','Lahirkan tokoh baru di sini'),
 toPage('graph','Lihat dia di sini',()=>{gv='chars';fokus=null}),
-{pg:'graph',path:()=>[['#veil .tc','Ini kartunya.\nTutup lewat panah kalau udah'],[`#main g.n[data-id="${pick('cid','characters')}"] circle`,fokus===pick('cid','characters')?'Sekali lagi!':'Kenalan dulu, tap dia']],done:m=>{if($('#veil'))m.seen=1;else return m.seen||!pick('cid','characters')}},
+{pg:'graph',path:()=>[['#veil .tc','Ini kartunya.\nTutup lewat panah kalau udah'],[`#main g.n[data-id="${pick('cid','characters')}"]`,fokus===pick('cid','characters')?'Sekali lagi!':'Kenalan dulu, tap dia']],done:m=>{if($('#veil'))m.seen=1;else return m.seen||!pick('cid','characters')}},
 create('pid','places','Atlas','graph','Mau dinamain apa\ntempat pertamamu?','Tokohmu butuh tempat tinggal','Bangun tempat baru di sini'),
-{pg:'graph',enter:()=>{gv='chars';fokus=pick('cid','characters');if(page==='graph')render()},path:()=>page==='graph'?[[`#main g.n[data-id="${pick('cid','characters')}"] circle`,'Lihat, mereka udah terhubung',null,{hi:['#main',nav('map')],next:[nav('map'),'ketuk untuk melanjutkan']}]]:[[nav('graph'),'Cek, mereka udah nyambung?']],done:()=>page==='map'},
+{pg:'graph',enter:()=>{gv='chars';fokus=pick('cid','characters');if(page==='graph')render()},path:()=>page==='graph'?[[`#main g.n[data-id="${pick('cid','characters')}"]`,'Lihat, mereka udah terhubung',null,{hi:['#main',nav('map')],next:[nav('map'),'ketuk untuk melanjutkan']}]]:[[nav('graph'),'Cek, mereka udah nyambung?']],done:()=>page==='map'},
 {pg:'map',path:()=>[[`.inv button[onclick="build('${pick('pid','places')}')"]`,'Taruh dia di peta'],['button.build','Tempat barumu nunggu di sini']],done:()=>!pick('pid','places')||!!byId(pick('pid','places')).map},
-{pg:'map',enter:()=>{drag=false;mapPage()},path:()=>[['#veil .kinds','Ganti ikonnya sesukamu',null,{hi:['#veil'],next:['#veil [data-x]','ketuk untuk melanjutkan']}],[marker(),'Tap namanya']],done:m=>m.ready2&&!$('#veil')},
+{pg:'map',enter:()=>{drag=false;mapPage()},path:()=>[['#veil .kinds','Pilih kategori sesukamu',null,{hi:['#veil'],next:['#veil [data-x]','ketuk untuk melanjutkan']}],[marker(),'Tap namanya']],done:m=>m.ready2&&!$('#veil')},
 {pg:'map',path:()=>[[lock,'Mau pindah rumah?\nBuka gemboknya']],done:()=>drag},
 {pg:'map',enter:()=>{if(!drag){drag=true;mapPage()}},path:()=>[['#main .atlas','Geser tempatmu sesukamu',null,{hi:[lock,'#main .atlas'],next:[lock,'Udah pas?\nKunci di sini']}]],done:()=>!drag},
 toPage('book','Ceritamu ditulis di sini'),
-{pg:'book',ok:'#m_save',path:()=>[ready('#m_title')?['#m_save','Simpan naskahmu']:['#m_title','Judul ceritamu apa?',['atau pakai judul Atlas',()=>{$('#m_title').value='Atlas';cur.hit=1;$('#m_save').click()}]],['#mmenu button','Mulai naskah baru'],['#fab summary','Buka lembar kosongmu']],done:m=>m.hit},
+{pg:'book',ok:'#m_save',path:()=>[isWelcome()?['#m_save','Simpan naskahmu']:['#m_title','Ketik "Welcome"\njadi judulnya'],['#mmenu button','Mulai naskah baru'],['#fab summary','Buka lembar kosongmu']],done:m=>m.hit},
+{pg:'book',path:()=>[chapterStep()],done:()=>S.written&&!$('#editor')&&!$('#reader')&&/atria welcome note$/i.test($('.chap .t b')?.textContent.trim()||'')},
 toPage('studio','Ada yang nunggu kamu'),
 {pg:'studio',intro:1},
-{pg:'studio',enter:()=>{window.atlasWelcomeGift?.();render()},path:()=>[['#sigPad','Tanda tangan di sini',null,{hi:['#delivVeil']}],[giftBox,'Klaim hadiah',null,{hi:['#main']}]],done:()=>!window.atlasWelcomeGiftPending?.()}];
+{pg:'studio',enter:()=>{window.atlasWelcomeGift?.();render()},path:()=>[['#sigPad','Tanda tangan di sini',null,{hi:['#delivVeil'],below:'#delivVeil > *'}],[giftBox,'Klaim hadiah',null,{hi:['#main']}]],done:()=>!window.atlasWelcomeGiftPending?.()}];
 // Delivery box hitbox inside the room canvas (same numbers as onRoomTap).
 function giftBox(){const c=$('#room');if(!c||!shown(c))return null;const r=c.getBoundingClientRect(),kx=r.width/AtriaArt.W,ky=r.height/AtriaArt.H;return{el:c,rect:new DOMRect(r.left+94*kx,r.top+114*ky,38*kx,26*ky)}}
 function intro(n){cur=null;cancelAnimationFrame(raf);box=null;reset();
 screen(`<img class="ob-art" src="icon-192.png" alt=""><h2>Kenalin, Atria</h2><p>Partner digitalmu yang bantu track pekerjaan dan nemenin kamu berkarya.</p>${btn('go','Lanjutkan',1)}`,{go:()=>{const el=root;el.classList.add('ob-out');setTimeout(()=>{if(root===el)tour(n+1)},450)}});root.classList.add('ob-in')}
+const isWelcome=()=>$('#m_title')?.value.trim().toLowerCase()==='welcome';
+function chapterStep(){
+if($('#editor')){if(S.written)return['#e_back','Udah jadi.\nTap Selesai'];atriaWrite();return['#editor .eh b','Atria lagi nulis buat kamu...',null,{hi:['#editor'],lock:1}]}
+if($('#reader'))return S.written?['#reader','Geser ke kiri\nbuat balik halaman',null,{ms:5000,next:['#rx','Tutup di sini']}]:['#re','Tap edit,\nAtria mau nulis'];
+if($('.chap .t')){if(!S.written)return['.chap .t','Buka Chapter 1'];const named=!/chapter 1$/i.test($('.chap .t b').textContent.trim());return['[onclick^="renameCh("]',named?'Hampir! Namanya harus\n"Atria welcome note"':'Tap pensil, ganti namanya jadi\n"Atria welcome note"']}
+return['[onclick^="addCh("]','Tambah chapter pertamamu']}
+let writing=null;
+async function atriaWrite(){const b=$('#editor .ebody');if(!b||writing===b)return;writing=b;b.contentEditable='false';b.blur();
+const words=(await(await fetch('atria_welcome_note.txt')).text()).trim().split(/(?<=\s)/),reward=window.atlaWords;window.atlaWords=()=>{};let start;
+const step=t=>{if(!b.isConnected){writing=null;window.atlaWords=reward;return}start=start||t;const k=Math.min(1,(t-start)/5000);
+b.innerHTML=words.slice(0,Math.ceil(k*words.length)).join('').split(/\r?\n/).map(l=>`<div>${esc(l)||'<br>'}</div>`).join('');b.scrollTop=b.scrollHeight;
+if(k<1)return requestAnimationFrame(step);b.dispatchEvent(new Event('input'));setTimeout(()=>{window.atlaWords=reward;put({written:1})},900)};requestAnimationFrame(step)}
 function reset(){closeModal();if(typeof closeCard==='function')closeCard();$('#fab').open=false;const p=$('#setPanel');if(p){p.hidden=true;p.classList.remove('open')}}
 const shown=e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&(e.checkVisibility?.()??true)};
 const vis=q=>{const e=$(q);return e&&shown(e)?e:null};
@@ -94,8 +108,10 @@ if(typeof sel==='function')ok=t.el===e.target&&inside(t.rect,e);
 else{const allow=[t.el.closest('g.n')||t.el.closest('label')||t.el,$('#modal'),...(o?.hi||[]).map($),!o&&$('#veil')];ok=allow.some(a=>a?.contains(e.target));
 if(o?.next&&!m.ready2&&(e.target.closest(o.next[0])||e.target.id==='veil'))ok=false;
 if(o?.next&&m.ready2&&e.target.closest(o.next[0]))ok=true}
-if(ok){if(e.type==='click'&&m.s.ok&&e.target.closest(m.s.ok))setTimeout(()=>m.hit=1,500);return}
+if(o?.lock)ok=false;if(sel==='#m_title'||sel==='#m_save'){if(e.target.closest('#m_save')&&!isWelcome())ok=false}
+if(ok){if(e.type==='click'&&m.s.ok&&e.target.closest(m.s.ok)){m.freeze=1;setTimeout(()=>{m.hit=1;m.freeze=0},500)};return}
 e.preventDefault();e.stopPropagation()}
+addEventListener('touchmove',e=>{if(document.body.classList.contains('ob-on')&&e.touches.length>1)e.preventDefault()},{passive:false,capture:true});
 ['click','pointerdown'].forEach(t=>document.addEventListener(t,guard,true));
 function end(){cur=null;box=null;cancelAnimationFrame(raf);reset();clear()}
 function tour(n){if(n>=STEPS.length){end();drag=false;return finish()}
@@ -109,29 +125,30 @@ cancelAnimationFrame(raf);
 (function frame(now){if(cur!==me)return;const dt=Math.min(.032,Math.max(0,(now||last)-last)/1000);last=now||last;
 if(!leaving&&s.done(me)){leaving=true;hide(a);hide(b);setTimeout(()=>cur===me&&tour(n+1),350)}
 const t=$('#ft');if(s.type&&t&&!t.dataset.ob){t.value=s.type;t.dataset.ob=1}
-const f=!leaving&&find();
+let f=!leaving&&!me.freeze&&find();
+if(f){const id=String(f[1][0]);if(id!==me.to){me.to=id;me.at=last}if(me.on&&me.on!==id&&last-me.at<220){f=null;lost=last}else me.on=id}
 if(f){lost=last;const[tg,[sel,text,alt,o]]=f;
-if(tg.el.matches('input[type=checkbox]')&&!tg.el.dataset.ob){tg.el.dataset.ob=1;tg.el.scrollIntoView({block:'center'})}
+if(sel!=='#room'&&typeof sel==='string'&&tg.el.id!=='modal'&&!tg.el.dataset.ob&&(tg.rect.bottom>innerHeight-8||tg.rect.top<0)){tg.el.dataset.ob=1;tg.el.scrollIntoView({block:'center'})}
 const rs=o?.hi?o.hi.map(vis).filter(Boolean).map(e=>e.getBoundingClientRect()):[tg.rect],W=innerWidth,H=innerHeight;
 const l=Math.min(...rs.map(r=>r.left)),u=Math.min(...rs.map(r=>r.top));
 const goal=[l-6,u-6,Math.max(...rs.map(r=>r.right))-l+12,Math.max(...rs.map(r=>r.bottom))-u+12];
 box=box||{v:[0,0,0,0],x:[0,0,W,H]};goal.forEach((g,i)=>{box.v[i]+=((g-box.x[i])*120-box.v[i]*22)*dt;box.x[i]+=box.v[i]*dt});
 const[x,y,w,h]=box.x;Object.assign(hole.style,{left:x+'px',top:y+'px',width:Math.max(0,w)+'px',height:Math.max(0,h)+'px',borderRadius:Math.max(12,Math.min(28,Math.min(w,h)/2))+'px'});
-draw(a,tg,text,alt,last);
+draw(a,tg,text,alt,last,o?.below);
 const nx=o?.next&&locate(o.next[0]);
-if(nx){seen=seen||last;if(last-seen>3000){me.ready2=1;draw(b,nx,o.next[1],null,last)}}else{seen=0;hide(b);b.key=''}}
+if(nx){seen=seen||last;if(last-seen>=(o.ms??3000)){me.ready2=1;draw(b,nx,o.next[1],null,last)}}else{seen=0;hide(b);b.key=''}}
 else if(!leaving){hide(a);hide(b);if(last-lost>6000){leaving=true;tour(n+1);return}}
 raf=requestAnimationFrame(frame)})();
-function draw(p,{el,rect:r},text,alt,now){const{note,svg}=p,W=innerWidth,H=innerHeight;
+function draw(p,{el,rect:r},text,alt,now,under){const{note,svg}=p,W=innerWidth,H=innerHeight;
 if(p.key!==text){p.key=text;p.since=now;hide(p)}
 if(now-p.since>260&&!note.classList.contains('on')){note.textContent=text;if(alt){const k=document.createElement('u');k.textContent=alt[0];k.onclick=ev=>{ev.stopPropagation();alt[1]()};note.append(k)}note.classList.add('on');svg.classList.add('on')}
 const nw=note.offsetWidth,nh=note.offsetHeight,cx=r.left+r.width/2,up=r.top,down=H-r.bottom,big=Math.max(up,down)<nh+40;
-const above=big||(el.closest('#modal')?up>nh+40:el.closest('#veil')?down<nh+40:up>down);
+const pop=under&&$(under),above=!pop&&(big||(el.closest('#modal')?up>nh+40:el.closest('#veil')?down<nh+40:up>down));
 const gap=Math.min(64,Math.max(24,(above?up:down)-nh-12));
 const x0=Math.max(12,Math.min(W-nw-12,cx-nw/2+(cx<W/2?55:-55)));
-const y0=Math.max(10,Math.min(H-nh-10,big?r.top+r.height*.2:above?up-gap-nh:r.bottom+gap));
+const y0=Math.max(10,Math.min(H-nh-10,pop?pop.getBoundingClientRect().bottom+18:big?r.top+r.height*(el.id==='reader'?.68:.2):above?up-gap-nh:r.bottom+gap));
 note.style.left=x0+'px';note.style.top=y0+'px';
-const x1=x0+nw/2,y1=above?y0+nh+4:y0-4,x2=Math.max(r.left+8,Math.min(r.right-8,cx)),y2=big?r.top+r.height/2:above?r.top-10:r.bottom+10;
+const x1=x0+nw/2,y1=above?y0+nh+4:y0-4,x2=Math.max(r.left+8,Math.min(r.right-8,cx)),y2=big&&!pop?r.top+r.height/2:above?r.top-10:r.bottom+10;
 const d=svg.firstChild;
 if(above?y2>y1+10:y1>y2+10){const mx=(x1+x2)/2+(x1<x2?-34:34),my=(y1+y2)/2,an=Math.atan2(y2-my,x2-mx),tip=q=>`${x2-13*Math.cos(an+q)} ${y2-13*Math.sin(an+q)}`;
 d.setAttribute('d',`M${x1} ${y1} Q${mx} ${my} ${x2} ${y2} M${tip(.5)} L${x2} ${y2} L${tip(-.5)}`)}else d.setAttribute('d','')}}
