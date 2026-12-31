@@ -2263,6 +2263,7 @@
     return 'gift_welcome';
   };
 
+  window.atlasClaimGift = () => claimDelivery('gift_welcome');
   window.atlasWelcomeGiftPending = () => A.deliveries.some(d => d.id === 'gift_welcome');
 
   // Daily 03:00 AM Login Gift Box (boosted +50% & themed on real-life calendar events!)
