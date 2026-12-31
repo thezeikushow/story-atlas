@@ -79,7 +79,7 @@ const marker=()=>`#main g.m[data-id="${pick('pid','places')}"]`,lock='#main .too
 const STEPS=[
 {pg:'home',ok:'#modal button.primary',path:()=>{const k=null;return[['#modal','Kasih judul dan motto duniamu.\nUdah pas? Tap Confirm',k],['#setTitle','Ganti judulnya di sini',k],['#themeBtn','Ini rumahmu.\nBuka roda giginya, yuk',k]]},done:m=>m.hit},
 toPage('map','Sekarang, intip petamu'),
-{pg:'map',ok:'#modal button.primary',path:()=>{const up=!!mapCfg().img;return[['#h_mapfile',up?'Petamu udah terpasang!':'Upload petamu di sini',null,{hi:['#modal'],ms:0,next:['#modal button.primary',up?'Tap Confirm':'Belum punya?\nTap Confirm aja']}],['#mapBtn','Upload map-mu sendiri di sini'],['#fab summary','Punya peta impian?\nBuka ini dulu']]},done:m=>m.hit},
+{pg:'map',ok:'#modal button.primary',path:()=>{const up=!!mapCfg().img;return[['#h_mapfile',up?'Petamu udah terpasang!':'Upload petamu di sini',null,{hi:['#modal'],ms:0,pad:1,over:'^#modal',next:['#modal button.primary',up?'Tap Confirm':'Belum punya?\nTap Confirm aja',0,'#modal button.primary']}],['#mapBtn','Upload map-mu sendiri di sini'],['#fab summary','Punya peta impian?\nBuka ini dulu']]},done:m=>m.hit},
 create('cid','characters','Atria','map','Siapa nama tokoh pertamamu?','Duniamu masih sepi nih.\nKita isi, yuk','Lahirkan tokoh baru di sini'),
 toPage('graph','Lihat dia di sini',()=>{gv='chars';fokus=null}),
 {pg:'graph',path:()=>[['#veil .tc','Ini kartunya.\nTutup lewat panah kalau udah'],[`#main g.n[data-id="${pick('cid','characters')}"]`,fokus===pick('cid','characters')?'Sekali lagi!':'Kenalan dulu, tap dia']],done:m=>{if($('#veil'))m.seen=1;else return m.seen||!pick('cid','characters')}},
@@ -115,7 +115,7 @@ function letter(){if($('#giftLetter'))return;const v=document.createElement('div
 v.innerHTML=`<div id="glCard"><h2>WELCOME</h2><small>TO</small><div class="gl-name">${esc(S.nick||'Partner')}</div><p>Aku di sini untuk membantumu mengatur pekerjaan, memantau progres, dan menjaga setiap rencana tetap terarah.</p><p>Mari tumbuh dan capai lebih banyak hal bersama. Ini hadiah kecil dariku untuk memulai perjalanan kita!</p><div class="gl-sign"><button id="glStamp" aria-label="Stempel"></button><div><span>with love</span><b>ATRIA</b></div></div></div>`;
 document.body.append(v);const b=v.querySelector('#glStamp');b.onclick=()=>{if(b.firstChild)return;b.innerHTML='<img src="icon-192.png" alt="">';setTimeout(()=>{v.remove();window.atlasClaimGift()},1300)}}
 const openDeliv=AtriaUI.openDelivery;AtriaUI.openDelivery=function(){return window.atlasWelcomeGiftPending?.()?letter():openDeliv.apply(this,arguments)};
-function reset(){closeModal();if(typeof closeCard==='function')closeCard();$('#fab').open=false;const p=$('#setPanel');if(p){p.hidden=true;p.classList.remove('open')}}
+function reset(){$('#modal').style.paddingBottom='';closeModal();if(typeof closeCard==='function')closeCard();$('#fab').open=false;const p=$('#setPanel');if(p){p.hidden=true;p.classList.remove('open')}}
 const shown=e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&(e.checkVisibility?.()??true)};
 const vis=q=>{const e=$(q);return e&&shown(e)?e:null};
 const locate=q=>{if(typeof q==='function')return q();const e=vis(q);return e&&{el:e,rect:e.getBoundingClientRect()}};
@@ -154,9 +154,9 @@ const goal=[l-6,u-6,Math.max(...rs.map(r=>r.right))-l+12,Math.max(...rs.map(r=>r
 box=box||{v:[0,0,0,0],x:[0,0,W,H]};goal.forEach((g,i)=>{box.v[i]+=((g-box.x[i])*120-box.v[i]*22)*dt;box.x[i]+=box.v[i]*dt});
 const[x,y,w,h]=box.x;Object.assign(hole.style,{left:x+'px',top:y+'px',width:Math.max(0,w)+'px',height:Math.max(0,h)+'px',borderRadius:Math.max(12,Math.min(28,Math.min(w,h)/2))+'px'});
 const age=o?.dim?last-(me.dimAt=me.dimAt||last):0;hole.classList.toggle('dim',!!o?.dim&&age<3000);
-if(o?.dim&&age>=3000)hide(a);else{draw(a,tg,text,alt,last,o?.below);if(o?.dim)a.svg.classList.remove('on')}
+if(o?.dim&&age>=3000)hide(a);else{draw(a,tg,text,alt,last,o?.over||o?.below);if(o?.pad)$('#modal').style.paddingBottom='150px';if(o?.dim)a.svg.classList.remove('on')}
 const nx=o?.next&&locate(o.next[0]);
-if(nx){seen=seen||last;if(last-seen>=(o.ms??3000)){me.ready2=1;draw(b,nx,o.next[1],null,last,null,o.next[2])}}else{seen=0;hide(b);b.key=''}}
+if(nx){seen=seen||last;if(last-seen>=(o.ms??3000)){me.ready2=1;draw(b,nx,o.next[1],null,last,o.next[3],o.next[2])}}else{seen=0;hide(b);b.key=''}}
 else if(!leaving){hide(a);hide(b);if(last-lost>6000){leaving=true;tour(n+1);return}}
 raf=requestAnimationFrame(frame)})();
 function draw(p,{el,rect:r},text,alt,now,under,side){p.note.classList.toggle('pill',!!side);const{note,svg}=p,W=innerWidth,H=innerHeight;
@@ -164,10 +164,10 @@ if(p.key!==text){p.key=text;p.since=now;hide(p)}
 if(now-p.since>260&&!note.classList.contains('on')){note.textContent=text;if(alt){const k=document.createElement('u');k.textContent=alt[0];k.onclick=ev=>{ev.stopPropagation();alt[1]()};note.append(k)}note.classList.add('on');svg.classList.add('on')}
 const nw=note.offsetWidth,nh=note.offsetHeight;if(side){const y=r.top+r.height/2,x=r.right+40;note.style.left=x+'px';note.style.top=Math.max(4,y-nh/2)+'px';svg.firstChild.setAttribute('d',`M${x-6} ${y} Q${x-20} ${y+12} ${r.right+4} ${y} m9 -1 l-9 1 l5 8`);return}
 const cx=r.left+r.width/2,up=r.top,down=H-r.bottom,big=Math.max(up,down)<nh+40;
-const pop=under&&$(under),above=!pop&&(big||(el.closest('#modal')?up>nh+40:el.closest('#veil')?down<nh+40:up>down));
+const top=under?.[0]==='^'&&$(under.slice(1)),pop=!top&&under&&$(under),above=!!top||!pop&&(big||(el.closest('#modal')?up>nh+40:el.closest('#veil')?down<nh+40:up>down));
 const gap=Math.min(64,Math.max(24,(above?up:down)-nh-12));
 const x0=Math.max(12,Math.min(W-nw-12,cx-nw/2+(cx<W/2?55:-55)));
-const y0=Math.max(10,Math.min(H-nh-10,pop?pop.getBoundingClientRect().bottom+18:big?r.top+r.height*(el.id==='reader'?.68:.2):above?up-gap-nh:r.bottom+gap));
+const y0=Math.max(10,Math.min(H-nh-10,top?top.getBoundingClientRect().top-nh-36:pop?pop.getBoundingClientRect().bottom+(pop===el?56:18):big?r.top+r.height*(el.id==='reader'?.68:.2):above?up-gap-nh:r.bottom+gap));
 note.style.left=x0+'px';note.style.top=y0+'px';
 const x1=x0+nw/2,y1=above?y0+nh+4:y0-4,x2=Math.max(r.left+8,Math.min(r.right-8,cx)),y2=big&&!pop?r.top+r.height/2:above?r.top-10:r.bottom+10;
 const d=svg.firstChild;

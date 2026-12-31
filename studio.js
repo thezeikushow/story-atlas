@@ -2246,6 +2246,9 @@
   }
 
   // Welcome gift: replaces today's daily gift, once. No second gift the same day.
+  // Repays a welcome gift that was claimed before cash was credited (ledger key stops doubles).
+  setTimeout(() => { if (A.welcomeGift && !A.deliveries.some(d => d.id === 'gift_welcome')) Atlo.earn(150, 'gift:welcome', 'Welcome Gift').then(r => { if (r.ok) updateHud(); }); }, 1500);
+
   window.atlasWelcomeGift = () => {
     const pending = A.deliveries.find(d => d.id === 'gift_welcome');
     if (pending) return pending.id;
@@ -3202,6 +3205,8 @@
     const idx = A.deliveries.findIndex(d => d.id === delivId);
     if (idx < 0) return;
     const d = A.deliveries.splice(idx, 1)[0];
+    // Gift cash goes to the ATLO ledger (the key makes each gift pay only once).
+    if (d.giftCash) Atlo.earn(d.giftCash, d.id === 'gift_welcome' ? 'gift:welcome' : `gift:${d.id}:${d.start}`, d.giftCardTitle || 'Daily Gift Box').then(() => { updateHud(); if (page === 'studio') studioPage(); });
     // Deliveries (AND daily 03:00 AM gift) ALWAYS go to the exact house/shop where ordered / staying!
     const isShopDest = typeof d.roomKey === 'string' && d.roomKey.startsWith('shop:');
     const targetRk = (!isShopDest && d.roomKey && d.roomKey !== A.room) ? d.roomKey : null;
@@ -6413,8 +6418,8 @@
               ? `showToast('${esc(meta.label)}: ${here ? (done ? 'Siap diambil di pintu toko!' : 'Dalam perjalanan ke toko.') : `Di pintu ${esc(dRoom)}`}')`
               : `AtriaUI.openAtlopedia(null,'Deliveries')`;
           return `<div class="job-card" onclick="${clickFn}" style="cursor:pointer">
-            <div class="item-l">${AtriaArt.icon(meta.icon)}<div><b>${done ? `AT-GO ${meta.label} arrived!` : meta.otw}</b><small>${esc(d.items.map(i => i.name).join(', '))} · ${!here ? `Di pintu ${esc(dRoom)}` : done ? 'Tap door package to sign' : `<span data-end="${d.end}">${fmtTime(d.end - now)}</span>`}</small></div></div>
-            ${done && here ? `<button class="btn-solid" onclick="event.stopPropagation();AtriaUI.openDelivery('${d.id}')">Sign</button>` : `<span class="qty-b">${!here ? esc(dRoom) : 'AT-GO'}</span>`}
+            <div class="item-l">${AtriaArt.icon(meta.icon)}<div><b>${d.id === 'gift_welcome' ? 'Welcome Gift dari Atria!' : done ? `AT-GO ${meta.label} arrived!` : meta.otw}</b><small>${esc(d.items.map(i => i.name).join(', '))} · ${!here ? `Di pintu ${esc(dRoom)}` : done ? 'Tap door package to sign' : `<span data-end="${d.end}">${fmtTime(d.end - now)}</span>`}</small></div></div>
+            ${done && here ? `<button class="btn-solid" onclick="event.stopPropagation();AtriaUI.openDelivery('${d.id}')">${d.id === 'gift_welcome' ? 'Buka' : 'Sign'}</button>` : `<span class="qty-b">${!here ? esc(dRoom) : 'AT-GO'}</span>`}
           </div>`;
         }).join('')
       : '';
