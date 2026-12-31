@@ -70,9 +70,6 @@ new MutationObserver(()=>{const A=window.__atriaCtx?.A;if(!A)return;const k=Obje
  if(k&&room&&!document.getElementById('indBtn')){const x=document.createElement('button');x.id='indBtn';x.className='chip-btn';x.textContent=`🏭 ${k.toUpperCase()} · VIP batch`;x.onclick=()=>open(k);room.parentElement.after(x)}
  const shop=document.getElementById('shopVeil');if(k&&shop&&!shop.querySelector('.indBp')){const x=document.createElement('button');x.className='chip-btn indBp';x.textContent=`Blueprint ${k.toUpperCase()}`;x.style.cssText='position:absolute;bottom:64px;right:12px;z-index:5';x.onclick=()=>open(k);shop.append(x)}
  const book=document.getElementById('bookVeil');if(book&&!book.querySelector('.indBook')){const x=document.createElement('button');x.className='chip-btn indBook';x.textContent=L('Kontrak VIP','VIP contracts');x.style.cssText='position:absolute;bottom:12px;left:12px;z-index:5';x.onclick=()=>open(k||(A.own.mjfPrinter?'mjf':'sls'));book.append(x)}}).observe(document.body,{childList:true,subtree:true});
-// PC AI (Lv.6+): models and prints a signed batch. Signing and delivery stay manual.
-function autopilot(){const A=c().A,k=Object.keys(K).find(k=>K[k].room===A.room);if(!k||!A.aiOn||A.pcLvl<6||!A.own[k+'Printer'])return;const h=data()[k],x=h.job;if(!x||!['Active','Overdue','In Production'].includes(x.status))return;
- if(!x.modelEnd)act.model(k);else if(Date.now()>=x.modelEnd&&!x.start&&(h.stock[x.mat]||0)>=need(k,x))act.print(k)}
-setInterval(()=>{if(!window.__atriaCtx?.A?.ind)return;autopilot();for(const k in K){const x=data()[k].job;if(!x?.due||x.done)continue;
+setInterval(()=>{if(!window.__atriaCtx?.A?.ind)return;for(const k in K){const x=data()[k].job;if(!x?.due||x.done)continue;
  if(Date.now()>x.due&&x.status!=='Overdue'){x.status='Overdue';note(`Kontrak ${x.company} terlambat`,`${x.company} contract is overdue`)}else if(x.due-Date.now()<2*H&&!x.warned&&x.status!=='Overdue'){x.warned=1;note('Deadline sudah dekat','Deadline approaching')}}},15000);
 })();

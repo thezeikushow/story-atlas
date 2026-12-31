@@ -867,7 +867,7 @@ const AtriaUI = (() => {
         <h3>Assign Task — ${c.esc(st.name)}</h3>
         ${staffList.length > 1 ? `<div class="field"><label>Karyawan</label><select id="atStaffSel" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)">${staffOpts}</select></div>` : ''}
         <div class="field"><label>Plant / Product</label><select id="atProdSel" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)">${opts}</select></div>
-        <div class="item-l" style="margin:6px 0">${AtriaArt.icon(plantIcon(prod, shop))}<div><b>${c.esc(prod.name)}</b><small>${c.esc(stepTxt)}</small><small>Required Pot: <b>${c.esc(potName(biz, prod.potTier))}</b> (${prod.distinctMachines || new Set(prod.tools).size} machine${(prod.distinctMachines || new Set(prod.tools).size) > 1 ? 's' : ''})</small></div></div>
+        <div class="item-l" style="margin:6px 0">${AtriaArt.icon(plantIcon(prod, shop))}<div><b>${c.esc(prod.name)}</b><small>${c.esc(stepTxt)}</small><small>${biz?.id === 'bakery' ? 'Topping' : 'Required Pot'}: <b>${c.esc(potName(biz, prod.potTier))}</b> (${prod.distinctMachines || new Set(prod.tools).size} machine${(prod.distinctMachines || new Set(prod.tools).size) > 1 ? 's' : ''})</small></div></div>
         <div style="padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--bg);display:grid;gap:2px;margin-bottom:6px">${matHtml}</div>
         <div class="field"><label>Quantity</label><input id="atQtyInp" type="number" min="1" max="99" value="5" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)"></div>
         <div class="field"><label>Jual Sebagai (Channel)</label><select id="atChanSel" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)"><option value="offline">Offline (Walk-in · 0% fee)</option><option value="online">Online (+5% demand · -3% fee)</option></select></div>
@@ -938,7 +938,7 @@ const AtriaUI = (() => {
       <div class="mini-card" style="text-align:left;max-height:86vh;overflow:auto">
         <div class="item-l" style="margin-bottom:6px">${AtriaArt.icon(plantIcon(prod, shop))}<div><h3 style="margin:0">${c.esc(prod.name)} ${prod.secret ? '<span class="qty-b" style="background:#fef3c7;color:#92400e">LOCKED</span>' : `<span class="qty-b">Lv.${prod.lvl}</span>`}</h3><small>${c.esc(prod.desc)}</small></div></div>
         ${!unlocked ? `<div class="fin-box neg" style="margin-bottom:6px"><small>Milestone Locked</small><b style="font-size:12px">${c.esc(prod.unlock?.label || 'Upgrade shop')}</b></div>` : ''}
-        <small class="muted" style="display:block;margin-bottom:4px">Required Pot Tier: <b>${c.esc(potName(biz, prod.potTier))}</b> · Optional Nutrient: <b>${prod.tools.includes('t2') ? 'Eligible (Mist System)' : 'Not eligible'}</b></small>
+        <small class="muted" style="display:block;margin-bottom:4px">${biz?.id === 'bakery' ? 'Topping' : 'Required Pot Tier'}: <b>${c.esc(potName(biz, prod.potTier))}</b> · Optional Nutrient: <b>${prod.tools.includes('t2') ? 'Eligible (Mist System)' : 'Not eligible'}</b></small>
         <div class="fridge-sec" style="margin:4px 0">Required Materials</div>
         <div style="display:grid;gap:4px;margin-bottom:6px">${matRows}</div>
         <div class="fridge-sec" style="margin:4px 0">Machine Sequence (${prod.steps.length} stage${prod.steps.length > 1 ? 's' : ''})</div>
@@ -2025,7 +2025,7 @@ const AtriaUI = (() => {
           card('resinPrinter', 'Resin UV Printer', rLvl >= 2 ? 'Replaces studio slot · min Grade C!' : `Locked ${hIco} 2 (you are ${hIco} ${rLvl})`, 240, c.A.own.resinPrinter ? 'Owned OK' : `Locked ${hIco} 2`, `AtriaUI.shopAdd('Upgrades','resinPrinter')`, !!c.A.own.resinPrinter || rLvl < 2, 'Upgrades', 'resinPrinter') +
           card('ultraclean', 'Ultrasonic Cleaner', c.A.own.resinPrinter ? 'Standalone resin wash station' : 'Requires Resin UV Printer', 240, c.A.own.ultraclean ? 'Owned OK' : 'Need Resin', `AtriaUI.shopAdd('Upgrades','ultraclean')`, !!c.A.own.ultraclean || !c.A.own.resinPrinter, 'Upgrades', 'ultraclean') +
           (c.A.own.resinPrinter ? card('resinLvl', `Resin Printer Lv.${c.A.resinLvl || 1}/10`, nextRs ? `Next: ${nextRs.name}` : 'Max level', nextRs && Math.ceil(nextRs.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','resinLvl')`, !nextRs, 'Upgrades', 'resinLvl') : '') +
-          card('metalPrinter', 'Metal 3D Printer', rLvl >= 4 ? 'Prints metal recipes · min Grade C!' : `Locked ${hIco} 4 (you are ${hIco} ${rLvl})`, 380, c.A.own.metalPrinter ? 'Owned OK' : `Locked ${hIco} 4`, `AtriaUI.shopAdd('Upgrades','metalPrinter')`, !!c.A.own.metalPrinter || rLvl < 4, 'Upgrades', 'metalPrinter') +
+          card('metalPrinter', 'Metal 3D Printer', c.A.room === 'living' ? 'Prints metal recipes · min Grade C!' : `Only in Property 3`, 380, c.A.own.metalPrinter ? 'Owned OK' : 'Property 3 only', `AtriaUI.shopAdd('Upgrades','metalPrinter')`, !!c.A.own.metalPrinter || c.A.room !== 'living', 'Upgrades', 'metalPrinter') +
           (c.A.own.metalPrinter ? card('metalLvl', `Metal Printer Lv.${c.A.metalLvl || 1}/10`, nextMt ? `Next: ${nextMt.name}` : 'Max level', nextMt && Math.ceil(nextMt.price * 6 / 5), 'MAX', `AtriaUI.shopAdd('Upgrades','metalLvl')`, !nextMt, 'Upgrades', 'metalLvl') : '') +
           `<div class="fridge-sec">Printer Attachments (Max 1 mounted on top)</div>` +
           addonCards;
@@ -2415,7 +2415,7 @@ const AtriaUI = (() => {
       // Resin UV Printer, standalone Ultrasonic Cleaner station & Metal 3D Printer ALWAYS visible in Marketplace!
       if (!c.A.own.resinPrinter) addAlways('Teknologi', 'Upgrades', 'resinPrinter', 'Resin UV Printer', 240, () => thumb('resin', 'resinPrinter', 1), rLvl < 2 ? (isId ? 'Butuh Properti Lv.2+' : 'Requires Property Lv.2+') : '');
       if (!c.A.own.ultraclean) addAlways('Teknologi', 'Upgrades', 'ultraclean', isId ? 'Ultrasonic Cleaner (Stasiun Cuci Resin)' : 'Ultrasonic Cleaner (Resin Wash Station)', 240, () => thumb('ultraclean', 'ultraclean', 1), !c.A.own.resinPrinter ? (isId ? 'Butuh Resin UV Printer' : 'Requires Resin UV Printer') : '');
-      if (!c.A.own.metalPrinter) addAlways('Teknologi', 'Upgrades', 'metalPrinter', 'Metal 3D Printer', 380, () => thumb('metal', 'metalPrinter', 1), rLvl < 4 ? (isId ? 'Butuh Properti Lv.4+' : 'Requires Property Lv.4+') : '');
+      if (!c.A.own.metalPrinter) addAlways('Teknologi', 'Upgrades', 'metalPrinter', 'Metal 3D Printer', 380, () => thumb('metal', 'metalPrinter', 1), c.A.room !== 'living' ? (isId ? 'Khusus Properti 3' : 'Property 3 only') : '');
       // Printer Top Attachments ALWAYS visible in Marketplace (with real pixel art photos!)
       (AtriaData.PRINTER_ATTACHMENTS || []).forEach(a => {
         if (c.A.ownAddons?.[a.id]) return;

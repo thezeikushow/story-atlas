@@ -1732,6 +1732,28 @@ const AtriaData = (() => {
     </svg>`;
   }
 
+  // Bakery: toppings instead of pots, varied first machine, prices matched to the botanical shop.
+  (() => {
+    const bk = SHOP_BIZ.bakery, pl = SHOP_BIZ.plants;
+    const TOP = [[['choco', 'Chocolate', 10], ['strawberry', 'Strawberry', 12], ['cheese', 'Cheese', 12], ['cinnamon', 'Cinnamon', 10]],
+      [['almond', 'Almond', 22], ['matcha', 'Matcha', 24], ['blueberry', 'Blueberry', 24]], [['pistachio', 'Pistachio', 38], ['vanilla', 'Vanilla Bean', 40]]];
+    TOP.flat().forEach(([id, name, price]) => bk.materials.push({ id: 'top_' + id, name, icon: 'sugar_box', price, unit: 'pack', desc: name + ' topping.' }));
+    bk.products.push(...buildShopProds('bk', [[1, 'Choco Muffin', 0, 1, ['t2']], [1, 'Strawberry Cupcake', 0, 1, ['t2']], [1, 'Strawberry Shortcake', 0, 3, ['t2', 't1']], [2, 'Blueberry Scone', 0, 1, ['t3']], [2, 'Choco Eclair', 0, 4, ['t2', 't3', 't1']]]));
+    const revs = n => pl.products.filter(p => !p.secret && p.distinctMachines === n).map(p => p.rev).sort((a, b) => a - b);
+    const seen = [0, 0, 0, 0];
+    [...bk.products].sort((a, b) => a.lvl - b.lvl).forEach(p => {
+      const n = Math.min(3, p.distinctMachines), k = seen[n]++, list = revs(n);
+      if (n === 1 && p.tools[0] === 't1' && p.lvl === 1 && k % 2) { p.tools = ['t2']; p.steps = [{ ...p.steps[0], tool: 't2' }]; }
+      else if (n > 1) { const r = k % p.tools.length; p.tools = [...p.tools.slice(r), ...p.tools.slice(0, r)]; p.steps = [...p.steps.slice(r), ...p.steps.slice(0, r)]; }
+      if (list.length) p.rev = list[Math.min(list.length - 1, k)];
+      const match = TOP[n - 1].find(t => p.name.toLowerCase().includes(t[0]));
+      const top = 'top_' + (match || TOP[n - 1][k % TOP[n - 1].length])[0];
+      p.potTier = top;
+      p.reqMats = { flour: 1, ...(n > 1 ? { butter: 1 } : {}), ...(n > 2 ? { sugar_mix: 1 } : {}), [top]: 1 };
+      p.usesNutrient = false;
+    });
+  })();
+
   // Extra resin / metal blueprints (sold like the other shop recipes).
   const more = (list, cat, machine, rows) => rows.forEach(([id, name, price, base]) => list.push({ id, name, cat, machine, unlock: 'shop', recipePrice: price, energy: 26, modelMin: 16, printMin: 100, matPct: 24, base, diff: 14, desc: name + '.' }));
   more(RESIN_PRODUCTS, 'Resin', 'resin', [['r_lamp', 'Crystal Lamp Shade', 70, 110], ['r_chess', 'Chess Set Pieces', 85, 125], ['r_jewel', 'Jewelry Master Mold', 95, 140], ['r_dental', 'Dental Study Model', 110, 155]]);

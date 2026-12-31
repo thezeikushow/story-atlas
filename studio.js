@@ -1947,7 +1947,7 @@
       });
     }
     // AI Assistant (PC Lv.6+): auto-accept, auto-model & auto-print incoming orders (delivery stays MANUAL from Printer!)
-    if (A.aiOn && A.pcLvl >= 6 && A.location !== 'shop' && !A.moving && !A.salon && !A.sleepLock && !isNightSleeping()) {
+    if (!['garden', 'penthouse'].includes(A.room) && A.aiOn && A.pcLvl >= 6 && A.location !== 'shop' && !A.moving && !A.salon && !A.sleepLock && !isNightSleeping()) {
       A.orders.filter(o => o.status === 'pending').forEach(o => acceptOrder(o.id));
       A.orders.filter(o => o.status === 'accepted').forEach(o => {
         if (A.inventory.some(it => it.pid === o.pid && it.fil === o.fil)) return;
@@ -2755,7 +2755,7 @@
       return showToast('Buy the Resin UV Printer first (requires Property Lv.2+).');
     }
     if (isMetal && !A.own.metalPrinter) {
-      return showToast('Buy the Metal 3D Printer first (requires Property Lv.4+).');
+      return showToast('Buy the Metal 3D Printer first (Property 3 only).');
     }
     const totalPct = (matPool(matId) || []).reduce((s, v) => s + v, 0);
     if (totalPct < pctNeed) {
@@ -6540,7 +6540,7 @@
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('pc')}<span><b>${pc.name}</b> (Lv.${A.pcLvl}/10)<br><small>Model/Q: ${maxModelSlots()}/${maxQueueLen()} · Clients: ${maxClients()} · +${pc.score} quality</small></span></div></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('printer')}<span><b>${pr.name}</b> (Lv.${A.printerLvl}/10)<br><small>Print speed ${Math.round(pr.mult * 100)}% · +${pr.score} quality · FDM ${maxSlots}/4 · UV ${resSlots}/4 · Metal ${metSlots}/4 slots</small></span></div></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('resinPrinter')}<span><b>Resin UV Printer</b><br><small>${A.own.resinPrinter ? (A.own.ultraclean || A.ownAddons?.res_ultra ? 'Ready + Ultrasonic Cleaner ✓' : 'Owned · buy Ultrasonic Cleaner in Marketplace!') : (th.lvl >= 2 ? 'Available in Marketplace!' : `Requires ${AtriaArt.ICONS.house} 2+`)}</small></span></div>${A.own.resinPrinter ? '<small class="wd-on">Owned ✓</small>' : `<small class="muted">${th.lvl >= 2 ? '240 ATLO' : 'Locked'}</small>`}</div>
-      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('metalPrinter')}<span><b>Metal 3D Printer</b><br><small>${A.own.metalPrinter ? 'Ready (separate metal recipes!)' : (th.lvl >= 4 ? 'Available in Marketplace!' : `Requires ${AtriaArt.ICONS.house} 4+`)}</small></span></div>${A.own.metalPrinter ? '<small class="wd-on">Owned ✓</small>' : `<small class="muted">${th.lvl >= 4 ? '380 ATLO' : 'Locked'}</small>`}</div>
+      <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('metalPrinter')}<span><b>Metal 3D Printer</b><br><small>${A.own.metalPrinter ? 'Ready (separate metal recipes!)' : (th.lvl >= 4 ? 'Available in Marketplace!' : `Property 3 only`)}</small></span></div>${A.own.metalPrinter ? '<small class="wd-on">Owned ✓</small>' : `<small class="muted">${A.room === 'living' ? '380 ATLO' : 'Locked'}</small>`}</div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('chair')}<span><b>${ch.name}</b> (Lv.${A.chairLvl || 1}/4)<br><small>Energy ${Math.round(ch.energyMult * 100)}% · Speed ${Math.round(ch.speedMult * 100)}%</small></span></div></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('fridge')}<span><b>${(AtriaData.FRIDGE_TIERS[A.fridgeLvl || 1] || AtriaData.FRIDGE_TIERS[1]).name}</b> (Lv.${A.fridgeLvl || 1}/3)<br><small>Slots: ${fridgeSlotCount()}/${fridgeSlotMax()} distinct items (stack 64)</small></span></div></div>
       <div class="row2 market-card"><div class="item-l">${AtriaArt.icon('kitchen')}<span><b>${(AtriaData.KITCHEN_TIERS[A.kitchenLvl || 1] || AtriaData.KITCHEN_TIERS[1]).name}</b> (Lv.${A.kitchenLvl || 1}/3)<br><small>Cook speed: -${Math.round((1 - kitchenCookMult()) * 100)}% (max 10%)</small></span></div></div>
