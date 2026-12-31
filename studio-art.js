@@ -974,11 +974,28 @@ const AtriaArt = (() => {
   }
 
   // Determine which ONE 3D printer is installed in the current room slot
+  // One machine category per property.
+  window.HOUSE_KIND = { bedroom: 'fdm', workshop: 'resin', living: 'metal', garden: 'sls', penthouse: 'mjf' };
+  const isUpstairs = st => st.room === 'penthouse' && st.phFloor === 2;
+  function door(g, x, y, label) {
+    px(g, x, y, 22, 30, '#2b1d14'); px(g, x + 2, y + 2, 18, 28, '#8a5a3b'); disc(g, x + 16, y + 17, 2, '#f5cf78');
+    g.fillStyle = '#fffaf0'; g.font = 'bold 5px monospace'; g.textAlign = 'center'; g.fillText(label, x + 11, y + 9);
+  }
+  function drawSls(g, frame) { // powder-bed laser machine, same height as the other printers
+    px(g, 104, 44, 46, 40, '#2f3742'); px(g, 106, 46, 42, 36, '#d9dee5'); px(g, 110, 50, 26, 16, '#16202c');
+    px(g, 112, 62, 22, 3, '#c9c2b2'); px(g, 114 + (frame % 4) * 5, 52, 2, 10, '#ff5a6e');
+    px(g, 139, 50, 6, 4, '#38bdf8'); px(g, 110, 71, 34, 8, '#9aa4b2');
+  }
+  function drawMjf(g, frame) { // wall-to-wall MJF line: normal height, very wide
+    px(g, 6, 44, 212, 40, '#2f3742'); px(g, 8, 46, 208, 36, '#e3e7ec'); px(g, 8, 46, 208, 5, '#4b8fd6');
+    for (let x = 16; x < 196; x += 46) { px(g, x, 55, 38, 17, '#16202c'); px(g, x + 3, 67, 32, 3, '#c9c2b2'); px(g, x, 75, 38, 4, '#9aa4b2'); }
+    px(g, 18 + (frame % 8) * 22, 57, 8, 9, '#38bdf8'); px(g, 202, 56, 10, 12, '#1f2937'); px(g, 204, 58, 6, 3, '#6ee7b7');
+  }
   function activePrinterType(st) {
-    const t = st.printerType || 'fdm';
-    if (t === 'metal' && st.own?.metalPrinter) return 'metal';
-    if (t === 'resin' && st.own?.resinPrinter) return 'resin';
-    return 'fdm';
+    const k = HOUSE_KIND[st.room || 'bedroom'];
+    if (k === 'resin') return st.own?.resinPrinter ? 'resin' : 'none';
+    if (k === 'metal') return st.own?.metalPrinter ? 'metal' : 'none';
+    return k;
   }
 
   // Creative Top-mounted Printer Attachments (distinct silhouettes — domes, vials, coils, chimneys, laser arms, NOT plain boxes!)
@@ -4673,15 +4690,28 @@ const AtriaArt = (() => {
     drawRoom(g, st, hf, season, ev, frame);
     drawDecor(g, st, isNight, frame);
     drawEventDecor(g, st, ev, isNight, frame);
-    drawBed(g, st, isNight, pose === 'sleep');
-    drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null);
+    if (!isUpstairs(st)) drawBed(g, st, isNight, pose === 'sleep');
+    const up = isUpstairs(st), lounge = st.room === 'penthouse' && !up;
     const pType = activePrinterType(st);
-    if (pType === 'metal') drawMetalPrinter(g, st, !!opts.metalPrinting, frame);
-    else if (pType === 'resin') drawResinPrinter(g, st, !!opts.resinPrinting, opts.resinWashCount || 0, frame);
-    else drawPrinter(g, st, !!opts.printing, opts.readyCount || 0, frame);
-    drawKitchenCounter(g, st, !!opts.cooking, frame);
-    drawFridge(g, st, opts.fridgeCount || 0, frame);
-    drawInteractives(g, st, frame);
+    if (up) {
+      drawMjf(g, frame);
+      g.save(); g.translate(0, 34); drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null); g.restore();
+      door(g, 101, 108, localStorage.getItem('atria_lang') === 'id' ? 'TURUN' : 'DOWN');
+    } else if (lounge) { // lounge floor: rug, plants and a grand lamp instead of the workspace
+      px(g, 50, 96, 120, 30, '#7c2d3a'); px(g, 54, 99, 112, 24, '#a8404f'); px(g, 62, 104, 96, 14, '#d9b36c');
+      for (const x of [56, 160]) { px(g, x, 70, 10, 10, '#8a5a3b'); disc(g, x + 5, 64, 8, '#3f8f5a'); disc(g, x + 2, 68, 5, '#57a86f'); }
+      px(g, 108, 8, 2, 16, '#f5cf78'); disc(g, 109, 27, 6, '#fde68a');
+      door(g, 108, 46, localStorage.getItem('atria_lang') === 'id' ? 'LT.2' : '2F');
+    } else {
+      drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null);
+      if (pType === 'metal') drawMetalPrinter(g, st, !!opts.metalPrinting, frame);
+      else if (pType === 'resin') drawResinPrinter(g, st, !!opts.resinPrinting, opts.resinWashCount || 0, frame);
+      else if (pType === 'sls') drawSls(g, frame);
+      else if (pType === 'fdm') drawPrinter(g, st, !!opts.printing, opts.readyCount || 0, frame);
+    }
+    if (!up) drawKitchenCounter(g, st, !!opts.cooking, frame);
+    if (!up) drawFridge(g, st, opts.fridgeCount || 0, frame);
+    if (!up) drawInteractives(g, st, frame);
     // Standalone Ultrasonic Cleaner station tucked in bottom-left corner (shifts neatly right if Sofa is placed!)
     if (st.own?.ultraclean || st.ownAddons?.res_ultra) {
       const rk = st.room || 'bedroom';

@@ -1379,7 +1379,8 @@
     A.printerLvl = rd.printerLvl || 1;
     A.resinLvl = rd.resinLvl || 1;
     A.metalLvl = rd.metalLvl || 1;
-    A.printerType = rd.printerType || 'fdm';
+    A.printerType = HOUSE_KIND[rk] || 'fdm';
+    A.phFloor = 1;
     A.chairLvl = rd.chairLvl || 1;
     A.fridgeLvl = rd.fridgeLvl || 1;
     A.kitchenLvl = rd.kitchenLvl || 1;
@@ -1389,8 +1390,6 @@
     A.own.resinPrinter = rd.resinPrinter ? 1 : 0;
     A.own.ultraclean = rd.ultraclean ? 1 : 0;
     A.own.metalPrinter = rd.metalPrinter ? 1 : 0;
-    if (A.printerType === 'metal' && !A.own.metalPrinter) A.printerType = 'fdm';
-    if (A.printerType === 'resin' && !A.own.resinPrinter) A.printerType = 'fdm';
     A.cookware = { ...(rd.cookware || { panci: 1, wajan: 1 }), freezer: 1 };
     A.fridge = rd.fridge || {};
     A.freezer = rd.freezer || {};
@@ -1415,6 +1414,7 @@
     if (type === 'resin' && !A.own.resinPrinter) return showToast('Buy the Resin UV Printer first (Property Lv.2+).');
     if (type === 'metal' && !A.own.metalPrinter) return showToast('Buy the Metal 3D Printer first (Property Lv.4+).');
     if (!['fdm', 'resin', 'metal'].includes(type)) return;
+    if (type !== HOUSE_KIND[A.room]) return showToast('This property only supports its own machine.');
     A.printerType = type;
     saveActiveRoom();
     keep();
@@ -2269,6 +2269,27 @@
   window.atlasClaimGift = () => claimDelivery('gift_welcome');
   window.atlasWelcomeGiftPending = () => A.deliveries.some(d => d.id === 'gift_welcome');
 
+  // One-time: remove machines that no longer fit their property and refund what was paid.
+  setTimeout(() => {
+    if (A.houseRule) return;
+    saveActiveRoom();
+    let back = 0;
+    const tiers = (lvl, mult) => { let t = 0; for (let l = 2; l <= (lvl || 1); l++) t += Math.ceil(PRINTER_TIERS[l].price * mult); return t; };
+    for (const [rk, rd] of Object.entries(A.roomsData || {})) {
+      const kind = HOUSE_KIND[rk];
+      if (!kind) continue;
+      const slots = keys => keys.forEach(k => { if (rd[k]) { back += SLOT_PRICE[k] || 0; rd[k] = 0; } });
+      if (kind !== 'fdm') { back += tiers(rd.printerLvl, 1); rd.printerLvl = 1; slots(['slot2', 'slot3', 'slot4']); }
+      if (kind !== 'resin' && rd.resinPrinter) { back += 240 + tiers(rd.resinLvl, 6 / 5) + (rd.ultraclean ? 240 : 0); slots(['resinSlot2', 'resinSlot3', 'resinSlot4']); rd.resinPrinter = 0; rd.ultraclean = 0; rd.resinLvl = 1; }
+      if (kind !== 'metal' && rd.metalPrinter) { back += 380 + tiers(rd.metalLvl, 6 / 5); slots(['metalSlot2', 'metalSlot3', 'metalSlot4']); rd.metalPrinter = 0; rd.metalLvl = 1; }
+    }
+    A.houseRule = 1;
+    loadActiveRoom(A.room || 'bedroom');
+    keep();
+    if (back > 0) Atlo.earn(Math.min(100000, back), 'refund:house-rule', 'Machine refund (one machine type per property)').then(() => { updateHud(); showToast(`${back} ATLO refunded for removed machines.`); });
+    if (page === 'studio') studioPage();
+  }, 1800);
+
   // Daily 03:00 AM Login Gift Box (boosted +50% & themed on real-life calendar events!)
   function maybeSpawnLoginGift(now = Date.now()) {
     const dObj = new Date(now);
@@ -2712,6 +2733,8 @@
   }
 
   function queueOrPrint(bpId, matId, opts = {}) {
+    const need = isMetalMat(matId) ? 'metal' : AtriaData.RESINS.some(r => r.id === matId) ? 'resin' : 'fdm';
+    if (matId && HOUSE_KIND[A.room || 'bedroom'] !== need) return showToast(`This property cannot run ${need.toUpperCase()} printing.`);
     tick();
     const bp = A.blueprints.find(b => b.id === bpId);
     if (!bp) return showToast('Model blueprint not found.');
@@ -3009,8 +3032,9 @@
         const lbl = isRes ? 'Resin UV' : isMet ? 'Metal 3D' : 'FDM';
         return !A.own[id] ? { cat, id, name: `${lbl} Printer Slot #${num}`, price: SLOT_PRICE[id], once: true } : null;
       }
+      if (/^slot[234]$|^printerLvl$/.test(id) && HOUSE_KIND[A.room] !== 'fdm') return null;
       if (id === 'resinPrinter') {
-        if (roomLevel() < 2) return null; // Requires Room Lv.2+!
+        if (HOUSE_KIND[A.room] !== 'resin') return null;
         return !A.own.resinPrinter ? { cat, id, name: 'Resin UV Printer', price: 240, once: true } : null;
       }
       if (id === 'ultraclean') {
@@ -3028,7 +3052,7 @@
         return next ? { cat, id, name: 'Metal Printer: ' + next.name, price: Math.ceil(next.price * 6 / 5), once: true, lvl: next.lvl } : null;
       }
       if (id === 'metalPrinter') {
-        if (roomLevel() < 4) return null; // Requires Room Lv.4+!
+        if (HOUSE_KIND[A.room] !== 'metal') return null;
         return !A.own.metalPrinter ? { cat, id, name: 'Metal 3D Printer', price: 380, once: true } : null;
       }
       if (id === 'fridge') {
@@ -5743,6 +5767,12 @@
 
   // --- Interactive Canvas Taps (Date Spots / Door / Fridge / Printer / PC / Bed / Atria) ---
   function onRoomTap(ev) {
+    if (A.room === 'penthouse' && (A.location || 'home') === 'home' && !A.trip) {
+      const r = ev.currentTarget.getBoundingClientRect(), x = (ev.clientX - r.left) * AtriaArt.W / r.width, y = (ev.clientY - r.top) * AtriaArt.H / r.height;
+      const up = A.phFloor === 2, hit = up ? x >= 98 && x <= 126 && y >= 106 : x >= 105 && x <= 133 && y >= 44 && y <= 78;
+      if (hit) { A.phFloor = up ? 1 : 2; sfx('tap'); keep(); return studioPage(); }
+      if (up) { if (y >= 44 && y <= 84) showToast('MJF batch production is coming next.'); return; }
+    }
     if (A.moving || A.trip) {
       const now = Date.now();
       tapCount = (now - lastTapAt < 2500) ? tapCount + 1 : 1;
