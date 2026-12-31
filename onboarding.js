@@ -38,6 +38,9 @@ function bind(acts){root.onclick=e=>{e.stopPropagation();const b=e.target.closes
 const btn=(a,t,p)=>`<button data-a="${a}" class="${p?'primary':''}">${t}</button>`;
 
 function welcome(){screen(`<img class="ob-art" src="icon-192.png" alt="Atlas"><h2>Welcome to Atlas</h2><p>Your ideas deserve a world of their own. Let's build yours.</p><div class="ob-row" style="justify-content:center">${btn('go','Get Started',1)}</div>`,{go:()=>setup(0),skip:()=>{put({stage:'done'});clear()}})}
+function language(pick){const lb=(v,t)=>`<button data-a="set" data-v="${v}" aria-pressed="${pick===v}">${t}</button>`;
+screen(`<div class="ob-cards">${lb('en','EN')}${lb('id','ID')}</div><div class="ob-row" style="justify-content:center"><button data-a="ok" class="primary" ${pick?'':'disabled'}>Confirm</button></div>`,{
+set:b=>language(b.dataset.v),ok:()=>{try{localStorage.setItem('atria_lang',pick)}catch(e){}document.documentElement.lang=pick;welcome();render()}})}
 const TYPES=['Novel','Manga','Comic','Webtoon','Screenplay','Script','Short Story','Worldbuilding','Academic Writing / Thesis','Other'];
 function setup(n){put({stage:'setup',step:n});S.types=S.types||[];
 const nav=next=>`<div class="ob-row">${btn('back','Back')}<span>${n===1||n===2?btn('skip','Skip'):''} ${btn('next',next,1)}</span></div>`;
@@ -46,8 +49,8 @@ const keys=['nick','name','motto'],pages=[
 ['Mau dipanggil apa?','Biar Atria tahu cara menyapamu.',()=>field('Nama panggilan','nick',24)],
 ['Give your world a name.','Every great creation starts somewhere. What should we call your project?',()=>field('Project Name','name',24)],
 ["What's your vision?",'Give your project a short motto that represents its spirit.',()=>field('Project Motto','motto',80)],
-['Choose your creative direction.','You can select multiple options.',()=>`<div class="ob-cards">${TYPES.map(t=>`<button data-a="pick" aria-pressed="${S.types.includes(t)}">${t}</button>`).join('')}</div>`],
-['Ready to begin?','Here is your world.',()=>`<h3>${esc(S.name||'Atlas')}</h3><p>${esc(S.motto||'No motto yet')}</p><p class="muted">${esc(S.types.join(', '))}</p>`]];
+['Choose your creative direction.','You can select multiple options.',()=>`<div class="ob-cards">${TYPES.map(t=>`<button data-a="pick" data-v="${t}" aria-pressed="${S.types.includes(t)}">${t}</button>`).join('')}</div>`],
+['Ready to begin?','Here is your world.',()=>`<h3>${esc(S.name||'Atlas')}</h3><p>${esc(S.motto||'No motto yet')}</p><p class="muted">${esc(S.types.map(t=>window.AtriaI18n?AtriaI18n.tr(t,localStorage.atria_lang):t).join(', '))}</p>`]];
 const[h,d,body]=pages[n];
 const sync=()=>{const x=root.querySelector('[data-a=next]');x.disabled=(n===0&&!$('#obv').value.trim())||(n===3&&!S.types.length)};
 const keep=()=>{const v=$('#obv');if(v)put({[keys[n]]:v.value.trim()})};
@@ -55,7 +58,7 @@ screen(`<h2>${h}</h2><p>${d}</p>${body()}${nav(n===4?'Start Your World':'Continu
 back:()=>{keep();n?setup(n-1):welcome()},
 skip:()=>{put({[keys[n]]:''});setup(n+1)},
 next:()=>{keep();if(n<4)return setup(n+1);start()},
-pick:b=>{const t=b.textContent,on=!S.types.includes(t);put({types:on?[...S.types,t]:S.types.filter(x=>x!==t)});b.setAttribute('aria-pressed',on);sync()}});
+pick:b=>{const t=b.dataset.v,on=!S.types.includes(t);put({types:on?[...S.types,t]:S.types.filter(x=>x!==t)});b.setAttribute('aria-pressed',on);sync()}});
 sync();$('#obv')?.addEventListener('input',()=>{keep();sync()})}
 function start(){try{const h=JSON.parse(localStorage.getItem('sa_home'))||{},p={...h};if(!h.title&&S.name)p.title=S.name;if(!h.motto&&S.motto)p.motto=S.motto;localStorage.setItem('sa_home',JSON.stringify(p))}catch(e){}tour(0)}
 
@@ -68,7 +71,7 @@ const ready=id=>{const i=$(id);return i&&i.value.trim()&&Date.now()-typed>1100};
 const BIO='Partner kerjamu yang siap membantu mengatur, mencatat, dan memantau setiap progres agar semua tetap terarah.';
 async function autofill(type,name){const me=cur;me.typing=1;document.activeElement?.blur();
 const write=async(q,v,ms)=>{const i=$(q);if(!i)return;for(let n=1;n<=v.length;n++){i.value=v.slice(0,n);await new Promise(r=>setTimeout(r,ms))}};
-await write('#fn',name,70);if(type==='characters'){const g=$('#fg');if(g)g.value='female';await write('#fsummary',BIO,12);put({auto:1})}me.typing=0;me.filled=1}
+await write('#fn',name,70);if(type==='characters'){const g=$('#fg');if(g)g.value='female';await write('#fsummary',localStorage.atria_lang==='en'?'Your work partner, ready to help organize, record, and track every bit of progress so everything stays on course.':BIO,12);put({auto:1})}me.typing=0;me.filled=1}
 const toPage=(p,t,enter)=>({enter,path:()=>[[nav(p),t]],done:()=>page===p});
 const create=(k,type,name,pg,ask,menu,add)=>({pg,type,base:()=>data.filter(x=>x.type===type).length,
 done:m=>{const l=data.filter(x=>x.type===type);if(l.length>m.base){const x=l[l.length-1];put({[k]:x.id});
@@ -83,6 +86,8 @@ toPage('map','Sekarang, intip petamu'),
 create('cid','characters','Atria','map','Siapa nama tokoh pertamamu?','Duniamu masih sepi nih.\nKita isi, yuk','Lahirkan tokoh baru di sini'),
 toPage('graph','Lihat dia di sini',()=>{gv='chars';fokus=null}),
 {pg:'graph',path:()=>[['#veil .tc','Ini kartunya.\nTutup lewat panah kalau udah'],[`#main g.n[data-id="${pick('cid','characters')}"]`,fokus===pick('cid','characters')?'Sekali lagi!':'Kenalan dulu, tap dia']],done:m=>{if($('#veil'))m.seen=1;else return m.seen||!pick('cid','characters')}},
+toPage('home','Pulang dulu, yuk'),
+{pg:'home',ok:'#modal button.primary',need:()=>[...document.querySelectorAll('.h_cast')].some(e=>e.value===pick('cid','characters')),path:m=>[$('.h_cast')&&!m.s.need()?['.h_cast','Pilih tokohmu di sini']:['#modal button.primary','Tap Confirm'],['#setCast','Ganti karakter utamamu di sini'],['#themeBtn','Ini rumahmu.\nBuka roda giginya, yuk']],done:m=>m.hit},
 create('pid','places','Atlas','graph','Mau dinamain apa\ntempat pertamamu?','Tokohmu butuh tempat tinggal','Bangun tempat baru di sini'),
 {pg:'graph',enter:()=>{gv='chars';fokus=pick('cid','characters');if(page==='graph')render()},path:()=>page==='graph'?[[`#main g.n[data-id="${pick('cid','characters')}"]`,'Lihat, mereka udah terhubung',null,{hi:['#main',nav('map')],next:[nav('map'),'ketuk untuk melanjutkan']}]]:[[nav('graph'),'Cek, mereka udah nyambung?']],done:()=>page==='map'},
 {pg:'map',path:()=>[[`.inv button[onclick="build('${pick('pid','places')}')"]`,'Taruh dia di peta'],['button.build','Tempat barumu nunggu di sini']],done:()=>!pick('pid','places')||!!byId(pick('pid','places')).map},
@@ -98,7 +103,7 @@ toPage('studio','Ada yang nunggu kamu'),
 // Delivery box hitbox inside the room canvas (same numbers as onRoomTap).
 function giftBox(){const c=$('#room');if(!c||!shown(c))return null;const r=c.getBoundingClientRect(),kx=r.width/AtriaArt.W,ky=r.height/AtriaArt.H;return{el:c,rect:new DOMRect(r.left+94*kx,r.top+114*ky,38*kx,26*ky)}}
 function intro(n){cur=null;cancelAnimationFrame(raf);box=null;reset();
-screen(`<img class="ob-art" src="icon-192.png" alt=""><h2>Kenalin, Atria</h2><p>Partner digitalmu yang bantu track pekerjaan dan nemenin kamu berkarya.</p>${btn('go','Lanjutkan',1)}`,{go:()=>{const el=root;el.classList.add('ob-out');setTimeout(()=>{if(root===el)tour(n+1)},450)}});root.classList.add('ob-in')}
+screen(`<img class="ob-art" src="icon-192.png" alt=""><h2>Meet Atria</h2><p>Your digital partner who helps track your work and keeps you company while you create.</p>${btn('go','Continue on',1)}`,{go:()=>{const el=root;el.classList.add('ob-out');setTimeout(()=>{if(root===el)tour(n+1)},450)}});root.classList.add('ob-in')}
 const isWelcome=()=>$('#m_title')?.value.trim().toLowerCase()==='welcome';
 function chapterStep(){
 if($('#editor')){if(S.written)return['#e_back','Udah jadi.\nTap Selesai'];atriaWrite();return['#editor .eh b','Atria lagi nulis buat kamu...',null,{hi:['#editor'],lock:1}]}
@@ -112,7 +117,7 @@ const step=t=>{if(!b.isConnected){writing=null;window.atlaWords=reward;return}st
 b.innerHTML=words.slice(0,Math.ceil(k*words.length)).join('').split(/\r?\n/).map(l=>`<div>${esc(l)||'<br>'}</div>`).join('');b.scrollTop=b.scrollHeight;
 if(k<1)return requestAnimationFrame(step);b.dispatchEvent(new Event('input'));setTimeout(()=>{window.atlaWords=reward;put({written:1})},900)};requestAnimationFrame(step)}
 function letter(){if($('#giftLetter'))return;const v=document.createElement('div');v.id='giftLetter';
-v.innerHTML=`<div id="glCard"><h2>WELCOME</h2><small>TO</small><div class="gl-name">${esc(S.nick||'Partner')}</div><p>Aku di sini untuk membantumu mengatur pekerjaan, memantau progres, dan menjaga setiap rencana tetap terarah.</p><p>Mari tumbuh dan capai lebih banyak hal bersama. Ini hadiah kecil dariku untuk memulai perjalanan kita!</p><div class="gl-sign"><button id="glStamp" aria-label="Stempel"></button><div><span>with love</span><b>ATRIA</b></div></div></div>`;
+v.innerHTML=`<div id="glCard"><h2>WELCOME</h2><small>TO</small><div class="gl-name">${esc(S.nick||'Partner')}</div><p>I'm here to help you organize your work, track your progress, and keep every plan on course.</p><p>Let's grow and achieve more together. Here's a little gift from me to start our journey!</p><div class="gl-sign"><button id="glStamp" aria-label="Stempel"></button><div><span>with love</span><b>ATRIA</b></div></div></div>`;
 document.body.append(v);const b=v.querySelector('#glStamp');b.onclick=()=>{if(b.firstChild)return;b.innerHTML='<img src="icon-192.png" alt="">';setTimeout(()=>{v.remove();window.atlasClaimGift()},1300)}}
 const openDeliv=AtriaUI.openDelivery;AtriaUI.openDelivery=function(){return window.atlasWelcomeGiftPending?.()?letter():openDeliv.apply(this,arguments)};
 function reset(){$('#modal').style.paddingBottom='';closeModal();if(typeof closeCard==='function')closeCard();$('#fab').open=false;const p=$('#setPanel');if(p){p.hidden=true;p.classList.remove('open')}}
@@ -127,7 +132,7 @@ if(typeof sel==='function')ok=t.el===e.target&&inside(t.rect,e);
 else{const allow=[t.el.closest('g.n')||t.el.closest('label')||t.el,$('#modal'),...(o?.hi||[]).map($),!o&&$('#veil')];ok=allow.some(a=>a?.contains(e.target));
 if(o?.next&&!m.ready2&&(e.target.closest(o.next[0])||e.target.id==='veil'))ok=false;
 if(o?.next&&m.ready2&&e.target.closest(o.next[0]))ok=true}
-if(o?.lock)ok=false;if(sel==='#m_title'||sel==='#m_save'){if(e.target.closest('#m_save')&&!isWelcome())ok=false}
+if(o?.lock)ok=false;if(m.s.need&&e.target.closest(m.s.ok)&&!m.s.need())ok=false;if(sel==='#m_title'||sel==='#m_save'){if(e.target.closest('#m_save')&&!isWelcome())ok=false}
 if(ok){if(e.type==='click'&&m.s.ok&&e.target.closest(m.s.ok)){m.freeze=1;setTimeout(()=>{m.hit=1;m.freeze=0},500)};return}
 e.preventDefault();e.stopPropagation()}
 addEventListener('touchmove',e=>{if(document.body.classList.contains('ob-on')&&e.touches.length>1)e.preventDefault()},{passive:false,capture:true});
@@ -175,12 +180,12 @@ if(above?y2>y1+10:y1>y2+10){const mx=(x1+x2)/2+(x1<x2?-34:34),my=(y1+y2)/2,an=Ma
 d.setAttribute('d',`M${x1} ${y1} Q${mx} ${my} ${x2} ${y2} M${tip(.5)} L${x2} ${y2} L${tip(-.5)}`)}else d.setAttribute('d','')}}
 function finish(){put({stage:'done'});screen(`<h2>Your World Awaits.</h2><p>Your map is ready, your ideas have a home, and your journey starts here. There's so much more to discover.</p>${btn('go','Explore Atlas',1)}<p class="muted">You can always explore Atlas at your own pace.</p>`,{go:()=>{clear();install()}})}
 const installed=()=>navigator.standalone||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
-function install(){if(installed()||S.noInstall)return;screen(`<h2>Take Atlas With You</h2><p>Keep your creative world just one tap away. Add Atlas to your home screen for a more app-like experience.</p><p>Semua file tersimpan lokal di perangkatmu. Tidak ada data yang diunggah sama sekali.</p><p><b>Your Work, Your World.</b></p><p id="obh" class="muted"></p><div class="ob-row" style="justify-content:center">${btn('yes','Install Atlas',1)}${btn('no','Maybe Later')}</div>`,{
+function install(){if(installed()||S.noInstall)return;screen(`<h2>Take Atlas With You</h2><p>Keep your creative world just one tap away. Add Atlas to your home screen for a more app-like experience.</p><p>All files are stored locally on your device. No data is uploaded at all.</p><p><b>Your Work, Your World.</b></p><p id="obh" class="muted"></p><div class="ob-row" style="justify-content:center">${btn('yes','Install Atlas',1)}${btn('no','Maybe Later')}</div>`,{
 no:()=>{put({noInstall:true});clear()},
 yes:async b=>{for(let i=0;i<30&&!(ev||window.atlasInstall);i++)await new Promise(r=>setTimeout(r,100));ev=ev||window.atlasInstall;if(ev){const e=ev;ev=window.atlasInstall=null;e.prompt();await e.userChoice;put({noInstall:true});clear()}else{$('#obh').textContent='Open your browser menu (⋮ or the Share button) and choose “Add to Home screen”.';b.hidden=true}}})}
 
 const replay=document.createElement('button');replay.textContent='Atlas tour';
 replay.onclick=()=>{$('#fab').open=false;tour(S.stage==='skipped'?S.step||0:0)};$('#amenu').append(replay);
-if(!S.stage){if(localStorage.getItem('sa_story_atlas')||localStorage.getItem('sa_home'))put({stage:'done'});else welcome()}
+if(!S.stage){if(localStorage.getItem('sa_story_atlas')||localStorage.getItem('sa_home'))put({stage:'done'});else language()}
 else if(S.stage==='setup')setup(S.step||0);else if(S.stage==='tour')tour(S.step||0);
 })();

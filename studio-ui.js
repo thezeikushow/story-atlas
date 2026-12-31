@@ -3572,6 +3572,7 @@ const AtriaUI = (() => {
       r.ing.forEach(i => { if (c.ingStock(i) <= 0) { c.addToCart('Ingredients', i); added++; } });
       if (!added) c.showToast(`You already have everything for ${r.name}!`);
       else c.showToast(`Added ${added} missing item${added === 1 ? '' : 's'} for ${r.name} to Atlopedia cart!`);
+      if (added) openAtlopedia(null, 'Cart'); // jump straight to the cart
     },
     kRemove: (type, idx) => { (type === 'seas' ? kSeas : kIng).splice(idx, 1); openKitchen(); },
     kClear: () => { kTools = []; kSeas = []; kIng = []; openKitchen(); },
