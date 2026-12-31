@@ -1690,7 +1690,7 @@
     }
 
     // Craving cloud: KITCHEN-ONLY finished dishes/drinks (not raw prep items like make_roti/make_mie) that Atria can cook!
-    const craftableRecipes = AtriaData.RECIPES.filter(r => r.id !== 'burnt' && !r.outputIng && r.tools.every(t => t === 'freezer' || !!A.cookware[t]));
+    const craftableRecipes = AtriaData.RECIPES.filter(r => r.id !== 'burnt' && !r.outputIng && !!A.unlockedRecipes[r.id] && r.tools.every(t => t === 'freezer' || !!A.cookware[t]));
     const wantsCraving = !asleep && !A.salon && !A.moving && !buffActive() && (A.modelJobs.length > 0 || A.energy <= 20) && craftableRecipes.length > 0;
     if (wantsCraving) {
       if (!A.craving || !craftableRecipes.some(r => r.id === A.craving)) {
