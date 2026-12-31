@@ -1795,8 +1795,8 @@ const AtriaUI = (() => {
         ${salonNote}
         ${busyHtml}
         <div class="fridge-sec">${modeLbl} Blueprints (${unlocked.length}) · Modeling (${c.A.modelJobs.length}/${maxM})</div>
-        ${bpCards || `<p class="muted" style="font-size:12px;margin:4px 0">${c.A.lang === 'id' ? `Belum ada blueprint <b>${modeLbl}</b>. Beli di Atlopedia → Resep.` : `No <b>${modeLbl}</b> blueprints unlocked yet. Buy in Atlopedia → Recipes.`}</p>`}
-        <button class="chip-btn" style="width:100%" onclick="closeId_s3d();AtriaUI.openAtlopedia('Recipes')">${c.A.lang === 'id' ? `Beli Blueprint ${modeLbl} di Atlopedia` : `Buy More ${modeLbl} Blueprints in Atlopedia`}</button>`;
+        ${bpCards || `<p class="muted" style="font-size:12px;margin:4px 0">${c.getLang() === 'id' ? `Belum ada blueprint <b>${modeLbl}</b>. Beli di Atlopedia → Resep.` : `No <b>${modeLbl}</b> blueprints unlocked yet. Buy in Atlopedia → Recipes.`}</p>`}
+        <button class="chip-btn" style="width:100%" onclick="closeId_s3d();AtriaUI.openAtlopedia('Recipes')">${c.getLang() === 'id' ? `Beli Blueprint ${modeLbl} di Atlopedia` : `Buy More ${modeLbl} Blueprints in Atlopedia`}</button>`;
     } else {
       const compatBps = modeReadyBps;
       const refPid = compatBps[0]?.pid || selP.id;
@@ -1849,7 +1849,7 @@ const AtriaUI = (() => {
           const qFull = c.A.printQueue.length >= maxQ;
           const btnLabel = !readyBp ? 'Model First' : lack ? `Need ${p.matPct}%` : canStartM ? 'Sinter' : qFull ? 'Queue Full' : 'Queue';
           return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(p.id)}<div><b>${c.esc(p.name)}</b><small>${c.esc(p.desc)}<br>Uses <b>${p.matPct}% ${selMat.name}</b> · Base ${p.base} ATLO · ${canStartM ? `Slot ${c.A.metalJobs.length}/${metMax}` : `Queue (${c.A.printQueue.length}/${maxQ})`}${!readyBp ? ' · Model in Blueprint tab' : ''}</small></div></div><button class="btn-solid" onclick="AtriaUI.s3dPrintMetal('${p.id}','${selMat.id}','${readyBp ? readyBp.id : ''}')" ${(lack || !readyBp || (!canStartM && qFull)) ? 'disabled' : ''}>${btnLabel}</button></div>`;
-        }).join('') || `<p class="muted" style="font-size:12px;margin:4px 0">${c.A.lang === 'id' ? 'Belum ada blueprint Metal. Beli di Atlopedia → Resep.' : 'No Metal blueprints unlocked yet. Buy in Atlopedia → Recipes.'}</p>`}
+        }).join('') || `<p class="muted" style="font-size:12px;margin:4px 0">${c.getLang() === 'id' ? 'Belum ada blueprint Metal. Beli di Atlopedia → Resep.' : 'No Metal blueprints unlocked yet. Buy in Atlopedia → Recipes.'}</p>`}
         ${c.A.metalJobs.length ? `<div class="fridge-sec">Sintering Now (${c.A.metalJobs.length}/${metMax})</div>` + c.A.metalJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">METAL</span></div>`).join('') : ''}
         ${c.A.printQueue.length ? `<div class="fridge-sec">Queued (${c.A.printQueue.length}/${maxQ})</div>` + c.A.printQueue.map((q, i) => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(q.pid)}<div><b>#${i + 1} ${c.esc(c.ALL_PROD_MAP[q.pid]?.name)}</b><small>${c.MAT_MAP[q.fil]?.name} (-${q.pctUsed || 25}%)</small></div></div><button class="chip-btn" onclick="AtriaUI.s3dCancelQ('${q.id}')">Cancel</button></div>`).join('') : ''}` : `
         ${aiBanner}
@@ -2239,7 +2239,7 @@ const AtriaUI = (() => {
         <div class="k-sec">Ingredients (Fridge ${c.fridgeSlotCount()}/${c.fridgeSlotMax()} · Freezer ${c.freezerSlotCount()}/${c.freezerSlotMax()})</div>
         <div class="k-pantry">${ownedFridgeIng.length ? ownedFridgeIng.map(i => `<button class="k-item" onclick="AtriaUI.kAdd('ing','${i.id}')">${AtriaArt.icon(i.id)}<small>${i.name} ×${c.ingStock(i.id)}</small></button>`).join('') : '<small class="muted">No ingredients in Fridge/Freezer — buy in Atlopedia.</small>'}</div>`;
     } else {
-      const isId = c.A.lang === 'id';
+      const isId = c.getLang() === 'id';
       const CAT_ORDER = [
         ['olahan', isId ? 'Bahan Olahan (Buat Dulu)' : 'Prep Ingredients (2-Step)', isId ? 'Olahan' : 'Prep'],
         ['roti', isId ? 'Roti, Pancake & Pizza' : 'Bread, Pancake & Pizza', isId ? 'Roti & Pizza' : 'Bread & Pizza'],
@@ -2387,7 +2387,7 @@ const AtriaUI = (() => {
     return `<span style="font-size:40px">${AtriaArt.icon(id)}</span>`;
   };
   function mktList(c) {
-    const isId = c.A.lang === 'id';
+    const isId = c.getLang() === 'id';
     const out = [];
     const rLvl = c.roomLevel();
     const add = (cat, shopCat, id, kind, lvl, extra) => {
@@ -2467,7 +2467,7 @@ const AtriaUI = (() => {
   }
   const mkBtn = (label, fn, on = false) => `<button class="chip-btn" style="color:${on ? '#fff' : '#1877f2'};border:1px solid #1877f2;background:${on ? '#1877f2' : '#fff'};font-weight:${on ? '700' : '500'};margin:3px" onclick="${fn}">${label}</button>`;
   function marketHtml(c) {
-    const isId = c.A.lang === 'id';
+    const isId = c.getLang() === 'id';
     const item = mktItem && mktList(c).find(x => x.key === mktItem);
     if (item) {
       const price = item.price == null ? (isId ? 'Tanya harga di ruko' : 'Ask price at shop') : `${item.price} ATLO`;
@@ -2578,7 +2578,7 @@ const AtriaUI = (() => {
     if (c.studioPage) c.studioPage();
   }
   function buffDesc(c, item) {
-    const isId = c.A.lang === 'id';
+    const isId = c.getLang() === 'id';
     const id = item.id || item.tool || 'shelf';
     const ad = (AtriaData.PRINTER_ATTACHMENTS || []).find(a => a.id === id);
     if (ad) return `[${ad.host.toUpperCase()} Top] ${ad.desc}`;
@@ -2883,9 +2883,9 @@ const AtriaUI = (() => {
     const map = { pc: ['pc', c.A.pcLvl], printer: ['fdm', c.A.printerLvl], resinLvl: ['resin', c.A.resinLvl], metalLvl: ['metal', c.A.metalLvl], fridge: ['fridge', c.A.fridgeLvl], kitchen: ['kitchen', c.A.kitchenLvl] };
     const [kind, lvl] = item.tool ? ['shop', c.A.shop.tools[item.tool]] : map[item.id] || [null, 0];
     const id = item.tool || item.id;
-    c.A.cod = { name: item.name, seller: SELLER[item.cat] || 'Penjual Marketplace', price: item.price, shopCat: item.shopCat, id: item.id, tool: item.tool, cargo: kind ? { kind, id, lvl: lvl || 1 } : null };
+    c.A.cod = { name: item.name, seller: mktSeller(item.cat, c.getLang() === 'id'), price: item.price, shopCat: item.shopCat, id: item.id, tool: item.tool, cargo: kind ? { kind, id, lvl: lvl || 1 } : null };
     const now = Date.now(), dur = 5000;
-    c.A.trip = { to: 'codlot', label: 'KE BALAI KOTA...', start: now, dur, end: now + dur };
+    c.A.trip = { to: 'codlot', label: c.getLang() === 'id' ? 'KE BALAI KOTA...' : 'TO TOWN HALL...', start: now, dur, end: now + dur };
     mktItem = null; mktAsked = false; c.keep();
     closeAll();
     ['bookVeil', 'pcVeil', 'posVeil', 'doorVeil', 'confirmVeil'].forEach(id => { const el = document.getElementById(id); if (el) el.remove(); });
@@ -2990,7 +2990,7 @@ const AtriaUI = (() => {
   }).forEach(([id, [text, art, sky]]) => { POSTS[id] = [text]; POST_ART[id] = [art]; SKY[id] = sky; });
   const seed = t => [...t].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
   function feedHtml(c, clients) {
-    const isId = c.A.lang === 'id';
+    const isId = c.getLang() === 'id';
     const today = c.day();
     const liked = c.A.likes?.d === today ? c.A.likes.ids : {};
     return [...clients].sort((a, b) => seed(today + a.id) - seed(today + b.id)).slice(0, 6).map(cli => {

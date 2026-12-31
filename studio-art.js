@@ -2446,7 +2446,7 @@ const AtriaArt = (() => {
       g.beginPath(); g.moveTo(74, 30); g.lineTo(111, 21); g.lineTo(148, 30); g.closePath(); g.fill(); g.stroke();
     }
     rbox(g, 79, 31, 64, 9, '#2D447A', OUT);
-    g.fillStyle = '#fffaf0'; g.font = 'bold 6px monospace'; g.textAlign = 'center'; g.fillText('BALAI KOTA', 111, 38);
+    g.fillStyle = '#fffaf0'; g.font = 'bold 6px monospace'; g.textAlign = 'center'; g.fillText(localStorage.getItem('atria_lang') === 'id' ? 'BALAI KOTA' : 'TOWN HALL', 111, 38);
     // Classical pillars + grand arched entrance + stone steps
     for (const cx of [74, 88, 128, 142]) {
       rbox(g, cx, 41, 6, 44, '#f8f2e4', OUT);
@@ -2459,12 +2459,6 @@ const AtriaArt = (() => {
     spx(g, 108, 72, 1.5, 2, '#f5cf78'); spx(g, 113, 72, 1.5, 2, '#f5cf78');
     rbox(g, 94, 84, 34, 4, '#d9d0bf', OUT);
     rbox(g, 90, 87, 42, 4, '#c7bca9', OUT);
-    // Flagpole left of plaza
-    px(g, 19, 18, 2, 68, '#94a3b8');
-    disc(g, 20, 17, 2, '#f5cf78');
-    const fw = (frame % 2 === 0) ? 0 : 1;
-    px(g, 21, 20, 14, 5, '#dc2626'); px(g, 21, 25 + fw * 0.4, 14, 5, '#fffaf2');
-
     // Curb, sidewalk & textured asphalt parking lot
     px(g, 0, 86, W, 6, '#d6cebf');
     px(g, 0, 91, W, 2, '#8b8378');

@@ -1599,8 +1599,8 @@
           showToast(`Arrived at ${sp.name}! (+${sp.bondGain} Bond)`);
         }
       } else {
-        quoteOverride = 'Home sweet studio! Thanks for taking me out today.';
-        showToast('Back home at Atria Studio!');
+        if (tr.to === 'home') quoteOverride = 'Home sweet studio! Thanks for taking me out today.';
+        if (tr.to === 'home') showToast('Back home at Atria Studio!');
       }
       sfx('donePrint');
     }
@@ -6808,14 +6808,14 @@
       const topics = AtriaData.SCENE_TALKS[loc] || [];
       const canPropose = loc === 'restaurant' && !!A.own.engagementRing && !A.married;
       const idLang = getLang() === 'id';
-      const hint = loc === 'park'
+      const hint = loc === 'codlot' ? (idLang ? 'Ketemuan sama penjual buat COD.' : 'Meeting the seller for COD.') : loc === 'park'
         ? (idLang ? 'Ketuk kursi (duduk), air mancur (+2 Bond), atau pohon.' : 'Tap bench (sit), fountain (+2 Bond), or tree.')
         : loc === 'beach'
           ? (idLang ? 'Ketuk kursi pantai (duduk), kerang (+2 Bond), atau dermaga.' : 'Tap beach chair (sit), seashell (+2 Bond), or pier.')
           : (idLang ? 'Pesan menu spesial di tempat (1x/hari).' : 'Order a special dine-in dish (1x/day).');
       const homeLabel = (ROOMS.find(r => r.id === A.room) || {}).name || 'Studio';
       return `<div class="scene-panel">
-        <div class="scene-top"><div><b>${esc(sp?.name || loc)}</b><small>${hint}</small></div><button class="chip-btn" onclick="returnHome()" style="display:inline-flex;align-items:center;gap:5px">${AtriaArt.ICONS.car}<span>${idLang ? `Pulang ke ${esc(homeLabel)}` : `Back to ${esc(homeLabel)}`}</span></button></div>
+        <div class="scene-top"><div><b>${esc(sp?.name || (loc === 'codlot' ? (idLang ? 'Balai Kota' : 'Town Hall') : loc))}</b><small>${hint}</small></div><button class="chip-btn" onclick="returnHome()" style="display:inline-flex;align-items:center;gap:5px">${AtriaArt.ICONS.car}<span>${idLang ? `Pulang ke ${esc(homeLabel)}` : `Back to ${esc(homeLabel)}`}</span></button></div>
         <div class="talk-chips">${topics.map(t => `<button onclick="talkAtScene('${t.id}')">${esc((idLang && t.labelId) ? t.labelId : t.label)}</button>`).join('')}</div>
         <div class="scene-acts">
           ${loc === 'restaurant' ? `<button class="btn-solid" onclick="AtriaUI.openRestMenu()">Exclusive Menu</button>` : ''}
