@@ -3037,6 +3037,8 @@
         if (HOUSE_KIND[A.room] !== 'resin') return null;
         return !A.own.resinPrinter ? { cat, id, name: 'Resin UV Printer', price: 240, once: true } : null;
       }
+      const batch = window.AtriaIndustrial?.items(HOUSE_KIND[A.room]).find(i => i.id === id);
+      if (batch) return !A.own[id] ? { cat: 'Upgrades', ...batch, once: true } : null;
       if (id === 'ultraclean') {
         if (roomLevel() < 2 || !A.own.resinPrinter) return null;
         return !A.own.ultraclean ? { cat: 'Upgrades', id: 'ultraclean', name: 'Ultrasonic Cleaner', price: 240, once: true } : null;

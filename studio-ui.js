@@ -1711,6 +1711,8 @@ const AtriaUI = (() => {
   // --- 3D Studio App inside PC (Blueprint & Print + FDM / Resin UV / Metal 3D!) ---
   let s3dTab = 'blueprint', s3dMode = 'fdm', s3dFil = null, s3dResin = null, s3dMetal = null;
   function openStudio3D(tabName) {
+    const house = HOUSE_KIND[ctx().A.room];
+    if (house === 'sls' || house === 'mjf') return window.AtriaIndustrial.open(house);
     if (tabName) s3dTab = tabName;
     const c = ctx();
     c.tick();
@@ -2388,10 +2390,16 @@ const AtriaUI = (() => {
       const r = c.resolveShopItem(shopCat, id);
       if (r && id !== c.A.deed?.id) out.push({ key: shopCat + ':' + id, cat, shopCat, id, name: r.name, price: r.price, img: () => thumb(kind || id, id, lvl), ...(extra || {}) });
     };
+    const kind = HOUSE_KIND[c.A.room] || 'fdm';
     const addAlways = (cat, shopCat, id, name, price, imgFn, lockedReason) => {
+      if (cat === 'Teknologi') { // only the machine gear that fits this property
+        const k = { fdm: 'fdm', res: 'resin', met: 'metal' }[/^(fdm|res|met)_/.exec(id)?.[1]] || (/resin|ultraclean/i.test(id) ? 'resin' : /metal/i.test(id) ? 'metal' : /^(slot\d|printer|printerLvl)$/.test(id) ? 'fdm' : null);
+        if (k && k !== kind && !/^(att|bp)_/.test(id)) return;
+      }
       out.push({ key: shopCat + ':' + id, cat, shopCat, id, name, price, locked: lockedReason || '', img: imgFn });
     };
     const inShop = c.A.location === 'shop' && !!c.A.shop;
+    (window.AtriaIndustrial?.items(kind) || []).filter(i => !c.A.own[i.id]).forEach(i => addAlways('Teknologi', 'Upgrades', i.id, i.name, i.price, () => AtriaArt.icon('pc')));
     c.ROOMS.filter(x => x.price > 0).forEach(x => add('Properti', 'Rooms', x.id, 'room'));
     if (!inShop) {
       // Extra Print Slots (up to 4 slots per printer!) — placed FIRST in Teknologi with unmistakable SLOT badges!
@@ -2411,7 +2419,7 @@ const AtriaUI = (() => {
       }
       add('Teknologi', 'Upgrades', 'pc', 'pc', c.A.pcLvl + 1);
       [['printer', 'fdm', c.A.printerLvl + 1], ['resinLvl', 'resin', (c.A.resinLvl || 1) + 1], ['metalLvl', 'metal', (c.A.metalLvl || 1) + 1]]
-        .forEach(([id, k, l]) => add('Teknologi', 'Upgrades', id, k, l));
+        .filter(([, k]) => k === kind).forEach(([id, k, l]) => add('Teknologi', 'Upgrades', id, k, l));
       // Resin UV Printer, standalone Ultrasonic Cleaner station & Metal 3D Printer ALWAYS visible in Marketplace!
       if (!c.A.own.resinPrinter) addAlways('Teknologi', 'Upgrades', 'resinPrinter', 'Resin UV Printer', 240, () => thumb('resin', 'resinPrinter', 1), rLvl < 2 ? (isId ? 'Butuh Properti Lv.2+' : 'Requires Property Lv.2+') : '');
       if (!c.A.own.ultraclean) addAlways('Teknologi', 'Upgrades', 'ultraclean', isId ? 'Ultrasonic Cleaner (Stasiun Cuci Resin)' : 'Ultrasonic Cleaner (Resin Wash Station)', 240, () => thumb('ultraclean', 'ultraclean', 1), !c.A.own.resinPrinter ? (isId ? 'Butuh Resin UV Printer' : 'Requires Resin UV Printer') : '');
