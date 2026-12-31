@@ -1519,13 +1519,7 @@ const AtriaUI = (() => {
         <button class="chip-btn${!equippedAddon ? ' on' : ''}" onclick="AtriaUI.eqAddon('${curType}','')">None</button>
         ${curAddons.map(a => `<button class="chip-btn${equippedAddon === a.id ? ' on' : ''}" onclick="AtriaUI.eqAddon('${curType}','${a.id}')">${c.esc(a.name)} (${c.esc(a.desc)})</button>`).join('')}
       </div>` : `<div class="fridge-sec">Top Attachment</div><p class="muted" style="font-size:11.5px;margin:2px 0 6px">Empty slot — buy attachments in Atlobook Marketplace (220–380 ATLO).</p>`;
-    const switcherHtml = `
-      <div class="s3d-mode" style="margin-bottom:2px">
-        <button class="${curType === 'fdm' ? 'on' : ''}" onclick="AtriaUI.setRoomPrinter('fdm')">Slot: FDM</button>
-        <button class="${curType === 'resin' ? 'on' : ''}" onclick="AtriaUI.setRoomPrinter('resin')" ${c.A.own.resinPrinter ? '' : 'disabled'}>Resin${c.A.own.resinPrinter ? '' : ` (Locked ${AtriaArt.ICONS.house} 2)`}</button>
-        <button class="${curType === 'metal' ? 'on' : ''}" onclick="AtriaUI.setRoomPrinter('metal')" ${c.A.own.metalPrinter ? '' : 'disabled'}>Metal${c.A.own.metalPrinter ? '' : ` (Locked ${AtriaArt.ICONS.house} 4)`}</button>
-      </div>
-      <small class="muted" style="font-size:10.5px;display:block;margin-bottom:4px">1 printer per property — Lv.${hostLvl}/10 · switch which machine is placed in your studio slot.</small>`;
+    const switcherHtml = ''; // one machine category per property
 
     makeVeil('printerVeil', `
       <div class="fridge-card">
