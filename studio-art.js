@@ -995,6 +995,7 @@ const AtriaArt = (() => {
     const k = HOUSE_KIND[st.room || 'bedroom'];
     if (k === 'resin') return st.own?.resinPrinter ? 'resin' : 'none';
     if (k === 'metal') return st.own?.metalPrinter ? 'metal' : 'none';
+    if (k !== 'fdm') return st.own?.[k + 'Printer'] ? k : 'none';
     return k;
   }
 
@@ -4694,7 +4695,9 @@ const AtriaArt = (() => {
     const up = isUpstairs(st), lounge = st.room === 'penthouse' && !up;
     const pType = activePrinterType(st);
     if (up) {
-      drawMjf(g, frame);
+      if (st.own?.mjfPrinter) drawMjf(g, frame);
+      const stock = Object.values(st.ind?.mjf?.stock || {}); // powder storage, bottom right
+      for (let i = 0; i < 5; i++) { const x = 144 + i * 15, h = Math.round(Math.min(1, (stock[i] || 0) / 50) * 20); px(g, x, 104, 13, 28, '#2f3742'); px(g, x + 2, 108, 9, 22, '#d9dee5'); px(g, x + 2, 130 - h, 9, h, '#c9a86a'); px(g, x, 101, 13, 4, '#4b8fd6'); }
       g.save(); g.translate(0, 34); drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null); g.restore();
       door(g, 101, 108, localStorage.getItem('atria_lang') === 'id' ? 'TURUN' : 'DOWN');
     } else if (lounge) { // lounge floor: rug, plants and a grand lamp instead of the workspace

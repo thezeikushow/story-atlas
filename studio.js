@@ -5771,7 +5771,7 @@
       const r = ev.currentTarget.getBoundingClientRect(), x = (ev.clientX - r.left) * AtriaArt.W / r.width, y = (ev.clientY - r.top) * AtriaArt.H / r.height;
       const up = A.phFloor === 2, hit = up ? x >= 98 && x <= 126 && y >= 106 : x >= 105 && x <= 133 && y >= 44 && y <= 78;
       if (hit) { A.phFloor = up ? 1 : 2; sfx('tap'); keep(); return studioPage(); }
-      if (up) { if (y >= 44 && y <= 84) showToast('MJF batch production is coming next.'); return; }
+      if (up) { if ((y >= 44 && y <= 84) || (x >= 142 && y >= 100)) window.AtriaIndustrial?.open('mjf'); return; }
     }
     if (A.moving || A.trip) {
       const now = Date.now();
