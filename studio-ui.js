@@ -3023,7 +3023,14 @@ const AtriaUI = (() => {
     if (body) body.scrollTop = top;
   }
 
+  // Contacts keeps its scroll position when you open a chat and come back.
+  let contactScroll = 0;
+  const contactBoxes = () => [...document.querySelectorAll('#bookVeil, #bookVeil .fb-card, #bookVeil .fb-body')];
   function openAtlobook(cid) {
+    if (bookClientId === '__msg__' && document.getElementById('bookVeil')) contactScroll = Math.max(0, ...contactBoxes().map(e => e.scrollTop));
+    requestAnimationFrame(() => {
+      if (bookClientId === '__msg__') contactBoxes().forEach(e => { if (e.scrollHeight > e.clientHeight) e.scrollTop = contactScroll; });
+    });
     if (cid !== undefined) bookClientId = cid;
     else if (!document.getElementById('bookVeil')) bookClientId = null;
     const c = ctx();
