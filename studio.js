@@ -7053,10 +7053,17 @@
         <div class="set-home">
           <button type="button" id="setTitle">Change title</button>
           <button type="button" id="setCast">Change character</button>
+          <button type="button" id="setFeedback">Feedback Center</button>
         </div>`;
       const openHome = fn => { panel.hidden = true; panel.classList.remove('open'); fn(); };
       panel.querySelector('#setTitle').onclick = () => openHome(titleForm);
       panel.querySelector('#setCast').onclick = () => openHome(castForm);
+      panel.querySelector('#setFeedback').onclick = () => openHome(() => {
+        const url = 'https://docs.google.com/forms/d/e/1FAIpQLSdqxlOzJj4-AeqhE1S4nBDyqb7ucBImEd4aLY_BOprbM4H0kg/viewform?usp=header';
+        modal(`<div class="modalhead"><h2>Feedback Center</h2><button onclick="closeModal()">Tutup</button></div><p>Kamu akan diarahkan keluar dari Atlas menuju halaman Google Form untuk mengirim masukan atau laporan bug.</p><div class="actions"><button onclick="closeModal()">Batal</button><button class="primary" id="fbGo">Lanjut ke Google Form</button></div>`);
+        const go = document.getElementById('fbGo');
+        if (go) go.onclick = () => { closeModal(); window.open(url, '_blank', 'noopener,noreferrer'); };
+      });
       panel.querySelector('#setBgm').onchange = e => AudioPrefs.set('bgm', e.target.checked);
       panel.querySelector('#setSfx').onchange = e => { AudioPrefs.set('sfx', e.target.checked); if (e.target.checked) sfx('tap'); };
       panel.querySelector('#setLangEn').onclick = () => { setLang('en'); renderPanel(); sfx('tap'); };

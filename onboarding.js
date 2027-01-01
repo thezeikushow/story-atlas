@@ -185,8 +185,6 @@ function install(){if(installed()||S.noInstall)return;screen(`<h2>Take Atlas Wit
 no:()=>{put({noInstall:true});clear()},
 yes:async b=>{for(let i=0;i<30&&!(ev||window.atlasInstall);i++)await new Promise(r=>setTimeout(r,100));ev=ev||window.atlasInstall;if(ev){const e=ev;ev=window.atlasInstall=null;e.prompt();await e.userChoice;put({noInstall:true});clear()}else{$('#obh').textContent='Open your browser menu (⋮ or the Share button) and choose “Add to Home screen”.';b.hidden=true}}})}
 
-const replay=document.createElement('button');replay.textContent='Atlas tour';
-replay.onclick=()=>{$('#fab').open=false;tour(S.stage==='skipped'?S.step||0:0)};$('#amenu').append(replay);
 if(!S.stage){if(localStorage.getItem('sa_story_atlas')||localStorage.getItem('sa_home'))put({stage:'done'});else language()}
 else if(S.stage==='setup')setup(S.step||0);else if(S.stage==='tour')tour(S.step||0);
 })();
