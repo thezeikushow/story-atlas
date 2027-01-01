@@ -31,11 +31,12 @@ const show=(f,i)=>f.style.transform=`translateX(${-i*step}px)`;
 function draw(){const c=ch[ci];$('rs').hidden=mode!=='book';speaker();v.className=mode;$('rc').value=ci;$('rm').value=mode;
 if(comic){const t=tags(c.html);v.innerHTML=t.length?t.map(i=>`<div class="pv">${i}</div>`).join(''):'<p class="empty">Chapter ini belum ada halaman.</p>';n=t.length||1;pi=Math.min(pi,n-1);v.children[pi]?.scrollIntoView({block:'start',inline:'start'})}
 else if(mode==='scroll'){v.innerHTML=`<article><h2>${esc(c.title)}</h2>${c.html}</article>`;n=1;v.scrollTop=pi}
-else{const[W,H]=PAPER[p.paper]||PAPER.A5,two=v.clientWidth>v.clientHeight&&v.clientWidth>=700,per=two?2:1;v.innerHTML=`<div class="bkstage${two?' two':''}"><div class="sheet"><div class="flow pg"><h2>${esc(c.title)}</h2>${c.html}</div></div>`;const st=v.firstChild,sh=st.firstChild,f=sh.firstChild,k=Math.min((v.clientWidth-16)/(W*per),(v.clientHeight-12)/H);
-st.style.cssText=`width:${W*per}px;height:${H}px;left:${(v.clientWidth-W*per*k)/2}px;top:${(v.clientHeight-H*k)/2}px;transform:scale(${k})`;step=W*per;
-f.style.cssText=`width:${W*per-2*PX}px;height:${H-2*PY}px;column-width:${W-2*PX}px;column-gap:${2*PX}px;column-fill:auto`;
+else{const G=atlasGeo(p),{W,H,T,B,L,R,CW}=G,two=v.clientWidth>v.clientHeight&&v.clientWidth>=700,per=two?2:1;v.innerHTML=`<div class="bkstage${two?' two':''}"><div class="sheet"><div class="flow pg"><h2>${esc(c.title)}</h2>${c.html}</div></div>`;const st=v.firstChild,sh=st.firstChild,f=sh.firstChild,k=Math.min((v.clientWidth-16)/(W*per),(v.clientHeight-12)/H);
+st.style.cssText=`width:${W*per}px;height:${H}px;left:${(v.clientWidth-W*per*k)/2}px;top:${(v.clientHeight-H*k)/2}px;transform:scale(${k})`;const gap=two?2*L:L+R,padL=two?R:L;step=per*(CW+gap);
+sh.style.padding=`${T}px 0 ${B}px ${padL}px`;
+f.style.cssText=`position:relative;width:${per*CW+(per-1)*gap}px;height:${H-T-B}px;column-width:${CW}px;column-gap:${gap}px;column-fill:auto`;
 if(pageAt!==null){pi=Math.floor(pageAt/per);pageAt=null}
-const fit=()=>{if(!f.isConnected)return;total=Math.max(1,Math.round((f.scrollWidth+2*PX)/W));n=Math.ceil(total/per);pi=Math.min(pi,n-1);spread=per;show(f,pi);label()};fit();document.fonts.ready.then(fit);f.querySelectorAll('img').forEach(i=>i.onload=fit);return}
+const fit=()=>{if(!f.isConnected)return;f.querySelectorAll('.rpn').forEach(x=>x.remove());total=Math.max(1,Math.round((f.scrollWidth+gap)/(CW+gap)));atlasMarks(f,total,G,p,two?step:CW+gap,two);n=Math.ceil(total/per);pi=Math.min(pi,n-1);spread=per;show(f,pi);label()};fit();document.fonts.ready.then(fit);f.querySelectorAll('img').forEach(i=>i.onload=fit);return}
 label()}
 const chap=d=>{if(!ch[ci+d])return;ci+=d;pi=d<0&&mode!=='scroll'?1e9:0;draw()};
 // Landscape spread: a 2D page curl around the spine. The book itself never moves.
