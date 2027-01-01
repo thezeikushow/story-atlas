@@ -11,9 +11,17 @@ tentang tempat ini.
 Tenang saja, nggak perlu menghafal semuanya sekarang. Kita bisa belajar
 sambil menjalani hari-hari bersama. Hehe!
 
+
+
+
+
+
+
+
+
 JADI, INI DUNIA KITA!
 
-1.  ATLABOOK — TEMPAT KITA BERTEMU BANYAK ORANG
+1. ATLABOOK — TEMPAT KITA BERTEMU BANYAK ORANG
 
 Pernah membuka Atlobook? Di sana kita bisa bertemu banyak orang, melihat
 profil mereka, dan mengobrol dengan para klien.
@@ -28,7 +36,8 @@ tambahan untuk bisnis kita.
 
 Dan kalau sedang mencari sesuatu, coba mampir ke Marketplace juga, ya!
 
-2.  ATLOPEDIA — TEMPAT KITA BELANJA
+
+2. ATLOPEDIA — TEMPAT KITA BELANJA
 
 Kalau Atlobook tempat kita bertemu orang, Atlopedia adalah tempat kita
 mencari berbagai kebutuhan.
@@ -45,7 +54,11 @@ kita cukup.
 Tapi jangan kalap belanja, ya! Aku tahu barang-barangnya menarik, tapi
 ATLO kita nggak tak terbatas. Hehe.
 
-3.  PRINTER 3D — AYO MEMBUAT SESUATU!
+
+
+
+
+3. PRINTER 3D — AYO MEMBUAT SESUATU!
 
 Nah, ini bagian yang menarik!
 
@@ -63,6 +76,10 @@ tersebut siap digunakan untuk mencetak produk.
 
 Kedua, mulai printing!
 
+
+
+
+
 Pindah ke tab Print, pilih printer dan material yang sesuai, lalu pilih
 blueprint yang sudah selesai.
 
@@ -71,18 +88,25 @@ selesai, jangan lupa ambil hasilnya!
 
 Oh iya, setiap printer punya material sendiri:
 
--   FDM menggunakan Filament.
--   Resin UV menggunakan UV Resin.
--   Metal menggunakan Metal Powder.
+- FDM menggunakan Filament.
+- Resin UV menggunakan UV Resin.
+- Metal menggunakan Metal Powder.
 
 Jadi, jangan sampai salah memasukkan bahan, ya. Aku nggak mau printer
 kita ngambek gara-gara itu!
+
+
+
+
+
+
+
 
 SEKARANG, TENTANG KITA ♡
 
 Oh, masih ada satu hal lagi! Kali ini tentang kita berdua.
 
-4.  DATE — BAGAIMANA KALAU KITA JALAN-JALAN?
+4. DATE — BAGAIMANA KALAU KITA JALAN-JALAN?
 
 Kita nggak harus menghabiskan seluruh waktu di studio, kan?
 
@@ -91,9 +115,11 @@ Sesekali, bagaimana kalau kita keluar dan bersenang-senang bersama?
 Kamu bisa mengajakku berkencan melalui pintu depan. Untuk sekarang, kita
 sudah punya beberapa tempat yang bisa dikunjungi.
 
--   Park: Bisa dikunjungi sejak awal.
--   Fine Dining: Terbuka setelah Bond kita mencapai 70.
--   Beach: Terbuka setelah Bond kita mencapai 140.
+- Park: Bisa dikunjungi sejak awal.
+- Fine Dining: Terbuka setelah Bond kita mencapai 70.
+- Beach: Terbuka setelah Bond kita mencapai 140.
+
+
 
 Setiap tempat punya waktu kunjungan dan pengalaman yang berbeda. Kita
 juga membutuhkan Energy untuk pergi berkencan, dan hanya bisa melakukan
@@ -102,11 +128,19 @@ satu date setiap hari.
 Setiap kencan bisa membantu meningkatkan Bond kita.
 
 Hmm… kapan-kapan kita coba Fine Dining, ya? Aku penasaran seperti apa
-makanannya!
+makanannya 
 
-5.  NGIDAM — KADANG AKU PUNYA KEINGINAN ANEH…
+
+5. Craving — KADANG AKU PUNYA KEINGINAN ANEH…
 
 E-eh, jangan tertawa dulu!
+
+
+
+
+
+
+
 
 Kadang aku bisa tiba-tiba menginginkan makanan tertentu. Namanya
 craving, atau kalau bahasa sederhananya… aku sedang ngidam!
@@ -123,7 +157,11 @@ mendapatkan bonus +2 Bond!
 Hehe, aku nggak selalu ngidam, kok. Tapi kalau muncul, jangan pura-pura
 nggak lihat, ya!
 
-6.  BOND — SEBERAPA DEKAT KITA?
+
+
+
+
+6. BOND — SEBERAPA DEKAT KITA?
 
 Terakhir, aku mau cerita tentang Bond.
 
@@ -135,12 +173,16 @@ makanan, dan melakukan interaksi lainnya.
 
 Hubungan kita punya enam tahap:
 
-1.  Stranger
-2.  Acquaintance
-3.  Friend
-4.  Close Friend
-5.  Sweetheart
-6.  Beloved
+1. Stranger
+2. Acquaintance
+3. Friend
+4. Close Friend
+5. Sweetheart
+6. Beloved
+
+
+
+
 
 Bond memiliki maksimal 350 poin yang terbagi dalam lima heart.
 
@@ -159,6 +201,9 @@ Masih banyak hal yang bisa kita lakukan di sini. Jadi, jangan takut
 mencoba sesuatu yang baru!
 
 Dan satu hal lagi…
+
+
+
 
 Jangan lupa istirahat kalau sudah lelah, ya. Kita memang punya banyak
 hal untuk dikerjakan, tapi aku juga ingin kamu menjaga dirimu sendiri.
