@@ -15,7 +15,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #editor .paper hr.pb::after{content:'Page Break';position:absolute;left:50%;top:0;transform:translate(-50%,-50%);padding:0 8px;font:italic 10px/14px 'Noto Serif',serif;color:var(--accent);background:var(--sheet);pointer-events:none}
 .gband{position:absolute;left:-2px;right:-2px;background:var(--bg);box-shadow:inset 0 6px 6px -6px #0005,inset 0 -6px 6px -6px #0005;z-index:3;user-select:none}
 .mhd,.mft,.rpn{position:absolute;min-height:20px;line-height:20px;font:italic 12px 'Noto Serif',serif;color:#999;z-index:4;outline:0;user-select:none}.mhd[contenteditable=true]{outline:1px dashed var(--accent);user-select:text}
-#editor{overflow:hidden;overscroll-behavior:contain}
+#editor{overflow:hidden;overscroll-behavior:contain;transition:height .24s cubic-bezier(.22,1,.36,1),top .24s cubic-bezier(.22,1,.36,1)}
 #editor .eh{display:flex;align-items:center;gap:6px;flex:none;background:var(--bg)}#editor .eh #e_state{flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.eh button svg,.eh button{vertical-align:middle}
 #etool button.on{background:color-mix(in srgb,var(--accent) 22%,transparent);border-radius:10px;color:var(--accent)}#etool button svg{display:block;margin:auto;transition:transform .25s}#etool [data-k=plus].open svg{transform:rotate(135deg)}.eh button:disabled{opacity:.35}
 .epanel{flex:none;background:var(--sheet);border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -4px 18px #0002;overflow:hidden;max-height:0;opacity:0;transform:translateY(14px);padding:0 16px;pointer-events:none;transition:max-height .28s cubic-bezier(.22,1,.36,1),opacity .2s ease,transform .28s cubic-bezier(.22,1,.36,1),padding .28s cubic-bezier(.22,1,.36,1)}
@@ -60,8 +60,10 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #rel .rfoot .rleg span{display:inline-flex;align-items:center;gap:2px}
 #rel .rfoot .rleg svg{width:10px;height:10px;fill:currentColor}
 #rel .rfoot .rhint{opacity:.7;font-style:italic}
-#etool{flex:none;display:flex;justify-content:center;align-items:center;gap:2px;margin:6px auto calc(6px + env(safe-area-inset-bottom,0px));padding:4px 6px;border-radius:28px;background:var(--sheet);box-shadow:0 2px 12px #0004;max-width:calc(100% - 14px);width:min(420px,calc(100% - 14px));box-sizing:border-box}
-#etool button,#itool button{flex:1;min-width:34px;max-width:48px;min-height:40px;padding:0 2px;border:0;background:none;color:var(--ink);font-size:17px}
+#etool{flex:none;display:flex;justify-content:center;align-items:center;gap:2px;margin:6px auto calc(8px + env(safe-area-inset-bottom,0px));padding:4px 6px;border-radius:28px;background:var(--sheet);box-shadow:0 2px 12px #0004;max-width:calc(100% - 14px);width:min(420px,calc(100% - 14px));box-sizing:border-box;transition:margin-bottom .24s cubic-bezier(.22,1,.36,1),transform .24s cubic-bezier(.22,1,.36,1),box-shadow .24s ease}
+#editor.kb #etool{margin-bottom:14px;box-shadow:0 4px 16px #0003}
+#etool button,#itool button{flex:1;min-width:34px;max-width:48px;min-height:40px;padding:0 2px;border:0;background:none;color:var(--ink);font-size:17px;border-radius:10px;transition:background-color .18s ease,color .18s ease,transform .14s ease}
+#etool button:active{transform:scale(.92)}
 #isel{position:absolute;border:1px solid #2b7de9;z-index:6;pointer-events:none}#isel i{position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;background:#fff;border:2px solid #2b7de9;pointer-events:auto;touch-action:none;font:12px/14px sans-serif;text-align:center;color:#2b7de9}
 #itool,#wmenu{position:fixed;z-index:12;background:var(--sheet);border-radius:10px;box-shadow:0 3px 16px #0006;display:flex;max-width:96vw;overflow-x:auto}#itool button{font-size:13px;min-width:48px;flex:none}
 #wmenu{flex-direction:column;max-height:60vh;overflow-y:auto}#wmenu button{padding:10px 18px;text-align:left;border:0;background:none;color:var(--ink)}
@@ -277,8 +279,9 @@ b.oncontextmenu=v=>{const i=document.elementsFromPoint(v.clientX,v.clientY).find
 paper.ondblclick=v=>{const top=(v.clientY-paper.getBoundingClientRect().top)/scale;const h=v.target.closest('.mhd')||(top%last_.STEP<last_.T&&paper.querySelectorAll('.mhd')[Math.floor(top/last_.STEP)]);if(!h)return;h.contentEditable='true';h.focus();
  h.onblur=()=>{h.contentEditable='false';project.header=h.textContent.trim().slice(0,80);put('projects',project);layout()};h.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();h.blur()}}};
 wrap.onscroll=()=>{if(sel)mark()};
-// Safe keyboard fitting using visualViewport without double-subtracting virtualKeyboard height
-const fit=()=>{if(!e.isConnected)return;const top=vv?Math.max(0,Math.round(vv.offsetTop)):0;let h=vv?vv.height:innerHeight;const r=vk?.boundingRect;if(r&&r.height>0&&r.y>100&&r.y+r.height<=innerHeight+4)h=Math.min(h,r.y-top);e.style.top=top+'px';e.style.bottom='auto';e.style.height=Math.max(160,Math.round(h))+'px'};
+// Safe keyboard fitting with smooth transition and bottom clearance above keyboard
+let maxH=Math.max(innerHeight,vv?.height||0),lastTop=-1,lastH=-1;
+const fit=()=>{if(!e.isConnected)return;const top=vv?Math.max(0,Math.round(vv.offsetTop)):0;let h=vv?vv.height:innerHeight;const r=vk?.boundingRect;if(r&&r.height>0&&r.y>100&&r.y+r.height<=innerHeight+4)h=Math.min(h,r.y-top);if(h>maxH)maxH=h;const kbOpen=maxH-h>100;e.classList.toggle('kb',kbOpen);const targetH=Math.max(160,Math.round(h)-(kbOpen?12:0));if(top!==lastTop||targetH!==lastH){lastTop=top;lastH=targetH;e.style.top=top+'px';e.style.bottom='auto';e.style.height=targetH+'px'}};
 vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);window.addEventListener('resize',fit);const poll=setInterval(fit,300);fit();
 const ro=new ResizeObserver(()=>{later(120);if(document.activeElement===b){const s=getSelection();if(s.rangeCount){const r=s.getRangeAt(0).getBoundingClientRect(),w=wrap.getBoundingClientRect();if(r.bottom>w.bottom-8)wrap.scrollTop+=r.bottom-w.bottom+40}}});ro.observe(wrap);
 const hide=()=>{if(document.visibilityState==='hidden')save()};document.addEventListener('visibilitychange',hide);document.fonts.ready.then(layout);layout();
