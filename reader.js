@@ -41,7 +41,7 @@ label()}
 const chap=d=>{if(!ch[ci+d])return;ci+=d;pi=d<0&&mode!=='scroll'?1e9:0;draw()};
 // Landscape spread: a 2D page curl around the spine. The book itself never moves.
 function flip(d){const t=pi+d,host=v.firstChild,base=host.firstChild,W=base.clientWidth/2,H=base.clientHeight,back=d<0;
-const half=(page,right)=>{const box=document.createElement('div'),c=base.cloneNode(true);box.style.cssText=`position:absolute;top:0;left:${right?W:0}px;width:${W}px;height:${H}px;overflow:hidden;background:var(--sheet);z-index:2`;c.style.cssText=`position:absolute;top:0;bottom:auto;right:auto;left:${right?-W:0}px;width:${2*W}px;height:${H}px;margin:0;box-shadow:none`;show(c.firstChild,page);box.append(c);return box};
+const half=(page,right)=>{const box=document.createElement('div'),c=base.cloneNode(true),cs=getComputedStyle(base),pad=cs.padding;box.style.cssText=`position:absolute;top:0;left:${right?W:0}px;width:${W}px;height:${H}px;overflow:hidden;background:var(--sheet);z-index:2`;c.style.cssText=`position:absolute;top:0;bottom:auto;right:auto;left:${right?-W:0}px;width:${2*W}px;height:${H}px;margin:0;box-shadow:none;box-sizing:border-box;padding:${pad}`;show(c.firstChild,page);box.append(c);return box};
 const still=half(pi,back),cur=half(pi,!back),flap=half(t,back),wrap=document.createElement('div'),shade=document.createElement('i');
 shade.style.cssText='position:absolute;inset:0;pointer-events:none';flap.append(shade);wrap.style.cssText=`position:absolute;inset:0;z-index:5;pointer-events:none;filter:drop-shadow(${back?6:-6}px 4px 10px #0005)`;wrap.append(flap);
 const nums=[...host.querySelectorAll('.rpn')];nums.forEach(n=>n.style.visibility='hidden');show(base.firstChild,t);host.append(still,cur,wrap);let q=back?1:0;
