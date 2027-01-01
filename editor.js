@@ -128,11 +128,11 @@ const dirty=()=>{$e('#e_state').textContent='Menyimpan…';clearTimeout(timer);t
 const later=(ms=120)=>{clearTimeout(lt);lt=setTimeout(layout,ms)};
 const caretY=()=>{const s=getSelection();if(!s.rangeCount||document.activeElement!==b||!b.contains(s.anchorNode))return null;const r=s.getRangeAt(0).cloneRange();r.collapse(true);const rect=r.getClientRects()[0]||r.getBoundingClientRect();if(!rect||(!rect.height&&!rect.top))return null;return rect.top-wrap.getBoundingClientRect().top};
 function layout(){if(!e.isConnected||paper.querySelector('.mhd[contenteditable=true]'))return;const G=geo(project),{o,W,H,T,B,L,R,CH}=G,GAP=T+B+18,STEP=CH+GAP;last_={...G,STEP};const top=wrap.scrollTop,cy0=caretY();Object.assign(paper.style,{width:W+'px',padding:`${T}px ${R}px ${B}px ${L}px`});
- b.querySelectorAll('.gapf').forEach(n=>n.remove());paper.querySelectorAll('.gband,.mhd,.mft').forEach(n=>n.remove());b.querySelectorAll('hr.pb').forEach(h=>h.style.height='0px');
+ b.querySelectorAll('.gapf').forEach(n=>n.remove());paper.querySelectorAll('.gband,.mhd,.mft').forEach(n=>n.remove());b.querySelectorAll('hr.pb').forEach(h=>{h.style.height='0px';if(h.parentNode!==b){const blk=h.closest('.ebody > *');if(blk&&blk!==h){const rng=document.createRange();rng.setStartAfter(h);rng.setEndAfter(blk.lastChild||h);const frag=rng.extractContents();blk.after(h);if(frag.textContent.trim()||frag.querySelector('img,table,hr,br')){const dv=document.createElement('div');dv.append(frag);h.after(dv)}}}});
  const y=n=>n.offsetTop+(n.offsetParent===b?b.offsetTop:0)-T;let pages=1;
  const gap=(n,at)=>{const a=document.createElement('i'),z=document.createElement('i');a.className=z.className='gapf';a.contentEditable=z.contentEditable='false';a.style.height=at+'px';z.style.cssText=`width:100%;height:${GAP}px`;/^(IMG|TABLE|HR)$/.test(n.tagName)?n.before(a,z):last?last.after(a,z):n.prepend(a,z);last=z};
  let last;
- for(const n of [...b.children]){if(n.matches('img[data-wrap=behind],img[data-wrap=front]'))continue;if(n.matches('hr.pb')){const end=pages*CH+(pages-1)*GAP;n.style.height=Math.max(0,end+GAP-y(n))+'px';pages++;continue}
+ for(const n of [...b.children]){if(n.matches('img[data-wrap=behind],img[data-wrap=front]'))continue;if(n.matches('hr.pb')){const ny=Math.max(0,y(n)),cur=Math.max(pages,Math.floor(ny/STEP)+1),h=Math.min(STEP,Math.max(0,cur*STEP-ny));n.style.height=h+'px';pages=cur+1;last=null;continue}
   last=null;let bound=pages*CH+(pages-1)*GAP;while(y(n)+n.offsetHeight>bound&&pages<500){const whole=/^(IMG|TABLE)$/.test(n.tagName);gap(n,whole?0:Math.max(0,bound-(last?bound-STEP+GAP:y(n))));pages++;bound+=STEP}}
  paper.style.height=T+pages*STEP-GAP+B+'px';
  for(let p=0;p<pages;p++){const t=p*STEP;paper.insertAdjacentHTML('beforeend',marks(G,project,p,L,t,'m')+(p<pages-1?`<div class="gband" style="top:${t+H}px;height:${STEP-H}px"></div>`:''))}
@@ -206,8 +206,8 @@ function showLayout(view){b.blur();if(!view)return closePanel();const el=documen
  const set=v=>{project.layout={...geo(project).o,...v};put('projects',project);layout();const badge=p.querySelector('.pbadge');if(badge)badge.textContent=project.layout.preset};
  p.onclick=v=>{const t=v.target.closest('button');if(!t)return;if(t.dataset.p){set({preset:t.dataset.p,...PRE[t.dataset.p]});return showLayout('size')}
   const d=t.dataset.v;if(d==='close')return closePanel();
-  if(d==='addpb'){insert('<hr class="pb"><div><br></div>');setTimeout(layout,30);return showLayout('break')}
-  if(d==='rmpb'){const pbs=b.querySelectorAll('hr.pb');const last=pbs[pbs.length-1];if(last){snap(1);last.remove();dirty();setTimeout(layout,30)}return showLayout('break')}
+  if(d==='addpb'){b.querySelectorAll('.gapf').forEach(n=>n.remove());insert('<hr class="pb"><div><br></div>');layout();return showLayout('break')}
+  if(d==='rmpb'){const pbs=b.querySelectorAll('hr.pb');const last=pbs[pbs.length-1];if(last){snap(1);last.remove();dirty();layout()}return showLayout('break')}
   showLayout(d)};
  p.oninput=v=>{const t=v.target,k=t.dataset.n;if(!k)return;const val=parseFloat(t.value);if(t.value===''||Number.isNaN(val)||(/^[wh]$/.test(k)&&val<8))return;set({[k]:val,...(/^[tblrwh]$/.test(k)?{preset:'Custom'}:{})})}}
 b.addEventListener('focus',()=>{if(openPanel)closePanel()});
