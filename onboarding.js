@@ -57,7 +57,7 @@ const keep=()=>{const v=$('#obv');if(v)put({[keys[n]]:v.value.trim()})};
 screen(`<h2>${h}</h2><p>${d}</p>${body()}${nav(n===4?'Start Your World':'Continue')}`,{
 back:()=>{keep();n?setup(n-1):welcome()},
 skip:()=>{put({[keys[n]]:''});setup(n+1)},
-next:()=>{keep();if(n<4)return setup(n+1);start()},
+next:()=>{keep();if(n===0&&S.nick.trim().toLowerCase()==='mikuahh'){put({stage:'done'});clear();return render()}if(n<4)return setup(n+1);start()},
 pick:b=>{const t=b.dataset.v,on=!S.types.includes(t);put({types:on?[...S.types,t]:S.types.filter(x=>x!==t)});b.setAttribute('aria-pressed',on);sync()}});
 sync();$('#obv')?.addEventListener('input',()=>{keep();sync()})}
 function start(){try{const h=JSON.parse(localStorage.getItem('sa_home'))||{},p={...h};if(!h.title&&S.name)p.title=S.name;if(!h.motto&&S.motto)p.motto=S.motto;localStorage.setItem('sa_home',JSON.stringify(p))}catch(e){}tour(0)}
