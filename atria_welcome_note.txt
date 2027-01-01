@@ -1,4 +1,5 @@
-CATATAN PERTAMA DARI ATRIA Sebuah catatan kecil dariku untukmu ♡
+CATATAN PERTAMA DARI ATRIA 
+Sebuah catatan kecil dariku untukmu ♡
 
 HAI! AKHIRNYA KITA BERTEMU!
 
@@ -10,8 +11,6 @@ tentang tempat ini.
 
 Tenang saja, nggak perlu menghafal semuanya sekarang. Kita bisa belajar
 sambil menjalani hari-hari bersama. Hehe!
-
-
 
 
 
@@ -89,13 +88,13 @@ selesai, jangan lupa ambil hasilnya!
 Oh iya, setiap printer punya material sendiri:
 
 - FDM menggunakan Filament.
-- Resin UV menggunakan UV Resin.
-- Metal menggunakan Metal Powder.
+- Printer UV menggunakan Resin.
+- Printer metal menggunakan Metal Powder.
+- Mesin SLS menggunakan Polymer powder.
+- Mesin FJM menggunakan ink.
 
 Jadi, jangan sampai salah memasukkan bahan, ya. Aku nggak mau printer
 kita ngambek gara-gara itu!
-
-
 
 
 
