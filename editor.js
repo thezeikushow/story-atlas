@@ -100,6 +100,7 @@ const I={
  layMargin:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v18M15 3v18M5 7h14M5 17h14" stroke="#4da6ff" stroke-width="1.5"/><rect x="5" y="3" width="14" height="18" stroke="currentColor" stroke-width="1.6"/></svg>',
  laySize:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h7l4 4v11H8zM15 6v4h4" stroke="currentColor" stroke-width="1.6"/><path d="M8 3h11M8 1.8v2.4M19 1.8v2.4M4.5 6v15M3.3 6h2.4M3.3 21h2.4" stroke="#4da6ff" stroke-width="1.6"/></svg>',
  layBreak:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v5h12V4M6 20v-5h12v5" stroke="currentColor" stroke-width="1.6"/><path d="M3 12h18" stroke="#4da6ff" stroke-width="1.6" stroke-dasharray="2.5 2.5"/></svg>',
+ layPage:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6zM14 3v4h4" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v6M9 14h6" stroke="#4da6ff" stroke-width="1.7"/></svg>',
  font:ic('<path d="M3.5 19L8.5 5l5 14M5.4 14h6.2"/><path d="M16 12.2c.6-1 1.6-1.4 2.8-1.2 1.2.2 1.9 1 1.9 2.3V19M20.7 15c-1-.3-2.1-.4-3-.1-1 .3-1.7 1-1.7 2.1 0 1.2 1 2 2.2 2 1.2 0 2-.7 2.5-1.6"/>'),
  hl:ic('<path d="M5 3v6h14V3M7 9v4h10V9M8 13v8l8-4v-4"/>'),
  img:ic('<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="15" cy="9" r="1.5"/><path d="M5 19l7-7 7 7"/>'),
@@ -115,7 +116,7 @@ e.innerHTML=`<div class="eh"><button id="e_back" aria-label="Selesai">✓</butto
 document.body.append(e);const $e=s=>e.querySelector(s),b=$e('.ebody'),paper=$e('.paper'),wrap=$e('.ewrap'),sizer=$e('.sizer'),tool=$e('#etool');
 let last_=geo(project),timer,range,sel=null,scale=1,plus=false,lt,pt=12,openPanel='';
 const count=t=>(t.match(/\S+/g)||[]).length;c.hi=Math.max(c.hi||0,count(b.innerText));
-const html=()=>{const x=b.cloneNode(true);x.querySelectorAll('.gapf').forEach(n=>n.remove());return x.innerHTML};
+const html=()=>{const x=b.cloneNode(true);x.querySelectorAll('.gapf').forEach(n=>n.remove());x.querySelectorAll('hr.pb').forEach(h=>h.style.height='');return x.innerHTML};
 const save=()=>{clearTimeout(timer);c.html=html();c.words=count(b.innerText);if(c.words>c.hi){atlaWords(c.words-c.hi);c.hi=c.words}return put('chapters',c).then(()=>$e('#e_state').textContent=c.words+' kata • tersimpan')};
 // own history: 5 steps, caret restored by character offset
 const hist=[];let stamp=0;
@@ -204,13 +205,14 @@ function showLayout(view){b.blur();if(!view)return closePanel();const el=documen
   main:row('margin',I.layMargin,'Margins',`${o.t} / ${o.b} / ${o.l} / ${o.r} cm`)+row('size',I.laySize,'Size',`${o.w} × ${o.h} cm`)+row('break',I.layBreak,'Breaks',pbCount?`${pbCount} page break`:'Sisipkan pemisah halaman'),
   margin:num('t','Top')+num('b','Bottom')+num('l','Left')+num('r','Right'),
   size:Object.entries(PRE).map(([k,v])=>`<button class="lrow ${o.preset===k?'on':''}" data-p="${k}"><span class="lic">${I.laySize}</span><span class="ltxt">${k==='A5'?'A5 Novel':'B5 Manuscript'}<small>${v.w} × ${v.h} cm</small></span><span class="chev">${o.preset===k?'✓':''}</span></button>`).join('')+'<div style="padding:8px 0 0;font-size:12px;color:var(--muted)">Custom</div>'+num('w','Lebar')+num('h','Tinggi'),
-  break:row('addpb',I.layBreak,'Page Break','Pindahkan teks setelah kursor ke halaman baru')+(pbCount?row('rmpb',I.x,'Hapus Page Break terakhir',`Tersedia ${pbCount} page break`):'')
+  break:row('addpb',I.layBreak,'Page Break','Pindahkan teks setelah kursor ke halaman baru')+row('addpg',I.layPage,'Add Page','Tambahkan 1 halaman kosong baru')+(pbCount?row('rmpb',I.x,'Hapus Page Break terakhir',`Tersedia ${pbCount} page break`):'')
  })[view];
  const p=mountPanel(el,'lay');
  const set=v=>{project.layout={...geo(project).o,...v};put('projects',project);layout();const badge=p.querySelector('.pbadge');if(badge)badge.textContent=project.layout.preset};
  p.onclick=v=>{const t=v.target.closest('button');if(!t)return;if(t.dataset.p){set({preset:t.dataset.p,...PRE[t.dataset.p]});return showLayout('size')}
   const d=t.dataset.v;if(d==='close')return closePanel();
   if(d==='addpb'){b.querySelectorAll('.gapf').forEach(n=>n.remove());insert('<hr class="pb"><div><br></div>');layout();return showLayout('break')}
+  if(d==='addpg'){b.querySelectorAll('.gapf').forEach(n=>n.remove());insert('<hr class="pb"><div class="blankpg"><br></div><hr class="pb"><div><br></div>');layout();return showLayout('break')}
   if(d==='rmpb'){const pbs=b.querySelectorAll('hr.pb');const last=pbs[pbs.length-1];if(last){snap(1);last.remove();dirty();layout()}return showLayout('break')}
   showLayout(d)};
  p.oninput=v=>{const t=v.target,k=t.dataset.n;if(!k)return;const val=parseFloat(t.value);if(t.value===''||Number.isNaN(val)||(/^[wh]$/.test(k)&&val<8))return;set({[k]:val,...(/^[tblrwh]$/.test(k)?{preset:'Custom'}:{})})}}
