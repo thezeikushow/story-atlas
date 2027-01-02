@@ -1836,16 +1836,19 @@ const AtriaUI = (() => {
           const on = m.id === selMat.id;
           return `<button class="s3d-fil ${on ? 'on' : ''}" onclick="AtriaUI.s3dMetal('${m.id}')">${AtriaArt.icon(m.id)}<span><b>${m.name.split(' ')[0]}</b><small>${arr.length ? `${arr.length}/5 (${totalPct}%)` : '0/5 Empty'}</small></span></button>`;
         }).join('')}</div>
-        <div class="fridge-sec">Metal Blueprints (${compatBps.length} ready)</div>
-        ${AtriaData.METAL_PRODUCTS.filter(p => c.isModelUnlocked(p.id)).map(p => {
-          const readyBp = compatBps.find(b => b.pid === p.id);
+        <div class="fridge-sec">Ready Blueprints (${compatBps.length})</div>
+        ${compatBps.length ? compatBps.map(bp => {
+          const p = c.ALL_PROD_MAP[bp.pid];
+          if (!p) return '';
+          const pctNeed = p.matPct || 25;
+          const ord = c.A.orders.find(o => o.status === 'accepted' && o.pid === bp.pid);
           const tot = (c.A.metalInv[selMat.id] || []).reduce((s, v) => s + v, 0);
-          const lack = tot < p.matPct;
+          const lack = tot < pctNeed;
           const canStartM = c.A.metalJobs.length < metMax;
           const qFull = c.A.printQueue.length >= maxQ;
-          const btnLabel = !readyBp ? 'Model First' : lack ? `Need ${p.matPct}%` : canStartM ? 'Sinter' : qFull ? 'Queue Full' : 'Queue';
-          return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(p.id)}<div><b>${c.esc(p.name)}</b><small>${c.esc(p.desc)}<br>Uses <b>${p.matPct}% ${selMat.name}</b> · Base ${p.base} ATLO · ${canStartM ? `Slot ${c.A.metalJobs.length}/${metMax}` : `Queue (${c.A.printQueue.length}/${maxQ})`}${!readyBp ? ' · Model in Blueprint tab' : ''}</small></div></div><button class="btn-solid" onclick="AtriaUI.s3dPrintMetal('${p.id}','${selMat.id}','${readyBp ? readyBp.id : ''}')" ${(lack || !readyBp || (!canStartM && qFull)) ? 'disabled' : ''}>${btnLabel}</button></div>`;
-        }).join('') || `<p class="muted" style="font-size:12px;margin:4px 0">${c.getLang() === 'id' ? 'Belum ada blueprint Metal. Beli di Atlopedia → Resep.' : 'No Metal blueprints unlocked yet. Buy in Atlopedia → Recipes.'}</p>`}
+          const btnLabel = lack ? `Need ${pctNeed}%` : canStartM ? 'Sinter' : qFull ? 'Queue Full' : 'Queue';
+          return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(bp.pid)}<div><b>${c.esc(p.name)}</b>${ord ? ` <span class="qty-b">NEED ${c.MAT_MAP[ord.fil]?.name.toUpperCase()}</span>` : ''}<small>Uses <b>${pctNeed}% ${selMat.name}</b> · ${canStartM ? `Starts now (${c.A.metalJobs.length}/${metMax})` : `Queue (${c.A.printQueue.length}/${maxQ})`}</small></div></div><button class="btn-solid" onclick="AtriaUI.s3dPrintMetal('${p.id}','${selMat.id}','${bp.id}')" ${(lack || (!canStartM && qFull)) ? 'disabled' : ''}>${btnLabel}</button></div>`;
+        }).join('') : `<p class="muted" style="font-size:12px;margin:4px 0">No Metal blueprints ready — model one in the <b>Blueprint</b> tab!</p>`}
         ${c.A.metalJobs.length ? `<div class="fridge-sec">Sintering Now (${c.A.metalJobs.length}/${metMax})</div>` + c.A.metalJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">METAL</span></div>`).join('') : ''}
         ${c.A.printQueue.length ? `<div class="fridge-sec">Queued (${c.A.printQueue.length}/${maxQ})</div>` + c.A.printQueue.map((q, i) => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(q.pid)}<div><b>#${i + 1} ${c.esc(c.ALL_PROD_MAP[q.pid]?.name)}</b><small>${c.MAT_MAP[q.fil]?.name} (-${q.pctUsed || 25}%)</small></div></div><button class="chip-btn" onclick="AtriaUI.s3dCancelQ('${q.id}')">Cancel</button></div>`).join('') : ''}` : `
         ${aiBanner}
