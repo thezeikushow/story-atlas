@@ -12,9 +12,9 @@ async function zoomCover(id){const p=await get('projects',id);if(!p)return;zoomI
 function collectGallery(p,ch){const imgs=[];if(p.cover)imgs.push(p.cover);for(const c of ch){const m=c.html?.match(/<img[^>]+src=["']([^"']+)["']/gi)||[];for(const tag of m){const sm=/src=["']([^"']+)["']/i.exec(tag);if(sm&&!imgs.includes(sm[1]))imgs.push(sm[1])}}return imgs}
 async function bookMenu(id){const p=await get('projects',id);if(!p)return;modal(`<div class="modalhead"><h2>${esc(p.title)}</h2><button onclick="closeModal()">Tutup</button></div><div class="bmenu-list"><button onclick="closeModal();projectForm('${p.id}')">Edit info</button>${p.src?`<button onclick="closeModal();srcFiles('${p.id}')">File asli</button>`:''}<button class="danger" onclick="closeModal();dropProject('${p.id}')">Hapus</button></div>`)}
 function switchBookTab(k){bookTab=k;document.querySelectorAll('.btabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===k));document.querySelectorAll('.bpane').forEach(p=>p.hidden=p.dataset.p!==k)}
-function openBook(id){openId=id;bookTab='info';history.pushState({atlas:'book',id},'');bookPage()}
-function closeBook(){openId=null;if(history.state?.atlas==='book')history.back();else bookPage()}
-addEventListener('popstate',()=>{if(document.getElementById('editor')||document.getElementById('reader'))return;const z=document.getElementById('cvZoom');if(z){window._atlasNavAt=Date.now();z.click();return}if(page==='book'&&openId){window._atlasNavAt=Date.now();openId=null;bookPage()}});
+function openBook(id){openId=id;window._atlasBookOpen=true;bookTab='info';history.pushState({atlas:'book',id},'');bookPage()}
+function closeBook(){window._atlasNavAt=Date.now();openId=null;window._atlasBookOpen=false;bookPage();if(history.state?.atlas==='book')history.back()}
+addEventListener('popstate',()=>{if(document.getElementById('editor')||document.getElementById('reader'))return;const z=document.getElementById('cvZoom');if(z){window._atlasNavAt=Date.now();z.click();return}if(page==='book'&&openId){window._atlasNavAt=Date.now();openId=null;window._atlasBookOpen=false;bookPage()}});
 async function bookPage(){
 const keepScroll=openId&&document.querySelector('.bhero');
 if(!keepScroll)main.innerHTML='<p class="muted">Memuat rak…</p>';

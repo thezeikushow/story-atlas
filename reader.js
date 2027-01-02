@@ -12,12 +12,17 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #editor .paper .ebody{padding:0;margin:0;max-width:none;width:100%;overflow:visible;flex:none;font:inherit}
 #editor .paper hr.pb{height:0;break-after:auto}
 .pline{position:absolute;left:0;right:0;border-top:2px dashed #8887;pointer-events:none;font:11px sans-serif;color:#888;text-align:right;padding-right:6px;user-select:none}
-#reader .rt{background:var(--bg);border-bottom:1px solid var(--line);padding:6px 10px;gap:8px;min-height:54px;transition:opacity .2s ease,transform .2s ease}
+#reader .rt{position:fixed;top:0;left:0;right:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(6px + env(safe-area-inset-top)) 10px 6px;gap:8px;min-height:54px;transition:opacity .2s ease,transform .2s ease}
 #reader .rt-mid{flex:1;min-width:0;display:grid;line-height:1.2}
 #reader .rt-mid b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 #reader .rt-mid small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
 #reader .rt-btn{width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--sheet);border:1px solid var(--line);color:var(--ink);flex:none}
-#reader .rb{flex-direction:column;gap:8px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);transition:opacity .2s ease,transform .2s ease}
+#reader .rb{position:fixed;bottom:0;left:0;right:0;z-index:5;flex-direction:column;gap:8px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);transition:opacity .2s ease,transform .2s ease}
+#rv{width:100%;height:100%}
+#rv.scroll article{padding-top:76px;padding-bottom:120px}
+#rv.scroll .pv:first-child{padding-top:60px}
+#rv.scroll .pv:last-child{padding-bottom:110px}
+#rv .pv img{transform-origin:center center;transition:transform .16s ease-out;touch-action:pan-y pinch-zoom}
 #reader .rb-prog{display:flex;align-items:center;gap:10px;width:100%;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 #reader .rb-prog[hidden]{display:none}
 #reader .rb-track{flex:1;height:5px;border-radius:999px;background:var(--line);overflow:hidden}
@@ -95,8 +100,8 @@ const show=(f,i)=>f.style.transform=`translateX(${-i*step}px)`;
 function draw(){const c=ch[ci];v.className=mode+(comic&&imgFit!=='w'?' fit-'+imgFit:'');
 if(comic){const t=tags(c.html);v.innerHTML=t.length?t.map(i=>`<div class="pv">${i}</div>`).join(''):`<p class="empty">${en?'No pages in this chapter.':'Chapter ini belum ada halaman.'}</p>`;n=t.length||1;pi=Math.min(pi,n-1);v.children[pi]?.scrollIntoView({block:'start',inline:'start'})}
 else if(mode==='scroll'){v.innerHTML=`<article><h2>${esc(c.title)}</h2>${c.html}</article>`;n=1;v.scrollTop=pi}
-else{const G=atlasGeo(p),{W,H,T,B,L,R,CW}=G,two=v.clientWidth>v.clientHeight&&v.clientWidth>=700,per=two?2:1;v.innerHTML=`<div class="bkstage${two?' two':''}"><div class="sheet"><div class="flow pg"><h2>${esc(c.title)}</h2>${c.html}</div></div>`;const st=v.firstChild,sh=st.firstChild,f=sh.firstChild,k=Math.min((v.clientWidth-16)/(W*per),(v.clientHeight-12)/H);
-st.style.cssText=`width:${W*per}px;height:${H}px;left:${(v.clientWidth-W*per*k)/2}px;top:${(v.clientHeight-H*k)/2}px;transform:scale(${k})`;const gap=two?2*L:L+R,padL=two?R:L;step=per*(CW+gap);
+else{const G=atlasGeo(p),{W,H,T,B,L,R,CW}=G,two=v.clientWidth>v.clientHeight&&v.clientWidth>=700,per=two?2:1;v.innerHTML=`<div class="bkstage${two?' two':''}"><div class="sheet"><div class="flow pg"><h2>${esc(c.title)}</h2>${c.html}</div></div>`;const st=v.firstChild,sh=st.firstChild,f=sh.firstChild,k=Math.min(v.clientWidth/(W*per),v.clientHeight/H);
+st.style.cssText=`width:${W*per}px;height:${H}px;left:${(v.clientWidth-W*per*k)/2}px;top:${(v.clientHeight-H*k)/2}px;transform:scale(${k})`;st.dataset.baseK=k;zScale=1;zX=0;zY=0;const gap=two?2*L:L+R,padL=two?R:L;step=per*(CW+gap);
 sh.style.padding=`${T}px 0 ${B}px ${padL}px`;
 f.style.cssText=`position:relative;width:${per*CW+(per-1)*gap}px;height:${H-T-B}px;column-width:${CW}px;column-gap:${gap}px;column-fill:auto`;
 if(pageAt!==null){pi=Math.floor(pageAt/per);pageAt=null}
@@ -160,15 +165,60 @@ return{set,finish(ok){const to=(d>0)===ok?1:0,from=q,dur=100+700*Math.abs(to-fro
 function turn(d){if(busy)return;const t=pi+d;if(mode==='scroll'||t<0||t>=n)return chap(d);
 if(comic)return v.children[t].scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'});
 busy=true;rustle();peel(d,false).finish(true)}
+let zScale=1,zX=0,zY=0,zImg=null,pinch0=null,pan0=null,lastTap=0;
+const applyBookZoom=()=>{const st=v.querySelector('.bkstage');if(!st)return;const bk=parseFloat(st.dataset.baseK)||1;st.style.transform=`translate(${zX}px,${zY}px) scale(${bk*zScale})`;st.style.transition=pinch0||pan0?'none':'transform .2s ease-out'};
+const applyImgZoom=(img)=>{if(!img)return;img.style.transition=pinch0||pan0?'none':'transform .18s ease-out';img.style.transform=zScale>1.01?`translate(${zX}px,${zY}px) scale(${zScale})`:'';img.style.position=zScale>1.01?'relative':'';img.style.zIndex=zScale>1.01?'3':''};
+const resetZoom=()=>{zScale=1;zX=0;zY=0;if(mode==='book'&&!comic)applyBookZoom();else if(zImg){applyImgZoom(zImg);zImg=null}};
+const dist2=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
 v.onscroll=()=>{if(mode==='book')return;if(!comic)pi=v.scrollTop;else if(mode==='scroll'){const i=[...v.children].findIndex(e=>e.offsetTop+e.offsetHeight>v.scrollTop+v.offsetTop+60);if(i>=0)pi=i}else pi=Math.round(Math.abs(v.scrollLeft)/v.clientWidth);label()};
-v.onclick=e=>{const x=e.clientX/innerWidth,back=mode==='rtl'?x>.67:x<.33,next=mode==='rtl'?x<.33:x>.67;if(mode!=='scroll'&&(back||next))turn(next?1:-1);else R.classList.toggle('full')};
+v.onclick=e=>{if(zScale>1.03)return;const x=e.clientX/innerWidth,back=mode==='rtl'?x>.67:x<.33,next=mode==='rtl'?x<.33:x>.67;if(mode!=='scroll'&&(back||next))turn(next?1:-1);else R.classList.toggle('full')};
 let tx=null,ty=0,drag=null;
-v.ontouchstart=e=>{if(mode==='book'&&!busy&&e.touches.length===1){tx=e.touches[0].clientX;ty=e.touches[0].clientY}};
-v.ontouchmove=e=>{if(tx===null||mode!=='book')return;const dx=e.touches[0].clientX-tx;if(!drag){const d=dx<0?1:-1;if(Math.abs(dx)<12||busy||pi+d<0||pi+d>=n)return;busy=true;drag={d,k:0,h:peel(d,ty<innerHeight/2)}}e.preventDefault();drag.k=Math.max(0,Math.min(1,-drag.d*dx/(v.clientWidth*.9)));drag.h.set(drag.d>0?drag.k:1-drag.k)};
-v.ontouchend=v.ontouchcancel=e=>{if(tx===null||mode!=='book')return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(drag){e.preventDefault();const g=drag,ok=e.type==='touchend'&&g.k>.22;drag=null;if(ok)rustle();g.h.finish(ok)}else if(Math.abs(dx)>50){e.preventDefault();chap(dx<0?1:-1)}};
+v.ontouchstart=e=>{
+ if(e.touches.length===2){
+  drag=null;tx=null;
+  const img=comic?e.target.closest('.pv img'):null;
+  if(comic&&!img)return;
+  if(comic&&zImg&&zImg!==img){zScale=1;zX=0;zY=0;applyImgZoom(zImg)}
+  zImg=img||null;
+  pinch0={d:dist2(e.touches)||1,s:zScale};
+  return;
+ }
+ if(e.touches.length===1){
+  const now=Date.now(),img=comic?e.target.closest('.pv img'):null;
+  if(now-lastTap<280&&(mode==='book'||img)){lastTap=0;if(zScale>1.02){e.preventDefault();resetZoom();return}}
+  lastTap=now;
+  if(zScale>1.02&&(mode==='book'||(comic&&img))){
+   if(comic)zImg=img;
+   pan0={x:e.touches[0].clientX-zX,y:e.touches[0].clientY-zY};
+   return;
+  }
+  if(mode==='book'&&!busy){tx=e.touches[0].clientX;ty=e.touches[0].clientY}
+ }
+};
+v.ontouchmove=e=>{
+ if(pinch0&&e.touches.length===2){
+  e.preventDefault();
+  zScale=Math.max(1,Math.min(3.5,pinch0.s*(dist2(e.touches)/pinch0.d)));
+  if(zScale<=1.02){zX=0;zY=0}
+  if(mode==='book'&&!comic)applyBookZoom();else applyImgZoom(zImg);
+  return;
+ }
+ if(pan0&&e.touches.length===1&&zScale>1.02){
+  e.preventDefault();
+  zX=e.touches[0].clientX-pan0.x;
+  zY=e.touches[0].clientY-pan0.y;
+  if(mode==='book'&&!comic)applyBookZoom();else applyImgZoom(zImg);
+  return;
+ }
+ if(tx===null||mode!=='book'||zScale>1.02)return;
+ const dx=e.touches[0].clientX-tx;if(!drag){const d=dx<0?1:-1;if(Math.abs(dx)<12||busy||pi+d<0||pi+d>=n)return;busy=true;drag={d,k:0,h:peel(d,ty<innerHeight/2)}}e.preventDefault();drag.k=Math.max(0,Math.min(1,-drag.d*dx/(v.clientWidth*.9)));drag.h.set(drag.d>0?drag.k:1-drag.k)};
+v.ontouchend=v.ontouchcancel=e=>{
+ if(pinch0&&e.touches.length<2){pinch0=null;if(zScale<=1.03)resetZoom();return}
+ if(pan0){pan0=null;return}
+ if(tx===null||mode!=='book')return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(drag){e.preventDefault();const g=drag,ok=e.type==='touchend'&&g.k>.22;drag=null;if(ok)rustle();g.h.finish(ok)}else if(Math.abs(dx)>50&&zScale<=1.02){e.preventDefault();chap(dx<0?1:-1)}};
 $('rl').onclick=()=>turn(mode==='rtl'?1:-1);$('rr').onclick=()=>turn(mode==='rtl'?-1:1);$('rnext').onclick=()=>chap(1);$('rmore').onclick=openSettings;
-const resize=()=>{if(mode==='book'&&!comic){pageAt=pi*spread;draw()}},close=()=>{window._atlasNavAt=Date.now();removeEventListener('resize',resize);removeEventListener('popstate',close);document.getElementById('rset')?.remove();document.getElementById('rset-back')?.remove();R.remove();if(then)then();else if(page==='book'&&typeof bookPage==='function')bookPage()};let then=null;$('re').onclick=()=>{const id=ch[ci].id,k=ci;then=()=>{afterEdit=()=>{afterEdit=null;openReader(pid,k)};openEditor(id)};history.back()};
-addEventListener('resize',resize);history.pushState({},'');addEventListener('popstate',close);$('rx').onclick=()=>history.back();draw()}
+const resize=()=>{if(mode==='book'&&!comic){pageAt=pi*spread;draw()}},close=()=>{window._atlasNavAt=Date.now();removeEventListener('resize',resize);removeEventListener('popstate',close);document.getElementById('rset')?.remove();document.getElementById('rset-back')?.remove();R.remove();if(then)then();else if(page==='book'&&typeof bookPage==='function')bookPage()};let then=null;$('re').onclick=()=>{const id=ch[ci].id,k=ci;then=()=>{afterEdit=()=>{afterEdit=null;openReader(pid,k)};openEditor(id)};close()};
+addEventListener('resize',resize);history.pushState({atlas:'reader'},'');addEventListener('popstate',close);$('rx').onclick=()=>{if(history.state?.atlas==='reader')history.back();else close()};draw()}
 function openPages(c){const box=document.createElement('div');box.id='pages';document.body.append(box);const list=tags(c.html),save=()=>{c.html=list.join('');c.words=0;return put('chapters',c)};
 const draw=()=>{box.innerHTML=`<div class="rt"><button data-a="x">← Selesai</button><b>${esc(c.title)}</b><small>${list.length} halaman</small></div><div class="grid">${list.map((h,i)=>`<figure>${h}<figcaption><button data-a="l" data-i="${i}">‹</button>${i+1}<button data-a="r" data-i="${i}">›</button><button data-a="d" data-i="${i}">×</button></figcaption></figure>`).join('')}<label>＋ Gambar / ZIP<input type="file" multiple accept="image/*,.zip" hidden></label></div>`;
 box.querySelector('input').onchange=async e=>{try{let get_=[];for(const f of [...e.target.files].sort(natural)){if(/\.zip$/i.test(f.name)){const z=await unzip(f);for(const name of [...z.keys()].filter(k=>IMG.test(k)&&!k.startsWith('__MACOSX')).sort((a,b)=>natural({name:a},{name:b})))get_.push(z.get(name))}else get_.push(async()=>f)}

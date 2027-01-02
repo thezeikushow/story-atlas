@@ -7108,7 +7108,7 @@
   window.addEventListener('popstate', () => {
     if (window._atlasNavAt && Date.now() - window._atlasNavAt < 500) return;
     if (document.getElementById('reader') || document.getElementById('editor') || document.getElementById('pages') || document.getElementById('cvZoom') || document.getElementById('rset')) return;
-    if (typeof page !== 'undefined' && page === 'book' && typeof openId !== 'undefined' && openId) return;
+    if (window._atlasBookOpen || (typeof page !== 'undefined' && page === 'book' && typeof openId !== 'undefined' && openId)) return;
     if (typeof AtriaUI !== 'undefined' && AtriaUI.closeTop()) {
       try { history.pushState({ atriaGuard: 1 }, ''); } catch (e) {}
       return;
