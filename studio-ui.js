@@ -2559,7 +2559,7 @@ const AtriaUI = (() => {
     let signed = false;
     document.getElementById('deedLater').onclick = () => {
       closeId('deedVeil');
-      goTo('home', 'PULANG...');
+      goTo('home', c.getLang() === 'id' ? 'PULANG...' : 'GOING HOME...');
     };
     document.getElementById('deedSigPad').onclick = () => {
       if (signed) return;
@@ -2590,7 +2590,7 @@ const AtriaUI = (() => {
         </div>`);
       document.getElementById('deedGoHome').onclick = () => {
         closeId('deedVeil');
-        goTo('home', 'PULANG...');
+        goTo('home', c.getLang() === 'id' ? 'PULANG...' : 'GOING HOME...');
       };
     };
   }
@@ -2910,7 +2910,7 @@ const AtriaUI = (() => {
     const map = { pc: ['pc', c.A.pcLvl], printer: ['fdm', c.A.printerLvl], resinLvl: ['resin', c.A.resinLvl], metalLvl: ['metal', c.A.metalLvl], fridge: ['fridge', c.A.fridgeLvl], kitchen: ['kitchen', c.A.kitchenLvl] };
     const [kind, lvl] = item.tool ? ['shop', c.A.shop.tools[item.tool]] : map[item.id] || [null, 0];
     const id = item.tool || item.id;
-    c.A.cod = { name: item.name, seller: mktSeller(item.cat, c.getLang() === 'id'), price: item.price, shopCat: item.shopCat, id: item.id, tool: item.tool, cargo: kind ? { kind, id, lvl: lvl || 1 } : null };
+    c.A.cod = { from: c.A.location, fromShopId: c.A.location === 'shop' ? c.A.shop?.id : null, name: item.name, seller: mktSeller(item.cat, c.getLang() === 'id'), price: item.price, shopCat: item.shopCat, id: item.id, tool: item.tool, cargo: kind ? { kind, id, lvl: lvl || 1 } : null };
     const now = Date.now(), dur = 5000;
     c.A.trip = { to: 'codlot', label: c.getLang() === 'id' ? 'KE BALAI KOTA...' : 'TO TOWN HALL...', start: now, dur, end: now + dur };
     mktItem = null; mktAsked = false; c.keep();
@@ -2954,7 +2954,9 @@ const AtriaUI = (() => {
         </div>
       </div>`);
     let busy = false;
-    document.getElementById('codNo').onclick = () => { delete c.A.cod; closeId('codVeil'); goTo('home', 'PULANG...'); };
+    const retTo = d.from === 'shop' ? 'shop' : 'home';
+    const retLbl = () => c.getLang() === 'id' ? (retTo === 'shop' ? 'KE TOKO...' : 'PULANG...') : (retTo === 'shop' ? 'BACK TO SHOP...' : 'GOING HOME...');
+    document.getElementById('codNo').onclick = () => { delete c.A.cod; closeId('codVeil'); goTo(retTo, retLbl()); };
     document.getElementById('codPay').onclick = async () => {
       if (busy) return; busy = true;
       d.paid = true;
@@ -2967,7 +2969,7 @@ const AtriaUI = (() => {
         c.claimDelivery(did);
       }
       if (d.cargo) d.cargo.lvl += 1; else d.cargo = { kind: null, id: d.id, lvl: 1 };
-      closeId('codVeil'); goTo('home', 'PULANG...');
+      closeId('codVeil'); goTo(retTo, retLbl());
     };
   }
   async function mktBuy() {
@@ -3255,7 +3257,7 @@ const AtriaUI = (() => {
     mktSetCat: t => { mktCat = t; openAtlobook(); },
     mktOpen: k => { mktItem = k; mktAsked = false; openAtlobook('__mkt__'); },
     mktAsk: () => { mktAsked = true; openAtlobook(); },
-    mktBuy, deedScene, goToDeed, deedContract, returnHome: () => goTo('home', 'PULANG...'), codGo, codPhone, goSalon, salonMenu,
+    mktBuy, deedScene, goToDeed, deedContract, returnHome: () => { const c = ctx(), to = c.A.cod?.from === 'shop' ? 'shop' : 'home', isId = c.getLang() === 'id'; goTo(to, isId ? (to === 'shop' ? 'KE TOKO...' : 'PULANG...') : (to === 'shop' ? 'BACK TO SHOP...' : 'GOING HOME...')); }, codGo, codPhone, goSalon, salonMenu,
     openDailyReport: reportId => {
       const c = ctx();
       const shop = c.A.shop;

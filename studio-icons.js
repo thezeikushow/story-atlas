@@ -759,6 +759,82 @@ window.AtriaIcons = (() => {
       b.rect(10, 7, 4, 3, '#e11d48'); b.set(11, 7, '#fda4af');
       b.dots([[5,7],[18,7],[5,16],[18,16]], '#e2e8f0');
     },
+    r_lamp: b => {
+      // Faceted crystal lamp shade with warm glowing filament core
+      b.rect(7, 18, 10, 4, O); b.rect(8, 19, 8, 2, '#64748b'); b.rect(10, 14, 4, 5, '#475569');
+      b.line(8, 4, 4, 14, O); b.line(16, 4, 20, 14, O); b.rect(7, 3, 10, 2, O); b.rect(4, 13, 16, 2, O);
+      b.rect(6, 5, 12, 8, '#38bdf8'); b.rect(8, 6, 8, 6, '#bae6fd'); b.rect(10, 7, 4, 4, '#fef08a');
+      b.rect(7, 5, 1, 8, '#e0f2fe'); b.rect(16, 5, 1, 8, '#0284c7'); b.set(11, 8, '#ffffff');
+    },
+    r_chess: b => {
+      // Carved resin chess king (dark) & queen (ivory) pieces on pedestal
+      b.rect(2, 19, 20, 3, O); b.rect(3, 20, 18, 1, '#94a3b8');
+      b.rect(5, 16, 6, 3, O); b.rect(6, 17, 4, 2, '#334155');
+      b.rect(6, 9, 4, 7, O); b.rect(7, 10, 2, 6, '#475569');
+      b.rect(5, 7, 6, 2, O); b.rect(6, 8, 4, 1, '#64748b');
+      b.rect(7, 3, 2, 4, O); b.rect(6, 4, 4, 1, '#cbd5e1');
+      b.rect(13, 16, 6, 3, O); b.rect(14, 17, 4, 2, '#cbd5e1');
+      b.rect(14, 10, 4, 6, O); b.rect(15, 11, 2, 5, '#f8fafc');
+      b.rect(13, 7, 6, 3, O); b.rect(14, 8, 4, 1, '#e2e8f0');
+      b.dots([[13,6],[15,5],[17,6]], '#f5cf78');
+    },
+    r_dental: b => {
+      // Orthodontic dental study arch model (pink gum base + ivory teeth)
+      b.ell(12, 14.5, 8.5, 5.5, O); b.ell(12, 14.5, 7.5, 4.5, '#f472b6'); b.ell(12, 15.5, 5.5, 2.8, '#db2777');
+      b.rect(5, 10, 14, 5, O); b.rect(6, 11, 12, 3, '#fffdf5');
+      for (const tx of [8, 11, 14, 17]) b.rect(tx, 10, 1, 5, '#d6d3d1');
+      b.rect(6, 9, 4, 2, '#ffffff'); b.rect(14, 9, 4, 2, '#ffffff'); b.set(11, 11, '#f8fafc');
+    },
+    m_valve: b => {
+      // Industrial machined metal valve manifold block with red handwheel & ports
+      b.rect(3, 11, 18, 9, O); b.rect(4, 12, 16, 7, '#64748b'); b.rect(4, 12, 16, 2, '#cbd5e1'); b.rect(4, 17, 16, 2, '#334155');
+      b.ell(8, 15.5, 2.2, 2.2, '#0f172a'); b.ell(16, 15.5, 2.2, 2.2, '#0f172a');
+      b.rect(10, 6, 4, 6, O); b.rect(11, 7, 2, 5, '#94a3b8');
+      b.rect(6, 4, 12, 3, O); b.rect(7, 5, 10, 1, '#ef4444'); b.set(8, 5, '#fca5a5');
+    },
+    m_impeller: b => {
+      // Machined titanium pump impeller rotor with curved blades
+      b.ell(12, 12, 8.2, 8.2, O); b.ell(12, 12, 7.2, 7.2, '#475569');
+      b.rect(10, 4, 4, 16, '#cbd5e1'); b.rect(4, 10, 16, 4, '#cbd5e1');
+      b.line(6, 6, 18, 18, '#94a3b8'); b.line(18, 6, 6, 18, '#94a3b8');
+      b.ell(12, 12, 3.6, 3.6, O); b.ell(12, 12, 2.6, 2.6, '#f59e0b'); b.ell(12, 12, 1.3, 1.3, '#1e293b');
+      b.set(11, 5, '#f8fafc');
+    },
+    m_ring: b => {
+      // Brushed steel signet ring blank with flat engraved face
+      b.ell(12, 13.5, 7, 6.2, O); b.ell(12, 13.5, 5.6, 4.8, '#94a3b8'); b.ell(12, 14, 3.2, 2.8, BG);
+      b.rect(7, 6, 10, 5, O); b.rect(8, 7, 8, 3, '#cbd5e1'); b.rect(9, 7, 6, 1, '#f8fafc');
+      b.set(10, 8, '#64748b'); b.set(13, 8, '#64748b');
+    },
+    m_hinge: b => {
+      // Aerospace CNC titanium butterfly hinge with brass pin
+      b.rect(2, 5, 8, 14, O); b.rect(3, 6, 6, 12, '#94a3b8'); b.rect(3, 6, 6, 1, '#e2e8f0');
+      b.rect(14, 5, 8, 14, O); b.rect(15, 6, 6, 12, '#64748b'); b.rect(15, 6, 6, 1, '#cbd5e1');
+      b.rect(10, 3, 4, 18, O); b.rect(11, 4, 2, 16, '#f59e0b'); b.rect(11, 4, 1, 16, '#fde68a');
+      b.dots([[5,8],[5,15],[18,8],[18,15]], '#1e293b');
+    },
+    lux_0: b => {
+      // Wagyu Truffle Bowl (luxury VIP dish)
+      b.ell(12, 15, 8.5, 5, O); b.ell(12, 14.5, 7.5, 4, '#292524'); b.rect(4, 11, 16, 4, '#44403c');
+      b.ell(12, 11, 7.5, 3.5, '#fef3c7');
+      b.rect(6, 9, 5, 4, '#7f1d1d'); b.rect(7, 10, 3, 2, '#ef4444'); b.rect(11, 8, 5, 4, '#991b1b'); b.rect(12, 9, 3, 2, '#f87171');
+      b.dots([[10,12],[13,12],[15,11]], '#1c1917'); b.set(12, 7, '#f5cf78'); b.set(11, 10, '#fca5a5');
+    },
+    lux_1: b => {
+      // Lobster Thermidor (baked red shell with creamy gratin)
+      b.ell(12, 15, 9, 4.5, O); b.ell(12, 14.5, 8, 3.5, '#f8fafc');
+      b.ell(12, 12, 6.5, 3.6, O); b.ell(12, 12, 5.5, 2.8, '#dc2626');
+      b.ell(12, 11.5, 4.2, 1.8, '#fde68a'); b.dots([[10,11],[13,12],[11,11]], '#d97706');
+      b.rect(4, 9, 3, 3, '#b91c1c'); b.rect(17, 9, 3, 3, '#b91c1c'); b.set(12, 9, '#22c55e');
+    },
+    lux_2: b => {
+      // Saffron Seafood Risotto (golden rice, shrimp, mussel, herbs)
+      b.ell(12, 14.5, 9, 5, O); b.ell(12, 14, 8, 4, '#f8fafc');
+      b.ell(12, 13, 6.4, 3, '#eab308'); b.ell(12, 12.5, 5, 2, '#fde047');
+      b.rect(7, 10, 4, 2, '#fb923c'); b.set(8, 10, '#fed7aa');
+      b.ell(15, 11, 2.2, 1.6, '#1e293b'); b.set(15, 11, '#f59e0b');
+      b.dots([[11,12],[13,10]], '#16a34a');
+    },
     r_lens: b => {
       b.rect(3, 6, 18, 12, O); b.rect(4, 7, 16, 10, '#334155');
       b.ell(12, 12, 5.4, 5.4, O); b.ell(12, 12, 4.4, 4.4, '#0f172a');
