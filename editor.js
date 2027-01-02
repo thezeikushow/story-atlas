@@ -1,10 +1,50 @@
 // Word-like manuscript editor. Same chapter HTML and storage as before; page spacing is never saved.
 (()=>{
-const PRE={A5:{w:14.8,h:21,t:2,b:2,l:2,r:1.5},B5:{w:17.6,h:25,t:2.5,b:2.5,l:2.5,r:2}},DEF={preset:'A5',...PRE.A5,hd:.8,fd:.8,header:true,footer:true,num:'center'};
+const PRE={
+ A5:{label:'A5',w:14.8,h:21,t:2,b:2,l:2,r:1.5},
+ A3:{label:'A3',w:29.7,h:42,t:2.5,b:2.5,l:2.5,r:2.5},
+ A6:{label:'A6',w:10.5,h:14.8,t:1.5,b:1.5,l:1.5,r:1.2},
+ B5:{label:'B5',w:17.6,h:25,t:2.5,b:2.5,l:2.5,r:2},
+ B6:{label:'B6',w:12.5,h:17.6,t:1.8,b:1.8,l:1.8,r:1.5},
+ Letter:{label:'Letter',w:21.59,h:27.94,t:2.54,b:2.54,l:2.54,r:2.54},
+ Legal:{label:'Legal',w:21.59,h:35.56,t:2.54,b:2.54,l:2.54,r:2.54},
+ '5x8':{label:'5 × 8 inch',w:12.7,h:20.32,t:1.8,b:1.8,l:1.9,r:1.4},
+ '5.5x8.5':{label:'5.5 × 8.5 inch',w:13.97,h:21.59,t:1.9,b:1.9,l:2,r:1.5},
+ '6x9':{label:'6 × 9 inch',w:15.24,h:22.86,t:2,b:2,l:2.2,r:1.6}
+},DEF={preset:'A5',w:14.8,h:21,t:2,b:2,l:2,r:1.5,hd:.8,fd:.8,header:true,footer:true,num:'center'};
+const FONTS={
+ Serif:[
+  ['Georgia',"Georgia,'Times New Roman',serif"],
+  ['Times New Roman',"'Times New Roman',Times,Georgia,serif"],
+  ['Garamond',"Garamond,'Times New Roman',Georgia,serif"],
+  ['Palatino Linotype',"'Palatino Linotype','Book Antiqua',Palatino,Georgia,serif"],
+  ['Baskerville',"Baskerville,'Times New Roman',Georgia,serif"],
+  ['Merriweather',"'Merriweather',Georgia,'Times New Roman',serif"]
+ ],
+ 'Sans Serif':[
+  ['Arial',"Arial,Helvetica,sans-serif"],
+  ['Helvetica',"Helvetica,Arial,sans-serif"],
+  ['Calibri',"Calibri,'Segoe UI',Arial,sans-serif"],
+  ['Inter',"'Inter',system-ui,-apple-system,sans-serif"],
+  ['Roboto',"'Roboto',Arial,sans-serif"],
+  ['Open Sans',"'Open Sans',Arial,sans-serif"]
+ ],
+ Monospace:[
+  ['Courier New',"'Courier New',Courier,monospace"],
+  ['Consolas',"Consolas,'Courier New',monospace"]
+ ],
+ Display:[
+  ['Playfair Display',"'Playfair Display',Georgia,'Times New Roman',serif"]
+ ]
+};
+const FCOLORS=['#1a1a1a','#555555','#96573a','#b83227','#d97706','#2e7d32','#1d5fa7','#6b4a7c','#ffffff'];
+const HLCOLORS=['#ffe066','#b7f0a4','#9ee7f5','#f7b3e8','#ffd6a5','#d8ccf5'];
+const BULLETS=[['none','None',''],['disc','•','• '],['circle','◦','◦ '],['square','▪','▪ '],['diamond','◆','◆ '],['arrow','➤','➤ '],['check','✓','✓ ']];
+const NUMS=[['none','None',null],['dec','1.',i=>i+'. '],['decp','1)',i=>i+') '],['rom','I.',i=>['','I','II','III','IV','V','VI','VII','VIII','IX','X'][i]+'. '],['alphaU','A.',i=>String.fromCharCode(64+((i-1)%26)+1)+'. '],['alphap','a)',i=>String.fromCharCode(96+((i-1)%26)+1)+') '],['alpha','a.',i=>String.fromCharCode(96+((i-1)%26)+1)+'. '],['romi','i.',i=>['','i','ii','iii','iv','v','vi','vii','viii','ix','x'][i]+'. ']];
 const geo=p=>{const o={...DEF,...p?.layout},px=v=>Math.round(v*96/2.54),W=px(o.w),H=px(o.h),T=px(o.t),B=px(o.b),L=px(o.l),R=px(o.r);return{o,W,H,T,B,L,R,CW:Math.max(60,W-L-R),CH:Math.max(60,H-T-B),HD:px(o.hd),FD:px(o.fd)}};
 window.atlasGeo=geo;
 document.head.insertAdjacentHTML('beforeend',`<style>
-.pg,.pg p,.pg div,.pg li,.pg .ebody{line-height:1.5!important;white-space:normal!important;text-indent:0!important;letter-spacing:normal!important}.pg{font-size:16px!important}.pg p,.pg div{margin:0!important}
+.pg,.pg p,.pg div,.pg li,.pg .ebody{line-height:1.5!important;white-space:normal!important;text-indent:0!important;letter-spacing:normal!important}.pg{font-family:Georgia,'Times New Roman',serif;font-size:16px!important}.pg h2{font-family:'Playfair Display',Georgia,'Times New Roman',serif}.pg p,.pg div{margin:0!important}
 .pg img{max-width:100%;max-height:480px;height:auto}.pg img[data-wrap],.pg img{display:inline-block;vertical-align:bottom;margin:0}
 .pg img[data-wrap=square]{float:left;margin:0 12px 8px 0}.pg img[data-wrap=tight],.pg img[data-wrap=through]{float:left;margin:0 6px 2px 0}
 .pg img[data-wrap=topbottom]{display:block;margin:8px auto}.pg img[data-wrap=behind],.pg img[data-wrap=front]{position:absolute;margin:0;z-index:-1}.pg img[data-wrap=front]{z-index:2}
@@ -40,6 +80,17 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #fnt .fgrid{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0 2px}
 #fnt .fgrid button{min-width:44px;padding:7px 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;font-weight:600}
 #fnt .fgrid button.on{background:var(--accent);color:var(--sheet);border-color:var(--accent)}
+#fnt .fmtrow{display:flex;gap:4px;padding:6px 0;border-bottom:1px solid var(--line)}
+#fnt .fmtrow button{flex:1;height:38px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px}
+#fnt .fmtrow button.on{background:color-mix(in srgb,var(--accent) 22%,transparent);border-color:var(--accent);color:var(--accent)}
+#fnt .frow{display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font-size:13.5px;text-align:left}
+#fnt .frow:last-child{border-bottom:0}
+#fnt .frow small{color:var(--muted);font-size:12px;margin-left:auto;margin-right:8px}
+#fnt .fcat{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);padding:10px 4px 4px}
+#fnt .cgrid{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0}
+#fnt .csw{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);padding:0;flex:none}
+#fnt .lgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 0}
+#fnt .lgrid button{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px;font-weight:600;padding:4px}
 #relback{position:fixed;inset:0;z-index:13;background:#0006;backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .25s ease;touch-action:none}
 #relback.open{opacity:1;pointer-events:auto}
 #rel{position:fixed;top:50%;left:50%;width:min(460px,94vw);height:min(82vh,700px);z-index:14;display:flex;flex-direction:column;border-radius:16px;border:1px solid var(--line);box-shadow:0 18px 48px #0007;overflow:hidden;opacity:0;pointer-events:none;transform:translate(-50%,-46%) scale(.96);transition:transform .28s cubic-bezier(.22,1,.36,1),opacity .22s ease;touch-action:none;overscroll-behavior:contain;background:var(--bg);color:var(--ink)}
@@ -190,15 +241,52 @@ const showCaret=()=>{paper.querySelector('#ecaret')?.remove();if(!openPanel||!ra
 let panelTimer;
 function closePanel(){clearTimeout(panelTimer);openPanel='';paper.querySelector('#ecaret')?.remove();state();const old=e.querySelector('.epanel');if(!old)return;old.classList.remove('open');panelTimer=setTimeout(()=>old.remove(),280)}
 function mountPanel(el,kind){clearTimeout(panelTimer);const old=e.querySelector('.epanel');const reuse=old&&old.id===el.id;if(old&&!reuse)old.remove();openPanel=kind;state();showCaret();if(reuse){old.innerHTML=el.innerHTML;return old}e.insertBefore(el,tool);void el.offsetHeight;requestAnimationFrame(()=>{el.classList.add('open');setTimeout(showCaret,60)});return el}
-// Font size in pt: selection, or next text typed
-let ptSet=0;const sized=()=>{if(ptSet)b.querySelectorAll('font[size="7"]').forEach(f=>{f.removeAttribute('size');f.style.fontSize=ptSet+'pt'})};
-const applyPt=val=>{pt=Math.max(8,Math.min(36,Math.round((parseFloat(val)||12)*2)/2));ptSet=pt;restore();snap(1);document.execCommand('styleWithCSS',false,false);document.execCommand('fontSize',false,'7');sized();dirty();const p=$e('#fnt');if(p){p.querySelector('.pbadge').textContent=pt+' pt';p.querySelector('input[type=number]').value=pt;p.querySelector('input[type=range]').value=pt;p.querySelectorAll('.fgrid button').forEach(btn=>btn.classList.toggle('on',+btn.dataset.pt===pt))}};
-function showFont(){b.blur();const el=document.createElement('div');el.id='fnt';el.className='epanel';
- el.innerHTML=`<div class="phdr"><button data-v="close">${I.x} Ukuran Font</button><span class="pbadge">${pt} pt</span></div><div class="fstep"><button data-d="-1" aria-label="Perkecil">−</button><input type="number" min="8" max="36" step="0.5" value="${pt}" inputmode="decimal"><input type="range" min="8" max="36" step="1" value="${pt}"><button data-d="1" aria-label="Perbesar">+</button></div><div class="fgrid">${FSIZES.map(n=>`<button data-pt="${n}" class="${pt===n?'on':''}">${n}</button>`).join('')}</div>`;
+// Font & Formatting panel: Size, Font Family, Color, Highlight, Bullets, Numbering
+let ptSet=0,curFont='Georgia';const sized=()=>{if(ptSet)b.querySelectorAll('font[size="7"]').forEach(f=>{f.removeAttribute('size');f.style.fontSize=ptSet+'pt'})};
+const applyPt=val=>{pt=Math.max(8,Math.min(36,Math.round((parseFloat(val)||12)*2)/2));ptSet=pt;restore();snap(1);document.execCommand('styleWithCSS',false,false);document.execCommand('fontSize',false,'7');sized();dirty();const p=$e('#fnt');if(p){const bg=p.querySelector('.pbadge');if(bg)bg.textContent=pt+' pt';const ni=p.querySelector('input[type=number]');if(ni)ni.value=pt;const ri=p.querySelector('input[type=range]');if(ri)ri.value=pt;p.querySelectorAll('.fgrid button').forEach(btn=>btn.classList.toggle('on',+btn.dataset.pt===pt))}};
+const applyFont=(name,stack)=>{curFont=name;restore();snap(1);document.execCommand('styleWithCSS',false,true);document.execCommand('fontName',false,stack);project.font=name;put('projects',project);dirty();showFont('main')};
+const applyList=prefix=>{restore();snap(1);const s=getSelection();if(!s.rangeCount)return;const txt=s.getRangeAt(0).toString();if(prefix){const lines=txt.split('\n');const out=lines.map((l,i)=>prefix(i+1)+l.replace(/^([•◦▪◆➤✓]\s+|\d+[.)]\s+|[ivxIVX]+\.\s+|[a-zA-Z][.)]\s+)/,'')).join('\n');document.execCommand('insertText',false,out)}else{const out=txt.replace(/^([•◦▪◆➤✓]\s+|\d+[.)]\s+|[ivxIVX]+\.\s+|[a-zA-Z][.)]\s+)/gm,'');document.execCommand('insertText',false,out)}dirty()};
+function showFont(view='main'){b.blur();const el=document.createElement('div');el.id='fnt';el.className='epanel';
+ const titles={main:'Font',family:'Font Family',color:'Font Color',hl:'Highlight',bullets:'Bullets',nums:'Numbering'};
+ let body='';
+ if(view==='main'){
+  const fmt=k=>document.queryCommandState(k)?'on':'';
+  body=`<div class="fstep"><button data-d="-1" aria-label="Perkecil">−</button><input type="number" min="8" max="36" step="0.5" value="${pt}" inputmode="decimal"><input type="range" min="8" max="36" step="1" value="${pt}"><button data-d="1" aria-label="Perbesar">+</button></div>`+
+   `<div class="fgrid">${FSIZES.map(n=>`<button data-pt="${n}" class="${pt===n?'on':''}">${n}</button>`).join('')}</div>`+
+   `<div class="fmtrow"><button data-cmd="bold" class="${fmt('bold')}"><b>B</b></button><button data-cmd="italic" class="${fmt('italic')}"><i>I</i></button><button data-cmd="underline" class="${fmt('underline')}"><u>U</u></button><button data-cmd="strikeThrough" class="${fmt('strikeThrough')}"><s>ab</s></button></div>`+
+   `<button class="frow" data-view="family"><span>Font</span><small style="font-family:${curFont}">${esc(curFont)}</small><span>›</span></button>`+
+   `<button class="frow" data-view="color"><span>Font Color</span><span>›</span></button>`+
+   `<button class="frow" data-view="hl"><span>Highlight</span><span>›</span></button>`+
+   `<button class="frow" data-view="bullets"><span>Bullets</span><span>›</span></button>`+
+   `<button class="frow" data-view="nums"><span>Numbering</span><span>›</span></button>`;
+ }else if(view==='family'){
+  body=Object.entries(FONTS).map(([cat,list])=>`<div class="fcat">${cat}</div>`+list.map(([n,st])=>`<button class="frow" data-fn="${esc(n)}" data-st="${esc(st)}"><span style="font-family:${st};font-size:15px">${esc(n)}</span><small>${curFont===n?'✓':''}</small></button>`).join('')).join('');
+ }else if(view==='color'){
+  body=`<div class="cgrid">${FCOLORS.map(c=>`<button class="csw" data-col="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px">Custom <input type="color" id="fColPick" value="#96573a" style="width:40px;height:32px;border:0;padding:0"></label></div><button class="frow" data-col="">Reset warna default</button>`;
+ }else if(view==='hl'){
+  body=`<div class="cgrid">${HLCOLORS.map(c=>`<button class="csw" data-hl="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div><button class="frow" data-hl="transparent">Hapus highlight</button>`;
+ }else if(view==='bullets'){
+  body=`<div class="lgrid">${BULLETS.map(([k,lbl,ch])=>`<button data-bul="${esc(ch)}">${lbl}</button>`).join('')}</div>`;
+ }else if(view==='nums'){
+  body=`<div class="lgrid">${NUMS.map(([k,lbl])=>`<button data-num="${k}">${lbl}</button>`).join('')}</div>`;
+ }
+ el.innerHTML=`<div class="phdr"><button data-v="${view==='main'?'close':'main'}">${view==='main'?I.x:'‹'} ${titles[view]}</button><span class="pbadge">${pt} pt</span></div>${body}`;
  const p=mountPanel(el,'font');
- p.onclick=v=>{const t=v.target.closest('button');if(!t)return;if(t.dataset.v==='close')return closePanel();if(t.dataset.pt)return applyPt(t.dataset.pt);if(t.dataset.d)return applyPt(pt+ +t.dataset.d)};
- p.querySelector('input[type=range]').oninput=v=>applyPt(v.target.value);
- p.querySelector('input[type=number]').onchange=v=>applyPt(v.target.value)}
+ p.onclick=v=>{const t=v.target.closest('button');if(!t)return;
+  if(t.dataset.v==='close')return closePanel();
+  if(t.dataset.v==='main')return showFont('main');
+  if(t.dataset.view)return showFont(t.dataset.view);
+  if(t.dataset.pt)return applyPt(t.dataset.pt);
+  if(t.dataset.d)return applyPt(pt+ +t.dataset.d);
+  if(t.dataset.cmd){restore();snap(1);document.execCommand(t.dataset.cmd);dirty();return showFont('main')}
+  if(t.dataset.fn)return applyFont(t.dataset.fn,t.dataset.st);
+  if('col'in t.dataset){restore();snap(1);document.execCommand('styleWithCSS',false,true);document.execCommand('foreColor',false,t.dataset.col||'inherit');dirty();return closePanel()}
+  if(t.dataset.hl){restore();snap(1);document.execCommand('styleWithCSS',false,true);document.execCommand('hiliteColor',false,t.dataset.hl);dirty();return closePanel()}
+  if('bul'in t.dataset){const ch=t.dataset.bul;applyList(ch?()=>ch:null);return closePanel()}
+  if(t.dataset.num){const f=NUMS.find(x=>x[0]===t.dataset.num)?.[2];applyList(f||null);return closePanel()}};
+ const rg=p.querySelector('input[type=range]');if(rg)rg.oninput=v=>applyPt(v.target.value);
+ const nb=p.querySelector('input[type=number]');if(nb)nb.onchange=v=>applyPt(v.target.value);
+ const cp=p.querySelector('#fColPick');if(cp)cp.onchange=v=>{restore();snap(1);document.execCommand('styleWithCSS',false,true);document.execCommand('foreColor',false,v.target.value);dirty()}}
 // Plain editable EM spaces (3em = 48px = 1.27cm, exact MS Word default tab stop) — never blocks cursor or backspace
 const TAB='\u2003\u2003\u2003';
 const insertTab=(replaceRange)=>{const s=getSelection();if(!s.rangeCount)return;if(replaceRange){s.removeAllRanges();s.addRange(replaceRange)}document.execCommand('insertText',false,TAB);if(s.rangeCount)range=s.getRangeAt(0).cloneRange()};
@@ -213,12 +301,12 @@ function showLayout(view){b.blur();if(!view)return closePanel();const el=documen
  el.innerHTML=`<div class="phdr"><button data-v="${view==='main'?'close':'main'}">${view==='main'?I.x:'‹'} ${titles[view]}</button><span class="pbadge">${esc(o.preset)}</span></div>`+({
   main:row('margin',I.layMargin,'Margins',`${o.t} / ${o.b} / ${o.l} / ${o.r} cm`)+row('size',I.laySize,'Size',`${o.w} × ${o.h} cm`)+row('break',I.layBreak,'Breaks',pbCount?`${pbCount} page break`:'Sisipkan pemisah halaman'),
   margin:num('t','Top')+num('b','Bottom')+num('l','Left')+num('r','Right'),
-  size:Object.entries(PRE).map(([k,v])=>`<button class="lrow ${o.preset===k?'on':''}" data-p="${k}"><span class="lic">${I.laySize}</span><span class="ltxt">${k==='A5'?'A5 Novel':'B5 Manuscript'}<small>${v.w} × ${v.h} cm</small></span><span class="chev">${o.preset===k?'✓':''}</span></button>`).join('')+'<div style="padding:8px 0 0;font-size:12px;color:var(--muted)">Custom</div>'+num('w','Lebar')+num('h','Tinggi'),
+  size:Object.entries(PRE).map(([k,v])=>`<button class="lrow ${o.preset===k?'on':''}" data-p="${k}"><span class="lic">${I.laySize}</span><span class="ltxt">${esc(v.label)}<small>${v.w} × ${v.h} cm</small></span><span class="chev">${o.preset===k?'✓':''}</span></button>`).join('')+'<div style="padding:8px 0 0;font-size:12px;color:var(--muted)">Custom Size</div>'+num('w','Lebar')+num('h','Tinggi'),
   break:row('addpb',I.layBreak,'Page Break','Pindahkan teks setelah kursor ke halaman baru')+row('addpg',I.layPage,'Add Page','Tambahkan 1 halaman kosong baru')+(pbCount?row('rmpb',I.x,'Hapus Page Break terakhir',`Tersedia ${pbCount} page break`):'')
  })[view];
  const p=mountPanel(el,'lay');
  const set=v=>{project.layout={...geo(project).o,...v};put('projects',project);layout();const badge=p.querySelector('.pbadge');if(badge)badge.textContent=project.layout.preset};
- p.onclick=v=>{const t=v.target.closest('button');if(!t)return;if(t.dataset.p){set({preset:t.dataset.p,...PRE[t.dataset.p]});return showLayout('size')}
+ p.onclick=v=>{const t=v.target.closest('button');if(!t)return;if(t.dataset.p){const pv=PRE[t.dataset.p];set({preset:t.dataset.p,w:pv.w,h:pv.h,t:pv.t,b:pv.b,l:pv.l,r:pv.r});return showLayout('size')}
   const d=t.dataset.v;if(d==='close')return closePanel();
   if(d==='addpb'){b.querySelectorAll('.gapf').forEach(n=>n.remove());insert('<hr class="pb"><div><br></div>');layout();return showLayout('break')}
   if(d==='addpg'){b.querySelectorAll('.gapf').forEach(n=>n.remove());insert('<hr class="pb"><div class="blankpg"><br></div><hr class="pb"><div><br></div>');layout();return showLayout('break')}
