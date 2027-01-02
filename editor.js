@@ -79,6 +79,16 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #fnt .fstep input[type=range]{flex:1;padding:0;border:0;accent-color:var(--accent);min-width:0}
 #fnt .fgrid{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0 2px}
 #fnt .fgrid button{min-width:44px;padding:7px 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;font-weight:600}
+#fnt .ftop{display:flex;align-items:center;border-bottom:1px solid var(--line);margin:0 -16px;padding:0 16px}
+#fnt .ftop button{padding:12px 0;border:0;background:none;color:var(--ink);font-size:15px;text-align:left}
+#fnt .ftop .ffname{flex:1;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fnt .ftop .ffsize{min-width:48px;text-align:right;font-weight:600;padding-left:14px;border-left:1px solid var(--line)}
+#fnt .fmtbar{display:flex;margin:0 -16px;border-bottom:1px solid var(--line)}
+#fnt .fmtbar button{flex:1;height:46px;border:0;border-right:1px solid var(--line);background:none;color:var(--ink);font-size:18px;border-radius:0}
+#fnt .fmtbar button:last-child{border-right:0}
+#fnt .fmtbar button.on{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent)}
+#fnt .frow .ficon{width:26px;display:grid;place-items:center;margin-right:10px;flex:none}
+#fnt .frow .fsep{width:1px;height:18px;background:var(--line);margin:0 10px 0 auto}
 #fnt .fgrid button.on{background:var(--accent);color:var(--sheet);border-color:var(--accent)}
 #fnt .fmtrow{display:flex;gap:4px;padding:6px 0;border-bottom:1px solid var(--line)}
 #fnt .fmtrow button{flex:1;height:38px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px}
@@ -247,30 +257,39 @@ const applyPt=val=>{pt=Math.max(8,Math.min(36,Math.round((parseFloat(val)||12)*2
 const applyFont=(name,stack)=>{curFont=name;restore();snap(1);document.execCommand('styleWithCSS',false,true);document.execCommand('fontName',false,stack);project.font=name;put('projects',project);dirty();showFont('main')};
 const applyList=prefix=>{restore();snap(1);const s=getSelection();if(!s.rangeCount)return;const txt=s.getRangeAt(0).toString();if(prefix){const lines=txt.split('\n');const out=lines.map((l,i)=>prefix(i+1)+l.replace(/^([•◦▪◆➤✓]\s+|\d+[.)]\s+|[ivxIVX]+\.\s+|[a-zA-Z][.)]\s+)/,'')).join('\n');document.execCommand('insertText',false,out)}else{const out=txt.replace(/^([•◦▪◆➤✓]\s+|\d+[.)]\s+|[ivxIVX]+\.\s+|[a-zA-Z][.)]\s+)/gm,'');document.execCommand('insertText',false,out)}dirty()};
 function showFont(view='main'){b.blur();const el=document.createElement('div');el.id='fnt';el.className='epanel';
- const titles={main:'Font',family:'Font Family',color:'Font Color',hl:'Highlight',bullets:'Bullets',nums:'Numbering'};
- let body='';
+ const titles={main:'Font',size:'Font Size',family:'Font Family',color:'Font Color',hl:'Highlight',bullets:'Bullets',nums:'Numbering'};
+ let body='',hdr='';
  if(view==='main'){
   const fmt=k=>document.queryCommandState(k)?'on':'';
+  const hlIco='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>';
+  const colIco='<span style="display:grid;place-items:center;line-height:1;font-weight:700;font-size:15px">A<i style="display:block;width:16px;height:3px;background:#e53935;margin-top:1px;border-radius:1px"></i></span>';
+  body=`<div class="ftop"><button class="ffname" data-view="family" style="font-family:${esc(curFont)}">${esc(curFont)}</button><button class="ffsize" data-view="size">${pt}</button></div>`+
+   `<div class="fmtbar"><button data-cmd="bold" class="${fmt('bold')}"><b>B</b></button><button data-cmd="italic" class="${fmt('italic')}"><i>I</i></button><button data-cmd="underline" class="${fmt('underline')}"><u>U</u></button><button data-cmd="strikeThrough" class="${fmt('strikeThrough')}"><s>ab</s></button></div>`+
+   `<button class="frow" data-view="hl"><span class="ficon">${hlIco}</span><span>Highlight</span><span class="fsep"></span><span>›</span></button>`+
+   `<button class="frow" data-view="color"><span class="ficon">${colIco}</span><span>Font Color</span><span class="fsep"></span><span>›</span></button>`+
+   `<button class="frow" data-view="bullets"><span class="ficon">•</span><span>Bullets</span><span class="fsep"></span><span>›</span></button>`+
+   `<button class="frow" data-view="nums"><span class="ficon" style="font-size:12px;font-weight:700">1.</span><span>Numbering</span><span class="fsep"></span><span>›</span></button>`;
+ }else if(view==='size'){
+  hdr=`<div class="phdr"><button data-v="main">‹ Font Size</button><span class="pbadge">${pt} pt</span></div>`;
   body=`<div class="fstep"><button data-d="-1" aria-label="Perkecil">−</button><input type="number" min="8" max="36" step="0.5" value="${pt}" inputmode="decimal"><input type="range" min="8" max="36" step="1" value="${pt}"><button data-d="1" aria-label="Perbesar">+</button></div>`+
-   `<div class="fgrid">${FSIZES.map(n=>`<button data-pt="${n}" class="${pt===n?'on':''}">${n}</button>`).join('')}</div>`+
-   `<div class="fmtrow"><button data-cmd="bold" class="${fmt('bold')}"><b>B</b></button><button data-cmd="italic" class="${fmt('italic')}"><i>I</i></button><button data-cmd="underline" class="${fmt('underline')}"><u>U</u></button><button data-cmd="strikeThrough" class="${fmt('strikeThrough')}"><s>ab</s></button></div>`+
-   `<button class="frow" data-view="family"><span>Font</span><small style="font-family:${curFont}">${esc(curFont)}</small><span>›</span></button>`+
-   `<button class="frow" data-view="color"><span>Font Color</span><span>›</span></button>`+
-   `<button class="frow" data-view="hl"><span>Highlight</span><span>›</span></button>`+
-   `<button class="frow" data-view="bullets"><span>Bullets</span><span>›</span></button>`+
-   `<button class="frow" data-view="nums"><span>Numbering</span><span>›</span></button>`;
+   `<div class="fgrid">${FSIZES.map(n=>`<button data-pt="${n}" class="${pt===n?'on':''}">${n}</button>`).join('')}</div>`;
  }else if(view==='family'){
+  hdr=`<div class="phdr"><button data-v="main">‹ Font</button><span class="pbadge">${esc(curFont)}</span></div>`;
   body=Object.entries(FONTS).map(([cat,list])=>`<div class="fcat">${cat}</div>`+list.map(([n,st])=>`<button class="frow" data-fn="${esc(n)}" data-st="${esc(st)}"><span style="font-family:${st};font-size:15px">${esc(n)}</span><small>${curFont===n?'✓':''}</small></button>`).join('')).join('');
  }else if(view==='color'){
+  hdr=`<div class="phdr"><button data-v="main">‹ Font Color</button></div>`;
   body=`<div class="cgrid">${FCOLORS.map(c=>`<button class="csw" data-col="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px">Custom <input type="color" id="fColPick" value="#96573a" style="width:40px;height:32px;border:0;padding:0"></label></div><button class="frow" data-col="">Reset warna default</button>`;
  }else if(view==='hl'){
+  hdr=`<div class="phdr"><button data-v="main">‹ Highlight</button></div>`;
   body=`<div class="cgrid">${HLCOLORS.map(c=>`<button class="csw" data-hl="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div><button class="frow" data-hl="transparent">Hapus highlight</button>`;
  }else if(view==='bullets'){
+  hdr=`<div class="phdr"><button data-v="main">‹ Bullets</button></div>`;
   body=`<div class="lgrid">${BULLETS.map(([k,lbl,ch])=>`<button data-bul="${esc(ch)}">${lbl}</button>`).join('')}</div>`;
  }else if(view==='nums'){
+  hdr=`<div class="phdr"><button data-v="main">‹ Numbering</button></div>`;
   body=`<div class="lgrid">${NUMS.map(([k,lbl])=>`<button data-num="${k}">${lbl}</button>`).join('')}</div>`;
  }
- el.innerHTML=`<div class="phdr"><button data-v="${view==='main'?'close':'main'}">${view==='main'?I.x:'‹'} ${titles[view]}</button><span class="pbadge">${pt} pt</span></div>${body}`;
+ el.innerHTML=hdr+body;
  const p=mountPanel(el,'font');
  p.onclick=v=>{const t=v.target.closest('button');if(!t)return;
   if(t.dataset.v==='close')return closePanel();
@@ -386,7 +405,8 @@ const fit=()=>{if(!e.isConnected)return;const top=vv?Math.max(0,Math.round(vv.of
 vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);window.addEventListener('resize',fit);const poll=setInterval(fit,300);fit();
 const ro=new ResizeObserver(()=>{later(120);if(document.activeElement===b){const s=getSelection();if(s.rangeCount){const r=s.getRangeAt(0).getBoundingClientRect(),w=wrap.getBoundingClientRect();if(r.bottom>w.bottom-8)wrap.scrollTop+=r.bottom-w.bottom+40}}});ro.observe(wrap);
 const hide=()=>{if(document.visibilityState==='hidden')save()};document.addEventListener('visibilitychange',hide);document.fonts.ready.then(layout);layout();
-$e('#e_back').onclick=async()=>{await save();ro.disconnect();cancelAnimationFrame(rraf);document.removeEventListener('selectionchange',keep);document.removeEventListener('visibilitychange',hide);clearInterval(poll);vv?.removeEventListener('resize',fit);vv?.removeEventListener('scroll',fit);window.removeEventListener('resize',fit);document.getElementById('itool')?.remove();document.getElementById('wmenu')?.remove();e.remove();bookPage();afterEdit&&afterEdit()}};
+let popped=false;const onPop=()=>{if(!e.isConnected)return;popped=true;$e('#e_back').click()};history.pushState({atlas:'editor'},'');addEventListener('popstate',onPop);
+$e('#e_back').onclick=async()=>{removeEventListener('popstate',onPop);await save();ro.disconnect();cancelAnimationFrame(rraf);document.removeEventListener('selectionchange',keep);document.removeEventListener('visibilitychange',hide);clearInterval(poll);vv?.removeEventListener('resize',fit);vv?.removeEventListener('scroll',fit);window.removeEventListener('resize',fit);document.getElementById('itool')?.remove();document.getElementById('wmenu')?.remove();e.remove();if(!popped&&history.state?.atlas==='editor')history.back();bookPage();afterEdit&&afterEdit()}};
 const marks=(G,p,i,x,top,k)=>{const{o,CW,H,HD,FD,T}=G,cls=k==='m'?['mhd','mft']:['rpn','rpn'],css=`left:${x}px;width:${CW}px;`,al=o.num==='outside'?(i%2?'left':'right'):o.num;
  return(o.header?`<div class="${cls[0]}" style="${css}top:${top+HD}px;text-align:center">${esc(p?.header||'')}</div>`:'')+(o.footer&&o.num!=='none'?`<div class="${cls[1]}" style="${css}top:${top+H-FD-20}px;text-align:${al};font-style:normal">${i+1}</div>`:'')};
 let readerPid;const oldReader=openReader;openReader=function(pid,...r){readerPid=pid;return oldReader(pid,...r)};
