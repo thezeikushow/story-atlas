@@ -100,8 +100,8 @@ const show=(f,i)=>f.style.transform=`translateX(${-i*step}px)`;
 function draw(){const c=ch[ci];v.className=mode+(comic&&imgFit!=='w'?' fit-'+imgFit:'');
 if(comic){const t=tags(c.html);v.innerHTML=t.length?t.map(i=>`<div class="pv">${i}</div>`).join(''):`<p class="empty">${en?'No pages in this chapter.':'Chapter ini belum ada halaman.'}</p>`;n=t.length||1;pi=Math.min(pi,n-1);v.children[pi]?.scrollIntoView({block:'start',inline:'start'})}
 else if(mode==='scroll'){v.innerHTML=`<article><h2>${esc(c.title)}</h2>${c.html}</article>`;n=1;v.scrollTop=pi}
-else{const G=atlasGeo(p),{W,H,T,B,L,R,CW}=G,two=v.clientWidth>v.clientHeight&&v.clientWidth>=700,per=two?2:1;v.innerHTML=`<div class="bkstage${two?' two':''}"><div class="sheet"><div class="flow pg"><h2>${esc(c.title)}</h2>${c.html}</div></div>`;const st=v.firstChild,sh=st.firstChild,f=sh.firstChild,k=Math.min(v.clientWidth/(W*per),v.clientHeight/H);
-st.style.cssText=`width:${W*per}px;height:${H}px;left:${(v.clientWidth-W*per*k)/2}px;top:${(v.clientHeight-H*k)/2}px;transform:scale(${k})`;st.dataset.baseK=k;zScale=1;zX=0;zY=0;const gap=two?2*L:L+R,padL=two?R:L;step=per*(CW+gap);
+else{const G=atlasGeo(p),{W,H,T,B,L,R,CW}=G,two=v.clientWidth>v.clientHeight&&v.clientWidth>=700,per=two?2:1;v.innerHTML=`<div class="bkstage${two?' two':''}"><div class="sheet"><div class="flow pg"><h2>${esc(c.title)}</h2>${c.html}</div></div>`;const st=v.firstChild,sh=st.firstChild,f=sh.firstChild,k=two?Math.min((v.clientWidth-24)/(W*2),(v.clientHeight-20)/H):Math.min((v.clientWidth-16)/W,(v.clientHeight-24)/H),bx=(v.clientWidth-W*per*k)/2,by=(v.clientHeight-H*k)/2;
+st.style.cssText=`width:${W*per}px;height:${H}px;left:${bx}px;top:${by}px;transform:scale(${k})`;st.dataset.baseK=k;st.dataset.baseX=bx;st.dataset.baseY=by;zScale=1;zX=0;zY=0;const gap=two?2*L:L+R,padL=two?R:L;step=per*(CW+gap);
 sh.style.padding=`${T}px 0 ${B}px ${padL}px`;
 f.style.cssText=`position:relative;width:${per*CW+(per-1)*gap}px;height:${H-T-B}px;column-width:${CW}px;column-gap:${gap}px;column-fill:auto`;
 if(pageAt!==null){pi=Math.floor(pageAt/per);pageAt=null}
@@ -180,7 +180,8 @@ v.ontouchstart=e=>{
   if(comic&&!img)return;
   if(comic&&zImg&&zImg!==img){zScale=1;zX=0;zY=0;applyImgZoom(zImg)}
   zImg=img||null;
-  pinch0={d:dist2(e.touches)||1,s:zScale};
+  const mx=(e.touches[0].clientX+e.touches[1].clientX)/2,my=(e.touches[0].clientY+e.touches[1].clientY)/2;
+  pinch0={d:dist2(e.touches)||1,s:zScale,mx,my,x:zX,y:zY};
   return;
  }
  if(e.touches.length===1){
@@ -198,9 +199,23 @@ v.ontouchstart=e=>{
 v.ontouchmove=e=>{
  if(pinch0&&e.touches.length===2){
   e.preventDefault();
-  zScale=Math.max(1,Math.min(3.5,pinch0.s*(dist2(e.touches)/pinch0.d)));
-  if(zScale<=1.02){zX=0;zY=0}
-  if(mode==='book'&&!comic)applyBookZoom();else applyImgZoom(zImg);
+  const nextS=Math.max(1,Math.min(3.5,pinch0.s*(dist2(e.touches)/pinch0.d)));
+  if(mode==='book'&&!comic){
+   const st=v.querySelector('.bkstage');
+   const bx=parseFloat(st?.dataset.baseX)||0,by=parseFloat(st?.dataset.baseY)||0;
+   const vr=v.getBoundingClientRect();
+   const fx=pinch0.mx-vr.left-bx,fy=pinch0.my-vr.top-by;
+   const r=nextS/pinch0.s;
+   zX=fx-(fx-pinch0.x)*r;
+   zY=fy-(fy-pinch0.y)*r;
+   zScale=nextS;
+   if(zScale<=1.02){zX=0;zY=0}
+   applyBookZoom();
+  }else{
+   zScale=nextS;
+   if(zScale<=1.02){zX=0;zY=0}
+   applyImgZoom(zImg);
+  }
   return;
  }
  if(pan0&&e.touches.length===1&&zScale>1.02){
