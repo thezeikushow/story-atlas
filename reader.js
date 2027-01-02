@@ -12,24 +12,88 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #editor .paper .ebody{padding:0;margin:0;max-width:none;width:100%;overflow:visible;flex:none;font:inherit}
 #editor .paper hr.pb{height:0;break-after:auto}
 .pline{position:absolute;left:0;right:0;border-top:2px dashed #8887;pointer-events:none;font:11px sans-serif;color:#888;text-align:right;padding-right:6px;user-select:none}
+#reader .rt{background:var(--bg);border-bottom:1px solid var(--line);padding:6px 10px;gap:8px;min-height:54px;transition:opacity .2s ease,transform .2s ease}
+#reader .rt-mid{flex:1;min-width:0;display:grid;line-height:1.2}
+#reader .rt-mid b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+#reader .rt-mid small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+#reader .rt-btn{width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--sheet);border:1px solid var(--line);color:var(--ink);flex:none}
+#reader .rb{flex-direction:column;gap:8px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);transition:opacity .2s ease,transform .2s ease}
+#reader .rb-prog{display:flex;align-items:center;gap:10px;width:100%;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#reader .rb-prog[hidden]{display:none}
+#reader .rb-track{flex:1;height:5px;border-radius:999px;background:var(--line);overflow:hidden}
+#reader .rb-fill{height:100%;border-radius:999px;background:var(--accent);transition:width .25s ease}
+#reader .rb-row{display:flex;align-items:center;gap:8px;width:100%}
+#reader .rb-nav{width:46px;height:46px;padding:0;border-radius:14px;background:var(--sheet);border:1px solid var(--line);color:var(--ink);font-size:22px;line-height:1;display:grid;place-items:center;flex:none}
+#reader .rb-nav[hidden]{display:none}
+#reader .rb-nav:disabled{opacity:.35}
+#reader .rb-next{flex:1;height:46px;padding:0 16px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:700;background:linear-gradient(120deg,var(--accent),color-mix(in srgb,var(--accent) 80%,#fff 20%));color:var(--sheet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reader .rb-next.last{background:var(--sheet);border:1px solid var(--line);color:var(--muted);font-weight:600}
+#reader .rb-next:disabled{opacity:.75}
+#reader.full .rt,#reader.full .rb{visibility:hidden;opacity:0;pointer-events:none}
+#rv.fit-h img{height:100%!important;width:auto!important;max-width:100%!important;object-fit:contain}
+#rv.fit-o img{width:auto!important;height:auto!important;max-width:none!important}
+#rset-back{position:fixed;inset:0;z-index:20;background:#0007;backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .22s ease}
+#rset-back.open{opacity:1;pointer-events:auto}
+#rset{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--sheet);color:var(--ink);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 34px #0006;transform:translateY(102%);transition:transform .28s cubic-bezier(.22,1,.36,1);max-height:78vh;overflow-y:auto}
+#rset.open{transform:translateY(0)}
+#rset .rs-grab{width:40px;height:4px;border-radius:999px;background:var(--line);margin:0 auto 10px}
+#rset .rs-hdr{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+#rset .rs-hdr h3{margin:0 auto 0 0;font-size:17px}
+#rset .rs-hdr button{padding:6px 10px;font-size:13px;color:var(--muted)}
+#rset .rs-lbl{font-size:12px;font-weight:600;color:var(--muted);margin:12px 0 6px}
+#rset .rs-row{display:flex;flex-wrap:wrap;gap:8px}
+#rset .rs-chip{padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;font-weight:600}
+#rset .rs-chip.on{background:var(--accent);border-color:var(--accent);color:var(--sheet)}
+#rset .rs-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#rset .rs-card{display:grid;justify-items:center;gap:4px;padding:12px 8px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;font-weight:600}
+#rset .rs-card.on{background:var(--accent);border-color:var(--accent);color:var(--sheet)}
 </style>`);
 const isComic=p=>/Manga|Webtoon/.test(p.type),tags=h=>h.match(/<img[^>]*>/g)||[];
+const rIsEn=()=>{try{const l=localStorage.getItem('sa_lang')||localStorage.getItem('atria_lang')||'';if(l)return l==='en'}catch(e){}return /^en/i.test(document.documentElement.lang||'')};
 let afterEdit=null,audio=null;
 const muted=()=>{try{return !!localStorage.getItem('sa_mute')}catch(e){return false}};
 function rustle(){if(muted())return;try{audio=audio||new AudioContext();if(audio.state==='suspended')audio.resume();const dur=.3,r=audio.sampleRate,len=Math.floor(r*dur),buf=audio.createBuffer(1,len,r),a=buf.getChannelData(0);let b0=0,b1=0,b2=0;for(let i=0;i<len;i++){const t=i/len,w=Math.random()*2-1;b0=.99765*b0+w*.099046;b1=.963*b1+w*.2965164;b2=.57*b2+w*1.0526913;const pink=(b0+b1+b2+w*.1848)*.16;const lift=Math.sin(Math.PI*Math.min(1,t/.78))**1.6;const land=t>.62?Math.sin(Math.PI*(t-.62)/.38)**2*.28:0;a[i]=pink*(lift*.85+land)}
 const src=audio.createBufferSource(),bp=audio.createBiquadFilter(),lp=audio.createBiquadFilter(),vol=audio.createGain(),now=audio.currentTime;src.buffer=buf;bp.type='bandpass';bp.Q.value=.55;bp.frequency.setValueAtTime(520,now);bp.frequency.exponentialRampToValueAtTime(1350,now+dur*.45);bp.frequency.exponentialRampToValueAtTime(480,now+dur);lp.type='lowpass';lp.frequency.setValueAtTime(2100,now);vol.gain.setValueAtTime(.0001,now);vol.gain.linearRampToValueAtTime(.28,now+dur*.28);vol.gain.exponentialRampToValueAtTime(.0001,now+dur);src.connect(bp).connect(lp).connect(vol).connect(audio.destination);src.start(now)}catch(e){}}
 async function openReader(pid,at){
-const p=await get('projects',pid),ch=await chaptersOf(pid);if(!ch.length)return alert('Belum ada chapter.');
-const comic=isComic(p),key='sa_read_'+pid;let s={};try{s=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
-const modes=comic?{scroll:'Scroll',ltr:'Geser: kiri → kanan',rtl:'Geser: kanan → kiri'}:{book:'Mode buku',scroll:'Scroll'};
-let mode=modes[s.mode]?s.mode:comic?(p.type==='Webtoon'?'scroll':'rtl'):'book',ci=Math.min(at??s.c??0,ch.length-1),pi=at===undefined||at===s.c?s.p||0:0,n=1,busy=false,step=0;
-const R=document.createElement('div');R.id='reader';R.innerHTML=`<div class="rt"><button id="rx">✕</button><select id="rc">${ch.map((c,i)=>`<option value="${i}">${esc(c.title)}</option>`).join('')}</select><select id="rm">${Object.entries(modes).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button id="re">✎ Edit</button></div><div id="rv"></div><div class="rb"><button id="rl">‹</button><span id="rn"></span><button id="rs" aria-label="Suara kertas"></button><button id="rr">›</button></div>`;document.body.append(R);
+const p=await get('projects',pid),ch=await chaptersOf(pid);if(!ch.length)return alert(rIsEn()?'No chapters yet.':'Belum ada chapter.');
+const en=rIsEn(),comic=isComic(p),key='sa_read_'+pid;let s={};try{s=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
+const defMode=comic?(p.type==='Webtoon'?'scroll':'rtl'):'book';
+const validModes=comic?['scroll','ltr','rtl']:['book','scroll'];
+let mode=validModes.includes(s.mode)?s.mode:defMode;
+let imgFit=s.fit||'w';
+let ci=Math.min(at??s.c??0,ch.length-1),pi=at===undefined||at===s.c?s.p||0:0,n=1,busy=false,step=0;
+const icEdit='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>';
+const icMore='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>';
+const R=document.createElement('div');R.id='reader';
+R.innerHTML=`<div class="rt"><button class="rt-btn" id="rx" aria-label="Back">←</button><div class="rt-mid"><b>${esc(p.title)}</b><small id="rch"></small></div><button class="rt-btn" id="re" aria-label="Edit">${icEdit}</button><button class="rt-btn" id="rmore" aria-label="Settings">${icMore}</button></div><div id="rv"></div><div class="rb"><div class="rb-prog" id="rprog"><span id="rn"></span><div class="rb-track"><div class="rb-fill" id="rfill"></div></div></div><div class="rb-row"><button class="rb-nav" id="rl" aria-label="Prev">‹</button><button class="rb-next" id="rnext"></button><button class="rb-nav" id="rr" aria-label="Next">›</button></div></div>`;
+document.body.append(R);
 let total=1,spread=1,pageAt=pi;
-const v=$('rv'),label=()=>{$('rn').textContent=!comic&&mode==='scroll'?esc(ch[ci].title):mode==='book'&&!comic&&spread===2?`${pi*2+1}–${Math.min(pi*2+2,total)} / ${total}`:`${pi+1} / ${n}`;try{localStorage.setItem(key,JSON.stringify({mode,c:ci,p:mode==='book'&&!comic?pi*spread:pi}))}catch(e){}};
-const speaker=()=>{$('rs').innerHTML=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 9h4l5-4v14l-5-4H4z${muted()?'M16 9l5 6M21 9l-5 6':'M16 9q3 3 0 6M19 6q5 6 0 12'}"/></svg>`};
+const v=$('rv');
+const label=()=>{
+ const paged=mode==='book'||(comic&&mode!=='scroll');
+ $('rprog').hidden=!paged;
+ $('rl').hidden=!paged;
+ $('rr').hidden=!paged;
+ if(paged){
+  const curTxt=mode==='book'&&!comic&&spread===2?`${pi*2+1}–${Math.min(pi*2+2,total)} / ${total}`:`${pi+1} / ${n}`;
+  $('rn').textContent=curTxt;
+  const pct=n>0?Math.max(0,Math.min(100,((pi+1)/n)*100)):100;
+  $('rfill').style.width=pct+'%';
+ }
+ $('rch').textContent=ch[ci]?.title||'';
+ const nxt=ch[ci+1],nb=$('rnext');
+ if(nxt){
+  nb.classList.remove('last');nb.disabled=false;
+  nb.innerHTML=`<span style="display:inline-flex;align-items:center;gap:6px">▶ ${en?'Continue to':'Lanjutkan ke'} ${esc(nxt.title)}</span>`;
+ }else{
+  nb.classList.add('last');nb.disabled=true;
+  nb.innerHTML=`<span>⚑ ${en?'Last Chapter':'Chapter Terakhir'}</span>`;
+ }
+ try{localStorage.setItem(key,JSON.stringify({mode,fit:imgFit,c:ci,p:mode==='book'&&!comic?pi*spread:pi}))}catch(e){}
+};
 const show=(f,i)=>f.style.transform=`translateX(${-i*step}px)`;
-function draw(){const c=ch[ci];$('rs').hidden=mode!=='book';speaker();v.className=mode;$('rc').value=ci;$('rm').value=mode;
-if(comic){const t=tags(c.html);v.innerHTML=t.length?t.map(i=>`<div class="pv">${i}</div>`).join(''):'<p class="empty">Chapter ini belum ada halaman.</p>';n=t.length||1;pi=Math.min(pi,n-1);v.children[pi]?.scrollIntoView({block:'start',inline:'start'})}
+function draw(){const c=ch[ci];v.className=mode+(comic&&imgFit!=='w'?' fit-'+imgFit:'');
+if(comic){const t=tags(c.html);v.innerHTML=t.length?t.map(i=>`<div class="pv">${i}</div>`).join(''):`<p class="empty">${en?'No pages in this chapter.':'Chapter ini belum ada halaman.'}</p>`;n=t.length||1;pi=Math.min(pi,n-1);v.children[pi]?.scrollIntoView({block:'start',inline:'start'})}
 else if(mode==='scroll'){v.innerHTML=`<article><h2>${esc(c.title)}</h2>${c.html}</article>`;n=1;v.scrollTop=pi}
 else{const G=atlasGeo(p),{W,H,T,B,L,R,CW}=G,two=v.clientWidth>v.clientHeight&&v.clientWidth>=700,per=two?2:1;v.innerHTML=`<div class="bkstage${two?' two':''}"><div class="sheet"><div class="flow pg"><h2>${esc(c.title)}</h2>${c.html}</div></div>`;const st=v.firstChild,sh=st.firstChild,f=sh.firstChild,k=Math.min((v.clientWidth-16)/(W*per),(v.clientHeight-12)/H);
 st.style.cssText=`width:${W*per}px;height:${H}px;left:${(v.clientWidth-W*per*k)/2}px;top:${(v.clientHeight-H*k)/2}px;transform:scale(${k})`;const gap=two?2*L:L+R,padL=two?R:L;step=per*(CW+gap);
@@ -39,6 +103,36 @@ if(pageAt!==null){pi=Math.floor(pageAt/per);pageAt=null}
 const fit=()=>{if(!f.isConnected)return;f.querySelectorAll('.rpn').forEach(x=>x.remove());total=Math.max(1,Math.round((f.scrollWidth+gap)/(CW+gap)));atlasMarks(f,total,G,p,two?step:CW+gap,two);n=Math.ceil(total/per);pi=Math.min(pi,n-1);spread=per;show(f,pi);label()};fit();document.fonts.ready.then(fit);f.querySelectorAll('img').forEach(i=>i.onload=fit);return}
 label()}
 const chap=d=>{if(!ch[ci+d])return;ci+=d;pi=d<0&&mode!=='scroll'?1e9:0;draw()};
+// Settings bottom sheet
+const openSettings=()=>{
+ document.getElementById('rset')?.remove();document.getElementById('rset-back')?.remove();
+ const bk=document.createElement('div');bk.id='rset-back';
+ const sh=document.createElement('div');sh.id='rset';
+ const render=()=>{
+  const isSlide=comic&&mode!=='scroll';
+  sh.innerHTML=`<div class="rs-grab"></div><div class="rs-hdr"><h3>${en?'Reading Settings':'Pengaturan Baca'}</h3><button id="rsReset">${en?'Reset':'Reset'}</button><button id="rsClose" aria-label="Close">✕</button></div>`+
+   (comic?`<div class="rs-lbl">${en?'Display':'Tampilan'}</div><div class="rs-row"><button class="rs-chip${imgFit==='w'?' on':''}" data-fit="w">Fit to Width</button><button class="rs-chip${imgFit==='h'?' on':''}" data-fit="h">Fit to Height</button><button class="rs-chip${imgFit==='o'?' on':''}" data-fit="o">Original Size</button></div>`:'')+
+   `<div class="rs-lbl">${en?'Reading Mode':'Mode Baca'}</div><div class="rs-grid">`+
+   (comic
+    ?`<button class="rs-card${mode==='scroll'?' on':''}" data-mode="scroll"><span>↕</span><span>Scroll</span></button><button class="rs-card${mode!=='scroll'?' on':''}" data-mode="rtl"><span>↔</span><span>${en?'Slide':'Mode geser'}</span></button>`
+    :`<button class="rs-card${mode==='book'?' on':''}" data-mode="book"><span>📖</span><span>${en?'Book Mode':'Mode buku'}</span></button><button class="rs-card${mode==='scroll'?' on':''}" data-mode="scroll"><span>↕</span><span>Scroll</span></button>`)+
+   `</div>`+
+   (isSlide?`<div class="rs-lbl">${en?'Reading Direction':'Arah Baca'}</div><div class="rs-row"><button class="rs-chip${mode==='ltr'?' on':''}" data-dir="ltr">${en?'Left → Right':'Kiri → Kanan'}</button><button class="rs-chip${mode==='rtl'?' on':''}" data-dir="rtl">${en?'Right → Left':'Kanan → Kiri'}</button></div>`:'')+
+   (!comic&&mode==='book'?`<div class="rs-lbl">${en?'Audio':'Audio'}</div><div class="rs-row"><button class="rs-chip${!muted()?' on':''}" id="rsMute">${muted()?(en?'Page sound: Off':'Suara kertas: Mati'):(en?'Page sound: On':'Suara kertas: Aktif')}</button></div>`:'');
+ };
+ const close=()=>{bk.classList.remove('open');sh.classList.remove('open');setTimeout(()=>{bk.remove();sh.remove()},280)};
+ render();document.body.append(bk,sh);void sh.offsetHeight;requestAnimationFrame(()=>{bk.classList.add('open');sh.classList.add('open')});
+ bk.onclick=close;
+ sh.onclick=e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.id==='rsClose')return close();
+  if(t.id==='rsReset'){mode=defMode;imgFit='w';if(!comic)pi=0;draw();return render()}
+  if(t.id==='rsMute'){try{localStorage.setItem('sa_mute',muted()?'':'1')}catch(err){}rustle();return render()}
+  if(t.dataset.fit){imgFit=t.dataset.fit;draw();return render()}
+  if(t.dataset.mode){mode=t.dataset.mode;if(!comic)pi=0;draw();return render()}
+  if(t.dataset.dir){mode=t.dataset.dir;draw();return render()}
+ };
+};
 // Landscape spread: a 2D page curl around the spine. The book itself never moves.
 function flip(d){const t=pi+d,host=v.firstChild,base=host.firstChild,W=base.clientWidth/2,H=base.clientHeight,back=d<0;
 const half=(page,right)=>{const box=document.createElement('div'),c=base.cloneNode(true),cs=getComputedStyle(base),pad=cs.padding;box.style.cssText=`position:absolute;top:0;left:${right?W:0}px;width:${W}px;height:${H}px;overflow:hidden;background:var(--sheet);z-index:2`;c.style.cssText=`position:absolute;top:0;bottom:auto;right:auto;left:${right?-W:0}px;width:${2*W}px;height:${H}px;margin:0;box-shadow:none;box-sizing:border-box;padding:${pad}`;show(c.firstChild,page);box.append(c);return box};
@@ -48,7 +142,6 @@ const nums=[...host.querySelectorAll('.rpn')];nums.forEach(n=>n.style.visibility
 const set=p=>{q=p;const k=Math.max(.001,Math.min(1,back?1-p:p)),x=W*(1-k),f=W-x,bow=Math.sin(Math.PI*k),e=Math.min(f*.5,34*bow),sag=22*bow;
  cur.style.width=x+'px';cur.style.left=(back?W-x:W)+'px';cur.firstChild.style.left=(back?x-W:-W)+'px';
  flap.style.left=(back?W-x:W+x-f)+'px';flap.style.width=f+'px';flap.style.height=H+sag+'px';flap.firstChild.style.left=(back?f-2*W:0)+'px';
- // free edge bows outwards and dips, like a lifting sheet
  flap.style.clipPath=back?`path('M0 0 Q${f/2} ${sag/2} ${f-e} ${sag} Q${f+e} ${H/2} ${f-e} ${H+sag} Q${f/2} ${H} 0 ${H} Z')`:`path('M${e} ${sag} Q${f/2} ${sag/2} ${f} 0 L${f} ${H} Q${f/2} ${H} ${e} ${H+sag} Q${-e} ${H/2} ${e} ${sag} Z')`;
  const a=.12+.2*bow;shade.style.background=`linear-gradient(${back?270:90}deg,rgba(0,0,0,${a/2}),rgba(255,255,255,${a}) 22%,rgba(0,0,0,0) 60%,rgba(0,0,0,${a}))`};set(q);
 return{set,finish(ok){const to=(d>0)===ok?1:0,from=q,dur=200+700*Math.abs(to-from),t0=performance.now();const tick=now=>{const k=Math.max(0,Math.min(1,(now-t0)/dur));set(from+(to-from)*(k<.5?4*k*k*k:1-(2-2*k)**3/2));if(k<1)return requestAnimationFrame(tick);if(ok)pi=t;show(base.firstChild,pi);still.remove();cur.remove();wrap.remove();nums.forEach(n=>n.style.visibility='');busy=false;label()};requestAnimationFrame(tick)}}}
@@ -73,8 +166,8 @@ let tx=null,ty=0,drag=null;
 v.ontouchstart=e=>{if(mode==='book'&&!busy&&e.touches.length===1){tx=e.touches[0].clientX;ty=e.touches[0].clientY}};
 v.ontouchmove=e=>{if(tx===null||mode!=='book')return;const dx=e.touches[0].clientX-tx;if(!drag){const d=dx<0?1:-1;if(Math.abs(dx)<12||busy||pi+d<0||pi+d>=n)return;busy=true;drag={d,k:0,h:peel(d,ty<innerHeight/2)}}e.preventDefault();drag.k=Math.max(0,Math.min(1,-drag.d*dx/(v.clientWidth*.9)));drag.h.set(drag.d>0?drag.k:1-drag.k)};
 v.ontouchend=v.ontouchcancel=e=>{if(tx===null||mode!=='book')return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(drag){e.preventDefault();const g=drag,ok=e.type==='touchend'&&g.k>.22;drag=null;if(ok)rustle();g.h.finish(ok)}else if(Math.abs(dx)>50){e.preventDefault();chap(dx<0?1:-1)}};
-$('rs').onclick=()=>{try{localStorage.setItem('sa_mute',muted()?'':'1')}catch(e){}speaker();rustle()};$('rl').onclick=()=>turn(mode==='rtl'?1:-1);$('rr').onclick=()=>turn(mode==='rtl'?-1:1);$('rc').onchange=e=>{ci=+e.target.value;pi=0;draw()};$('rm').onchange=e=>{mode=e.target.value;if(!comic)pi=0;draw()};
-const resize=()=>{if(mode==='book'&&!comic){pageAt=pi*spread;draw()}},close=()=>{removeEventListener('resize',resize);removeEventListener('popstate',close);R.remove();if(then)then();else if(page==='book'&&typeof bookPage==='function')bookPage()};let then=null;$('re').onclick=()=>{const id=ch[ci].id,k=ci;then=()=>{afterEdit=()=>{afterEdit=null;openReader(pid,k)};openEditor(id)};history.back()};
+$('rl').onclick=()=>turn(mode==='rtl'?1:-1);$('rr').onclick=()=>turn(mode==='rtl'?-1:1);$('rnext').onclick=()=>chap(1);$('rmore').onclick=openSettings;
+const resize=()=>{if(mode==='book'&&!comic){pageAt=pi*spread;draw()}},close=()=>{removeEventListener('resize',resize);removeEventListener('popstate',close);document.getElementById('rset')?.remove();document.getElementById('rset-back')?.remove();R.remove();if(then)then();else if(page==='book'&&typeof bookPage==='function')bookPage()};let then=null;$('re').onclick=()=>{const id=ch[ci].id,k=ci;then=()=>{afterEdit=()=>{afterEdit=null;openReader(pid,k)};openEditor(id)};history.back()};
 addEventListener('resize',resize);history.pushState({},'');addEventListener('popstate',close);$('rx').onclick=()=>history.back();draw()}
 function openPages(c){const box=document.createElement('div');box.id='pages';document.body.append(box);const list=tags(c.html),save=()=>{c.html=list.join('');c.words=0;return put('chapters',c)};
 const draw=()=>{box.innerHTML=`<div class="rt"><button data-a="x">← Selesai</button><b>${esc(c.title)}</b><small>${list.length} halaman</small></div><div class="grid">${list.map((h,i)=>`<figure>${h}<figcaption><button data-a="l" data-i="${i}">‹</button>${i+1}<button data-a="r" data-i="${i}">›</button><button data-a="d" data-i="${i}">×</button></figcaption></figure>`).join('')}<label>＋ Gambar / ZIP<input type="file" multiple accept="image/*,.zip" hidden></label></div>`;
