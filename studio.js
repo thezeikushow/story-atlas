@@ -2402,7 +2402,7 @@
     return 'cargo';
   };
   const deliveryDurMs = cat => {
-    if (['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Filaments', 'Resins', 'Metals', 'ModelRecipe', 'CookRecipe'].includes(cat)) return 10000;
+    if (['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Filaments', 'Resins', 'Metals', 'ModelRecipe', 'CookRecipe', 'IndBp'].includes(cat)) return 10000;
     if (['Hair', 'Tops', 'Acc', 'Cookware', 'StyleRing'].includes(cat)) return 60000;
     return 180000;
   };
@@ -2989,6 +2989,10 @@
       const x = pool.find(i => i.id === id && i.unlock === 'shop');
       return (x && !A.unlockedModels[id]) ? { cat, id: x.id, name: x.name + ' Blueprint', price: x.recipePrice, once: true } : null;
     }
+    if (cat === 'IndBp') {
+      const sp = window.AtriaIndustrial?.getBpSpec?.(id);
+      return (sp && !window.AtriaIndustrial.hasBp(sp.name)) ? { cat, id: sp.name, name: sp.name + ' Blueprint', price: sp.price, once: true } : null;
+    }
     if (cat === 'CookRecipe') {
       const x = AtriaData.RECIPES.find(i => i.id === id && i.unlock === 'shop');
       return (x && !A.unlockedRecipes[id]) ? { cat, id: x.id, name: x.name + ' Recipe', price: x.recipePrice, once: true } : null;
@@ -3285,6 +3289,8 @@
         targetCookware[it.id] = 1;
       } else if (it.cat === 'ModelRecipe') {
         A.unlockedModels[it.id] = 1;
+      } else if (it.cat === 'IndBp') {
+        window.AtriaIndustrial?.grantBp?.(it.id);
       } else if (it.cat === 'CookRecipe') {
         A.unlockedRecipes[it.id] = 1;
       } else if (it.cat === 'Addon') {

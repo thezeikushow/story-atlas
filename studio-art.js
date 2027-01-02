@@ -981,7 +981,7 @@ const AtriaArt = (() => {
     px(g, x, y, 22, 30, '#2b1d14'); px(g, x + 2, y + 2, 18, 28, '#8a5a3b'); disc(g, x + 16, y + 17, 2, '#f5cf78');
     g.fillStyle = '#fffaf0'; g.font = 'bold 5px monospace'; g.textAlign = 'center'; g.fillText(label, x + 11, y + 9);
   }
-  function drawSls(g, frame, lvl = 1) { // detailed industrial SLS powder-bed laser sintering machine (Lv.1–5!)
+  function drawSls(g, frame, lvl = 1, printing = false) { // detailed industrial SLS powder-bed laser sintering machine (Lv.1–5!)
     // Fits cleanly between PC desk (ends x=96) and Kitchen counter (starts x=144) with 4px gaps on both sides!
     const x = 100, y = 42, o = '#231b16', lv = Math.max(1, Math.min(5, lvl || 1));
     const body = ['#c8d0dc','#b0c4d9','#4a5568','#27303f','#1e2430'][lv - 1];
@@ -1007,13 +1007,15 @@ const AtriaArt = (() => {
     // Build chamber window with dark interior & diagonal glass reflection
     px(g, x + 3, y + 8, 24, 20, o); px(g, x + 4, y + 9, 22, 18, lv >= 4 ? '#091423' : '#111827');
     px(g, x + 4, y + 9, 22, 2, lv >= 3 ? '#1e3a5f' : '#1f2937');
-    // Optical laser gantry & active beam (dual beam from Lv.3+)
-    const lx = x + 8 + ((frame || 0) % 5) * 3;
+    // Optical laser gantry — stays parked & OFF when idle!
+    const lx = printing ? (x + 8 + ((frame || 0) % 5) * 3) : (x + 14);
     px(g, x + 5, y + 10, 20, 2, lv >= 4 ? '#38bdf8' : '#475569'); px(g, lx - 1, y + 10, 4, 3, '#cbd5e1');
-    px(g, lx, y + 13, 1, 9, beam); px(g, lx - 1, y + 21, 3, 2, beamGlow);
-    if (lv >= 3) {
-      const lx2 = x + 20 - ((frame || 0) % 4) * 2;
-      px(g, lx2, y + 13, 1, 9, beam);
+    if (printing) {
+      px(g, lx, y + 13, 1, 9, beam); px(g, lx - 1, y + 21, 3, 2, beamGlow);
+      if (lv >= 3) {
+        const lx2 = x + 20 - ((frame || 0) % 4) * 2;
+        px(g, lx2, y + 13, 1, 9, beam);
+      }
     }
     // Powder bed layers & sintered 3D part
     px(g, x + 5, y + 22, 20, 4, lv >= 4 ? '#64748b' : '#9e9585'); px(g, x + 5, y + 22, 20, 1, lv >= 5 ? '#facc15' : '#d6cfc2');
@@ -1033,7 +1035,7 @@ const AtriaArt = (() => {
     // Heavy rubber feet
     px(g, x + 3, y + 41, 5, 2, o); px(g, x + 32, y + 41, 5, 2, o);
   }
-  function drawMjf(g, frame, lvl = 1) { // detailed wall-to-wall industrial MJF fusion line (Lv.1–5!)
+  function drawMjf(g, frame, lvl = 1, printing = false) { // detailed wall-to-wall industrial MJF fusion line (Lv.1–5!)
     const x = 6, y = 42, o = '#231b16', lv = Math.max(1, Math.min(5, lvl || 1));
     const body = ['#d8dfe8','#bfdbfe','#475569','#1e293b','#1a1f2c'][lv - 1];
     const bodyHi = ['#f1f5f9','#eff6ff','#94a3b8','#475569','#facc15'][lv - 1];
@@ -1060,9 +1062,10 @@ const AtriaArt = (() => {
       px(g, bx, y + 33, 40, 6, o); px(g, bx + 1, y + 34, 38, 4, lv >= 3 ? '#334155' : '#94a3b8');
       px(g, bx + 14, y + 35, 12, 1, lv === 5 ? '#facc15' : '#e2e8f0');
     }
-    // Sweeping fusing energy bar
-    const fx = x + 16 + ((frame || 0) % 8) * 22;
-    px(g, fx, y + 13, 8, 10, beam); px(g, fx + 2, y + 13, 4, 10, '#ffffff');
+    // Sweeping fusing energy bar — parked & dim when idle!
+    const fx = printing ? (x + 16 + ((frame || 0) % 8) * 22) : (x + 16);
+    if (printing) { px(g, fx, y + 13, 8, 10, beam); px(g, fx + 2, y + 13, 4, 10, '#ffffff'); }
+    else { px(g, fx, y + 13, 6, 10, '#334155'); px(g, fx + 2, y + 14, 2, 8, '#64748b'); }
     // Right control console with live waveform screen
     px(g, x + 196, y + 10, 13, 28, o); px(g, x + 197, y + 11, 11, 26, '#334155');
     px(g, x + 198, y + 12, 9, 8, '#0b2239'); px(g, x + 199, y + 15, 7, 1, '#34d399');
@@ -4878,7 +4881,7 @@ const AtriaArt = (() => {
     const up = isUpstairs(st), lounge = st.room === 'penthouse' && !up;
     const pType = activePrinterType(st);
     if (up) {
-      if (st.own?.mjfPrinter) drawMjf(g, frame, st.mjfLvl || 1);
+      if (st.own?.mjfPrinter) drawMjf(g, frame, st.mjfLvl || 1, !!st.ind?.mjf?.job?.run);
       const stock = Object.values(st.ind?.mjf?.stock || {}); // powder storage, bottom right
       for (let i = 0; i < 5; i++) { const x = 144 + i * 15, h = Math.round(Math.min(1, (stock[i] || 0) / 50) * 20); px(g, x, 104, 13, 28, '#2f3742'); px(g, x + 2, 108, 9, 22, '#d9dee5'); px(g, x + 2, 130 - h, 9, h, '#c9a86a'); px(g, x, 101, 13, 4, '#4b8fd6'); }
       g.save(); g.translate(0, 34); drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null); g.restore();
@@ -4892,7 +4895,7 @@ const AtriaArt = (() => {
       drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null);
       if (pType === 'metal') drawMetalPrinter(g, st, !!opts.metalPrinting, frame);
       else if (pType === 'resin') drawResinPrinter(g, st, !!opts.resinPrinting, opts.resinWashCount || 0, frame);
-      else if (pType === 'sls') drawSls(g, frame, st.slsLvl || 1);
+      else if (pType === 'sls') drawSls(g, frame, st.slsLvl || 1, !!st.ind?.sls?.job?.run);
       else if (pType === 'fdm') drawPrinter(g, st, !!opts.printing, opts.readyCount || 0, frame);
     }
     if (!up) drawKitchenCounter(g, st, !!opts.cooking, frame);
@@ -5334,8 +5337,8 @@ const AtriaArt = (() => {
     const g = cv.getContext('2d');
     const s = { ...st, printerLvl: lvl, resinLvl: lvl, metalLvl: lvl, pcLvl: lvl, fridgeLvl: Math.min(3, lvl), kitchenLvl: Math.min(3, lvl), printerAddon: {} };
     if (kind === 'fdm' || kind === 'resin' || kind === 'metal') drawMachineArt(g, s, kind, 0, false, false);
-    else if (kind === 'sls') drawSls(g, 2, lvl || 1);
-    else if (kind === 'mjf') drawMjf(g, 2, lvl || 1);
+    else if (kind === 'sls') drawSls(g, 2, lvl || 1, true);
+    else if (kind === 'mjf') drawMjf(g, 2, lvl || 1, true);
     else if (kind === 'indAddon') drawIndAddon(g, id);
     else if (kind === 'pc') drawDesk(g, s, false, 0, null);
     else if (kind === 'fridge') drawFridge(g, s, 0, 0);

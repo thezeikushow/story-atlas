@@ -1891,6 +1891,36 @@ window.AtriaIcons = (() => {
       b.outline(O);
     },
 
+    // --- Industrial SLS / MJF Product & Blueprint Icons (24x24 unique) ---
+    ...(() => {
+      const box = (base, hi, sh, acc, draw) => b => {
+        b.rect(4, 5, 16, 14, sh); b.rect(5, 6, 14, 12, base); b.line(5, 6, 18, 6, hi);
+        draw(b, acc); b.outline(O);
+      };
+      return {
+        bp_drone_arm: b => { b.line(5,17,12,12,'#334155'); b.line(12,12,19,7,'#475569'); b.ell(6,17,2.4,2.4,'#0f172a'); b.ell(18,7,2.4,2.4,'#0f172a'); b.ell(12,12,2.8,2.2,'#64748b'); b.dots([[6,17],[18,7],[12,12]],'#38bdf8'); b.outline(O); },
+        bp_robot_gripper: b => { b.rect(9,13,6,6,'#334155'); b.rect(10,14,4,4,'#64748b'); b.line(10,13,6,8,'#475569'); b.line(6,8,9,5,'#94a3b8'); b.line(14,13,18,8,'#475569'); b.line(18,8,15,5,'#94a3b8'); b.dots([[9,5],[15,5]],'#f97316'); b.outline(O); },
+        bp_sensor_housing: b => { b.rect(5,6,14,12,'#334155'); b.rect(6,7,12,10,'#64748b'); b.ell(12,12,3.4,3.4,'#0f172a'); b.ell(12,12,2.0,2.0,'#0ea5e9'); b.set(11,11,'#bae6fd'); b.dots([[7,8],[17,8],[7,16],[17,16]],'#e2e8f0'); b.outline(O); },
+        bp_cable_chain: b => { b.rect(4,12,6,5,'#1e293b'); b.rect(9,9,6,5,'#334155'); b.rect(14,6,6,5,'#475569'); b.dots([[6,14],[11,11],[16,8]],'#94a3b8'); b.dots([[8,14],[13,11],[18,8]],'#f59e0b'); b.outline(O); },
+        bp_exoskeleton: b => { b.rect(9,4,6,7,'#334155'); b.rect(8,10,8,4,'#1e293b'); b.rect(9,14,6,6,'#475569'); b.ell(12,12,2.8,2.2,'#0284c7'); b.set(12,12,'#7dd3fc'); b.dots([[10,6],[14,6],[10,17],[14,17]],'#cbd5e1'); b.outline(O); },
+        bp_lattice_midsole: b => { b.ell(12,14,8.0,3.6,'#334155'); b.ell(12,13,7.2,2.6,'#0ea5e9'); b.rect(6,13,12,2,'#1e293b'); b.dots([[7,14],[10,14],[13,14],[16,14]],'#7dd3fc'); b.line(5,12,18,12,'#bae6fd'); b.outline(O); },
+        bp_intake_manifold: b => { b.rect(5,13,14,5,'#475569'); b.rect(6,6,3,7,'#64748b'); b.rect(10,5,3,8,'#94a3b8'); b.rect(14,6,3,7,'#64748b'); b.line(6,6,16,6,'#e2e8f0'); b.dots([[7,15],[11,15],[15,15]],'#0f172a'); b.outline(O); },
+        bp_satellite_bracket: b => { b.rect(5,5,14,4,'#475569'); b.rect(5,5,4,14,'#64748b'); b.line(9,14,15,9,'#94a3b8'); b.dots([[16,7],[7,16]],'#facc15'); b.outline(O); },
+        bp_sig_gimbal: b => { b.rect(7,4,10,3,'#334155'); b.ell(12,12,5.6,5.2,'#475569'); b.ell(12,12,3.6,3.4,'#0f172a'); b.ell(12,12,2.0,2.0,'#facc15'); b.set(11,11,'#fef08a'); b.outline(O); },
+        bp_sig_prosthetic: b => { b.rect(7,12,10,7,'#334155'); b.rect(8,13,8,5,'#e2e8f0'); b.rect(7,6,2,6,'#64748b'); b.rect(10,4,2,8,'#94a3b8'); b.rect(13,5,2,7,'#64748b'); b.rect(16,7,2,5,'#475569'); b.dots([[9,15],[15,15]],'#38bdf8'); b.outline(O); },
+        bp_auto_clip: b => { b.rect(6,6,12,4,'#334155'); b.rect(9,10,6,7,'#475569'); b.rect(6,15,4,3,'#64748b'); b.rect(14,15,4,3,'#64748b'); b.line(7,7,17,7,'#cbd5e1'); b.outline(O); },
+        bp_duct_connector: b => { b.ell(8,12,4.0,5.2,'#475569'); b.rect(8,7,9,10,'#64748b'); b.ell(17,12,3.6,5.2,'#1e293b'); b.ell(17,12,2.2,3.4,'#0f172a'); b.line(9,8,15,8,'#cbd5e1'); b.outline(O); },
+        bp_wearable_strap: b => { b.ell(12,12,6.4,5.4,'#1e293b'); b.ell(12,12,4.0,3.2,'#f7f2e8'); b.rect(9,6,6,4,'#0ea5e9'); b.set(11,7,'#bae6fd'); b.outline(O); },
+        bp_device_enclosure: box('#475569','#94a3b8','#1e293b','#38bdf8', (b,a) => { b.rect(7,9,10,6,'#0f172a'); b.line(8,11,16,11,a); b.dots([[7,17],[17,17]],'#4ade80'); }),
+        bp_cable_gland: b => { b.rect(9,4,6,3,'#475569'); b.rect(7,7,10,5,'#64748b'); b.rect(9,12,6,6,'#334155'); b.line(8,8,16,8,'#cbd5e1'); b.dots([[11,14],[13,14]],'#facc15'); b.outline(O); },
+        bp_orthotic_insole: b => { b.ell(12,12,4.4,7.6,'#0d9488'); b.ell(12,11.6,3.4,6.4,'#5eead4'); b.ell(12,15,2.4,2.4,'#0f766e'); b.dots([[11,8],[13,9]],'#ccfbf1'); b.outline(O); },
+        bp_cooling_duct: b => { b.rect(4,6,16,12,'#334155'); for(let x=6;x<=16;x+=3) b.rect(x,8,2,8,'#0284c7'); b.line(5,7,18,7,'#7dd3fc'); b.outline(O); },
+        bp_ev_spacer: b => { b.rect(5,5,14,14,'#1e293b'); b.rect(6,6,12,12,'#475569'); b.ell(9,9,1.8,1.8,'#0f172a'); b.ell(15,9,1.8,1.8,'#0f172a'); b.ell(9,15,1.8,1.8,'#0f172a'); b.ell(15,15,1.8,1.8,'#0f172a'); b.dots([[9,9],[15,15]],'#facc15'); b.outline(O); },
+        bp_sig_vent: b => { b.rect(4,6,16,12,'#1e293b'); for(let y=8;y<=15;y+=2) b.line(6,y,18,y,'#94a3b8'); b.rect(11,7,2,10,'#facc15'); b.outline(O); },
+        bp_sig_drone: b => { b.ell(12,12,6.8,4.2,'#0f172a'); b.ell(12,11.4,5.6,3.4,'#38bdf8'); b.ell(10,10,2.0,1.2,'#e0f2fe'); b.rect(5,11,14,2,'#334155'); b.dots([[6,12],[18,12]],'#facc15'); b.outline(O); }
+      };
+    })(),
+
     // --- Industrial SLS / MJF Material Powder Icons (24x24 unique per material) ---
     mat_pa12: b => {
       b.rect(7, 4, 10, 3, '#94a3b8'); b.line(8, 4, 16, 4, '#f8fafc');

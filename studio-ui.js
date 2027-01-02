@@ -1813,7 +1813,7 @@ const AtriaUI = (() => {
         <div class="fridge-sec">${modeLbl} Blueprints (${unlocked.length}) · Modeling (${c.A.modelJobs.length}/${maxM})</div>
         ${bpCards || `<p class="muted" style="font-size:12px;margin:4px 0">${c.getLang() === 'id' ? `Belum ada blueprint <b>${modeLbl}</b>. Beli di Atlopedia → Resep.` : `No <b>${modeLbl}</b> blueprints unlocked yet. Buy in Atlopedia → Recipes.`}</p>`}
         <button class="chip-btn" style="width:100%" onclick="closeId_s3d();AtriaUI.openAtlopedia('Recipes')">${c.getLang() === 'id' ? `Beli Blueprint ${modeLbl} di Atlopedia` : `Buy More ${modeLbl} Blueprints in Atlopedia`}</button>`;
-    } else {
+    } else if (s3dTab === 'print') {
       const compatBps = modeReadyBps;
       const refPid = compatBps[0]?.pid || selP.id;
       const refP = c.ALL_PROD_MAP[refPid] || selP;
@@ -1885,6 +1885,15 @@ const AtriaUI = (() => {
         ${c.A.printJobs.length ? `<div class="fridge-sec">Printing Now FDM (${c.A.printJobs.length}/${maxSlots})</div>` + c.A.printJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} (-${j.pctUsed || 25}%) · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b">ACTIVE</span></div>`).join('') : ''}
         ${c.A.resinJobs.length ? `<div class="fridge-sec">Printing Now UV Resin (${c.A.resinJobs.length}/${resMax})</div>` + c.A.resinJobs.map(j => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(j.pid)}<div><b>${c.esc(c.ALL_PROD_MAP[j.pid]?.name)}</b><small>${c.MAT_MAP[j.fil]?.name} (-${j.pctUsed || 25}%) · <span data-end="${j.end}">${c.fmtTime(j.end - now)}</span></small></div></div><span class="qty-b" style="background:#e9ddff;color:#5c34b8">UV</span></div>`).join('') : ''}
         ${c.A.printQueue.length ? `<div class="fridge-sec">Queued (${c.A.printQueue.length}/${maxQ})</div>` + c.A.printQueue.map((q, i) => `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(q.pid)}<div><b>#${i + 1} ${c.esc(c.ALL_PROD_MAP[q.pid]?.name)}</b><small>${c.MAT_MAP[q.fil]?.name} (-${q.pctUsed || 25}%)</small></div></div><button class="chip-btn" onclick="AtriaUI.s3dCancelQ('${q.id}')">Cancel</button></div>`).join('') : ''}`;
+    } else if (s3dTab === 'attachment') {
+      const host = modeKey;
+      const ownedAds = (AtriaData.PRINTER_ATTACHMENTS || []).filter(a => a.host === host && c.A.ownAddons?.[a.id]);
+      const curAd = c.A.printerAddon?.[host] || null;
+      body = `<div class="fridge-sec">${host.toUpperCase()} ATTACHMENTS</div>` +
+        (ownedAds.length ? ownedAds.map(ad => {
+          const isOn = curAd === ad.id;
+          return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(ad.id)}<div><b>${c.esc(ad.name)}</b><small>${c.esc(ad.desc || '')}</small></div></div><button class="${isOn ? 'btn-solid' : 'chip-btn'}" onclick="AtriaUI.s3dEqAddon('${host}','${isOn ? '' : ad.id}')">${isOn ? 'Active' : 'Equip'}</button></div>`;
+        }).join('') : `<p class="muted" style="font-size:12px;margin:8px 0">No ${host.toUpperCase()} attachments owned yet — buy them in the <b>Marketplace</b>!</p>`);
     }
 
     makeVeil('studio3dVeil', `
@@ -1896,6 +1905,7 @@ const AtriaUI = (() => {
         <div class="s3d-tabs">
           <button class="${s3dTab === 'blueprint' ? 'on' : ''}" onclick="AtriaUI.openStudio3D('blueprint')">Blueprint</button>
           <button class="${s3dTab === 'print' ? 'on' : ''}" onclick="AtriaUI.openStudio3D('print')">Print${bpBadge}</button>
+          <button class="${s3dTab === 'attachment' ? 'on' : ''}" onclick="AtriaUI.openStudio3D('attachment')">Attachment</button>
         </div>
         <div class="s3d-body">${body}</div>
         <button class="chip-btn" style="width:100%;flex:none" onclick="closeId_s3d()">← Back</button>
@@ -1995,7 +2005,8 @@ const AtriaUI = (() => {
             if (!bps.length) return '';
             return `<div class="fridge-sec">${k.toUpperCase()} Batch Blueprints</div>` + bps.map(([n, price]) => {
               const owned = window.AtriaIndustrial.hasBp(n);
-              return card('blueprint', n, `${k.toUpperCase()} Industrial Batch Blueprint`, price, 'Owned OK', `window.AtriaIndustrial.buyBp('${k}','${n.replace(/'/g, "\\'")}').then(()=>AtriaUI.openAtlopedia('Recipes'))`, owned);
+              const ico = window.AtriaIndustrial.bpIcon ? window.AtriaIndustrial.bpIcon(n) : 'blueprint';
+              return card(ico, n, `${k.toUpperCase()} Industrial Batch Blueprint`, price, 'Owned OK', `AtriaUI.shopAdd('IndBp','${n.replace(/'/g, "\\'")}')`, owned, 'IndBp', n);
             }).join('');
           }).join('') : '') +
           `<div class="fridge-sec">Cooking Recipe Books (10s)</div>` +
@@ -3267,6 +3278,7 @@ const AtriaUI = (() => {
     openShopBizPicker, openBizProspect, openRegisterApps, openAtloSupply, openShopDelivery, openAtloFinance, openShopMgmt, openShopProductCard,
     pcTheme: id => { ctx().setPcTheme(id); openPC(); },
     eqAddon: (host, id) => { ctx().equipPrinterAddon(host, id || null); openPrinter(); },
+    s3dEqAddon: (host, id) => { ctx().equipPrinterAddon(host, id || null); openStudio3D('attachment'); },
     openMachineMonitor, openWarehouse, whDetail: openWarehouseItemDetail, openAssignTask: openAssignTaskModal,
     likePost,
     toggleAI: () => {
