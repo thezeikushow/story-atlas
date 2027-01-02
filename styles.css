@@ -1,6 +1,7 @@
 
 :root{color-scheme:light;--bg:#f6f0e5;--sheet:#fbf7ee;--ink:#3a2f25;--muted:#877661;--line:#e3d8c4;--accent:#96573a;--blue:var(--accent);--mi:#38250f;--halo:#e2d0a4}
 :root[data-theme=dark]{color-scheme:dark;--bg:#151310;--sheet:#1d1a16;--ink:#d3c9b8;--muted:#928674;--line:#302b24;--accent:#c4956a;--mi:#e2d2b2;--halo:#28231c}
+.mtab{display:inline-block;width:1.27cm;height:1px;overflow:hidden;vertical-align:baseline}
 :root[data-theme=dark] .pg [style*="255, 224, 102"],:root[data-theme=dark] .pg [style*="ffe066" i],:root[data-theme=dark] .pg mark,:root[data-theme=dark] .ebody [style*="255, 224, 102"],:root[data-theme=dark] .ebody [style*="ffe066" i],:root[data-theme=dark] .ebody mark,:root[data-theme=dark] #rv [style*="255, 224, 102"],:root[data-theme=dark] #rv [style*="ffe066" i],:root[data-theme=dark] #rv mark{color:#231c14!important;background-color:#e8c14a!important;border-radius:2px}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 h1,h2,h3{font-family:'Noto Serif',Georgia,serif;font-weight:600;margin:0 0 4px}h1{font-size:17px}h2{font-size:23px}h3{font-size:16px;margin-top:16px}

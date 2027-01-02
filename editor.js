@@ -11,8 +11,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .pg table{width:100%;border-collapse:collapse;clear:both}.pg td{border:1px solid #888;padding:0 4px;height:20px;vertical-align:top}
 #editor .paper{isolation:isolate;box-shadow:none;background:var(--sheet)}#editor .paper .ebody{position:relative;z-index:0;}
 #editor .paper h2{margin:0 0 20px}.gapf{float:left;clear:both;width:0;pointer-events:none;user-select:none}
-#editor .paper hr.pb{position:relative;display:block;width:100%;margin:0;border:0;border-top:1.5px dashed color-mix(in srgb,var(--accent) 55%,transparent);background:none;clear:both;overflow:visible}
-#editor .paper hr.pb::after{content:'Page Break';position:absolute;left:50%;top:0;transform:translate(-50%,-50%);padding:0 8px;font:italic 10px/14px 'Noto Serif',serif;color:var(--accent);background:var(--sheet);pointer-events:none}
+#editor .paper hr.pb{display:block;width:100%;margin:0;border:0;background:none;clear:both;pointer-events:none}
+.mtab{display:inline-block;width:1.27cm;height:1px;overflow:hidden;vertical-align:baseline;pointer-events:none;user-select:none}
 .gband{position:absolute;left:-2px;right:-2px;background:var(--bg);box-shadow:inset 0 6px 6px -6px #0005,inset 0 -6px 6px -6px #0005;z-index:3;user-select:none}
 .mhd,.mft,.rpn{position:absolute;min-height:20px;line-height:20px;font:italic 12px 'Noto Serif',serif;color:#999;z-index:4;outline:0;user-select:none}.mhd[contenteditable=true]{outline:1px dashed var(--accent);user-select:text}
 #editor{overflow:hidden;overscroll-behavior:contain;transition:height .24s cubic-bezier(.22,1,.36,1),top .24s cubic-bezier(.22,1,.36,1)}
@@ -191,7 +191,9 @@ function showFont(){b.blur();const el=document.createElement('div');el.id='fnt';
  p.onclick=v=>{const t=v.target.closest('button');if(!t)return;if(t.dataset.v==='close')return closePanel();if(t.dataset.pt)return applyPt(t.dataset.pt);if(t.dataset.d)return applyPt(pt+ +t.dataset.d)};
  p.querySelector('input[type=range]').oninput=v=>applyPt(v.target.value);
  p.querySelector('input[type=number]').onchange=v=>applyPt(v.target.value)}
-b.oninput=()=>{sized();dirty()};
+const insertTab=(replaceRange)=>{const sp=document.createElement('span');sp.className='mtab';sp.contentEditable='false';sp.textContent='\u00a0';const s=getSelection();if(!s.rangeCount)return;const r=replaceRange||s.getRangeAt(0);r.deleteContents();r.insertNode(sp);const nr=document.createRange();nr.setStartAfter(sp);nr.collapse(true);s.removeAllRanges();s.addRange(nr);range=nr.cloneRange()};
+b.addEventListener('keydown',v=>{if(v.key==='Tab'){v.preventDefault();snap(1);insertTab();dirty()}});
+b.oninput=ev=>{sized();if(ev.inputType!=='deleteContentBackward'&&ev.inputType!=='deleteContentForward'){const s=getSelection();if(s.rangeCount&&s.isCollapsed&&b.contains(s.anchorNode)){const n=s.anchorNode,off=s.anchorOffset;if(n.nodeType===3&&off>=3&&/^[ \u00a0]{3}$/.test(n.data.slice(off-3,off))){const r=document.createRange();r.setStart(n,off-3);r.setEnd(n,off);snap(1);insertTab(r)}}}dirty()};
 // Layout panel: Margins, Size, and Breaks only, with reference-style icons
 function showLayout(view){b.blur();if(!view)return closePanel();const el=document.createElement('div');el.id='lay';el.className='epanel';const o=geo(project).o;
  const num=(k,n)=>`<label>${n} (cm)<input type="number" step="0.1" min="0" data-n="${k}" value="${o[k]}"></label>`;
