@@ -1533,7 +1533,11 @@
   }
 
   // --- Time Tick (local phone clock, rollback-safe) ---
+  let _tickBusy = false;
   function tick() {
+    if (_tickBusy) return;
+    _tickBusy = true;
+    try {
     const now = Date.now();
     // Always clamp job timers so phone clock changes never push remaining time past duration
     A.modelJobs.forEach(j => { if (j.end - now > j.dur) j.end = now + j.dur; });
@@ -1946,8 +1950,8 @@
         showToast(`Auction sold: ${m.name} +${net} ATLO (fee 5%)`);
       });
     }
-    // AI Assistant (PC Lv.6+): auto-accept, auto-model & auto-print incoming orders (delivery stays MANUAL from Printer!)
-    if (!['garden', 'penthouse'].includes(A.room) && A.aiOn && A.pcLvl >= 6 && A.location !== 'shop' && !A.moving && !A.salon && !A.sleepLock && !isNightSleeping()) {
+    // AI Assistant (PC Lv.6+): auto-accept, auto-model & auto-print incoming orders (runs even while resting/sleeping; delivery stays MANUAL from Printer!)
+    if (!['garden', 'penthouse'].includes(A.room) && A.aiOn && A.pcLvl >= 6 && A.location !== 'shop' && !A.moving && !A.salon) {
       A.orders.filter(o => o.status === 'pending').forEach(o => acceptOrder(o.id));
       A.orders.filter(o => o.status === 'accepted').forEach(o => {
         if (A.inventory.some(it => it.pid === o.pid && it.fil === o.fil)) return;
@@ -1984,6 +1988,7 @@
 
     keep();
     updateHud();
+    } finally { _tickBusy = false; }
   }
 
   // Bond dari sumber tanpa batas dibatasi per hari
@@ -2673,12 +2678,13 @@
 
   // --- 3D Modeling & Printing Actions ---
   function startModel(prodId, opts = {}) {
-    tick();
+    const viaAI = !!opts.viaAI;
+    if (!viaAI) tick();
     if (A.location === 'shop') return showToast('Go home through the front door to use your PC for 3D modeling.');
     if (A.moving) return showToast(`On the way to a new room (${fmtTime(A.moving.end - Date.now())} left)!`);
     if (A.salon) return showToast(`Atria is at the salon (${fmtTime(A.salon.end - Date.now())} left) — cannot model right now!`);
-    if (A.sleepLock) return showToast(`Atria is napping deeply — cannot disturb until 25 Energy (${fmtTime(sleepEtaMs(25))} left)!`);
-    if (isNightSleeping()) return showToast('Atria is sleeping — wake her up first before modeling!');
+    if (!viaAI && A.sleepLock) return showToast(`Atria is napping deeply — cannot disturb until 25 Energy (${fmtTime(sleepEtaMs(25))} left)!`);
+    if (!viaAI && isNightSleeping()) return showToast('Atria is sleeping — wake her up first before modeling!');
     const p = ALL_PROD_MAP[prodId];
     if (!p || !isModelUnlocked(prodId)) return showToast('Unlock this model recipe first!');
     if (A.modelJobs.length >= maxModelSlots()) return showToast(`PC busy (${A.modelJobs.length}/${maxModelSlots()} modeling slots). Upgrade PC for more!`);
@@ -2686,7 +2692,6 @@
     if (A.energy < eCost) {
       return showToast(`Need ${eCost} Energy! Eat from the Fridge or buy Food in Atlopedia.`);
     }
-    const viaAI = !!opts.viaAI;
     const dur = modelDurMs(p, viaAI);
     const now = Date.now();
     A.lounging = false;
@@ -2735,7 +2740,7 @@
   function queueOrPrint(bpId, matId, opts = {}) {
     const need = isMetalMat(matId) ? 'metal' : AtriaData.RESINS.some(r => r.id === matId) ? 'resin' : 'fdm';
     if (matId && HOUSE_KIND[A.room || 'bedroom'] !== need) return showToast(`This property cannot run ${need.toUpperCase()} printing.`);
-    tick();
+    if (!opts.viaAI) tick();
     const bp = A.blueprints.find(b => b.id === bpId);
     if (!bp) return showToast('Model blueprint not found.');
     const m = MAT_MAP[matId];
@@ -3304,6 +3309,7 @@
         else if (it.id === 'resinPrinter') { if (targetRd) targetRd.resinPrinter = 1; else A.own.resinPrinter = 1; }
         else if (it.id === 'ultraclean') { if (targetRd) targetRd.ultraclean = 1; else A.own.ultraclean = 1; }
         else if (it.id === 'metalPrinter') { if (targetRd) targetRd.metalPrinter = 1; else A.own.metalPrinter = 1; }
+        else if (it.id === 'slsPrinter' || it.id === 'mjfPrinter' || /^att_(sls|mjf)_/.test(it.id)) { A.own[it.id] = 1; if (targetRd) targetRd[it.id] = 1; }
       } else if (it.cat === 'Rooms') {
         A.own[it.id] = 1;
         if (!A.roomsData[it.id]) A.roomsData[it.id] = freshRoomData();

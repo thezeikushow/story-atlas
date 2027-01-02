@@ -2399,7 +2399,7 @@ const AtriaUI = (() => {
       out.push({ key: shopCat + ':' + id, cat, shopCat, id, name, price, locked: lockedReason || '', img: imgFn });
     };
     const inShop = c.A.location === 'shop' && !!c.A.shop;
-    (window.AtriaIndustrial?.items(kind) || []).filter(i => !c.A.own[i.id]).forEach(i => addAlways('Teknologi', 'Upgrades', i.id, i.name, i.price, () => AtriaArt.icon('pc')));
+    (window.AtriaIndustrial?.items(kind) || []).filter(i => !c.A.own[i.id]).forEach(i => addAlways('Teknologi', 'Upgrades', i.id, i.name, i.price, () => AtriaArt.icon(i.id)));
     c.ROOMS.filter(x => x.price > 0).forEach(x => add('Properti', 'Rooms', x.id, 'room'));
     if (!inShop) {
       // Extra Print Slots (up to 4 slots per printer!) — placed FIRST in Teknologi with unmistakable SLOT badges!
