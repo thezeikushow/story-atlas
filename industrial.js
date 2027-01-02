@@ -86,7 +86,7 @@ const act={
   if(x&&x.signed&&(!bpName||x.product===bpName)){x.modelEnd=Date.now()+20*6e4;return save();}
   if(bpName){h.modeling={name:bpName,end:Date.now()+20*6e4};save();}
  },
- selMat(k,mat){data()[k].selMat=mat;save()},
+ selMat(k,mat){const h=data()[k];if(h?.job?.run)return c().showToast(L('Tidak bisa ganti material saat sedang mencetak!','Cannot switch material while printing!'));h.selMat=mat;save()},
  print(k,q){const h=data()[k],x=h.job,rest=x.qty-(x.printed||0),n=Math.max(1,Math.min(rest,parseInt(q,10)||rest));if(x.run)return;const mat=h.selMat&&K[k].mats[h.selMat]?h.selMat:x.mat;const kg=need(k,x,n);if((h.stock[mat]||0)<kg)return c().showToast(L(`Butuh ${kg} kg ${mat}`,`Need ${kg} kg ${mat}`));h.stock[mat]=Math.round((h.stock[mat]-kg)*10)/10;const dur=Math.max(1/6,hours(k,x)*n/x.qty)*H,now=Date.now();x.run={n,mat,start:now,end:now+dur};if(x.status!=='Overdue')x.status='In Production';note('Produksi batch dimulai','Batch production started')},
  collect(k){const x=data()[k].job;if(!x.run||Date.now()<x.run.end)return;const g=grades(k,{qty:x.run.n});x.g=x.g||{S:0,A:0,B:0,C:0};for(const z in g)x.g[z]+=g[z];x.printed=(x.printed||0)+x.run.n;delete x.run;save()},
  gift(k){const I=data(),x=I[k].job,A=c().A,day=new Date().toDateString();I.gifted=I.gifted||{};if(I.gifted[x.company]===day)return c().showToast(L('Gift hari ini sudah dikirim','Gift already sent today'));const r=wanted(x.company);if(!have(r.id))return c().showToast(L('Masak dulu: ','Cook it first: ')+r.name);
@@ -176,11 +176,12 @@ function studioBody(k){
   }).join('');
   body=`<div class="fridge-sec">${k.toUpperCase()} BLUEPRINTS (${ownedBps.length}) · MODELLING (${modBusy?1:0}/1)</div>${rows}`;
  } else if(tab==='Print'){
-  const selM=h.selMat&&d.mats[h.selMat]?h.selMat:(signed?x.mat:Object.keys(d.mats)[0]);
+  const isPrinting=!!(signed&&x.run);
+  const selM=isPrinting?(x.run.mat||x.mat):(h.selMat&&d.mats[h.selMat]?h.selMat:(signed?x.mat:Object.keys(d.mats)[0]));
   const dist=gradeDist(k,selM);
   const matBtns=Object.entries(d.mats).map(([m])=>{
    const have=h.stock[m]||0, on=selM===m;
-   return `<button type="button" class="s3d-fil ${on?'on':''}" data-a="selMat" data-k="${k}" data-v="${m}">${AtriaArt.icon(matIcon(m))}<span><b>${m}</b><small>${have}/${cap} kg</small></span></button>`;
+   return `<button type="button" class="s3d-fil ${on?'on':''}" data-a="selMat" data-k="${k}" data-v="${m}" ${isPrinting?'disabled':''} style="${isPrinting&&!on?'opacity:.45;cursor:not-allowed':''}">${AtriaArt.icon(matIcon(m))}<span><b>${m}</b><small>${have}/${cap} kg</small></span></button>`;
   }).join('');
   let jobHtml=`<p class="muted" style="margin:6px 0">${L('Belum ada kontrak aktif. Tanda tangani di AtloBook → Project VIP.','No contract yet. Sign one in AtloBook → Project VIP.')}</p>`;
   if(signed){
