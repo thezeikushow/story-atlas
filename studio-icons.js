@@ -1891,6 +1891,167 @@ window.AtriaIcons = (() => {
       b.outline(O);
     },
 
+    // --- Shopfront Supply Materials (24x24 detailed icons matching new art style) ---
+    flour_sack: b => {
+      // Rolled kraft-paper top & pinched tie folds
+      b.rect(7, 4, 10, 3, '#d9cbb2'); b.line(8, 4, 16, 4, '#fffaf0');
+      b.rect(8, 6, 8, 2, '#c2b193'); b.line(8, 7, 16, 7, '#a89270');
+      // Plump shaded burlap/paper flour sack body
+      b.ell(12, 13.6, 6.8, 5.8, '#cbbca0'); b.ell(11.6, 12.8, 6.0, 5.2, '#f5eee0');
+      b.ell(9.6, 10.6, 2.2, 2.4, '#fffdf7');
+      // Warm golden wheat label band + tiny wheat stalk emblem
+      b.rect(7, 11, 10, 5, '#d99532'); b.rect(8, 12, 8, 3, '#fff9eb');
+      b.line(12, 12, 12, 15, '#b45309'); b.dots([[11,13],[13,13],[11,14],[13,14]], '#eab308');
+      b.line(8, 18, 16, 18, '#a89270');
+      b.outline(O);
+    },
+    butter_pack: b => {
+      // Foil-wrapped butter block with glossy gold wrapper & exposed creamy butter end
+      b.rect(4, 10, 16, 7, '#d9a42a'); b.rect(5, 11, 14, 5, '#fde047');
+      // Slanted top face & creamy cut edge
+      b.rect(5, 8, 14, 3, '#fef08a'); b.line(6, 8, 18, 8, '#fffdf0');
+      b.rect(4, 11, 4, 6, '#f5efe6'); b.rect(5, 12, 2, 4, '#fffdf5'); // left butter slice face
+      // Blue/cream printed dairy wrapper band
+      b.rect(9, 10, 7, 7, '#1d4ed8'); b.rect(10, 11, 5, 5, '#dbeafe');
+      b.line(10, 13, 14, 13, '#1d4ed8'); b.set(12, 12, '#f59e0b');
+      b.line(5, 16, 18, 16, '#ca8a04');
+      b.outline(O);
+    },
+    sugar_box: b => {
+      // Crisp cardboard Sugar & Yeast carton with pitched gable top & yeast packet peek
+      b.rect(6, 4, 12, 3, '#0284c7'); b.line(7, 4, 17, 4, '#38bdf8');
+      b.rect(6, 7, 12, 12, '#bae6fd'); b.rect(7, 8, 10, 10, '#f0f9ff');
+      b.rect(14, 7, 4, 12, '#7dd3fc'); // side depth face
+      // Blue label stripe & sparkling sugar cube icon
+      b.rect(7, 10, 10, 4, '#0284c7'); b.rect(8, 11, 8, 2, '#e0f2fe');
+      b.rect(9, 15, 3, 2, '#ffffff'); b.rect(12, 15, 2, 2, '#e2e8f0');
+      b.dots([[8,16],[15,16]], '#fbbf24'); // golden yeast granules
+      b.line(7, 8, 7, 17, '#ffffff');
+      b.outline(O);
+    },
+    paper_ream: b => {
+      // Wrapped A4 Paper Ream stack with blue brand sleeve & visible paper sheet lines
+      b.rect(4, 11, 16, 7, '#cbd5e1'); b.rect(5, 12, 14, 5, '#ffffff');
+      b.line(5, 13, 19, 13, '#e2e8f0'); b.line(5, 15, 19, 15, '#e2e8f0');
+      // Perspective top paper sheet face
+      b.rect(5, 7, 14, 4, '#f8fafc'); b.line(6, 8, 18, 8, '#ffffff');
+      // Bold blue wrapper sleeve wrapping over top & front
+      b.rect(9, 7, 6, 11, '#1d4ed8'); b.rect(10, 7, 4, 10, '#38bdf8');
+      b.rect(10, 11, 4, 3, '#f0f9ff'); b.line(11, 12, 13, 12, '#0284c7');
+      b.outline(O);
+    },
+    toner_cart: b => {
+      // Industrial black Laser Toner Cartridge with grip tab, roller drum & cyan chip
+      b.rect(4, 9, 16, 7, '#1e293b'); b.rect(5, 10, 14, 5, '#334155');
+      b.rect(6, 7, 12, 3, '#475569'); b.line(7, 7, 17, 7, '#94a3b8');
+      // Metallic cyan imaging roller underneath + gold contact chip
+      b.rect(5, 15, 14, 2, '#0284c7'); b.line(6, 15, 17, 15, '#7dd3fc');
+      b.rect(15, 11, 3, 2, '#facc15');
+      b.rect(6, 11, 7, 2, '#0f172a'); b.line(7, 11, 12, 11, '#38bdf8');
+      b.outline(O);
+    },
+    bind_cover: b => {
+      // Stack of frosted & cardstock Bind Covers with ribbed spiral spine
+      b.rect(6, 4, 12, 15, '#334155'); b.rect(8, 5, 9, 13, '#bae6fd');
+      b.rect(9, 6, 7, 11, '#e0f2fe'); b.line(9, 6, 9, 16, '#ffffff');
+      // Dark ribbed binding spine rings along left edge
+      b.rect(5, 4, 3, 15, '#1e293b');
+      for (let y = 6; y <= 16; y += 3) { b.rect(4, y, 4, 1, '#94a3b8'); b.set(4, y, '#f8fafc'); }
+      b.line(11, 8, 14, 8, '#0284c7'); b.line(11, 10, 15, 10, '#7dd3fc');
+      b.outline(O);
+    },
+    pcb_board: b => {
+      // Multi-layer emerald PCB board with IC chip, gold fingers & copper traces
+      b.rect(4, 5, 16, 13, '#14532d'); b.rect(5, 6, 14, 11, '#15803d');
+      // Gold mounting holes & edge connector pins
+      b.dots([[6,7],[18,7],[6,16],[18,16]], '#facc15');
+      for (let x = 8; x <= 16; x += 2) b.rect(x, 17, 1, 2, '#eab308');
+      // Main IC chip + golden traces + bright green solder mask highlights
+      b.rect(7, 8, 5, 5, '#0f172a'); b.rect(8, 9, 3, 3, '#334155');
+      b.line(12, 9, 16, 9, '#4ade80'); b.line(16, 9, 16, 13, '#4ade80');
+      b.rect(14, 11, 3, 3, '#ca8a04'); b.set(15, 12, '#fde047');
+      b.line(7, 14, 12, 14, '#86efac');
+      b.outline(O);
+    },
+    ic_chip: b => {
+      // Detailed DIP Microcontroller IC with brushed metallic pins & notch
+      for (let y = 7; y <= 15; y += 3) {
+        b.rect(4, y, 3, 2, '#94a3b8'); b.line(4, y, 6, y, '#f1f5f9');
+        b.rect(17, y, 3, 2, '#94a3b8'); b.line(17, y, 19, y, '#f1f5f9');
+      }
+      b.rect(7, 5, 10, 13, '#1e293b'); b.rect(8, 6, 8, 11, '#334155');
+      b.rect(11, 5, 2, 1, '#0f172a'); // orientation notch
+      b.rect(9, 8, 6, 6, '#475569'); b.line(9, 8, 14, 8, '#94a3b8');
+      b.dots([[9,7],[10,12],[12,12],[14,12]], '#38bdf8');
+      b.outline(O);
+    },
+    shell_case: b => {
+      // Precision brushed aluminum & slate snap-fit electronics shell casing
+      b.rect(4, 7, 16, 10, '#334155'); b.rect(5, 8, 14, 8, '#64748b');
+      b.rect(5, 8, 14, 3, '#94a3b8'); b.line(6, 8, 18, 8, '#e2e8f0');
+      // Recessed vent slots + corner screws + cyan status port
+      b.rect(7, 12, 10, 2, '#1e293b'); b.line(8, 12, 16, 12, '#475569');
+      b.dots([[6,9],[18,9],[6,15],[18,15]], '#cbd5e1');
+      b.rect(15, 14, 2, 1, '#38bdf8');
+      b.outline(O);
+    },
+    soil_sack: b => {
+      // Heavy burlap Organic Soil Mix sack with stitched rim & rich earth patch
+      b.rect(7, 4, 10, 3, '#785032'); b.line(8, 4, 16, 4, '#a6744c');
+      b.rect(8, 6, 8, 2, '#4a301e');
+      b.ell(12, 13.6, 6.8, 5.8, '#523420'); b.ell(11.6, 12.8, 6.0, 5.2, '#7c5335');
+      b.ell(9.6, 10.6, 2.0, 2.2, '#a6744c');
+      // Label patch + green sprout emblem
+      b.rect(8, 11, 8, 5, '#422818'); b.rect(9, 12, 6, 3, '#d9cbb2');
+      b.line(12, 12, 12, 14, '#15803d'); b.dots([[11,12],[13,12]], '#4ade80');
+      b.outline(O);
+    },
+    fert_bottle: b => {
+      // Emerald green Plant Nutrient bottle with cream cap & leaf label
+      b.rect(9, 4, 6, 3, '#e2e8f0'); b.line(10, 4, 14, 4, '#ffffff');
+      b.rect(8, 7, 8, 2, '#166534');
+      b.rect(6, 9, 12, 10, '#14532d'); b.rect(7, 10, 10, 8, '#16a34a');
+      b.rect(7, 11, 10, 6, '#dcfce7'); b.rect(8, 12, 8, 4, '#f0fdf4');
+      b.line(12, 12, 12, 15, '#15803d'); b.dots([[11,13],[13,13],[12,12]], '#22c55e');
+      b.line(7, 9, 7, 18, '#86efac');
+      b.outline(O);
+    },
+    pot_clay: b => {
+      // Classic terracotta Clay Pot with thick rim & curved shading
+      b.rect(5, 8, 14, 3, '#c2714a'); b.line(6, 8, 18, 8, '#e69f78'); b.line(5, 10, 19, 10, '#8f4726');
+      b.rect(6, 11, 12, 8, '#a85c38'); b.rect(7, 11, 10, 8, '#c2714a');
+      b.line(8, 11, 8, 18, '#e69f78'); b.line(15, 11, 15, 18, '#8f4726');
+      b.rect(7, 18, 10, 1, '#78381b');
+      b.outline(O);
+    },
+    pot_empty: b => {
+      b.rect(5, 8, 14, 3, '#c2714a'); b.line(6, 8, 18, 8, '#e69f78'); b.line(5, 10, 19, 10, '#8f4726');
+      b.rect(6, 11, 12, 8, '#a85c38'); b.rect(7, 11, 10, 8, '#c2714a');
+      b.line(8, 11, 8, 18, '#e69f78'); b.line(15, 11, 15, 18, '#8f4726');
+      b.rect(7, 18, 10, 1, '#78381b');
+      b.outline(O);
+    },
+    pot_stone: b => {
+      // Carved Natural Stone Pot with speckled grain & beveled rim
+      b.rect(5, 8, 14, 3, '#94a3b8'); b.line(6, 8, 18, 8, '#e2e8f0'); b.line(5, 10, 19, 10, '#475569');
+      b.rect(6, 11, 12, 8, '#64748b'); b.rect(7, 11, 10, 8, '#94a3b8');
+      b.line(8, 11, 8, 18, '#cbd5e1'); b.line(15, 11, 15, 18, '#475569');
+      b.dots([[9,13],[13,14],[10,16],[14,12]], '#475569');
+      b.dots([[11,13],[12,17]], '#e2e8f0');
+      b.rect(7, 18, 10, 1, '#334155');
+      b.outline(O);
+    },
+    pot_granite: b => {
+      // Luxury dark polished Granite Pot with subtle gold/quartz flecks
+      b.rect(5, 8, 14, 3, '#334155'); b.line(6, 8, 18, 8, '#cbd5e1'); b.line(5, 10, 19, 10, '#0f172a');
+      b.rect(6, 11, 12, 8, '#1e293b'); b.rect(7, 11, 10, 8, '#334155');
+      b.line(8, 11, 8, 18, '#64748b'); b.line(15, 11, 15, 18, '#0f172a');
+      b.dots([[10,13],[14,15],[12,16]], '#facc15');
+      b.dots([[9,15],[13,12],[11,17]], '#94a3b8');
+      b.rect(7, 18, 10, 1, '#0f172a');
+      b.outline(O);
+    },
+
     // --- Shop Grade Boosters (Nutrient equivalents per shop) ---
     vit_bottle: b => {
       // Warm amber glass Vitamin bottle for Bakery with cream cap & golden emblem
