@@ -3,7 +3,7 @@ const PAPER={A5:[420,600],A4:[595,840]},PX=44,PY=40;
 document.head.insertAdjacentHTML('beforeend',`<style>
 .pg{font:14px/20px 'Noto Serif',Georgia,serif;text-align:left;-webkit-text-size-adjust:none;text-size-adjust:none;overflow-wrap:break-word;orphans:1;widows:1;font-kerning:none}
 .pg h2{font:700 20px/40px 'Noto Serif',Georgia,serif;margin:0 0 20px}.pg p,.pg div,.pg ul,.pg ol{margin:0}.pg img{display:block;max-width:100%;max-height:480px;margin:0 auto}
-.pg hr.pb{border:0!important;margin:0!important;padding:0!important;height:0!important;break-after:column;page-break-after:always;break-before:avoid}.pg .blankpg{min-height:1px}
+.pg hr.pb{border:0;margin:0;height:0;break-after:column}#rv .pg hr.pb{border:0!important;margin:0!important;padding:0!important;height:0!important;break-after:column;page-break-after:always;break-before:avoid}.pg .blankpg{min-height:1px}
 #rv .bkstage{position:absolute;transform-origin:0 0}
 #editor .ebar{overflow-x:auto}#editor .ebar>*{white-space:nowrap;flex:none}#rv .bkstage>.sheet{inset:0;padding:${PY}px ${PX}px;box-sizing:border-box}
 #rv .bkstage.two::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:36px;margin-left:-18px;pointer-events:none;background:linear-gradient(90deg,transparent,#0002,transparent)}
