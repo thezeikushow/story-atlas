@@ -1891,6 +1891,52 @@ window.AtriaIcons = (() => {
       b.outline(O);
     },
 
+    // --- Industrial SLS / MJF Material Powder Icons (24x24 unique per material) ---
+    mat_pa12: b => {
+      b.rect(7, 4, 10, 3, '#94a3b8'); b.line(8, 4, 16, 4, '#f8fafc');
+      b.rect(6, 7, 12, 12, '#cbd5e1'); b.rect(7, 8, 10, 10, '#f1f5f9');
+      b.rect(7, 11, 10, 4, '#2563eb'); b.line(8, 12, 15, 12, '#bfdbfe');
+      b.dots([[9,16],[12,17],[15,16]], '#94a3b8'); b.outline(O);
+    },
+    mat_pa11: b => {
+      b.rect(7, 4, 10, 3, '#a8a29e'); b.line(8, 4, 16, 4, '#fefce8');
+      b.rect(6, 7, 12, 12, '#d6cbb8'); b.rect(7, 8, 10, 10, '#f5f0e1');
+      b.rect(7, 11, 10, 4, '#15803d'); b.dots([[10,12],[12,13],[14,12]], '#86efac');
+      b.dots([[9,16],[14,17]], '#a89f8c'); b.outline(O);
+    },
+    mat_tpu: b => {
+      b.rect(6, 5, 12, 3, '#475569'); b.line(7, 5, 17, 5, '#94a3b8');
+      b.rect(6, 8, 12, 11, '#334155'); b.rect(7, 9, 10, 9, '#475569');
+      b.rect(7, 11, 10, 4, '#ea580c'); b.line(8, 12, 16, 12, '#fdba74');
+      b.rect(6, 18, 12, 1, '#1e293b'); b.outline(O);
+    },
+    mat_gf: b => {
+      b.rect(7, 4, 10, 3, '#64748b'); b.line(8, 4, 16, 4, '#e0f2fe');
+      b.rect(6, 7, 12, 12, '#475569'); b.rect(7, 8, 10, 10, '#bae6fd');
+      b.rect(7, 11, 10, 4, '#0284c7'); b.dots([[9,9],[14,9],[11,16],[15,16]], '#ffffff');
+      b.outline(O);
+    },
+    mat_cf: b => {
+      b.rect(6, 5, 12, 3, '#1e293b'); b.line(7, 5, 17, 5, '#64748b');
+      b.rect(6, 8, 12, 11, '#0f172a'); b.rect(7, 9, 10, 9, '#1e293b');
+      b.dots([[8,9],[10,10],[12,9],[14,10],[16,9]], '#475569');
+      b.rect(7, 12, 10, 3, '#f59e0b'); b.line(8, 13, 16, 13, '#fef08a');
+      b.outline(O);
+    },
+    mat_pp: b => {
+      b.rect(7, 4, 10, 3, '#99f6e4'); b.line(8, 4, 16, 4, '#ffffff');
+      b.rect(6, 7, 12, 12, '#5eead4'); b.rect(7, 8, 10, 10, '#f0fdfa');
+      b.rect(7, 11, 10, 4, '#0d9488'); b.line(8, 12, 15, 12, '#ccfbf1');
+      b.dots([[10,16],[14,16]], '#14b8a6'); b.outline(O);
+    },
+    mat_pa12gb: b => {
+      b.rect(7, 4, 10, 3, '#64748b'); b.line(8, 4, 16, 4, '#e2e8f0');
+      b.rect(6, 7, 12, 12, '#94a3b8'); b.rect(7, 8, 10, 10, '#e2e8f0');
+      b.rect(7, 11, 10, 4, '#38bdf8');
+      b.dots([[9,9],[12,10],[15,9],[9,16],[13,17],[15,16]], '#ffffff');
+      b.outline(O);
+    },
+
     // --- Shopfront Utility, Seed Packet & Plant Species Icons (24x24 detailed) ---
     shop_t1: b => {
       b.rect(4, 7, 16, 11, '#475569'); b.rect(5, 8, 14, 9, '#64748b');

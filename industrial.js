@@ -92,13 +92,12 @@ function contract(k){
  </div><div style="border-top:1px solid #e5e7eb">${rowHtml}</div>${acts}${giftHtml}`;
 }
 function ensure(k){const h=data()[k];if(!h.job){h.job=offer(k);save()}return h.job}
+const matIcon=m=>({'PA12':'mat_pa12','PA11':'mat_pa11','TPU Powder':'mat_tpu','TPU':'mat_tpu','Glass-Filled Nylon':'mat_gf','Carbon-Filled Nylon':'mat_cf','Polypropylene (PP)':'mat_pp','PA12 Glass Beads':'mat_pa12gb'}[m]||'mat_pa12');
 let shown=null;
-function studio(k){
+function studioBody(k){
  const d=K[k],h=data()[k],I=data(),x=h.job,tab=shown.tab||'Blueprint',ico=k==='sls'?'slsPrinter':'mjfPrinter';
- const tabs=[['Blueprint',L('Blueprint','Blueprint')],['Print',L('Print','Print')],['Attachment',L('Attachment','Attachment')],['Storage',L('Storage','Storage')]];
- const tabBar=`<div class="s3d-tabs">${tabs.map(([id,lbl])=>`<button class="${tab===id?'on':''}" data-a="tab" data-k="${k}" data-v="${id}">${lbl}</button>`).join('')}</div>`;
  const debtHtml=I.debt?`<div class="fridge-row" style="border-color:#dc2626;margin-bottom:8px"><div><b>${L('Utang penalti','Penalty debt')}</b><small style="color:#dc2626">${I.debt} ATLO</small></div></div>`:'';
- if(!owned(k)) return `${tabBar}<p class="muted" style="margin:12px 0">${L(`Beli mesin ${k.toUpperCase()} di Marketplace dulu.`,`Buy the ${k.toUpperCase()} machine in the Marketplace first.`)}</p>`;
+ if(!owned(k)) return `<p class="muted" style="margin:10px 0">${L(`Beli mesin ${k.toUpperCase()} di Marketplace dulu.`,`Buy the ${k.toUpperCase()} machine in the Marketplace first.`)}</p>`;
  const signed=x&&x.signed;
  let body='';
  if(tab==='Blueprint'){
@@ -124,19 +123,27 @@ function studio(k){
   body=`<div class="fridge-sec">${k.toUpperCase()} ATTACHMENTS</div>`+(atts.length?atts.map(([id,a])=>`<div class="fridge-row"><div class="item-l">${AtriaArt.icon(`att_${k}_${id}`)}<div><b>${a[0]}</b><small>${a[1]}</small></div></div><button class="${h.att===id?'btn-solid':'chip-btn'}" data-a="att" data-k="${k}" data-v="${id}" ${x&&x.run?'disabled':''}>${h.att===id?L('Aktif','Active'):L('Pasang','Equip')}</button></div>`).join(''):`<p class="muted" style="margin:10px 0">${L('Belum ada attachment. Beli di Marketplace.','No attachments yet. Buy in the Marketplace.')}</p>`);
  } else {
   const cap=capOf(k);
-  body=`<div class="fridge-sec">${L('PENAMPUNGAN','STORAGE')} (MAX ${cap} KG)</div>`+Object.entries(d.mats).map(([m,p])=>{
-   const have=h.stock[m]||0, rem=Math.max(0,Math.round((cap-have)*10)/10), mid=m.replace(/\W+/g,'_');
-   return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(ico)}<div style="min-width:0;flex:1"><b>${m}</b><small>${p} ATLO/kg · Stock: ${have}/${cap} kg</small><div style="display:inline-flex;align-items:center;gap:4px;margin-top:5px"><button type="button" class="chip-btn" style="padding:2px 8px;min-width:26px" onclick="const e=document.getElementById('indS_${k}_${mid}');if(e)e.value=Math.max(0.5,Math.round((parseFloat(e.value||1)-0.5)*10)/10)">−</button><input type="number" id="indS_${k}_${mid}" data-m="${m}" min="0.1" max="${rem||cap}" step="0.5" value="${rem>0?Math.min(1,rem):0}" ${rem<=0?'disabled':''} style="width:48px;height:26px;text-align:center;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:12px"><button type="button" class="chip-btn" style="padding:2px 8px;min-width:26px" onclick="const e=document.getElementById('indS_${k}_${mid}');if(e)e.value=Math.min(${rem},Math.round((parseFloat(e.value||1)+0.5)*10)/10)">+</button><small>kg</small></div></div></div><button class="btn-solid" data-a="buy" data-k="${k}" data-v="${m}" ${rem<=0?'disabled':''}>${rem<=0?L('Penuh','Full'):L('Beli','Buy')}</button></div>`;
-  }).join('');
+  body=`<div class="fridge-sec">${L('PENAMPUNGAN','STORAGE')} (MAX ${cap} KG)</div>`+Object.entries(d.mats).map(([m])=>{
+   const have=h.stock[m]||0, pct=Math.min(100,Math.round((have/cap)*100));
+   return `<div class="fridge-row"><div class="item-l" style="flex:1;min-width:0">${AtriaArt.icon(matIcon(m))}<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${m}</b><span class="qty-b">${have}/${cap} kg</span></div><div style="height:5px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:5px"><div style="height:100%;width:${pct}%;background:var(--accent)"></div></div></div></div></div>`;
+  }).join('')+`<button class="btn-solid" style="width:100%;margin-top:6px" data-a="atlopedia">${L('Beli Material di Atlopedia →','Buy Materials in Atlopedia →')}</button>`;
  }
- return `${tabBar}${debtHtml}<div class="s3d-body">${body}</div>`;
+ return debtHtml+body;
 }
-function goods(k){const h=data()[k],I=data();return `<h3>Blueprint</h3>${BP[k].map(([n,p])=>(I.bp||[]).includes(n)?`<p>✓ ${n}</p>`:b('bp',k,`${n} · ${p} ATLO`,n)).join(' ')}<h3>Material (max ${K[k].cap} kg)</h3>${Object.entries(K[k].mats).map(([m,p])=>`<p>${m} · ${p}/kg<br><b>${h.stock[m]||0}/${K[k].cap} kg</b> <input type="number" min="0.1" max="${K[k].cap}" step="0.5" data-m="${m}" value="1" style="width:70px"> ${b('buy',k,L('Beli','Buy'),m)}</p>`).join('')}`}
-function draw(){const v=document.getElementById('indVeil');if(!v)return;const{k,mode}=shown;
+function draw(){
+ const v=document.getElementById('indVeil');if(!v)return;const{k,mode}=shown;
  if(mode==='studio'){
-  const h=data()[k], x=h?.job, lv=lvlOf(k), cap=capOf(k);
+  const h=data()[k], x=h?.job, lv=lvlOf(k), cap=capOf(k), tab=shown.tab||'Blueprint';
   const sub=x&&x.signed?`Lv.${lv}/5 · ${x.company} · ${x.printed||0}/${x.qty} unit`:`Lv.${lv}/5 · Max ${cap} kg · ${L('Batch Industri','Industrial Batch')}`;
-  v.innerHTML=`<div class="fridge-card"><div class="ship-top"><div class="fridge-title">${AtriaArt.icon('studio3d')}<div><h3>3D Studio · ${k.toUpperCase()}</h3><small>${sub}</small></div></div><button class="ship-x" data-a="close">x</button></div>${studio(k)}<button class="chip-btn" style="width:100%;flex:none" data-a="close">← ${L('Kembali','Back')}</button></div>`;
+  const tabs=[['Blueprint','Blueprint'],['Print','Print'],['Attachment','Attachment'],['Storage','Storage']];
+  // Build modal shell ONCE so switching tabs never re-plays the popup animation!
+  if(!v.querySelector('.fridge-card')){
+   v.innerHTML=`<div class="fridge-card"><div class="ship-top"><div class="fridge-title">${AtriaArt.icon('studio3d')}<div><h3>3D Studio · ${k.toUpperCase()}</h3><small id="indSub">${sub}</small></div></div><button class="ship-x" data-a="close">x</button></div><div class="s3d-tabs">${tabs.map(([id,lbl])=>`<button class="${tab===id?'on':''}" data-a="tab" data-k="${k}" data-v="${id}">${lbl}</button>`).join('')}</div><div class="s3d-body" id="indBody"></div><button class="chip-btn" style="width:100%;flex:none" data-a="close">← ${L('Kembali','Back')}</button></div>`;
+  } else {
+   const sEl=v.querySelector('#indSub');if(sEl)sEl.textContent=sub;
+   v.querySelectorAll('.s3d-tabs button').forEach(btn=>btn.classList.toggle('on',btn.dataset.v===tab));
+  }
+  const bEl=v.querySelector('#indBody');if(bEl)bEl.innerHTML=studioBody(k);
  } else if(mode==='book'){
   const ico=k==='sls'?'slsPrinter':'mjfPrinter';
   v.innerHTML=`<div style="background:#ffffff;color:#0f172a;width:100%;max-width:420px;margin:auto;border-radius:16px;overflow:hidden;border:2px solid #1877f2;box-shadow:0 20px 50px rgba(0,0,0,.45)">
@@ -151,7 +158,7 @@ function draw(){const v=document.getElementById('indVeil');if(!v)return;const{k,
  }
 }
 function open(k,mode='studio'){shown={k,mode,tab:'Blueprint'};document.getElementById('indVeil')?.remove();const v=document.createElement('div');v.id='indVeil';v.style.cssText='position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.62);display:grid;place-items:center;padding:14px;overflow:auto';
- v.onclick=async e=>{e.stopPropagation();if(e.target===v)return v.remove();const t=e.target.closest('[data-a]');if(!t)return;if(t.dataset.a==='close')return v.remove();if(t.dataset.a==='tab'){shown.tab=t.dataset.v;return draw();}const q=v.querySelector('[data-qty]')?.value;t.disabled=true;await act[t.dataset.a](t.dataset.k,t.dataset.v||q);draw()};document.body.append(v);draw()}
+ v.onclick=async e=>{e.stopPropagation();if(e.target===v)return v.remove();const t=e.target.closest('[data-a]');if(!t)return;if(t.dataset.a==='close')return v.remove();if(t.dataset.a==='atlopedia'){v.remove();return window.AtriaUI?.openAtlopedia?.('Materials');}if(t.dataset.a==='tab'){shown.tab=t.dataset.v;return draw();}const q=v.querySelector('[data-qty]')?.value;t.disabled=true;await act[t.dataset.a](t.dataset.k,t.dataset.v||q);draw()};document.body.append(v);draw()}
 // Items sold in the Marketplace for a batch property: machine, 5-level upgrades, and attachments with clear descriptions.
 function items(k){
  if(!K[k])return[];
@@ -172,7 +179,7 @@ async function buyMatDirect(k,mat,kgRaw){const h=data()[k],have=h.stock[mat]||0,
   if(!(kg>0))return c().showToast(L('Isi berapa kg','Enter the kg'));if(have+kg>cap+1e-9)return c().showToast(L(`Maksimal ${cap} kg per bahan`,`Max ${cap} kg per material`));
   const r=await Atlo.spend(Math.ceil(kg*K[k].mats[mat]),`powder:${k}:${Date.now()}`,`${k.toUpperCase()} ${mat} ${kg} kg`);if(!r.ok)return c().showToast(L('ATLO kurang','Not enough ATLO'));h.stock[mat]=Math.round((have+kg)*10)/10;save();c().showToast(L(`Dibeli ${kg} kg ${mat}`,`Bought ${kg} kg ${mat}`));return true}
 async function buyBpDirect(k,name){const price=BP[k].find(b=>b[0]===name)?.[1];if(!price)return;const r=await Atlo.spend(price,'bp:'+name,'Blueprint: '+name);if(!r.ok&&r.reason!=='duplicate')return c().showToast(L('ATLO kurang','Not enough ATLO'));const I=data();I.bp=I.bp||[];if(!I.bp.includes(name))I.bp.push(name);save();c().showToast(L(`Blueprint ${name} dibeli!`,`Blueprint ${name} unlocked!`));return true}
-window.AtriaIndustrial={open,items,getMats:k=>K[k]?.mats||{},getBps:k=>BP[k]||[],capOf,lvlOf,stockOf:(k,m)=>data()[k]?.stock?.[m]||0,hasBp:n=>(data().bp||[]).includes(n),buyMat:buyMatDirect,buyBp:buyBpDirect};
+window.AtriaIndustrial={open,items,getMats:k=>K[k]?.mats||{},getBps:k=>BP[k]||[],capOf,lvlOf,matIcon,stockOf:(k,m)=>data()[k]?.stock?.[m]||0,hasBp:n=>(data().bp||[]).includes(n),buyMat:buyMatDirect,buyBp:buyBpDirect};
 new MutationObserver(()=>{if(!window.__atriaCtx?.A)return;const list=[...document.querySelectorAll('#bookVeil .fb-sec')].find(e=>/Contacts|Kontak/.test(e.textContent));
  if(list&&!document.getElementById('vipSec')){const kinds=Object.keys(K).filter(owned);if(!kinds.length)return;const s=document.createElement('div');s.id='vipSec';
   s.innerHTML=`<div class="fb-sec">PROJECT VIP</div>`+kinds.map(k=>{const x=ensure(k),ico=k==='sls'?'slsPrinter':'mjfPrinter',sc=x.status==='Overdue'?'background:#fee2e2;color:#991b1b':x.status==='Active'?'background:#dcfce7;color:#166534':'background:#dbeafe;color:#1e40af';return `<button type="button" data-vip="${k}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;margin:5px 0;padding:10px 12px;border-radius:12px;border:1px solid #e2e8f0;background:#ffffff;color:#0f172a;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.04)"><div style="display:flex;align-items:center;gap:10px;min-width:0"><div style="width:40px;height:40px;border-radius:50%;border:2px solid #1877f2;background:#f7f2e8;overflow:hidden;display:flex;align-items:center;justify-content:center;flex-shrink:0"><div style="width:28px;height:28px;display:flex;align-items:center;justify-content:center">${AtriaArt.icon(ico).replace('<svg ','<svg style="width:100%;height:100%;display:block" ')}</div></div><div style="min-width:0"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:13.5px;color:#0f172a">${x.name}</b><span style="padding:2px 7px;border-radius:99px;font-size:10px;font-weight:700;${sc}">${x.status.toUpperCase()}</span></div><small style="color:#64748b;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.company} · ${k.toUpperCase()} · ${x.product} × ${x.qty}</small></div></div><span style="color:#94a3b8;font-size:16px">›</span></button>`}).join('');
