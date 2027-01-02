@@ -24,7 +24,8 @@ const desc=p.desc||'',longDesc=desc.length>190;
 let lastRead={};try{lastRead=JSON.parse(localStorage.getItem('sa_read_'+p.id))||{}}catch(e){}
 const hasLast=typeof lastRead.c==='number'&&ch[lastRead.c];
 const readTitle=hasLast?'Baca Lagi':'Baca';
-const readSub=hasLast?esc(ch[lastRead.c].title):(ch[0]?esc(ch[0].title):'Belum ada chapter');
+const lastPg=typeof lastRead.p==='number'&&lastRead.mode!=='scroll'?lastRead.p+1:1;
+const readSub=hasLast?`${esc(ch[lastRead.c].title)} • Halaman ${lastPg}`:(ch[0]?esc(ch[0].title):'Belum ada chapter');
 const dlIcon='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>';
 const moreIcon='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>';
 const playIcon='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 5v14l11-7z"/></svg>';
