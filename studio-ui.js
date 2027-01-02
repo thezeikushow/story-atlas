@@ -1916,7 +1916,7 @@ const AtriaUI = (() => {
 
   // --- Atlopedia (Tokopedia-inspired Pixel Online Shop!) ---
   let shopTab = 'Shop', shopCat = 'Food', shopQuery = '';
-  const SHOP_CATS = ['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Cookware', 'Recipes', 'Filaments', 'Resins', 'Metals', 'Materials', 'Upgrades', 'Style', 'Property'];
+  const SHOP_CATS = ['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Cookware', 'Recipes', 'Filaments', 'Resins', 'Metals', 'Powder', 'Photopolymer', 'Upgrades', 'Style', 'Property'];
   // Marketplace Atlobook: Properti, Teknologi, Furniture + jual barang bekas
   const MARKET_CATS = { Property: 'Properti', Upgrades: 'Teknologi', Cookware: 'Furniture' };
   let shopMarket = false;
@@ -2032,23 +2032,20 @@ const AtriaUI = (() => {
             const arr = c.A.metalInv[x.id] || [];
             return card(x.id, x.name, `${c.esc(x.desc)} · ${arr.length}/${AtriaData.SPOOL_STACK_MAX}${arr.length ? ` (${arr.map(v => v + '%').join(', ')})` : ''}`, x.price, 'MAX 5', `AtriaUI.shopAdd('Metals','${x.id}')`, Math.ceil(arr.reduce((t, v) => t + v, 0) / 100) >= AtriaData.SPOOL_STACK_MAX, 'Metals', x.id);
           }).join('');
-      } else if (shopCat === 'Materials') {
+      } else if (shopCat === 'Powder' || shopCat === 'Photopolymer') {
         const ind = window.AtriaIndustrial;
+        const k = shopCat === 'Powder' ? 'sls' : 'mjf';
+        const lbl = shopCat === 'Powder' ? 'SLS Powder' : 'MJF Photopolymer';
         if (!ind) body = `<p class="muted">Industrial materials unavailable.</p>`;
         else {
-          body = `<small class="atlo-note">SLS (Property 4) &amp; MJF (Property 5) Industrial Powders · Buy directly by kg</small>` +
-            ['sls', 'mjf'].map(k => {
-              const cap = ind.capOf(k);
-              const mats = Object.entries(ind.getMats(k)).filter(([m]) => match(m));
-              if (!mats.length) return '';
-              return `<div class="fridge-sec">${k.toUpperCase()} Materials (Max ${cap} kg each)</div>` +
-                mats.map(([m, p]) => {
-                  const have = ind.stockOf(k, m);
-                  const inpId = `indMat_${k}_${m.replace(/\W+/g, '_')}`;
-                  const remain = Math.max(0, Math.round((cap - have) * 10) / 10);
-                  const mIco = ind.matIcon ? ind.matIcon(m) : (k === 'sls' ? 'slsPrinter' : 'mjfPrinter');
-                  return `<div class="atlo-item"><div class="item-l">${AtriaArt.icon(mIco)}<div style="min-width:0;flex:1"><b style="display:block;line-height:1.25">${c.esc(m)}</b><small style="display:block;margin-top:2px;line-height:1.25">${p} ATLO/kg · Stock: ${have}/${cap} kg</small><div style="display:inline-flex;align-items:center;gap:4px;margin-top:6px"><button type="button" style="width:26px;height:26px;border-radius:6px;border:1px solid #d1d5db;background:#f3f4f6;color:#111827;font-weight:700;padding:0;line-height:1" onclick="const e=document.getElementById('${inpId}');if(e)e.value=Math.max(0.5,Math.round((parseFloat(e.value||1)-0.5)*10)/10)">−</button><input type="number" id="${inpId}" min="0.1" max="${remain || cap}" step="0.5" value="${remain > 0 ? Math.min(1, remain) : 0}" ${remain <= 0 ? 'disabled' : ''} oninput="const v=parseFloat(this.value||0);if(v>${remain})this.value=${remain}" style="width:48px;height:26px;text-align:center;padding:0 2px;border:1px solid #d1d5db;border-radius:6px;background:#ffffff;color:#111827;font-size:12px;font-weight:600"><button type="button" style="width:26px;height:26px;border-radius:6px;border:1px solid #d1d5db;background:#f3f4f6;color:#111827;font-weight:700;padding:0;line-height:1" onclick="const e=document.getElementById('${inpId}');if(e)e.value=Math.min(${remain},Math.round((parseFloat(e.value||1)+0.5)*10)/10)">+</button><small style="margin-left:2px;color:#6b7280">kg</small></div></div></div><button class="atlo-buy" ${remain <= 0 ? 'disabled' : ''} onclick="window.AtriaIndustrial.buyMat('${k}','${m.replace(/'/g, "\\'")}',document.getElementById('${inpId}')?.value).then(()=>AtriaUI.openAtlopedia('Materials'))">${remain <= 0 ? 'Full' : 'Buy'}</button></div>`;
-                }).join('');
+          const cap = ind.capOf(k);
+          body = `<small class="atlo-note">Delivery: 10s · ${lbl} (${k === 'sls' ? 'Property 4' : 'Property 5'}) · Max ${cap} kg each · 1 pack = 1 kg</small>` +
+            Object.entries(ind.getMats(k)).filter(([m]) => match(m)).map(([m, p]) => {
+              const have = ind.stockOf(k, m);
+              const inCart = c.A.cart.filter(it => it.cat === shopCat && it.id === m).reduce((s, it) => s + (it.qty || 1), 0);
+              const full = have + inCart >= cap;
+              const mIco = ind.matIcon ? ind.matIcon(m) : (k === 'sls' ? 'slsPrinter' : 'mjfPrinter');
+              return card(mIco, `${m} (1 kg)`, `${lbl} · Stock: ${have}/${cap} kg`, p, 'FULL', `AtriaUI.shopAdd('${shopCat}','${m.replace(/'/g, "\\'")}')`, full, shopCat, m);
             }).join('');
         }
       } else if (shopCat === 'Upgrades') {

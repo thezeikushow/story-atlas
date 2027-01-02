@@ -2402,7 +2402,7 @@
     return 'cargo';
   };
   const deliveryDurMs = cat => {
-    if (['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Filaments', 'Resins', 'Metals', 'ModelRecipe', 'CookRecipe', 'IndBp'].includes(cat)) return 10000;
+    if (['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Filaments', 'Resins', 'Metals', 'Powder', 'Photopolymer', 'ModelRecipe', 'CookRecipe', 'IndBp'].includes(cat)) return 10000;
     if (['Hair', 'Tops', 'Acc', 'Cookware', 'StyleRing'].includes(cat)) return 60000;
     return 180000;
   };
@@ -2993,6 +2993,11 @@
       const sp = window.AtriaIndustrial?.getBpSpec?.(id);
       return (sp && !window.AtriaIndustrial.hasBp(sp.name)) ? { cat, id: sp.name, name: sp.name + ' Blueprint', price: sp.price, once: true } : null;
     }
+    if (cat === 'Powder' || cat === 'Photopolymer') {
+      const k = cat === 'Powder' ? 'sls' : 'mjf';
+      const mats = window.AtriaIndustrial?.getMats?.(k) || {};
+      return mats[id] ? { cat, id, name: `${id} (1 kg)`, price: mats[id], once: false } : null;
+    }
     if (cat === 'CookRecipe') {
       const x = AtriaData.RECIPES.find(i => i.id === id && i.unlock === 'shop');
       return (x && !A.unlockedRecipes[id]) ? { cat, id: x.id, name: x.name + ' Recipe', price: x.recipePrice, once: true } : null;
@@ -3136,6 +3141,11 @@
     } else if (cat === 'Filaments' || cat === 'Resins' || cat === 'Metals') {
       const held = spoolsNeeded(id);
       if (held + inCartQty >= AtriaData.SPOOL_STACK_MAX) return showToast(`Max stack (${AtriaData.SPOOL_STACK_MAX}) reached for ${spec.name}!`);
+    } else if (cat === 'Powder' || cat === 'Photopolymer') {
+      const k = cat === 'Powder' ? 'sls' : 'mjf';
+      const cap = window.AtriaIndustrial?.capOf?.(k) || 10;
+      const have = window.AtriaIndustrial?.stockOf?.(k, id) || 0;
+      if (have + inCartQty + 1 > cap + 1e-9) return showToast(`Storage full (${have}/${cap} kg) for ${id}!`);
     }
     if (existing) {
       if (spec.once) return showToast(`${spec.name} is already in your cart.`);
@@ -3158,6 +3168,12 @@
     }
     if (delta > 0 && (cat === 'Filaments' || cat === 'Resins' || cat === 'Metals') && spoolsNeeded(id) + it.qty >= AtriaData.SPOOL_STACK_MAX) {
       return showToast(`Max stack ${AtriaData.SPOOL_STACK_MAX}!`);
+    }
+    if (delta > 0 && (cat === 'Powder' || cat === 'Photopolymer')) {
+      const k = cat === 'Powder' ? 'sls' : 'mjf';
+      const cap = window.AtriaIndustrial?.capOf?.(k) || 10;
+      const have = window.AtriaIndustrial?.stockOf?.(k, id) || 0;
+      if (have + it.qty + 1 > cap + 1e-9) return showToast(`Max storage ${cap} kg!`);
     }
     it.qty += delta;
     if (it.qty <= 0) A.cart.splice(idx, 1);
@@ -3291,6 +3307,8 @@
         A.unlockedModels[it.id] = 1;
       } else if (it.cat === 'IndBp') {
         window.AtriaIndustrial?.grantBp?.(it.id);
+      } else if (it.cat === 'Powder' || it.cat === 'Photopolymer') {
+        window.AtriaIndustrial?.addMat?.(it.cat === 'Powder' ? 'sls' : 'mjf', it.id, it.qty || 1);
       } else if (it.cat === 'CookRecipe') {
         A.unlockedRecipes[it.id] = 1;
       } else if (it.cat === 'Addon') {
