@@ -1495,14 +1495,17 @@ const AtriaArt = (() => {
       px(g, x + 5, y + h - 12, w - 10, 4.5, '#4b5563');
       px(g, x + 6, y + h - 11.5, w - 12, 3.2, '#8b95a6');
       for (let gx = x + 7; gx < x + w - 7; gx += 2) spx(g, gx, y + h - 10.6, 0.8, 0.8, gx % 4 ? '#cbd5e1' : '#64748b');
-      // Overhead galvanometer laser lens housing
-      box(g, cx - 4.5, iy, 9, 4.5, '#475569', OUT);
-      spx(g, cx - 2, iy + 3.2, 4, 1.3, '#0f172a');
-      spx(g, cx - 1, iy + 3.5, 2, 0.9, busy ? '#ff5a5a' : '#38bdf8');
+      // Horizontal laser gantry rail + moving galvanometer laser lens housing synced to beam!
+      const lx = busy ? (x + 8 + ((frame * 3) % Math.max(4, w - 16))) : cx;
+      px(g, x + 5, iy + 1, w - 10, 1.4, '#334155');
+      spx(g, x + 5, iy + 1, w - 10, 0.5, '#64748b');
+      box(g, lx - 4.5, iy, 9, 4.5, '#475569', OUT);
+      spx(g, lx - 3.5, iy + 0.6, 7, 0.8, '#94a3b8');
+      spx(g, lx - 2, iy + 3.2, 4, 1.3, '#0f172a');
+      spx(g, lx - 1, iy + 3.5, 2, 0.9, busy ? '#ff5a5a' : '#38bdf8');
       if (busy) {
-        const lx = x + 8 + ((frame * 3) % Math.max(4, w - 16));
         const beamH = Math.max(2, (y + h - 11.5) - (iy + 4.4));
-        spx(g, lx, iy + 4.4, 0.8, beamH, 'rgba(255,80,80,0.92)');
+        spx(g, lx - 0.4, iy + 4.4, 0.8, beamH, 'rgba(255,80,80,0.92)');
         spx(g, lx - 0.5, iy + 4.4, 1.8, beamH, 'rgba(255,140,120,0.22)');
         // White-gold melt pool spark right on the powder surface
         disc(g, lx + 0.4, y + h - 11.5, 2.0, 'rgba(253,224,71,0.45)');
