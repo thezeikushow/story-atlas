@@ -14,7 +14,7 @@ async function bookMenu(id){const p=await get('projects',id);if(!p)return;modal(
 function switchBookTab(k){bookTab=k;document.querySelectorAll('.btabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===k));document.querySelectorAll('.bpane').forEach(p=>p.hidden=p.dataset.p!==k)}
 function openBook(id){openId=id;bookTab='info';history.pushState({atlas:'book',id},'');bookPage()}
 function closeBook(){openId=null;if(history.state?.atlas==='book')history.back();else bookPage()}
-addEventListener('popstate',()=>{if(document.getElementById('editor')||document.getElementById('reader'))return;const z=document.getElementById('cvZoom');if(z){z.click();return}if(page==='book'&&openId){openId=null;bookPage()}});
+addEventListener('popstate',()=>{if(document.getElementById('editor')||document.getElementById('reader'))return;const z=document.getElementById('cvZoom');if(z){window._atlasNavAt=Date.now();z.click();return}if(page==='book'&&openId){window._atlasNavAt=Date.now();openId=null;bookPage()}});
 async function bookPage(){
 const keepScroll=openId&&document.querySelector('.bhero');
 if(!keepScroll)main.innerHTML='<p class="muted">Memuat rak…</p>';

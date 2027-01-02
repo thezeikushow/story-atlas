@@ -7106,7 +7106,9 @@
   let lastBackAt = 0;
   try { history.pushState({ atriaGuard: 1 }, ''); } catch (e) {}
   window.addEventListener('popstate', () => {
-    if (document.getElementById('reader')) return; // reader.js owns its own back stack
+    if (window._atlasNavAt && Date.now() - window._atlasNavAt < 500) return;
+    if (document.getElementById('reader') || document.getElementById('editor') || document.getElementById('pages') || document.getElementById('cvZoom') || document.getElementById('rset')) return;
+    if (typeof page !== 'undefined' && page === 'book' && typeof openId !== 'undefined' && openId) return;
     if (typeof AtriaUI !== 'undefined' && AtriaUI.closeTop()) {
       try { history.pushState({ atriaGuard: 1 }, ''); } catch (e) {}
       return;
