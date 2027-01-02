@@ -57,24 +57,96 @@ function wanted(company){const I=data(),day=new Date().toDateString();I.want=I.w
  if(I.want[company]?.day!==day){const size=r=>(r.ing?.length||0)*10+(r.tools?.length||0)*5+(r.bond||0),all=[...AtriaData.RECIPES].filter(r=>r.id!=='burnt'&&r.ing?.length&&!r.outputIng).sort((a,b)=>size(b)-size(a)),fancy=all.slice(0,Math.ceil(all.length/3)),known=fancy.filter(r=>c().A.unlockedRecipes?.[r.id]);I.want[company]={day,id:rnd(known.length?known:fancy).id};save()}
  return AtriaData.RECIPES.find(r=>r.id===I.want[company].id)}
 function giftBtn(k,x){const r=wanted(x.company),n=have(r.id);return `<p><small>${L('Gift hari ini: masakan yang dia mau','Today’s gift: the dish they want')}</small><br><b>${r.name}</b> (${L('punya','you have')} ${n})<br>${b('gift',k,L('🎁 Kirim masakan','🎁 Send dish'),'',!n)}</p>`}
-function contract(k){const x=ensure(k);const rows=[row(L('Klien','Client'),`${x.name}, ${x.title} · ${x.company} · ♥ ${Math.floor((data().bond||{})[x.company]||0)}/5`),row(L('Produk','Product'),`${x.product} × ${x.qty}`),row('Material',`${x.mat} · ${need(k,x,x.qty)} kg`),row(L('Nilai kontrak','Contract value'),x.value+' ATLO'),row('DP 25%',Math.round(x.value*.25)+' ATLO'),row(L('Tanggal','Agreed'),x.signed?fmt(x.signed):'-'),row('Deadline',x.due?fmt(x.due):x.hours+L(' jam setelah tanda tangan',' h after signing')),row(L('Denda telat','Late penalty'),L('DP dikembalikan + 50% nilai, tanpa pelunasan','Refund DP + 50% of value, no final payment')),row('Status',x.status)];
- const acts=x.status==='Proposal'?b('accept',k,L('Terima tawaran','Accept job'))+b('reject',k,L('Lewatkan','Decline')):x.status==='Awaiting Signature'?b('sign',k,L('✍ Tanda tangan','✍ Sign contract'))+b('reject',k,L('Tolak','Reject')):`<p>${L(`Kerjakan di 3D Studio properti ${k==='sls'?4:5}.`,`Produce it in the 3D Studio of property ${k==='sls'?4:5}.`)}</p>`;
- return rows.join('')+acts+giftBtn(k,x)}
+function contract(k){
+ const x=ensure(k), ico=k==='sls'?'slsPrinter':'mjfPrinter', h=Math.floor((data().bond||{})[x.company]||0);
+ const hearts='♥'.repeat(h)+'♡'.repeat(5-h);
+ const statusCls=x.status==='Overdue'?'background:#fee2e2;color:#991b1b':x.status==='Active'?'background:#dcfce7;color:#166534':'background:#dbeafe;color:#1e40af';
+ const rows=[
+  [L('Klien','Client'), `<b>${x.name}</b> · ${x.title}<br><small style="color:#64748b">${x.company} · <span style="color:#1877f2">${hearts}</span> (${h}/5)</small>`],
+  [L('Produk','Product'), `<b>${x.product}</b> × ${x.qty}`],
+  ['Material', `${x.mat} · ${need(k,x,x.qty)} kg`],
+  [L('Nilai kontrak','Contract value'), `<b style="color:#15803d">${x.value} ATLO</b>`],
+  ['DP 25%', `${Math.round(x.value*.25)} ATLO`],
+  [L('Tanggal','Agreed'), x.signed?fmt(x.signed):'—'],
+  ['Deadline', x.due?fmt(x.due):x.hours+L(' jam setelah tanda tangan',' h after signing')],
+  [L('Denda telat','Late penalty'), `<span style="color:#b91c1c;font-size:12px">${L('DP dikembalikan + 50% nilai, tanpa pelunasan','Refund DP + 50% of value, no final payment')}</span>`]
+ ];
+ const rowHtml=rows.map(([a,v])=>`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:7px 0;border-bottom:1px solid #e5e7eb"><small style="color:#64748b;font-weight:600;flex-shrink:0">${a}</small><div style="text-align:right;font-size:13px;color:#0f172a">${v}</div></div>`).join('');
+ const acts=x.status==='Proposal'
+  ? `<div style="display:flex;gap:8px;margin-top:12px"><button data-a="accept" data-k="${k}" style="flex:1;padding:10px;border:0;border-radius:10px;background:#1877f2;color:#fff;font-weight:700;cursor:pointer">${L('Terima tawaran','Accept job')}</button><button data-a="reject" data-k="${k}" style="padding:10px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#334155;font-weight:600;cursor:pointer">${L('Lewatkan','Decline')}</button></div>`
+  : x.status==='Awaiting Signature'
+  ? `<div style="display:flex;gap:8px;margin-top:12px"><button data-a="sign" data-k="${k}" style="flex:1;padding:10px;border:0;border-radius:10px;background:#15803d;color:#fff;font-weight:700;cursor:pointer">${L('✍ Tanda tangan','✍ Sign contract')}</button><button data-a="reject" data-k="${k}" style="padding:10px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#334155;font-weight:600;cursor:pointer">${L('Tolak','Reject')}</button></div>`
+  : `<div style="margin-top:12px;padding:9px 11px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;font-size:12.5px">${L(`Kerjakan di 3D Studio properti ${k==='sls'?4:5}.`,`Produce it in the 3D Studio of property ${k==='sls'?4:5}.`)}</div>`;
+ const r=wanted(x.company), n=have(r.id);
+ const giftHtml=`<div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:8px">
+  <div style="display:flex;align-items:center;gap:8px;min-width:0">${AtriaArt.icon(r.id)}<div style="min-width:0"><small style="color:#64748b;display:block">${L('Gift hari ini','Today’s gift')}</small><b style="color:#0f172a;font-size:13px">${r.name}</b><small style="color:#64748b;display:block">${L('Punya','You have')}: ${n}</small></div></div>
+  <button data-a="gift" data-k="${k}" ${!n?'disabled':''} style="padding:8px 11px;border:0;border-radius:9px;background:${n?'#1877f2':'#cbd5e1'};color:${n?'#fff':'#64748b'};font-weight:700;font-size:12px;white-space:nowrap;cursor:${n?'pointer':'default'}">${L('Kirim','Send dish')}</button>
+ </div>`;
+ return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+  <div style="display:flex;align-items:center;gap:8px">${AtriaArt.icon(ico)}<div><b style="color:#0f172a;font-size:14px">${x.name}</b><small style="color:#64748b;display:block">${x.company} · ${k.toUpperCase()}</small></div></div>
+  <span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;${statusCls}">${x.status.toUpperCase()}</span>
+ </div><div style="border-top:1px solid #e5e7eb">${rowHtml}</div>${acts}${giftHtml}`;
+}
 function ensure(k){const h=data()[k];if(!h.job){h.job=offer(k);save()}return h.job}
-function studio(k){const d=K[k],h=data()[k],I=data(),x=h.job;if(!owned(k))return `<p>${L(`Beli mesin ${k.toUpperCase()} di Marketplace dulu.`,`Buy the ${k.toUpperCase()} machine in the Marketplace first.`)}</p>`;
- const signed=x&&x.signed;let model,print;
- if(!signed)model=print=`<p>${L('Belum ada kontrak. Tanda tangani di AtloBook → Project VIP.','No contract yet. Sign one in AtloBook → Project VIP.')}</p>`;
- else{const done=x.printed||0,rest=x.qty-done;model=row(L('Produk','Product'),`${x.product}<br>${x.company}`)+(!x.modelEnd?b('model',k,L('Modelling (20 mnt)','Model (20 min)')):Date.now()<x.modelEnd?`<p>Modelling… ${left(x.modelEnd)}</p>`:`<p>✓ ${L('Model siap','Model ready')}</p>`);
-  print=row(L('Progres','Progress'),`${done}/${x.qty} unit · ${x.mat}`)+(x.run?(Date.now()<x.run.end?`<p>${x.run.n} unit… ${left(x.run.end)}</p>`:b('collect',k,L(`Ambil ${x.run.n} unit`,`Collect ${x.run.n} units`))):rest>0?(x.modelEnd&&Date.now()>=x.modelEnd?`<input type="number" data-qty min="1" max="${rest}" value="${rest}" style="width:100%">${b('print',k,L('Cetak','Print'))}`:`<p>${L('Modelling dulu','Model first')}</p>`):b('deliver',k,L('Kirim pesanan','Deliver order')))+row('Deadline',fmt(x.due))}
- const atts=Object.entries(d.att).filter(([id])=>c().A.own[`att_${k}_${id}`]);
- return `${I.debt?`<p><b>${L('Utang penalti','Penalty debt')}: ${I.debt} ATLO</b></p>`:''}<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><h3>Modelling</h3>${model}</div><div><h3>Print</h3>${print}</div></div>
- <h3>Attachment</h3>${atts.length?atts.map(([id,a])=>b('att',k,`${h.att===id?'✓ ':''}${a[0]} · ${a[1]}`,id,x&&x.run)).join(' '):`<p><small>${L('Beli di Marketplace.','Buy in the Marketplace.')}</small></p>`}
- <h3>${L('Penampungan','Storage')} (max ${d.cap} kg)</h3>${Object.entries(d.mats).map(([m,p])=>`<p>${m} · ${p}/kg<br><b>${h.stock[m]||0} kg</b> <input type="number" min="0.1" step="0.1" data-m="${m}" placeholder="kg" style="width:80px"> ${b('buy',k,L('Beli','Buy'),m)}</p>`).join('')}`}
 let shown=null;
-function goods(k){const h=data()[k],I=data();return `<h3>Blueprint</h3>${BP[k].map(([n,p])=>(I.bp||[]).includes(n)?`<p>✓ ${n}</p>`:b('bp',k,`${n} · ${p} ATLO`,n)).join(' ')}<h3>Material (max ${K[k].cap} kg)</h3>${Object.entries(K[k].mats).map(([m,p])=>`<p>${m} · ${p}/kg<br><b>${h.stock[m]||0} kg</b> <input type="number" min="0.1" step="0.1" data-m="${m}" placeholder="kg" style="width:80px"> ${b('buy',k,L('Beli','Buy'),m)}</p>`).join('')}`}
-function draw(){const v=document.getElementById('indVeil');if(!v)return;const{k,mode}=shown;v.firstChild.innerHTML=`<div class="modalhead"><h2>${{book:'Project VIP',shop:'Atlopedia',studio:'3D Studio'}[mode]} · ${k.toUpperCase()}</h2><button data-a="close">${L('Tutup','Close')}</button></div>${{book:contract,shop:goods,studio}[mode](k)}`}
-function open(k,mode='studio'){shown={k,mode};document.getElementById('indVeil')?.remove();const v=document.createElement('div');v.id='indVeil';v.style.cssText='position:fixed;inset:0;z-index:300;background:#000a;overflow:auto;padding:24px 12px';v.innerHTML='<div style="background:var(--bg);color:var(--ink);max-width:460px;margin:auto;padding:16px;border-radius:14px"></div>';
- v.onclick=async e=>{e.stopPropagation();const t=e.target.closest('[data-a]');if(!t)return;if(t.dataset.a==='close')return v.remove();const q=v.querySelector('[data-qty]')?.value;t.disabled=true;await act[t.dataset.a](t.dataset.k,t.dataset.v||q);draw()};document.body.append(v);draw()}
+function studio(k){
+ const d=K[k],h=data()[k],I=data(),x=h.job,tab=shown.tab||'Blueprint',ico=k==='sls'?'slsPrinter':'mjfPrinter';
+ const tabs=[['Blueprint',L('Blueprint','Blueprint')],['Print',L('Print','Print')],['Attachment',L('Attachment','Attachment')],['Storage',L('Storage','Storage')]];
+ const tabBar=`<div class="atlo-tabs">${tabs.map(([id,lbl])=>`<button class="atlo-tab ${tab===id?'on':''}" data-a="tab" data-k="${k}" data-v="${id}">${lbl}</button>`).join('')}</div>`;
+ const debtHtml=I.debt?`<div class="fridge-row" style="border-color:#dc2626;margin-bottom:8px"><div><b>${L('Utang penalti','Penalty debt')}</b><small style="color:#dc2626">${I.debt} ATLO</small></div></div>`:'';
+ if(!owned(k)) return `${tabBar}<p class="muted" style="margin:12px 0">${L(`Beli mesin ${k.toUpperCase()} di Marketplace dulu.`,`Buy the ${k.toUpperCase()} machine in the Marketplace first.`)}</p>`;
+ const signed=x&&x.signed;
+ let body='';
+ if(tab==='Blueprint'){
+  if(!signed) body=`<p class="muted" style="margin:10px 0">${L('Belum ada kontrak aktif. Tanda tangani di AtloBook → Project VIP.','No contract yet. Sign one in AtloBook → Project VIP.')}</p>`;
+  else {
+   const mBtn=!x.modelEnd?`<button class="btn-solid" data-a="model" data-k="${k}">${L('Modelling (20m)','Model (20m)')}</button>`:Date.now()<x.modelEnd?`<span class="qty-b">${left(x.modelEnd)}</span>`:`<span class="qty-b" style="background:#dcfce7;color:#166534">${L('Siap','Ready')}</span>`;
+   body=`<div class="fridge-sec">${k.toUpperCase()} CONTRACT BLUEPRINT</div>
+    <div class="fridge-row"><div class="item-l">${AtriaArt.icon(ico)}<div><b>${x.product}</b><small>${x.company} · ${x.qty} unit · ${x.mat}</small><small>Deadline: ${fmt(x.due)}</small></div></div>${mBtn}</div>`;
+  }
+ } else if(tab==='Print'){
+  if(!signed) body=`<p class="muted" style="margin:10px 0">${L('Belum ada kontrak aktif. Tanda tangani di AtloBook → Project VIP.','No contract yet. Sign one in AtloBook → Project VIP.')}</p>`;
+  else {
+   const done=x.printed||0,rest=x.qty-done;
+   let pAct='';
+   if(x.run) pAct=Date.now()<x.run.end?`<span class="qty-b">${x.run.n}u · ${left(x.run.end)}</span>`:`<button class="btn-solid" data-a="collect" data-k="${k}">${L(`Ambil ${x.run.n}u`,`Collect ${x.run.n}u`)}</button>`;
+   else if(rest>0) pAct=(x.modelEnd&&Date.now()>=x.modelEnd)?`<div style="display:flex;align-items:center;gap:4px"><input type="number" data-qty min="1" max="${rest}" value="${rest}" style="width:52px;height:30px;text-align:center;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"><button class="btn-solid" data-a="print" data-k="${k}">${L('Cetak','Print')}</button></div>`:`<span class="chip-btn" style="opacity:.6">${L('Model dulu','Model First')}</span>`;
+   else pAct=`<button class="btn-solid" data-a="deliver" data-k="${k}">${L('Kirim','Deliver')}</button>`;
+   body=`<div class="fridge-sec">${k.toUpperCase()} BATCH PRINT (${done}/${x.qty})</div>
+    <div class="fridge-row"><div class="item-l">${AtriaArt.icon(ico)}<div><b>${x.product}</b><small>${done}/${x.qty} unit · ${x.mat} · ${need(k,x,Math.max(1,rest))} kg</small><small>Deadline: ${fmt(x.due)}</small></div></div>${pAct}</div>`;
+  }
+ } else if(tab==='Attachment'){
+  const atts=Object.entries(d.att).filter(([id])=>c().A.own[`att_${k}_${id}`]);
+  body=`<div class="fridge-sec">${k.toUpperCase()} ATTACHMENTS</div>`+(atts.length?atts.map(([id,a])=>`<div class="fridge-row"><div class="item-l">${AtriaArt.icon(`att_${k}_${id}`)}<div><b>${a[0]}</b><small>${a[1]}</small></div></div><button class="${h.att===id?'btn-solid':'chip-btn'}" data-a="att" data-k="${k}" data-v="${id}" ${x&&x.run?'disabled':''}>${h.att===id?L('Aktif','Active'):L('Pasang','Equip')}</button></div>`).join(''):`<p class="muted" style="margin:10px 0">${L('Belum ada attachment. Beli di Marketplace.','No attachments yet. Buy in the Marketplace.')}</p>`);
+ } else {
+  body=`<div class="fridge-sec">${L('PENAMPUNGAN','STORAGE')} (MAX ${d.cap} KG)</div>`+Object.entries(d.mats).map(([m,p])=>{
+   const have=h.stock[m]||0, rem=Math.max(0,Math.round((d.cap-have)*10)/10), mid=m.replace(/\W+/g,'_');
+   return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(ico)}<div style="min-width:0;flex:1"><b>${m}</b><small>${p} ATLO/kg · Stock: ${have}/${d.cap} kg</small><div style="display:inline-flex;align-items:center;gap:4px;margin-top:5px"><button type="button" class="chip-btn" style="padding:2px 8px;min-width:26px" onclick="const e=document.getElementById('indS_${k}_${mid}');if(e)e.value=Math.max(0.5,Math.round((parseFloat(e.value||1)-0.5)*10)/10)">−</button><input type="number" id="indS_${k}_${mid}" data-m="${m}" min="0.1" max="${rem||d.cap}" step="0.5" value="${rem>0?Math.min(1,rem):0}" ${rem<=0?'disabled':''} style="width:48px;height:26px;text-align:center;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:12px"><button type="button" class="chip-btn" style="padding:2px 8px;min-width:26px" onclick="const e=document.getElementById('indS_${k}_${mid}');if(e)e.value=Math.min(${rem},Math.round((parseFloat(e.value||1)+0.5)*10)/10)">+</button><small>kg</small></div></div></div><button class="btn-solid" data-a="buy" data-k="${k}" data-v="${m}" ${rem<=0?'disabled':''}>${rem<=0?L('Penuh','Full'):L('Beli','Buy')}</button></div>`;
+  }).join('');
+ }
+ return `${tabBar}${debtHtml}<div style="display:grid;gap:6px;margin-top:6px">${body}</div>`;
+}
+function goods(k){const h=data()[k],I=data();return `<h3>Blueprint</h3>${BP[k].map(([n,p])=>(I.bp||[]).includes(n)?`<p>✓ ${n}</p>`:b('bp',k,`${n} · ${p} ATLO`,n)).join(' ')}<h3>Material (max ${K[k].cap} kg)</h3>${Object.entries(K[k].mats).map(([m,p])=>`<p>${m} · ${p}/kg<br><b>${h.stock[m]||0}/${K[k].cap} kg</b> <input type="number" min="0.1" max="${K[k].cap}" step="0.5" data-m="${m}" value="1" style="width:70px"> ${b('buy',k,L('Beli','Buy'),m)}</p>`).join('')}`}
+function draw(){const v=document.getElementById('indVeil');if(!v)return;const{k,mode}=shown;
+ if(mode==='studio'){
+  const ico=k==='sls'?'slsPrinter':'mjfPrinter', h=data()[k], x=h?.job;
+  const sub=x&&x.signed?`${x.company} · ${x.printed||0}/${x.qty} unit`:`Max ${K[k].cap} kg · ${L('Batch Industri','Industrial Batch')}`;
+  v.innerHTML=`<div class="fridge-card"><div class="ship-top"><div class="fridge-title">${AtriaArt.icon(ico)}<div><h3>3D Studio · ${k.toUpperCase()}</h3><small>${sub}</small></div></div><button class="ship-x" data-a="close">x</button></div>${studio(k)}<button class="chip-btn" style="width:100%;margin-top:10px" data-a="close">← ${L('Kembali','Back')}</button></div>`;
+ } else if(mode==='book'){
+  const ico=k==='sls'?'slsPrinter':'mjfPrinter';
+  v.innerHTML=`<div style="background:#ffffff;color:#0f172a;width:100%;max-width:420px;margin:auto;border-radius:16px;overflow:hidden;border:2px solid #1877f2;box-shadow:0 20px 50px rgba(0,0,0,.45)">
+   <div style="background:#1877f2;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center">
+    <div style="display:flex;align-items:center;gap:8px">${AtriaArt.icon(ico)}<div><b style="font-size:15px;display:block;line-height:1.2">Project VIP · ${k.toUpperCase()}</b><small style="color:#dbeafe;font-size:11px">${L('Kontrak Industri','Industrial Contract')}</small></div></div>
+    <button data-a="close" style="background:rgba(255,255,255,.18);border:0;color:#fff;width:28px;height:28px;border-radius:8px;font-weight:700;cursor:pointer">x</button>
+   </div>
+   <div style="padding:14px;max-height:76vh;overflow:auto">${contract(k)}</div>
+  </div>`;
+ } else {
+  v.innerHTML=`<div style="background:var(--bg);color:var(--ink);max-width:460px;margin:auto;padding:16px;border-radius:14px"><div class="modalhead"><h2>Atlopedia · ${k.toUpperCase()}</h2><button data-a="close">${L('Tutup','Close')}</button></div>${goods(k)}</div>`;
+ }
+}
+function open(k,mode='studio'){shown={k,mode,tab:'Blueprint'};document.getElementById('indVeil')?.remove();const v=document.createElement('div');v.id='indVeil';v.className='veil';v.style.zIndex='300';
+ v.onclick=async e=>{e.stopPropagation();if(e.target===v)return v.remove();const t=e.target.closest('[data-a]');if(!t)return;if(t.dataset.a==='close')return v.remove();if(t.dataset.a==='tab'){shown.tab=t.dataset.v;return draw();}const q=v.querySelector('[data-qty]')?.value;t.disabled=true;await act[t.dataset.a](t.dataset.k,t.dataset.v||q);draw()};document.body.append(v);draw()}
 // Items sold in the Marketplace for a batch property: machine, attachments, blueprints.
 function items(k){if(!K[k])return[];return[{id:k+'Printer',name:k.toUpperCase()+' 3D Printer',price:K[k].price},...Object.entries(K[k].att).map(([id,a])=>({id:`att_${k}_${id}`,name:a[0],price:k==='sls'?1200:2500}))]}
 async function buyMatDirect(k,mat,kgRaw){const h=data()[k],have=h.stock[mat]||0,kg=Math.floor(Number(kgRaw)*10)/10;
@@ -84,7 +156,7 @@ async function buyBpDirect(k,name){const price=BP[k].find(b=>b[0]===name)?.[1];i
 window.AtriaIndustrial={open,items,getMats:k=>K[k]?.mats||{},getBps:k=>BP[k]||[],capOf:k=>K[k]?.cap||0,stockOf:(k,m)=>data()[k]?.stock?.[m]||0,hasBp:n=>(data().bp||[]).includes(n),buyMat:buyMatDirect,buyBp:buyBpDirect};
 new MutationObserver(()=>{if(!window.__atriaCtx?.A)return;const list=[...document.querySelectorAll('#bookVeil .fb-sec')].find(e=>/Contacts|Kontak/.test(e.textContent));
  if(list&&!document.getElementById('vipSec')){const kinds=Object.keys(K).filter(owned);if(!kinds.length)return;const s=document.createElement('div');s.id='vipSec';
-  s.innerHTML=`<div class="fb-sec">Project VIP</div>`+kinds.map(k=>{const x=ensure(k);return `<button class="chip-btn" data-vip="${k}" style="display:block;width:100%;text-align:left;margin:4px 0"><b>${x.name}</b> · ${x.company}<br><small>${k.toUpperCase()} · ${x.status}</small></button>`}).join('');
+  s.innerHTML=`<div class="fb-sec">PROJECT VIP</div>`+kinds.map(k=>{const x=ensure(k),ico=k==='sls'?'slsPrinter':'mjfPrinter',sc=x.status==='Overdue'?'background:#fee2e2;color:#991b1b':x.status==='Active'?'background:#dcfce7;color:#166534':'background:#dbeafe;color:#1e40af';return `<button type="button" data-vip="${k}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;margin:5px 0;padding:10px 12px;border-radius:12px;border:1px solid #e2e8f0;background:#ffffff;color:#0f172a;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.04)"><div style="display:flex;align-items:center;gap:10px;min-width:0"><div style="width:38px;height:38px;border-radius:99px;border:2px solid #1877f2;background:#eff6ff;display:grid;place-items:center;flex-shrink:0">${AtriaArt.icon(ico)}</div><div style="min-width:0"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:13.5px;color:#0f172a">${x.name}</b><span style="padding:2px 7px;border-radius:99px;font-size:10px;font-weight:700;${sc}">${x.status.toUpperCase()}</span></div><small style="color:#64748b;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.company} · ${k.toUpperCase()} · ${x.product} × ${x.qty}</small></div></div><span style="color:#94a3b8;font-size:16px">›</span></button>`}).join('');
   s.onclick=e=>{e.stopPropagation();const t=e.target.closest('[data-vip]');if(t)open(t.dataset.vip,'book')};list.before(s)}}).observe(document.body,{childList:true,subtree:true});
 setInterval(()=>{if(!window.__atriaCtx?.A?.ind)return;for(const k in K){const x=data()[k].job;if(!x?.due||x.done)continue;
  if(Date.now()>x.due&&x.status!=='Overdue'){x.status='Overdue';note(`Kontrak ${x.company} terlambat`,`${x.company} contract is overdue`)}else if(x.due-Date.now()<2*H&&!x.warned&&x.status!=='Overdue'){x.warned=1;note('Deadline sudah dekat','Deadline approaching')}}},15000);

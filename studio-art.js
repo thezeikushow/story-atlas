@@ -982,7 +982,7 @@ const AtriaArt = (() => {
     g.fillStyle = '#fffaf0'; g.font = 'bold 5px monospace'; g.textAlign = 'center'; g.fillText(label, x + 11, y + 9);
   }
   function drawSls(g, frame) { // detailed industrial SLS powder-bed laser sintering machine
-    const x = 104, y = 42, o = '#231b16';
+    const x = 92, y = 42, o = '#231b16';
     // Soft grounded shadow
     g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x + 2, y + 40, 44, 4);
     // Top fume hood & exhaust vent cap
