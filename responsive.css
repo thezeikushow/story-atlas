@@ -6,7 +6,7 @@
   #nav>*{flex:0 0 auto;width:100%;padding-block:12px}
   #main{max-width:940px;padding:8px 28px 40px}
   #fab{bottom:24px;right:24px}
-  .bread-fab{left:112px;right:100px;bottom:24px;max-width:420px}
+  .bread-fab{left:112px;right:92px;bottom:24px;max-width:none}
   .modalback{align-items:center;padding:24px}
   .modalback>*{width:min(640px,100%);max-height:88vh;border-radius:16px}
   /* pop-up screens: messenger, marketplace, 3D studio, kitchen, fridge */
