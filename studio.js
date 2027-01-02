@@ -3904,7 +3904,13 @@
     shop.supplyOrders = shop.supplyOrders || [];
     shop.supplyCart = shop.supplyCart || [];
     shop.crafting = shop.crafting || [];
-    shop.crafting.forEach(j => { if (!j.status) j.status = 'active'; });
+    shop.crafting.forEach(j => {
+      if (!j.status) j.status = 'active';
+      // Keep floor-1 job machineSlot synced to its current step tool (prevents Mist System 10/5 overflow!)
+      const p = biz.products.find(x => x.id === j.prodId);
+      const curTid = p?.steps?.[j.stepIdx]?.tool;
+      if (curTid && (!j.machineSlot || j.machineSlot.length < 3)) j.machineSlot = curTid;
+    });
     shop.display = shop.display || [];
     // Attach species sprites to existing plant display items if missing
     shop.display.forEach(d => {
@@ -4818,8 +4824,12 @@
         if (job.stepIdx + 1 < prod.steps.length) {
           job.stepIdx += 1;
           const nextTool = prod.steps[job.stepIdx].tool;
-          const free = shopMachineActiveCount(shop, nextTool, job.id) < shopMachineCap(shop, nextTool);
-          if (free && shop.tools?.[nextTool]) {
+          const isF2Job = job.machineSlot && job.machineSlot.length === 3 && shop.floor2Bought;
+          const nextSlot = isF2Job ? pickStaffMachineSlot(shop, shop.staff.find(s => s.id === job.staffId), nextTool) : nextTool;
+          job.machineSlot = nextSlot;
+          const slotOwned = nextSlot.length === 3 ? !!shop.f2Tools?.[nextSlot] : !!shop.tools?.[nextSlot];
+          const free = shopMachineActiveCount(shop, nextSlot, job.id) < shopMachineCap(shop, nextSlot);
+          if (free && slotOwned) {
             if (nextTool === 't2' && prod.usesNutrient && job.useNutrient && !job.nutrientApplied) {
               if ((shop.stock.nutrient || 0) >= 1) {
                 shop.stock.nutrient -= 1;
@@ -4837,7 +4847,7 @@
             }
             job.status = 'active';
             job.stageStart = now;
-            job.stageEnd = now + shopStepDurMs(shop, prod, job.stepIdx);
+            job.stageEnd = now + shopStepDurMs(shop, prod, job.stepIdx, nextSlot);
           } else {
             job.status = 'waiting';
             job.stageStart = 0;
@@ -4964,7 +4974,7 @@
       let remToQueue = remaining;
       let startedAny = false;
       while (remToQueue > 0 && busy < cap && myActive < myCap && !checkShopMissingMats(shop, prod, 1).length) {
-        startShopCraft(task.prodId, { silent: true, viaStaff: true, staffId: task.staffId, taskId: task.id, machineSlot: slotId, channel: task.channel || 'offline', useNutrient: task.useNutrient });
+        if (!startShopCraft(task.prodId, { silent: true, viaStaff: true, staffId: task.staffId, taskId: task.id, machineSlot: slotId, channel: task.channel || 'offline', useNutrient: task.useNutrient })) break;
         startedAny = true;
         remToQueue -= 1;
         busy += 1;

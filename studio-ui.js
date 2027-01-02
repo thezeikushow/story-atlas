@@ -721,10 +721,25 @@ const AtriaUI = (() => {
         const p = biz.products.find(x => x.id === tk.prodId);
         const inFlight = (shop.crafting || []).filter(j => j.taskId === tk.id).length;
         const left = tk.qty - (tk.done || 0) - inFlight;
-        const stName = shop.staff.find(s => s.id === tk.staffId)?.name || 'Staff';
+        const stObj = shop.staff.find(s => s.id === tk.staffId);
+        const stName = stObj?.name || 'Staff';
+        const miss = p ? c.checkShopMissingMats(shop, p, 1) : [];
+        const needNut = !!(p?.usesNutrient && tk.useNutrient && (shop.stock?.nutrient || 0) < 1 && p?.steps?.[0]?.tool === 't2');
+        const onShift = stObj ? (typeof c.shopStaffOnShift === 'function' ? c.shopStaffOnShift(shop, new Date(now).getHours()).some(s => s.id === stObj.id) : true) : true;
+        let reason = 'Waiting for free slot', badge = '<span class="qty-b" style="background:#fef3c7;color:#92400e">TASK</span>';
+        if (miss.length) {
+          reason = `Missing: ${miss.map(m => m.name).join(', ')}`;
+          badge = '<span class="qty-b" style="background:#fee2e2;color:#991b1b">NO MATS</span>';
+        } else if (needNut) {
+          reason = `Missing ${nutName}`;
+          badge = `<span class="qty-b" style="background:#fee2e2;color:#991b1b">NO ${c.esc(nutName.toUpperCase())}</span>`;
+        } else if (!onShift) {
+          reason = 'Off shift';
+          badge = '<span class="qty-b" style="background:var(--line);color:var(--ink)">OFF SHIFT</span>';
+        }
         return `<div class="fridge-row">
-          <div class="item-l">${AtriaArt.icon(plantIcon(p, shop))}<div><b>${c.esc(p?.name || tk.prodId)} (x${left})</b><small>${c.esc(stName)} · Waiting for free slot${tk.useNutrient ? ' · Nutrient' : ''}</small></div></div>
-          <span class="qty-b" style="background:#fef3c7;color:#92400e">TASK</span>
+          <div class="item-l">${AtriaArt.icon(plantIcon(p, shop))}<div><b>${c.esc(p?.name || tk.prodId)} (x${left})</b><small>${c.esc(stName)} · ${c.esc(reason)}${tk.useNutrient ? ` · ${c.esc(nutName)}` : ''}</small></div></div>
+          ${badge}
         </div>`;
       })
     ].join('') : '<p class="muted" style="font-size:12px;margin:2px 0">Queue is empty.</p>';
