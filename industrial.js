@@ -61,7 +61,7 @@ const act={
   else{x.status='Completed';reward(k,x.company,1);const tip=Math.round(x.value/x.qty*(g.S*.08+g.A*.04));await income(x.value-x.dp,'final:'+x.id,'Final payment: '+x.company);if(tip>0)await income(tip,'tip:'+x.id,'Grade tips: '+x.company);note(`Pelunasan ${x.value-x.dp} + tips ${tip} ATLO`,`Final payment ${x.value-x.dp} + tips ${tip} ATLO`)}
   h.last={...x,g};delete h.job;save()}};
 const b=(a,k,t,v='',off)=>`<button class="chip-btn" data-a="${a}" data-k="${k}" data-v="${v}" ${off?'disabled':''}>${t}</button>`;
-const left=t=>{const m=Math.max(0,Math.ceil((t-Date.now())/6e4));return `${m/60|0}h ${m%60}m`};
+const left=t=>{const s=Math.max(0,Math.ceil((t-Date.now())/1000));if(s>=3600){const h=s/3600|0,m=(s%3600)/60|0;return `${h}h ${m}m`;}return `${s/60|0}m ${s%60}s`;};
 const row=(a,v)=>`<p style="margin:4px 0"><small>${a}</small><br>${v}</p>`;
 const owned=(k)=>!!c().A.own[k+'Printer'];
 // AtloBook: offer and contract only. Production lives in the 3D Studio of that property.

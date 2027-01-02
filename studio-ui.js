@@ -2005,7 +2005,7 @@ const AtriaUI = (() => {
             if (!bps.length) return '';
             return `<div class="fridge-sec">${k.toUpperCase()} Batch Blueprints</div>` + bps.map(([n, price]) => {
               const owned = window.AtriaIndustrial.hasBp(n);
-              const ico = window.AtriaIndustrial.bpIcon ? window.AtriaIndustrial.bpIcon(n) : 'blueprint';
+              const ico = owned ? (window.AtriaIndustrial.bpIcon ? window.AtriaIndustrial.bpIcon(n) : 'blueprint') : 'blueprint';
               return card(ico, n, `${k.toUpperCase()} Industrial Batch Blueprint`, price, 'Owned OK', `AtriaUI.shopAdd('IndBp','${n.replace(/'/g, "\\'")}')`, owned, 'IndBp', n);
             }).join('');
           }).join('') : '') +
