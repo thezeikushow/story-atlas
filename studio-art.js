@@ -720,28 +720,102 @@ const AtriaArt = (() => {
         px(g, lx + 3, 22, 1, 4, '#f0c44d');
       }
     } else if (id === 'newyear') {
-      ['#f2c44e', '#d94c4c', '#faf3e6', '#f2c44e', '#d94c4c'].forEach((c, i) => box(g, 88 + i * 11, 10, 9, 6, c, OUT));
+      // Full-width draped golden garland cord with warm glowing fairy bulbs
+      const blink = frame % 2 === 0;
+      for (let i = 0; i <= 180; i += 3) {
+        const lx = 22 + i;
+        const arch = Math.sin((i % 60) / 60 * Math.PI) * 5;
+        px(g, lx, 8 + Math.round(arch), 3, 1, '#5c3b1e');
+        if (i % 12 === 0) {
+          const glow = ((i / 12 + (blink ? 0 : 1)) % 2 === 0);
+          disc(g, lx + 1, 10 + Math.round(arch), 2.5, glow ? 'rgba(255,230,128,0.45)' : 'rgba(255,140,120,0.32)');
+          px(g, lx, 9 + Math.round(arch), 2, 2, glow ? '#fff6cc' : '#ffcf5c');
+        }
+      }
+      // Layered festive triangle pennants across the whole ceiling with bevel & depth
+      const cols = ['#d94c4c', '#f5c84c', '#faf3e6', '#d94c4c', '#f5c84c', '#2d3748', '#faf3e6'];
+      for (let i = 0; i < 12; i++) {
+        const bx = 30 + i * 14, by = 9 + Math.round(Math.sin(((i * 14) % 60) / 60 * Math.PI) * 5);
+        const col = cols[i % cols.length], hi = mix(col, '#ffffff', 0.35), sh = mix(col, '#1a120d', 0.32);
+        px(g, bx, by, 9, 2, OUT); px(g, bx + 1, by + 1, 7, 2, col);
+        px(g, bx + 1, by + 1, 7, 1, hi);
+        px(g, bx + 2, by + 3, 5, 2, col); px(g, bx + 3, by + 5, 3, 2, sh);
+        px(g, bx + 4, by + 7, 1, 1, '#f5cf78');
+      }
+      // Left & right hanging gold pleated rosette lanterns + crimson tassels
+      for (const lx of [16, 200]) {
+        px(g, lx + 3, 2, 1, 9, '#a67c32');
+        disc(g, lx + 3.5, 16, 6.5, '#593616');
+        disc(g, lx + 3.5, 16, 5.5, '#d9a432');
+        disc(g, lx + 3.5, 15.5, 4.0, '#f7d86c');
+        disc(g, lx + 3.5, 15.5, 2.0, '#fff8d6');
+        px(g, lx + 2, 22, 3, 2, '#9e2a2b');
+        px(g, lx + 3, 24, 1, 4, '#f5cf78');
+      }
+      // Subtle twinkling confetti dots
+      const sp = [[48, 22, '#f5cf78'], [78, 19, '#ff8fab'], [148, 20, '#7dd3fc'], [172, 23, '#f5cf78'], [112, 24, '#fff8d6']];
+      sp.forEach(([sx, sy, sc], idx) => spx(g, sx, sy + ((frame + idx) % 2), 1.4, 1.4, sc));
     } else if (id === 'sakura') {
-      for (let i = 0; i < 6; i++) { disc(g, 88 + i * 10, 12, 3, '#f7bfd1'); dot(g, 88 + i * 10, 12, '#ffe0ea'); }
+      for (let i = 0; i <= 180; i += 6) {
+        const lx = 22 + i, arch = Math.round(Math.sin((i % 60) / 60 * Math.PI) * 5);
+        px(g, lx, 8 + arch, 6, 1, '#7a5236');
+        if (i % 12 === 0) {
+          disc(g, lx + 2, 11 + arch, 4, '#e07a9c');
+          disc(g, lx + 2, 11 + arch, 3, '#f7bfd1');
+          dot(g, lx + 2, 11 + arch, '#fff0f5');
+        }
+      }
+      for (const lx of [16, 200]) {
+        px(g, lx + 3, 2, 1, 10, '#7a5236');
+        disc(g, lx + 3.5, 15, 5, '#e890ae'); disc(g, lx + 3.5, 15, 3.5, '#ffd4e3');
+        dot(g, lx + 3.5, 15, '#fffdf5');
+      }
+      [[54, 22], [96, 26], [138, 21], [176, 25]].forEach(([px0, py0], i) => spx(g, px0, py0 + ((frame + i) % 3), 2, 1.5, '#ffc2d4'));
     } else if (id === 'easter') {
-      ['#f7b7c8', '#b8e8cf', '#fae29f', '#bfd9fa'].forEach((c, i) => box(g, 88 + i * 12, 11, 9, 6, c, OUT));
+      const cols = ['#f7b7c8', '#b8e8cf', '#fae29f', '#bfd9fa', '#e0c3fc'];
+      for (let i = 0; i <= 160; i += 4) px(g, 32 + i, 9 + Math.round(Math.sin((i % 40) / 40 * Math.PI) * 4), 4, 1, '#8c6b4d');
+      cols.forEach((c, i) => {
+        const ex = 40 + i * 32, ey = 14 + (i % 2) * 2;
+        disc(g, ex, ey, 4.5, OUT); disc(g, ex, ey, 3.5, c);
+        px(g, ex - 2, ey, 5, 1, '#ffffff');
+      });
     } else if (id === 'golden') {
-      box(g, 22, 16, 12, 5, '#e05a47', OUT); box(g, 22, 23, 10, 5, '#4c88c4', OUT);
+      box(g, 18, 16, 12, 5, '#e05a47', OUT); px(g, 20, 17, 8, 1, '#ff9a8b');
+      box(g, 18, 23, 12, 5, '#4c88c4', OUT); px(g, 20, 24, 8, 1, '#93c5fd');
+      box(g, 194, 16, 12, 5, '#f5c84c', OUT); px(g, 196, 17, 8, 1, '#fef08a');
     } else if (id === 'rainy') {
-      px(g, 34, 12, 1, 6, '#e8e4dc');
-      disc(g, 34, 20, 3, '#faf8f2'); px(g, 31, 22, 7, 5, '#faf8f2');
-      dot(g, 33, 20, OUT); dot(g, 35, 20, OUT);
+      for (const tx of [28, 194]) {
+        px(g, tx + 3, 6, 1, 8, '#e8e4dc');
+        disc(g, tx + 3.5, 16, 3.5, '#faf8f2'); px(g, tx, 18, 8, 6, '#faf8f2');
+        px(g, tx + 1, 19, 6, 1, '#cbd5e1');
+        dot(g, tx + 2, 16, OUT); dot(g, tx + 5, 16, OUT);
+      }
     } else if (id === 'tanabata') {
-      px(g, 204, 88, 2, 34, '#4d824d');
-      px(g, 198, 96, 14, 2, '#5e995e');
-      box(g, 197, 98, 4, 7, '#ff9cb0', OUT); box(g, 209, 98, 4, 7, '#9cd9ff', OUT);
+      px(g, 204, 88, 2, 34, '#4d824d'); px(g, 196, 94, 18, 2, '#5e995e');
+      box(g, 196, 96, 4, 8, '#ff9cb0', OUT); box(g, 203, 98, 4, 7, '#fde047', OUT); box(g, 210, 96, 4, 8, '#9cd9ff', OUT);
+      for (let i = 0; i < 6; i++) disc(g, 42 + i * 28, 10, 1.8, '#fef08a');
     } else if (id === 'matsuri') {
-      for (const lx of [92, 112, 132]) box(g, lx, 10, 8, 10, lx === 112 ? '#fff0bd' : '#e85b51', OUT);
+      for (let i = 0; i <= 180; i += 4) px(g, 22 + i, 9 + Math.round(Math.sin((i % 60) / 60 * Math.PI) * 3), 4, 1, '#5c3b1e');
+      for (let i = 0; i < 6; i++) {
+        const lx = 36 + i * 28, c = i % 2 === 0 ? '#e85b51' : '#fff0bd';
+        px(g, lx + 4, 9, 1, 3, '#5c3b1e');
+        box(g, lx, 12, 9, 11, c, OUT);
+        px(g, lx + 2, 11, 5, 1, '#231b16'); px(g, lx + 2, 23, 5, 1, '#231b16');
+        px(g, lx + 2, 16, 5, 1, i % 2 === 0 ? '#fff0bd' : '#e85b51');
+      }
     } else if (id === 'mooncake') {
-      disc(g, 204, 114, 6, OUT); disc(g, 204, 114, 5, '#ffd275');
+      shd(g, 196, 119, 16, 4, 0.2);
+      disc(g, 204, 114, 7, '#6b3e12'); disc(g, 204, 114, 6, '#e3a23c');
+      disc(g, 204, 114, 4, '#ffd275');
+      for (const lx of [18, 200]) {
+        px(g, lx + 3, 2, 1, 9, '#c99c3c');
+        disc(g, lx + 3.5, 15, 5.5, '#b91c1c'); disc(g, lx + 3.5, 15, 4, '#f59e0b');
+      }
     } else if (id === 'harvest') {
-      disc(g, 184, 26, 7, '#b86335'); disc(g, 184, 26, 3, wallBgColor(st));
-      dot(g, 180, 22, '#e3a642'); dot(g, 188, 26, '#cf4d34');
+      for (const wx of [24, 194]) {
+        disc(g, wx, 24, 7.5, '#5c3114'); disc(g, wx, 24, 6.5, '#b86335'); disc(g, wx, 24, 3, wallBgColor(st));
+        dot(g, wx - 4, 20, '#e3a642'); dot(g, wx + 4, 24, '#cf4d34'); dot(g, wx, 18, '#f5c84c');
+      }
     }
   }
   const wallBgColor = st => st.room === 'penthouse' ? '#242833' : '#ecd9b7';
@@ -978,100 +1052,395 @@ const AtriaArt = (() => {
   window.HOUSE_KIND = { bedroom: 'fdm', workshop: 'resin', living: 'metal', garden: 'sls', penthouse: 'mjf' };
   const isUpstairs = st => st.room === 'penthouse' && st.phFloor === 2;
   function door(g, x, y, label) {
-    px(g, x, y, 22, 30, '#2b1d14'); px(g, x + 2, y + 2, 18, 28, '#8a5a3b'); disc(g, x + 16, y + 17, 2, '#f5cf78');
-    g.fillStyle = '#fffaf0'; g.font = 'bold 5px monospace'; g.textAlign = 'center'; g.fillText(label, x + 11, y + 9);
+    // Simple vertical portrait mat matching the bottom-center exit mat, in distinct slate-teal!
+    rbox(g, x, y, 7, 24, '#3b6a8c', '#1c3144');
+    for (let dy = 3; dy < 21; dy += 4) spx(g, x + 2.5, y + dy, 2, 2, '#7dd3fc');
   }
-  function drawSls(g, frame, lvl = 1, printing = false) { // detailed industrial SLS powder-bed laser sintering machine (Lv.1–5!)
-    // Fits cleanly between PC desk (ends x=96) and Kitchen counter (starts x=144) with 4px gaps on both sides!
-    const x = 100, y = 42, o = '#231b16', lv = Math.max(1, Math.min(5, lvl || 1));
-    const body = ['#c8d0dc','#b0c4d9','#4a5568','#27303f','#1e2430'][lv - 1];
-    const bodyHi = ['#edf2f7','#dbeafe','#718096','#475569','#f5cf78'][lv - 1];
-    const bodySh = ['#7d8898','#6b82a0','#2d3748','#111827','#111827'][lv - 1];
+  function drawDisplayCase(g, frame) {
+    // Luxury Obsidian & Brass Glass Display Cabinet matching Penthouse theme (x=100..140, y=42..82)
+    const x = 100, y = 42, o = '#171920';
+    shd(g, x + 1, y + 40, 38, 4, 0.26);
+    // Dark slate base cabinet with brass trim & recessed doors
+    px(g, x, y + 25, 40, 17, o); px(g, x + 1, y + 26, 38, 15, '#2f3542');
+    px(g, x + 1, y + 26, 38, 2, '#464f63');
+    px(g, x + 3, y + 29, 15, 10, '#232833'); px(g, x + 22, y + 29, 15, 10, '#232833');
+    px(g, x + 15, y + 33, 2, 2, '#f5cf78'); px(g, x + 23, y + 33, 2, 2, '#f5cf78');
+    // Illuminated glass vitrine
+    px(g, x + 1, y, 38, 26, o); px(g, x + 2, y + 1, 36, 24, '#111827');
+    px(g, x + 2, y + 1, 36, 1.5, '#fef08a'); // warm gallery LED strip
+    px(g, x + 2, y + 13, 36, 1.5, '#64748b'); // tempered glass mid shelf
+    // Upper shelf left: Detailed golden trophy cup with handles & plaque
+    px(g, x + 5, y + 11, 7, 2, '#92400e'); px(g, x + 7, y + 9, 3, 2, '#d97706');
+    px(g, x + 5, y + 4, 7, 5, '#f59e0b'); px(g, x + 6, y + 4, 5, 4, '#fde047');
+    px(g, x + 4, y + 5, 1, 2, '#facc15'); px(g, x + 12, y + 5, 1, 2, '#facc15');
+    spx(g, x + 7, y + 5, 1, 2, '#ffffff');
+    // Upper shelf center-right: Detailed mini quadcopter drone + glowing torus sculpture
+    px(g, x + 17, y + 7, 8, 1.5, '#94a3b8'); px(g, x + 19, y + 6, 4, 3, '#334155');
+    px(g, x + 16, y + 5, 3, 1, '#38bdf8'); px(g, x + 23, y + 5, 3, 1, '#38bdf8');
+    spx(g, x + 20, y + 7, 2, 1, '#7dd3fc');
+    disc(g, x + 31, y + 8, 3.2, '#f59e0b'); disc(g, x + 31, y + 8, 1.5, '#111827');
+    // Lower shelf left: Layered bonsai tree in ceramic slate pot
+    px(g, x + 4, y + 21, 9, 4, '#475569'); px(g, x + 5, y + 21, 7, 1, '#94a3b8');
+    px(g, x + 8, y + 18, 2, 3, '#785032');
+    disc(g, x + 7, y + 17, 2.8, '#15803d'); disc(g, x + 10, y + 16, 2.6, '#22c55e');
+    disc(g, x + 8.5, y + 15, 2.2, '#4ade80'); spx(g, x + 8, y + 14.5, 1, 1, '#bbf7d0');
+    // Lower shelf center: Glowing cyan crystal cluster
+    px(g, x + 18, y + 20, 4, 5, '#0284c7'); px(g, x + 19, y + 17, 2, 3, '#38bdf8');
+    px(g, x + 21, y + 21, 2, 4, '#7dd3fc'); spx(g, x + 19.5, y + 17.5, 1, 2, '#e0f2fe');
+    // Lower shelf right: Stacked hardcover Atlas books with gold spines
+    px(g, x + 27, y + 22, 8, 3, '#7f1d1d'); px(g, x + 27, y + 22, 1, 3, '#f5cf78');
+    px(g, x + 26, y + 19, 9, 3, '#1e3a8a'); px(g, x + 26, y + 19, 1, 3, '#f5cf78');
+    px(g, x + 28, y + 16, 7, 3, '#14532d'); px(g, x + 28, y + 16, 1, 3, '#f5cf78');
+    // Subtle vertical glass frame & specular sheen
+    g.fillStyle = 'rgba(224,242,254,0.12)';
+    g.fillRect(x + 4, y + 3, 2, 20); g.fillRect(x + 25, y + 3, 1, 12);
+    px(g, x + 19, y + 1, 1.5, 24, '#334155');
+  }
+  function drawSls(g, frame, lvl = 1, printing = false) { // 5 genuinely distinct industrial SLS silhouettes inside x=100..140 (w=40)!
+    const x = 100, y = 42, o = '#231b16', lv = Math.max(1, Math.min(5, lvl || 1)), f = frame || 0;
+    const body = ['#c8d0dc','#b0c4d9','#4a5568','#27303f','#181c26'][lv - 1];
+    const bodyHi = ['#edf2f7','#dbeafe','#718096','#475569','#facc15'][lv - 1];
+    const bodySh = ['#7d8898','#6b82a0','#2d3748','#111827','#0f172a'][lv - 1];
     const trim = ['#d9534f','#38bdf8','#f59e0b','#06b6d4','#facc15'][lv - 1];
     const beam = ['#ff4d6d','#38bdf8','#fbbf24','#22d3ee','#fef08a'][lv - 1];
-    const beamGlow = ['#ffccd5','#bae6fd','#fef08a','#cffafe','#ffffff'][lv - 1];
+    const glow = ['rgba(255,77,109,0.24)','rgba(56,189,248,0.24)','rgba(251,191,36,0.24)','rgba(34,211,238,0.24)','rgba(254,240,138,0.26)'][lv - 1];
+    const ping = (t, s) => { if (s <= 0) return 0; const p = t % (s * 2); return p < s ? p : s * 2 - p; };
+
+    const slsGlass = (gx, gy, gw, gh, shape, dual) => {
+      const ix = gx + 2, iy = gy + 2, iw = gw - 4, ih = gh - 4;
+      const bg = lv >= 4 ? '#081220' : '#111827';
+      if (shape === 'arch' || shape === 'chamfer') {
+        const cut = shape === 'arch' ? 4 : 3;
+        px(g, gx + cut, gy, gw - cut * 2, gh, o); px(g, gx, gy + cut, gw, gh - cut, o);
+        px(g, gx + cut, gy + 1, gw - cut * 2, 1, bodyHi);
+        px(g, ix + 2, iy - 1, iw - 4, ih + 1, bg); px(g, ix, iy + 2, iw, ih - 2, bg);
+      } else { px(g, gx, gy, gw, gh, o); px(g, ix, iy, iw, ih, bg); }
+
+      g.save(); g.beginPath();
+      if (shape === 'arch' || shape === 'chamfer') {
+        const c = shape === 'arch' ? 3 : 2;
+        g.moveTo(ix, iy + ih); g.lineTo(ix, iy + c); g.lineTo(ix + c, iy);
+        g.lineTo(ix + iw - c, iy); g.lineTo(ix + iw, iy + c); g.lineTo(ix + iw, iy + ih);
+      } else g.rect(ix, iy, iw, ih);
+      g.closePath(); g.clip();
+
+      px(g, ix, iy, iw, 2, '#1f2937');
+      px(g, ix, iy + 2, iw, 1, '#475569');
+      const bedY = iy + ih - 4;
+      px(g, ix, bedY, iw, 4, lv >= 4 ? '#64748b' : '#9e9585');
+      px(g, ix, bedY, iw, 1, lv === 5 ? '#facc15' : '#d6cfc2');
+      const pw = Math.max(6, Math.round(iw * 0.45));
+      px(g, ix + Math.round((iw - pw) / 2), bedY - 2, pw, 2, lv >= 3 ? '#38bdf8' : '#64748b');
+
+      (dual ? [0, 1] : [0]).forEach(hi => {
+        const span = Math.max(2, iw - 8);
+        const off = ping(f * 2 + (hi ? Math.floor(span * 0.85) : 0), span);
+        const lx = printing ? (ix + 4 + off) : (ix + Math.round(iw * (dual ? (hi ? 0.68 : 0.32) : 0.5)));
+        px(g, lx - 2, iy + 1, 4, 3, '#cbd5e1');
+        if (printing) {
+          g.fillStyle = glow; g.fillRect(lx - 2, iy + 4, 4, Math.max(2, bedY - iy - 4));
+          px(g, lx - 0.5, iy + 4, 1.5, Math.max(2, bedY - iy - 4), beam);
+          px(g, lx, iy + 4, 0.8, Math.max(2, bedY - iy - 4), '#ffffff');
+          disc(g, lx, bedY, 1.8, beam); spx(g, lx - 0.4, bedY - 0.4, 1, 1, '#ffffff');
+          spx(g, lx + ((f + hi) % 2 ? 2 : -2), bedY - 2, 1, 1, '#fef08a');
+        } else spx(g, lx - 0.5, iy + 2, 1, 1, '#64748b');
+      });
+      g.fillStyle = 'rgba(186,230,253,0.14)'; g.fillRect(ix + 2, iy + 1, 1.5, ih - 2);
+      g.restore();
+    };
+    const slsPanel = (cx, cy, cw, ch) => {
+      px(g, cx, cy, cw, ch, o); px(g, cx + 1, cy + 1, cw - 2, ch - 2, '#1e293b');
+      const sh = Math.min(8, Math.max(4, ch - 6));
+      px(g, cx + 2, cy + 2, cw - 4, sh, '#0b2239');
+      px(g, cx + 3, cy + 3, Math.max(2, cw - 6), 1, printing ? '#34d399' : '#38bdf8');
+      if (sh >= 5) px(g, cx + 3, cy + 5, Math.max(2, Math.round((cw - 6) * (((f % 4) + 1) / 4))), 1, trim);
+      if (ch >= 14) { px(g, cx + 2, cy + ch - 4, 2, 2, printing ? '#4ade80' : '#166534'); px(g, cx + cw - 4, cy + ch - 4, 2, 2, trim); }
+    };
+
     // Soft grounded shadow
-    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x + 2, y + 40, 38, 4);
-    // Top fume hood & exhaust vent cap (grows more industrial with level!)
-    px(g, x + 6, y - 4, 28, 6, o); px(g, x + 7, y - 3, 26, 4, lv >= 4 ? '#334155' : '#5a6678'); px(g, x + 7, y - 3, 26, 1, lv === 5 ? '#fde047' : '#8c99ab');
-    for (let i = 0; i < (lv >= 3 ? 5 : 4); i++) px(g, x + 9 + i * 5, y - 2, 3, 2, '#1e293b');
-    if (lv >= 2) { px(g, x + 2, y - 3, 4, 4, o); px(g, x + 3, y - 2, 2, 2, trim); }
-    if (lv >= 5) { px(g, x + 34, y - 3, 4, 4, o); px(g, x + 35, y - 2, 2, 2, '#facc15'); }
-    // Main cabinet outer frame & steel bevel (w=40: x=100..140)
-    px(g, x, y, 40, 42, o); px(g, x + 1, y + 1, 38, 40, body);
-    px(g, x + 1, y + 1, 38, 2, bodyHi); px(g, x + 1, y + 1, 2, 40, lv >= 4 ? '#475569' : bodyHi);
-    px(g, x + 37, y + 1, 2, 40, bodySh); px(g, x + 1, y + 38, 38, 3, bodySh);
-    // Accent header trim strip + level LED pips
-    px(g, x + 2, y + 2, 36, 4, '#1e293b'); px(g, x + 2, y + 5, 36, 1, trim);
-    for (let i = 0; i < lv; i++) px(g, x + 4 + i * 4, y + 3, 2, 2, i === lv - 1 ? '#4ade80' : trim);
-    // Build chamber window with dark interior & diagonal glass reflection
-    px(g, x + 3, y + 8, 24, 20, o); px(g, x + 4, y + 9, 22, 18, lv >= 4 ? '#091423' : '#111827');
-    px(g, x + 4, y + 9, 22, 2, lv >= 3 ? '#1e3a5f' : '#1f2937');
-    // Optical laser gantry — stays parked & OFF when idle!
-    const lx = printing ? (x + 8 + ((frame || 0) % 5) * 3) : (x + 14);
-    px(g, x + 5, y + 10, 20, 2, lv >= 4 ? '#38bdf8' : '#475569'); px(g, lx - 1, y + 10, 4, 3, '#cbd5e1');
-    if (printing) {
-      px(g, lx, y + 13, 1, 9, beam); px(g, lx - 1, y + 21, 3, 2, beamGlow);
-      if (lv >= 3) {
-        const lx2 = x + 20 - ((frame || 0) % 4) * 2;
-        px(g, lx2, y + 13, 1, 9, beam);
-      }
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x + 2, y + 40, 36, 4);
+    // Overhead vents / crown per level
+    if (lv === 1) {
+      px(g, x + 10, y - 4, 20, 5, o); px(g, x + 11, y - 3, 18, 3, '#5a6678'); px(g, x + 14, y - 2, 12, 1, '#1e293b');
+    } else if (lv === 2) {
+      for (const vx of [5, 25]) { px(g, x + vx, y - 6, 10, 7, o); px(g, x + vx + 1, y - 5, 8, 5, '#64748b'); px(g, x + vx + 1, y - 5, 8, 1, '#bae6fd'); }
+    } else if (lv === 3) {
+      px(g, x + 4, y - 5, 32, 6, o); px(g, x + 5, y - 4, 30, 4, '#334155'); px(g, x + 8, y - 3, 24, 2, trim);
+    } else if (lv === 4) {
+      px(g, x + 2, y - 7, 10, 8, o); px(g, x + 3, y - 6, 8, 6, '#334155'); px(g, x + 3, y - 6, 8, 1, '#22d3ee');
+      px(g, x + 28, y - 7, 10, 8, o); px(g, x + 29, y - 6, 8, 6, '#334155'); px(g, x + 29, y - 6, 8, 1, '#22d3ee');
+      px(g, x + 12, y - 4, 16, 3, '#94a3b8');
+    } else {
+      for (const vx of [2, 15, 28]) { px(g, x + vx, y - 7, 10, 8, o); px(g, x + vx + 1, y - 6, 8, 6, '#1e293b'); px(g, x + vx + 1, y - 6, 8, 1, '#facc15'); }
     }
-    // Powder bed layers & sintered 3D part
-    px(g, x + 5, y + 22, 20, 4, lv >= 4 ? '#64748b' : '#9e9585'); px(g, x + 5, y + 22, 20, 1, lv >= 5 ? '#facc15' : '#d6cfc2');
-    px(g, x + 11, y + 19, 8, 4, lv >= 3 ? '#38bdf8' : '#64748b'); px(g, x + 12, y + 19, 6, 1, '#e0f2fe');
-    // Glass diagonal sheen
-    g.fillStyle = 'rgba(186,230,253,0.16)';
-    g.fillRect(x + 6, y + 10, 2, 14); g.fillRect(x + 9, y + 10, 1, 10);
-    // Side control panel (LCD + buttons + status bar)
-    px(g, x + 29, y + 8, 8, 14, o); px(g, x + 30, y + 9, 6, 6, '#0f2942');
-    px(g, x + 31, y + 10, 4, 1, '#38bdf8'); px(g, x + 31, y + 12, 2, 1, lv >= 4 ? '#fde047' : '#7dd3fc');
-    px(g, x + 30, y + 16, 2, 2, '#4ade80'); px(g, x + 33, y + 16, 2, 2, trim);
-    px(g, x + 30, y + 19, 6, 2, '#334155');
-    // Lower powder recovery drawer with handle & cooling louvers
-    px(g, x + 3, y + 30, 24, 8, o); px(g, x + 4, y + 31, 22, 6, lv >= 3 ? '#475569' : '#9aa5b4'); px(g, x + 4, y + 31, 22, 1, lv === 5 ? '#facc15' : '#cfd6df');
-    px(g, x + 11, y + 33, 8, 2, '#1e293b'); px(g, x + 12, y + 33, 6, 1, trim);
-    for (let i = 0; i < 3; i++) px(g, x + 29, y + 30 + i * 2, 8, 1, lv >= 4 ? '#38bdf8' : '#475569');
-    // Heavy rubber feet
+    // Outer chassis (stepped shoulders for Lv.3–5!)
+    if (lv >= 3) {
+      px(g, x + 2, y, 36, 42, o); px(g, x, y + 5, 40, 37, o);
+      px(g, x + 3, y + 1, 34, 40, body); px(g, x + 1, y + 6, 38, 35, body);
+    } else {
+      px(g, x, y, 40, 42, o); px(g, x + 1, y + 1, 38, 40, body);
+    }
+    px(g, x + 3, y + 1, 34, 2, bodyHi); px(g, x + 1, y + 38, 38, 3, bodySh);
+    px(g, x + 2, y + 2, 36, 4, '#1e293b'); px(g, x + 2, y + 5, 36, 1, trim);
+    for (let i = 0; i < lv; i++) px(g, x + 4 + i * 4, y + 3, 2, 2, '#4ade80');
+
+    // Level-specific window shape & control panel position!
+    if (lv === 1) {
+      // Lv.1: rect window LEFT + panel RIGHT
+      slsGlass(x + 3, y + 8, 24, 20, 'rect', false);
+      slsPanel(x + 28, y + 8, 9, 18);
+      px(g, x + 3, y + 30, 24, 7, o); px(g, x + 4, y + 31, 22, 5, '#9aa5b4'); px(g, x + 11, y + 33, 8, 1, '#1e293b');
+    } else if (lv === 2) {
+      // Lv.2: panel LEFT + tall ARCH window RIGHT
+      slsPanel(x + 3, y + 8, 9, 20);
+      slsGlass(x + 13, y + 7, 24, 22, 'arch', false);
+      px(g, x + 13, y + 30, 24, 7, o); px(g, x + 14, y + 31, 22, 5, '#7d92ab'); px(g, x + 21, y + 33, 8, 1, '#bae6fd');
+    } else if (lv === 3) {
+      // Lv.3: TOP-CENTER wide panel + wide CHAMFER chamber (dual laser!)
+      slsPanel(x + 7, y + 7, 26, 7);
+      slsGlass(x + 3, y + 15, 34, 17, 'chamfer', true);
+      px(g, x + 4, y + 33, 32, 5, o); px(g, x + 5, y + 34, 30, 3, '#334155'); px(g, x + 14, y + 35, 12, 1, trim);
+    } else if (lv === 4) {
+      // Lv.4: vertical slim panel LEFT + tall ARCH plasma chamber + side ribs
+      slsPanel(x + 3, y + 8, 8, 28);
+      slsGlass(x + 12, y + 8, 25, 22, 'arch', true);
+      px(g, x + 12, y + 31, 25, 6, o); px(g, x + 13, y + 32, 23, 4, '#1e293b'); px(g, x + 19, y + 33, 11, 2, '#06b6d4');
+    } else {
+      // Lv.5: Flagship wide panoramic CHAMFER glass + CENTER recessed console below + golden underglow!
+      slsGlass(x + 3, y + 8, 34, 19, 'chamfer', true);
+      slsPanel(x + 8, y + 29, 24, 9);
+      px(g, x + 3, y + 41, 34, 1, printing ? '#fef08a' : '#b45309');
+    }
     px(g, x + 3, y + 41, 5, 2, o); px(g, x + 32, y + 41, 5, 2, o);
   }
-  function drawMjf(g, frame, lvl = 1, printing = false) { // detailed wall-to-wall industrial MJF fusion line (Lv.1–5!)
+  function drawMjf(g, frame, lvl = 1, printing = false) { // 5 genuinely distinct industrial MJF fusion line silhouettes (window shapes, console position, clipped realistic laser!)
     const x = 6, y = 42, o = '#231b16', lv = Math.max(1, Math.min(5, lvl || 1));
-    const body = ['#d8dfe8','#bfdbfe','#475569','#1e293b','#1a1f2c'][lv - 1];
+    const f = frame || 0;
+    const body = ['#d8dfe8','#c6d8ec','#475569','#1f2937','#181c26'][lv - 1];
     const bodyHi = ['#f1f5f9','#eff6ff','#94a3b8','#475569','#facc15'][lv - 1];
-    const gantry = ['#2563eb','#0284c7','#f59e0b','#06b6d4','#eab308'][lv - 1];
+    const gantry = ['#2563eb','#0284c7','#d97706','#06b6d4','#eab308'][lv - 1];
     const gantryHi = ['#60a5fa','#7dd3fc','#fde68a','#67e8f9','#fef08a'][lv - 1];
     const beam = ['#0ea5e9','#38bdf8','#fbbf24','#22d3ee','#fef08a'][lv - 1];
-    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x + 2, y + 40, 208, 4);
-    px(g, x, y, 212, 42, o); px(g, x + 1, y + 1, 210, 40, body);
-    px(g, x + 1, y + 1, 210, 2, bodyHi); px(g, x + 1, y + 38, 210, 3, lv >= 3 ? '#0f172a' : '#7b8798');
-    // Top gantry beam with evolving level pips
-    px(g, x + 1, y + 1, 210, 6, gantry); px(g, x + 1, y + 1, 210, 2, gantryHi);
-    px(g, x + 1, y + 6, 210, 1, '#0f172a');
-    for (let i = 0; i < lv; i++) px(g, x + 6 + i * 8, y + 3, 4, 2, '#ffffff');
-    // 4 glass fusion bays with live powder beds & moving print bar
-    for (let i = 0; i < 4; i++) {
-      const bx = x + 10 + i * 47;
-      px(g, bx, y + 10, 40, 21, o); px(g, bx + 1, y + 11, 38, 19, lv >= 4 ? '#081220' : '#111827');
-      px(g, bx + 2, y + 24, 36, 4, lv >= 3 ? '#64748b' : '#c2b9a7'); px(g, bx + 2, y + 24, 36, 1, lv === 5 ? '#facc15' : '#e7e0d2');
-      px(g, bx + 10, y + 21, 18, 3, lv >= 4 ? '#38bdf8' : '#475569'); px(g, bx + 11, y + 21, 16, 1, '#e0f2fe');
-      px(g, bx + 2, y + 12, 36, 2, lv >= 3 ? gantry : '#334155');
-      // Subtle glass sheen
-      g.fillStyle = 'rgba(186,230,253,0.14)'; g.fillRect(bx + 3, y + 12, 2, 16);
-      // Lower drawer bay
-      px(g, bx, y + 33, 40, 6, o); px(g, bx + 1, y + 34, 38, 4, lv >= 3 ? '#334155' : '#94a3b8');
-      px(g, bx + 14, y + 35, 12, 1, lv === 5 ? '#facc15' : '#e2e8f0');
+    const beamGlow = ['rgba(14,165,233,0.22)','rgba(56,189,248,0.24)','rgba(251,191,36,0.24)','rgba(34,211,238,0.24)','rgba(254,240,138,0.26)'][lv - 1];
+
+    // Helper: triangle wave ping-pong so carriage glides smoothly inside [lo..hi]
+    const pingpong = (t, span) => {
+      if (span <= 0) return 0;
+      const p = t % (span * 2);
+      return p < span ? p : (span * 2 - p);
+    };
+
+    // Helper: draw one glass fusion chamber with custom shape & laser strictly clipped inside glass!
+    const drawBay = (bx, by, bw, bh, shape, phase, dualLaser) => {
+      const ix = bx + 2, iy = by + 2, iw = bw - 4, ih = bh - 4;
+      const glassBg = lv >= 4 ? '#081220' : '#111827';
+      // Outer housing frame (not just plain box — chamfer/arch cut top corners!)
+      if (shape === 'chamfer' || shape === 'arch') {
+        const cut = shape === 'arch' ? 4 : 3;
+        px(g, bx + cut, by, bw - cut * 2, bh, o);
+        px(g, bx, by + cut, bw, bh - cut, o);
+        px(g, bx + cut, by + 1, bw - cut * 2, 2, gantryHi);
+        if (shape === 'arch') {
+          px(g, bx + 2, by + 2, bw - 4, bh - 3, o);
+          px(g, ix + 2, iy - 1, iw - 4, ih, glassBg);
+          px(g, ix, iy + 2, iw, ih - 2, glassBg);
+        } else {
+          px(g, bx + 1, by + 2, bw - 2, bh - 3, o);
+          px(g, ix + 2, iy, iw - 4, ih, glassBg);
+          px(g, ix, iy + 2, iw, ih - 2, glassBg);
+        }
+      } else {
+        px(g, bx, by, bw, bh, o);
+        px(g, ix, iy, iw, ih, glassBg);
+      }
+
+      // Clip EVERYTHING inside glass interior so laser NEVER escapes onto frame!
+      g.save();
+      g.beginPath();
+      if (shape === 'arch') {
+        g.moveTo(ix, iy + ih); g.lineTo(ix, iy + 3); g.lineTo(ix + 3, iy);
+        g.lineTo(ix + iw - 3, iy); g.lineTo(ix + iw, iy + 3); g.lineTo(ix + iw, iy + ih);
+      } else if (shape === 'chamfer') {
+        g.moveTo(ix, iy + ih); g.lineTo(ix, iy + 2); g.lineTo(ix + 2, iy);
+        g.lineTo(ix + iw - 2, iy); g.lineTo(ix + iw, iy + 2); g.lineTo(ix + iw, iy + ih);
+      } else {
+        g.rect(ix, iy, iw, ih);
+      }
+      g.closePath();
+      g.clip();
+
+      // Interior back lighting strip & rail
+      px(g, ix, iy, iw, 2, lv >= 3 ? '#1e3a5f' : '#1f2937');
+      px(g, ix, iy + 2, iw, 1, '#475569');
+      // Powder bed + sintered emerging 3D part
+      const bedY = iy + ih - 4;
+      px(g, ix, bedY, iw, 4, lv >= 3 ? '#64748b' : '#b8ae9c');
+      px(g, ix, bedY, iw, 1, lv === 5 ? '#facc15' : '#e7e0d2');
+      const partW = Math.min(iw - 10, Math.max(10, Math.round(iw * 0.42)));
+      const partX = ix + Math.round((iw - partW) / 2);
+      px(g, partX, bedY - 2, partW, 2, lv >= 4 ? '#38bdf8' : '#475569');
+      px(g, partX + 1, bedY - 2, partW - 2, 1, '#e0f2fe');
+
+      // Laser optical head(s) & realistic beam + hotspot + sparks
+      const heads = dualLaser ? [0, 1] : [0];
+      heads.forEach(hi => {
+        const margin = 5;
+        const span = Math.max(2, iw - margin * 2);
+        const rawT = f * 2 + phase + (hi ? Math.floor(span * 0.9) : 0);
+        const offset = pingpong(rawT, span);
+        const hx = printing ? (ix + margin + offset) : (ix + Math.round(iw * (dualLaser ? (hi ? 0.68 : 0.32) : 0.5)));
+
+        // Gantry carriage head
+        px(g, hx - 3, iy + 1, 6, 4, '#334155');
+        px(g, hx - 2, iy + 1, 4, 1, '#cbd5e1');
+        px(g, hx - 1, iy + 4, 2, 1, printing ? beam : '#475569');
+
+        if (printing) {
+          const bTop = iy + 5;
+          const bH = Math.max(2, bedY - bTop);
+          // Soft horizontal glow cone
+          g.fillStyle = beamGlow;
+          g.fillRect(hx - 3, bTop, 6, bH);
+          // Crisp sweeping diagonal scan trail fading behind beam
+          const trailDir = ((rawT % (span * 2)) < span) ? -1 : 1;
+          g.fillStyle = beamGlow;
+          g.fillRect(hx + trailDir * 2, bedY - 1, trailDir * 4, 2);
+          // Sharp colored outer beam + white-hot 1px core
+          px(g, hx - 1, bTop, 2, bH, beam);
+          px(g, hx, bTop, 1, bH, '#ffffff');
+          // Glowing molten hotspot on powder bed
+          disc(g, hx, bedY, 2.2, beam);
+          spx(g, hx - 0.5, bedY - 0.5, 1.5, 1.5, '#ffffff');
+          // Animated spark particles jumping off the melt pool
+          const spShift = (f + hi + phase) % 3;
+          spx(g, hx - 2 - spShift, bedY - 2 - (spShift % 2), 1, 1, '#fef08a');
+          spx(g, hx + 2 + ((f + 1) % 3), bedY - 1 - ((f + hi) % 3), 1, 1, '#ffffff');
+          if ((f + hi) % 2 === 0) spx(g, hx + (trailDir * 3), bedY - 3, 1, 1, beam);
+        } else {
+          // Subtle standby LED when idle
+          spx(g, hx - 0.5, iy + 2.5, 1.2, 1, '#64748b');
+        }
+      });
+
+      // Diagonal glass specular sheen
+      g.fillStyle = 'rgba(224,242,254,0.13)';
+      g.fillRect(ix + 2, iy + 1, 2, ih - 2);
+      g.fillRect(ix + 6, iy + 1, 1, ih - 5);
+      g.restore();
+
+      // Lower drawer bay below glass
+      px(g, bx, by + bh + 2, bw, 6, o);
+      px(g, bx + 1, by + bh + 3, bw - 2, 4, lv >= 3 ? '#334155' : '#94a3b8');
+      px(g, bx + Math.round(bw / 2) - 5, by + bh + 4, 10, 1, lv === 5 ? '#facc15' : '#e2e8f0');
+    };
+
+    // Helper: draw control console with live waveform screen
+    const drawConsole = (cx, cy, cw, ch) => {
+      px(g, cx, cy, cw, ch, o);
+      px(g, cx + 1, cy + 1, cw - 2, ch - 2, '#2d3748');
+      px(g, cx + 1, cy + 1, cw - 2, 1, '#64748b');
+      const scrH = Math.min(11, Math.max(8, ch - 18));
+      px(g, cx + 2, cy + 3, cw - 4, scrH, '#0b2239');
+      // Live scrolling waveform / progress bar
+      const wx = f % 4;
+      if (printing) {
+        px(g, cx + 3, cy + 3 + Math.floor(scrH / 2), cw - 6, 1, '#34d399');
+        px(g, cx + 4 + wx, cy + 5, 2, 2, '#6ee7b7');
+        px(g, cx + Math.min(cw - 6, 7 + wx), cy + 6, 2, 2, beam);
+        px(g, cx + 3, cy + scrH, Math.max(2, Math.round((cw - 6) * (((f % 6) + 1) / 6))), 1, gantryHi);
+      } else {
+        px(g, cx + 4, cy + 6, Math.max(3, cw - 8), 1, '#38bdf8');
+        px(g, cx + 4, cy + 8, Math.max(2, cw - 10), 1, '#475569');
+      }
+      // Tactile status buttons
+      const by0 = cy + scrH + 5;
+      px(g, cx + 3, by0, 3, 2, printing ? '#4ade80' : '#166534');
+      if (cw >= 14) px(g, cx + 8, by0, 3, 2, gantryHi);
+      if (cw >= 20) px(g, cx + cw - 6, by0, 3, 2, '#ef4444');
+      for (let i = 0; i < 3; i++) {
+        if (by0 + 4 + i * 2 < cy + ch - 2) px(g, cx + 3, by0 + 4 + i * 2, cw - 6, 1, '#1e293b');
+      }
+    };
+
+    g.fillStyle = 'rgba(0,0,0,0.24)'; g.fillRect(x + 2, y + 40, 208, 4);
+
+    // Distinct overhead silhouette per level (ducts, stepped arches, towers)
+    if (lv === 2) {
+      [34, 160].forEach(dx => {
+        px(g, x + dx, y - 8, 16, 9, o); px(g, x + dx + 1, y - 7, 14, 7, '#64748b');
+        px(g, x + dx + 1, y - 7, 14, 2, '#bae6fd'); px(g, x + dx + 4, y - 3, 8, 2, '#1e293b');
+      });
+    } else if (lv === 3) {
+      // Raised center command bridge arch
+      px(g, x + 82, y - 7, 48, 8, o); px(g, x + 83, y - 6, 46, 6, '#1e293b');
+      px(g, x + 86, y - 4, 40, 2, gantry); px(g, x + 100, y - 5, 12, 3, '#fde68a');
+    } else if (lv === 4) {
+      [26, 170].forEach(dx => {
+        px(g, x + dx, y - 9, 14, 10, o); px(g, x + dx + 1, y - 8, 12, 8, '#334155');
+        px(g, x + dx + 1, y - 8, 12, 2, '#67e8f9');
+      });
+      px(g, x + 38, y - 5, 134, 2, '#94a3b8');
+    } else if (lv === 5) {
+      [24, 172].forEach(dx => {
+        px(g, x + dx, y - 9, 16, 10, o); px(g, x + dx + 1, y - 8, 14, 8, '#1e293b');
+        px(g, x + dx + 1, y - 8, 14, 2, '#facc15');
+      });
+      px(g, x + 78, y - 9, 56, 10, o); px(g, x + 79, y - 8, 54, 8, '#1f2937');
+      px(g, x + 82, y - 6, 48, 2, '#eab308'); px(g, x + 92, y - 5, 28, 3, printing ? '#fef08a' : '#475569');
     }
-    // Sweeping fusing energy bar — parked & dim when idle!
-    const fx = printing ? (x + 16 + ((frame || 0) % 8) * 22) : (x + 16);
-    if (printing) { px(g, fx, y + 13, 8, 10, beam); px(g, fx + 2, y + 13, 4, 10, '#ffffff'); }
-    else { px(g, fx, y + 13, 6, 10, '#334155'); px(g, fx + 2, y + 14, 2, 8, '#64748b'); }
-    // Right control console with live waveform screen
-    px(g, x + 196, y + 10, 13, 28, o); px(g, x + 197, y + 11, 11, 26, '#334155');
-    px(g, x + 198, y + 12, 9, 8, '#0b2239'); px(g, x + 199, y + 15, 7, 1, '#34d399');
-    px(g, x + 200, y + 14, 2, 1, '#6ee7b7'); px(g, x + 203, y + 16, 2, 1, beam);
-    px(g, x + 199, y + 22, 3, 2, '#4ade80'); px(g, x + 203, y + 22, 3, 2, gantryHi);
-    for (let i = 0; i < 4; i++) px(g, x + 198, y + 27 + i * 2, 9, 1, '#1f2937');
+
+    // Main outer chassis (sloped/stepped shoulders for Lv.4 & Lv.5 to break boxy shape!)
+    if (lv >= 4) {
+      px(g, x + 4, y, 204, 42, o);
+      px(g, x, y + 6, 212, 36, o);
+      px(g, x + 5, y + 1, 202, 40, body);
+      px(g, x + 1, y + 7, 210, 34, body);
+      // Side pressurized powder hopper pods
+      for (const hx of [x - 1, x + 205]) {
+        px(g, hx, y + 10, 8, 28, o); px(g, hx + 1, y + 11, 6, 26, '#334155');
+        px(g, hx + 2, y + 15, 4, 14, lv === 5 ? '#facc15' : '#0ea5e9');
+      }
+    } else {
+      px(g, x, y, 212, 42, o);
+      px(g, x + 1, y + 1, 210, 40, body);
+    }
+    px(g, x + 6, y + 1, 200, 2, bodyHi);
+    px(g, x + 1, y + 38, 210, 3, lv >= 3 ? '#0f172a' : '#7b8798');
+    // Top gantry beam + level pips
+    px(g, x + (lv >= 4 ? 5 : 1), y + 1, lv >= 4 ? 202 : 210, 6, gantry);
+    px(g, x + (lv >= 4 ? 5 : 1), y + 1, lv >= 4 ? 202 : 210, 2, gantryHi);
+    px(g, x + (lv >= 4 ? 5 : 1), y + 6, lv >= 4 ? 202 : 210, 1, '#0f172a');
+    for (let i = 0; i < lv; i++) px(g, x + 10 + i * 8, y + 3, 4, 2, '#ffffff');
+
+    // LEVEL-SPECIFIC WINDOW SHAPE, SIZE & CONTROL CONSOLE LAYOUT!
+    if (lv === 1) {
+      // Lv.1: 4 classic rect bays + console on RIGHT
+      for (let i = 0; i < 4; i++) drawBay(x + 8 + i * 45, y + 10, 41, 21, 'rect', i * 3, false);
+      drawConsole(x + 190, y + 10, 17, 29);
+    } else if (lv === 2) {
+      // Lv.2: console on LEFT + 3 wider ARCHED bays
+      drawConsole(x + 7, y + 10, 19, 29);
+      for (let i = 0; i < 3; i++) drawBay(x + 31 + i * 59, y + 10, 54, 21, 'arch', i * 5, false);
+    } else if (lv === 3) {
+      // Lv.3: Symmetric split — 2 chamfer bays LEFT + CENTER console + 2 chamfer bays RIGHT
+      drawBay(x + 8, y + 10, 40, 21, 'chamfer', 0, false);
+      drawBay(x + 51, y + 10, 40, 21, 'chamfer', 4, false);
+      drawConsole(x + 95, y + 9, 22, 30);
+      drawBay(x + 121, y + 10, 40, 21, 'chamfer', 7, false);
+      drawBay(x + 164, y + 10, 40, 21, 'chamfer', 11, false);
+    } else if (lv === 4) {
+      // Lv.4: console on LEFT + 2 HUGE wide panoramic chambers with dual laser heads
+      drawConsole(x + 9, y + 10, 20, 29);
+      drawBay(x + 34, y + 10, 81, 21, 'chamfer', 0, true);
+      drawBay(x + 119, y + 10, 82, 21, 'chamfer', 6, true);
+    } else {
+      // Lv.5: Flagship — wide CENTER command console + 2 massive ARCHED dual-laser hero chambers
+      drawBay(x + 9, y + 10, 77, 21, 'arch', 0, true);
+      drawConsole(x + 90, y + 9, 32, 30);
+      drawBay(x + 126, y + 10, 77, 21, 'arch', 5, true);
+      // Golden underglow strip
+      px(g, x + 6, y + 41, 200, 1, printing ? '#fef08a' : '#b45309');
+    }
   }
   function drawIndAddon(g, id) { // detailed 40×40 pixel art for industrial SLS/MJF attachments
     const x = 60, y = 40, o = '#231b16';
@@ -4884,16 +5253,96 @@ const AtriaArt = (() => {
     const up = isUpstairs(st), lounge = st.room === 'penthouse' && !up;
     const pType = activePrinterType(st);
     if (up) {
-      if (st.own?.mjfPrinter) drawMjf(g, frame, st.mjfLvl || 1, !!st.ind?.mjf?.job?.run);
-      const stock = Object.values(st.ind?.mjf?.stock || {}); // powder storage, bottom right
-      for (let i = 0; i < 5; i++) { const x = 144 + i * 15, h = Math.round(Math.min(1, (stock[i] || 0) / 50) * 20); px(g, x, 104, 13, 28, '#2f3742'); px(g, x + 2, 108, 9, 22, '#d9dee5'); px(g, x + 2, 130 - h, 9, h, '#c9a86a'); px(g, x, 101, 13, 4, '#4b8fd6'); }
-      g.save(); g.translate(0, 34); drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null); g.restore();
-      door(g, 101, 108, localStorage.getItem('atria_lang') === 'id' ? 'TURUN' : 'DOWN');
-    } else if (lounge) { // lounge floor: rug, plants and a grand lamp instead of the workspace
-      px(g, 50, 96, 120, 30, '#7c2d3a'); px(g, 54, 99, 112, 24, '#a8404f'); px(g, 62, 104, 96, 14, '#d9b36c');
-      for (const x of [56, 160]) { px(g, x, 70, 10, 10, '#8a5a3b'); disc(g, x + 5, 64, 8, '#3f8f5a'); disc(g, x + 2, 68, 5, '#57a86f'); }
-      px(g, 108, 8, 2, 16, '#f5cf78'); disc(g, 109, 27, 6, '#fde68a');
-      door(g, 108, 46, localStorage.getItem('atria_lang') === 'id' ? 'LT.2' : '2F');
+      const mLv = Math.max(1, Math.min(5, st.mjfLvl || 1));
+      if (st.own?.mjfPrinter) drawMjf(g, frame, mLv, !!st.ind?.mjf?.job?.run);
+      // 5 creative, evolving MJF material storage units (Lv.1 Crates → Lv.2 Drums → Lv.3 Cube Rack → Lv.4 Pressurized Cabinet → Lv.5 Automated Vault Bank!)
+      const mjfMats = [
+        ['Polypropylene (PP)', '#5eead4', '#0d9488'],
+        ['PA12', '#93c5fd', '#2563eb'],
+        ['PA11', '#86efac', '#15803d'],
+        ['TPU', '#fb923c', '#ea580c'],
+        ['PA12 Glass Beads', '#bae6fd', '#0284c7']
+      ];
+      const stObj = st.ind?.mjf?.stock || {};
+      const cap = [50, 70, 95, 125, 160][mLv - 1];
+      shd(g, 141, 130, 78, 4, 0.25);
+
+      if (mLv === 1) {
+        // Lv.1: 5 Industrial Powder Shipping Crates / Boxes on wooden pallet
+        px(g, 142, 127, 76, 4, '#6e4b32'); px(g, 142, 127, 76, 1, '#a6744c');
+        for (let px0 = 148; px0 < 216; px0 += 16) px(g, px0, 129, 6, 2, '#3d281a');
+        mjfMats.forEach(([nm, fillCol, capCol], i) => {
+          const sx = 143 + i * 15, pct = Math.max(0, Math.min(1, (stObj[nm] || 0) / cap));
+          const fh = Math.round(pct * 10);
+          px(g, sx, 111, 13, 16, '#231b16'); px(g, sx + 1, 112, 11, 14, '#c7b299');
+          px(g, sx + 1, 112, 11, 2, '#e6d5bf'); px(g, sx + 1, 114, 11, 3, capCol);
+          px(g, sx + 3, 118, 7, 7, '#3d281a');
+          if (fh > 0) px(g, sx + 4, 125 - Math.min(7, fh), 5, Math.min(7, fh), fillCol);
+        });
+      } else if (mLv === 2) {
+        // Lv.2: 5 Ribbed Steel Powder Drums on low rail
+        px(g, 142, 128, 76, 3, '#334155');
+        mjfMats.forEach(([nm, fillCol, capCol], i) => {
+          const sx = 143 + i * 15, pct = Math.max(0, Math.min(1, (stObj[nm] || 0) / cap));
+          const fh = Math.round(pct * 14);
+          px(g, sx, 105, 13, 23, '#171920'); px(g, sx + 1, 106, 11, 21, '#94a3b8');
+          px(g, sx + 1, 106, 2, 21, '#e2e8f0'); px(g, sx + 1, 111, 11, 1, '#475569'); px(g, sx + 1, 120, 11, 1, '#475569');
+          px(g, sx + 1, 104, 11, 3, capCol); px(g, sx + 2, 104, 9, 1, '#ffffff');
+          px(g, sx + 5, 109, 3, 15, '#0f172a');
+          if (fh > 0) px(g, sx + 5, 124 - fh, 3, fh, fillCol);
+        });
+      } else if (mLv === 3) {
+        // Lv.3: Framed Modular Steel Shelving Rack with 5 Square Hopper Cube Bins
+        px(g, 142, 100, 76, 32, '#171920'); px(g, 143, 101, 74, 30, '#334155');
+        px(g, 143, 101, 74, 2, '#f59e0b'); // amber industrial frame bar
+        px(g, 143, 124, 74, 2, '#1e293b');
+        mjfMats.forEach(([nm, fillCol, capCol], i) => {
+          const sx = 144 + i * 14.5, pct = Math.max(0, Math.min(1, (stObj[nm] || 0) / cap));
+          const fh = Math.round(pct * 13);
+          px(g, sx, 105, 13, 16, '#0f172a'); px(g, sx + 1, 106, 11, 14, '#1e293b');
+          if (fh > 0) { px(g, sx + 1, 120 - fh, 11, fh, fillCol); px(g, sx + 1, 120 - fh, 11, 1, '#ffffff'); }
+          px(g, sx + 1, 104, 11, 2, capCol);
+          // Angled funnel spout below each cube bin
+          px(g, sx + 3, 121, 7, 3, '#64748b'); px(g, sx + 5, 124, 3, 4, '#94a3b8');
+        });
+      } else if (mLv === 4) {
+        // Lv.4: Enclosed Dark Obsidian Pressurized Locker Cabinet with Chamfer Windows & Top Feed Pipes
+        px(g, 142, 98, 76, 4, '#0f172a'); px(g, 143, 99, 74, 2, '#06b6d4');
+        px(g, 141, 102, 78, 29, '#0f172a'); px(g, 142, 103, 76, 27, '#1f2937');
+        px(g, 142, 103, 76, 1, '#475569');
+        mjfMats.forEach(([nm, fillCol, capCol], i) => {
+          const sx = 144 + i * 14.5, pct = Math.max(0, Math.min(1, (stObj[nm] || 0) / cap));
+          const fh = Math.round(pct * 14);
+          px(g, sx + 5, 100, 3, 4, '#475569'); // feed pipe
+          px(g, sx, 106, 12, 19, '#0f172a'); px(g, sx + 1, 107, 10, 17, '#0b192c');
+          if (fh > 0) { px(g, sx + 2, 123 - fh, 8, fh, fillCol); px(g, sx + 2, 123 - fh, 8, 1, '#ffffff'); }
+          px(g, sx, 126, 12, 2, capCol);
+          spx(g, sx + 9, 107, 1.5, 1.5, pct > 0.15 ? '#4ade80' : '#f59e0b');
+        });
+      } else {
+        // Lv.5: Flagship Obsidian-Gold Automated Feed Vault Bank with Glowing Bars & Gantry!
+        px(g, 141, 97, 78, 5, '#0f172a'); px(g, 142, 98, 76, 3, '#eab308'); px(g, 144, 98, 72, 1, '#fef08a');
+        px(g, 141, 102, 78, 30, '#0f172a'); px(g, 142, 103, 76, 28, '#181c26');
+        px(g, 142, 129, 76, 2, '#facc15');
+        mjfMats.forEach(([nm, fillCol, capCol], i) => {
+          const sx = 144 + i * 14.5, pct = Math.max(0, Math.min(1, (stObj[nm] || 0) / cap));
+          const fh = Math.round(pct * 16);
+          px(g, sx + 1, 101, 10, 2, capCol);
+          px(g, sx, 105, 12, 20, '#0f172a'); px(g, sx + 1, 106, 10, 18, '#081220');
+          if (fh > 0) {
+            px(g, sx + 2, 123 - fh, 8, fh, fillCol);
+            px(g, sx + 2, 123 - fh, 8, 1, '#ffffff');
+            g.fillStyle = 'rgba(254,240,138,0.22)'; g.fillRect(sx + 2, 123 - fh, 8, fh);
+          }
+          for (let ty = 109; ty <= 121; ty += 3) spx(g, sx + 8.5, ty, 1.5, 0.7, 'rgba(250,204,21,0.55)');
+          px(g, sx + 2, 126, 8, 2, pct > 0.15 ? '#4ade80' : '#f59e0b');
+        });
+      }
+      door(g, 3, 109, 'DOWN');
+    } else if (lounge) { // Floor 1 Penthouse: PC desk + dark-theme Display Cabinet + portrait 2F mat below bed!
+      drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null);
+      drawDisplayCase(g, frame);
+      door(g, 3, 109, '2F');
     } else {
       drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null);
       if (pType === 'metal') drawMetalPrinter(g, st, !!opts.metalPrinting, frame);
@@ -4910,10 +5359,12 @@ const AtriaArt = (() => {
       const hasSofa = !!st.roomOwn?.[rk]?.interact?.sofa;
       drawUltrasonicCleaner(g, hasSofa ? 60 : 12, 110, !!opts.resinPrinting, opts.resinWashCount || 0, frame);
     }
-    // Subtle woven front doormat at bottom-center door position
-    rbox(g, 96, 131, 32, 6, '#a87852', '#4a3122');
-    for (let dx = 99; dx < 125; dx += 4) spx(g, dx, 133, 2, 2, '#d4a67c');
-    if (pose !== 'desk') drawChair(g, st);
+    // Bottom-center exit doormat & PC chair only on Floor 1 (never on Floor 2!)
+    if (!up) {
+      rbox(g, 96, 131, 32, 6, '#a87852', '#4a3122');
+      for (let dx = 99; dx < 125; dx += 4) spx(g, dx, 133, 2, 2, '#d4a67c');
+      if (pose !== 'desk') drawChair(g, st);
+    }
     if (!opts.inSalon) {
       drawAtriaSprite(g, st, pose, expr, frame, walkX, walkDir, opts.emote, opts.cravingId || null);
     }
