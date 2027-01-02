@@ -981,15 +981,179 @@ const AtriaArt = (() => {
     px(g, x, y, 22, 30, '#2b1d14'); px(g, x + 2, y + 2, 18, 28, '#8a5a3b'); disc(g, x + 16, y + 17, 2, '#f5cf78');
     g.fillStyle = '#fffaf0'; g.font = 'bold 5px monospace'; g.textAlign = 'center'; g.fillText(label, x + 11, y + 9);
   }
-  function drawSls(g, frame) { // powder-bed laser machine, same height as the other printers
-    px(g, 104, 44, 46, 40, '#2f3742'); px(g, 106, 46, 42, 36, '#d9dee5'); px(g, 110, 50, 26, 16, '#16202c');
-    px(g, 112, 62, 22, 3, '#c9c2b2'); px(g, 114 + (frame % 4) * 5, 52, 2, 10, '#ff5a6e');
-    px(g, 139, 50, 6, 4, '#38bdf8'); px(g, 110, 71, 34, 8, '#9aa4b2');
+  function drawSls(g, frame) { // detailed industrial SLS powder-bed laser sintering machine
+    const x = 104, y = 42, o = '#231b16';
+    // Soft grounded shadow
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x + 2, y + 40, 44, 4);
+    // Top fume hood & exhaust vent cap
+    px(g, x + 8, y - 4, 30, 6, o); px(g, x + 9, y - 3, 28, 4, '#5a6678'); px(g, x + 9, y - 3, 28, 1, '#8c99ab');
+    for (let i = 0; i < 4; i++) px(g, x + 12 + i * 6, y - 2, 4, 2, '#2d3748');
+    // Main cabinet outer frame & steel bevel
+    px(g, x, y, 46, 42, o); px(g, x + 1, y + 1, 44, 40, '#c8d0dc');
+    px(g, x + 1, y + 1, 44, 2, '#edf2f7'); px(g, x + 1, y + 1, 2, 40, '#e2e8f0');
+    px(g, x + 43, y + 1, 2, 40, '#7d8898'); px(g, x + 1, y + 38, 44, 3, '#647082');
+    // Accent header trim strip
+    px(g, x + 2, y + 2, 42, 4, '#2d3748'); px(g, x + 2, y + 5, 42, 1, '#d9534f');
+    px(g, x + 4, y + 3, 2, 2, '#4ade80'); px(g, x + 8, y + 3, 2, 2, '#f5cf78');
+    // Build chamber window with dark interior & diagonal glass reflection
+    px(g, x + 4, y + 8, 28, 20, o); px(g, x + 5, y + 9, 26, 18, '#111827');
+    px(g, x + 5, y + 9, 26, 2, '#1f2937');
+    // Optical laser gantry & active beam
+    const lx = x + 10 + ((frame || 0) % 5) * 4;
+    px(g, x + 6, y + 10, 24, 2, '#475569'); px(g, lx - 1, y + 10, 4, 3, '#94a3b8');
+    px(g, lx, y + 13, 1, 9, '#ff4d6d'); px(g, lx - 1, y + 21, 3, 2, '#ffccd5');
+    // Powder bed layers & sintered 3D part
+    px(g, x + 6, y + 22, 24, 4, '#9e9585'); px(g, x + 6, y + 22, 24, 1, '#d6cfc2');
+    px(g, x + 14, y + 19, 8, 4, '#64748b'); px(g, x + 15, y + 19, 6, 1, '#cbd5e1');
+    // Glass diagonal sheen
+    g.fillStyle = 'rgba(186,230,253,0.16)';
+    g.fillRect(x + 7, y + 10, 2, 14); g.fillRect(x + 10, y + 10, 1, 10);
+    // Side control panel (LCD + buttons + status bar)
+    px(g, x + 34, y + 8, 9, 14, o); px(g, x + 35, y + 9, 7, 6, '#0f2942');
+    px(g, x + 36, y + 10, 5, 1, '#38bdf8'); px(g, x + 36, y + 12, 3, 1, '#7dd3fc');
+    px(g, x + 35, y + 16, 2, 2, '#4ade80'); px(g, x + 38, y + 16, 2, 2, '#f59e0b'); px(g, x + 41, y + 16, 1, 2, '#ef4444');
+    px(g, x + 35, y + 19, 7, 2, '#334155');
+    // Lower powder recovery drawer with handle & cooling louvers
+    px(g, x + 4, y + 30, 28, 8, o); px(g, x + 5, y + 31, 26, 6, '#9aa5b4'); px(g, x + 5, y + 31, 26, 1, '#cfd6df');
+    px(g, x + 13, y + 33, 10, 2, '#334155'); px(g, x + 14, y + 33, 8, 1, '#f5cf78');
+    for (let i = 0; i < 3; i++) px(g, x + 34, y + 30 + i * 2, 9, 1, '#475569');
+    // Heavy rubber feet
+    px(g, x + 3, y + 41, 6, 2, o); px(g, x + 37, y + 41, 6, 2, o);
   }
-  function drawMjf(g, frame) { // wall-to-wall MJF line: normal height, very wide
-    px(g, 6, 44, 212, 40, '#2f3742'); px(g, 8, 46, 208, 36, '#e3e7ec'); px(g, 8, 46, 208, 5, '#4b8fd6');
-    for (let x = 16; x < 196; x += 46) { px(g, x, 55, 38, 17, '#16202c'); px(g, x + 3, 67, 32, 3, '#c9c2b2'); px(g, x, 75, 38, 4, '#9aa4b2'); }
-    px(g, 18 + (frame % 8) * 22, 57, 8, 9, '#38bdf8'); px(g, 202, 56, 10, 12, '#1f2937'); px(g, 204, 58, 6, 3, '#6ee7b7');
+  function drawMjf(g, frame) { // detailed wall-to-wall industrial MJF fusion line
+    const x = 6, y = 42, o = '#231b16';
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x + 2, y + 40, 208, 4);
+    px(g, x, y, 212, 42, o); px(g, x + 1, y + 1, 210, 40, '#d8dfe8');
+    px(g, x + 1, y + 1, 210, 2, '#f1f5f9'); px(g, x + 1, y + 38, 210, 3, '#7b8798');
+    // Cobalt top gantry beam with status strip
+    px(g, x + 1, y + 1, 210, 6, '#2563eb'); px(g, x + 1, y + 1, 210, 2, '#60a5fa');
+    px(g, x + 1, y + 6, 210, 1, '#1e3a8a');
+    // 4 glass fusion bays with live powder beds & moving print bar
+    for (let i = 0; i < 4; i++) {
+      const bx = x + 10 + i * 47;
+      px(g, bx, y + 10, 40, 21, o); px(g, bx + 1, y + 11, 38, 19, '#111827');
+      px(g, bx + 2, y + 24, 36, 4, '#c2b9a7'); px(g, bx + 2, y + 24, 36, 1, '#e7e0d2');
+      px(g, bx + 10, y + 21, 18, 3, '#475569'); px(g, bx + 11, y + 21, 16, 1, '#94a3b8');
+      px(g, bx + 2, y + 12, 36, 2, '#334155');
+      // Subtle glass sheen
+      g.fillStyle = 'rgba(186,230,253,0.14)'; g.fillRect(bx + 3, y + 12, 2, 16);
+      // Lower drawer bay
+      px(g, bx, y + 33, 40, 6, o); px(g, bx + 1, y + 34, 38, 4, '#94a3b8');
+      px(g, bx + 14, y + 35, 12, 1, '#e2e8f0');
+    }
+    // Sweeping blue fusing energy bar
+    const fx = x + 16 + ((frame || 0) % 8) * 22;
+    px(g, fx, y + 13, 8, 10, '#0ea5e9'); px(g, fx + 2, y + 13, 4, 10, '#bae6fd');
+    // Right control console with live waveform screen
+    px(g, x + 196, y + 10, 13, 28, o); px(g, x + 197, y + 11, 11, 26, '#334155');
+    px(g, x + 198, y + 12, 9, 8, '#0b2239'); px(g, x + 199, y + 15, 7, 1, '#34d399');
+    px(g, x + 200, y + 14, 2, 1, '#6ee7b7'); px(g, x + 203, y + 16, 2, 1, '#38bdf8');
+    px(g, x + 199, y + 22, 3, 2, '#4ade80'); px(g, x + 203, y + 22, 3, 2, '#f5cf78');
+    for (let i = 0; i < 4; i++) px(g, x + 198, y + 27 + i * 2, 9, 1, '#1f2937');
+  }
+  function drawIndAddon(g, id) { // detailed 40×40 pixel art for industrial SLS/MJF attachments
+    const x = 60, y = 40, o = '#231b16';
+    g.fillStyle = 'rgba(0,0,0,0.20)'; g.fillRect(x + 4, y + 38, 32, 3);
+    if (id === 'att_sls_recovery') {
+      // Cyclone Powder Recovery Unit
+      px(g, x + 9, y + 2, 22, 5, o); px(g, x + 10, y + 3, 20, 3, '#64748b'); px(g, x + 10, y + 3, 20, 1, '#cbd5e1');
+      px(g, x + 6, y + 7, 28, 16, o); px(g, x + 7, y + 8, 26, 14, '#cbd5e1');
+      px(g, x + 7, y + 8, 26, 2, '#f8fafc'); px(g, x + 31, y + 8, 2, 14, '#64748b');
+      // Transparent sight glass showing reclaimed powder
+      px(g, x + 12, y + 10, 12, 10, o); px(g, x + 13, y + 11, 10, 8, '#1e293b');
+      px(g, x + 13, y + 15, 10, 4, '#b8af9e'); px(g, x + 13, y + 15, 10, 1, '#e5dfd3');
+      g.fillStyle = 'rgba(186,230,253,0.25)'; g.fillRect(x + 14, y + 11, 2, 7);
+      // Side pressure gauge & LED
+      px(g, x + 26, y + 11, 5, 5, o); px(g, x + 27, y + 12, 3, 3, '#f8fafc'); px(g, x + 28, y + 12, 1, 2, '#ef4444');
+      px(g, x + 27, y + 18, 3, 2, '#38bdf8');
+      // Tapered cyclone funnel hopper
+      px(g, x + 10, y + 23, 20, 5, o); px(g, x + 11, y + 23, 18, 4, '#94a3b8');
+      px(g, x + 13, y + 28, 14, 5, o); px(g, x + 14, y + 28, 12, 4, '#64748b');
+      // Base collection bin
+      px(g, x + 8, y + 33, 24, 6, o); px(g, x + 9, y + 34, 22, 4, '#475569'); px(g, x + 15, y + 35, 10, 2, '#f5cf78');
+      // Side intake pipe
+      px(g, x + 2, y + 10, 5, 4, o); px(g, x + 3, y + 11, 4, 2, '#94a3b8');
+    } else if (id === 'att_sls_thermal') {
+      // Thermal Control Unit (dual-zone heater + chiller tower)
+      px(g, x + 7, y + 3, 26, 36, o); px(g, x + 8, y + 4, 24, 34, '#475569');
+      px(g, x + 8, y + 4, 24, 2, '#94a3b8'); px(g, x + 8, y + 4, 2, 34, '#64748b'); px(g, x + 30, y + 4, 2, 34, '#1e293b');
+      // Top copper/steel pipe manifold
+      px(g, x + 12, y, 5, 4, o); px(g, x + 13, y + 1, 3, 3, '#f97316');
+      px(g, x + 23, y, 5, 4, o); px(g, x + 24, y + 1, 3, 3, '#38bdf8');
+      // Hot zone radiant chamber with protective grate
+      px(g, x + 11, y + 8, 18, 10, o); px(g, x + 12, y + 9, 16, 8, '#7c2d12');
+      px(g, x + 13, y + 10, 14, 6, '#ea580c'); px(g, x + 14, y + 11, 12, 4, '#fdba74');
+      for (let i = 0; i < 4; i++) px(g, x + 14 + i * 4, y + 9, 1, 8, '#231b16');
+      // Center digital temp readout strip
+      px(g, x + 11, y + 20, 18, 5, o); px(g, x + 12, y + 21, 16, 3, '#0f172a');
+      px(g, x + 13, y + 22, 5, 1, '#fb923c'); px(g, x + 22, y + 22, 5, 1, '#38bdf8');
+      // Cold zone cryo radiator fins
+      px(g, x + 11, y + 27, 18, 9, o); px(g, x + 12, y + 28, 16, 7, '#0c4a6e');
+      for (let i = 0; i < 4; i++) px(g, x + 13, y + 29 + i * 2, 14, 1, '#38bdf8');
+      // Brass valve dial on right
+      px(g, x + 33, y + 18, 4, 6, o); px(g, x + 34, y + 19, 2, 4, '#f5cf78');
+    } else if (id === 'att_sls_laser') {
+      // Precision Laser Optical Module
+      // Emitter turret & stepped telephoto optics
+      px(g, x + 13, y + 2, 14, 6, o); px(g, x + 14, y + 3, 12, 4, '#dc2626'); px(g, x + 14, y + 3, 12, 1, '#fca5a5');
+      px(g, x + 15, y + 8, 10, 6, o); px(g, x + 16, y + 8, 8, 6, '#e2e8f0'); px(g, x + 22, y + 8, 2, 6, '#64748b');
+      px(g, x + 14, y + 11, 12, 2, '#f5cf78'); // brass calibration ring
+      // Main anodized housing with cooling fins
+      px(g, x + 5, y + 14, 30, 18, o); px(g, x + 6, y + 15, 28, 16, '#334155');
+      px(g, x + 6, y + 15, 28, 2, '#64748b'); px(g, x + 6, y + 29, 28, 2, '#1e293b');
+      for (let i = 0; i < 3; i++) { px(g, x + 7, y + 18 + i * 3, 4, 2, '#1e293b'); px(g, x + 29, y + 18 + i * 3, 4, 2, '#1e293b'); }
+      // Central glass aperture & glowing laser emitter
+      px(g, x + 14, y + 18, 12, 10, o); px(g, x + 15, y + 19, 10, 8, '#0f172a');
+      px(g, x + 17, y + 20, 6, 6, '#881337'); px(g, x + 18, y + 21, 4, 4, '#ff4d6d'); px(g, x + 19, y + 22, 2, 2, '#fff1f2');
+      // Bottom mount plate & laser beam preview
+      px(g, x + 10, y + 32, 20, 5, o); px(g, x + 11, y + 33, 18, 3, '#94a3b8');
+      px(g, x + 19, y + 37, 2, 4, '#ff4d6d');
+    } else if (id === 'att_mjf_agent') {
+      // Advanced Fusing Agent twin-tank chemical module
+      px(g, x + 6, y + 2, 28, 5, o); px(g, x + 7, y + 3, 26, 3, '#475569'); px(g, x + 7, y + 3, 26, 1, '#94a3b8');
+      // Left reagent tank (cyan)
+      px(g, x + 7, y + 7, 11, 22, o); px(g, x + 8, y + 8, 9, 20, '#0f172a');
+      px(g, x + 8, y + 13, 9, 15, '#0284c7'); px(g, x + 8, y + 13, 9, 2, '#7dd3fc');
+      g.fillStyle = 'rgba(255,255,255,0.28)'; g.fillRect(x + 9, y + 9, 2, 18);
+      // Right reagent tank (indigo)
+      px(g, x + 22, y + 7, 11, 22, o); px(g, x + 23, y + 8, 9, 20, '#0f172a');
+      px(g, x + 23, y + 15, 9, 13, '#4f46e5'); px(g, x + 23, y + 15, 9, 2, '#a5b4fc');
+      g.fillStyle = 'rgba(255,255,255,0.28)'; g.fillRect(x + 24, y + 9, 2, 18);
+      // Bridge & brass pressure gauge
+      px(g, x + 17, y + 12, 6, 8, o); px(g, x + 18, y + 13, 4, 6, '#cbd5e1'); px(g, x + 19, y + 14, 2, 2, '#f5cf78');
+      // Base manifold pump
+      px(g, x + 5, y + 29, 30, 10, o); px(g, x + 6, y + 30, 28, 8, '#334155'); px(g, x + 6, y + 30, 28, 1, '#64748b');
+      px(g, x + 9, y + 33, 5, 3, '#4ade80'); px(g, x + 17, y + 33, 12, 3, '#1e293b'); px(g, x + 18, y + 34, 8, 1, '#38bdf8');
+    } else if (id === 'att_mjf_feeder') {
+      // Automated Powder Feeder hopper + auger tube
+      px(g, x + 4, y + 4, 32, 5, o); px(g, x + 5, y + 5, 30, 3, '#2563eb'); px(g, x + 5, y + 5, 30, 1, '#60a5fa');
+      // Mound of fine powder peeking over rim
+      px(g, x + 10, y + 2, 20, 3, '#c9a86a'); px(g, x + 14, y + 1, 12, 2, '#e6cf9e');
+      // Steel hopper body
+      px(g, x + 6, y + 9, 28, 14, o); px(g, x + 7, y + 10, 26, 12, '#cbd5e1'); px(g, x + 7, y + 10, 26, 2, '#f8fafc'); px(g, x + 31, y + 10, 2, 12, '#64748b');
+      // Sieve sight window
+      px(g, x + 11, y + 13, 18, 6, o); px(g, x + 12, y + 14, 16, 4, '#a89f8f');
+      for (let i = 0; i < 4; i++) px(g, x + 14 + i * 4, y + 14, 1, 4, '#57534e');
+      // Auger screw chute & support legs
+      px(g, x + 12, y + 23, 16, 8, o); px(g, x + 13, y + 24, 14, 6, '#64748b');
+      for (let i = 0; i < 3; i++) px(g, x + 14 + i * 4, y + 25, 2, 4, '#cbd5e1');
+      px(g, x + 7, y + 23, 4, 16, o); px(g, x + 8, y + 24, 2, 14, '#475569');
+      px(g, x + 29, y + 23, 4, 16, o); px(g, x + 30, y + 24, 2, 14, '#475569');
+      px(g, x + 6, y + 32, 28, 7, o); px(g, x + 7, y + 33, 26, 5, '#334155'); px(g, x + 17, y + 34, 6, 3, '#f5cf78');
+    } else {
+      // Rapid Cooling Station (triple-blade cryo fan + radiator)
+      px(g, x + 4, y + 4, 32, 34, o); px(g, x + 5, y + 5, 30, 32, '#334155');
+      px(g, x + 5, y + 5, 30, 2, '#64748b'); px(g, x + 5, y + 35, 30, 2, '#1e293b');
+      // Ice-blue fan housing
+      px(g, x + 8, y + 8, 24, 20, o); px(g, x + 9, y + 9, 22, 18, '#0c4a6e');
+      px(g, x + 11, y + 11, 18, 14, '#0284c7');
+      // Fan blades & center hub
+      px(g, x + 18, y + 11, 4, 14, '#bae6fd'); px(g, x + 12, y + 16, 16, 4, '#bae6fd');
+      px(g, x + 17, y + 15, 6, 6, o); px(g, x + 18, y + 16, 4, 4, '#e2e8f0');
+      // Digital control bar at bottom
+      px(g, x + 8, y + 30, 24, 5, o); px(g, x + 9, y + 31, 22, 3, '#0f172a');
+      px(g, x + 11, y + 32, 10, 1, '#38bdf8'); px(g, x + 26, y + 32, 3, 1, '#4ade80');
+    }
   }
   function activePrinterType(st) {
     const k = HOUSE_KIND[st.room || 'bedroom'];
@@ -4997,6 +5161,12 @@ const AtriaArt = (() => {
       beach: R(1,2,14,5,'#f7b966')+R(6,4,4,3,'#fff09e')+R(1,7,14,4,'#2c6d8c')+R(1,11,14,3,'#e8c996')+R(11,5,2,6,'#8c623d'),
       engagementRing: R(5,6,6,7,'#d4af37')+R(6,7,4,5,bg)+R(6,3,4,4,'#74e8ff')+R(7,4,2,2,'#e0f7ff'),
       married: R(3,7,6,6,'#d4af37')+R(4,8,4,4,'#fffdf5')+R(7,6,6,6,'#f5cf78')+R(8,7,4,4,'#fffdf5')+R(6,4,3,2,'#e0456f'),
+      // Extra Bakery Shop Products (outlined & shaded pixel art)
+      bk_choco_muffin: R(4,8,8,6,'#231b16')+R(5,9,6,4,'#d9aa66')+R(6,9,1,4,'#b88342')+R(9,9,1,4,'#b88342')+R(2,4,12,5,'#231b16')+R(3,5,10,3,'#5c3526')+R(4,3,8,2,'#231b16')+R(5,4,6,2,'#7c4a35')+R(5,4,2,1,'#a36b50')+R(8,6,2,1,'#361c12')+R(4,6,1,1,'#361c12')+R(10,5,1,1,'#fde68a'),
+      bk_strawberry_cupcake: R(4,8,8,6,'#231b16')+R(5,9,6,4,'#f5ebd6')+R(6,9,1,4,'#d9cbb0')+R(9,9,1,4,'#d9cbb0')+R(3,5,10,4,'#231b16')+R(4,6,8,2,'#ff8fab')+R(5,4,6,2,'#231b16')+R(6,4,4,2,'#ffc2d4')+R(6,2,4,3,'#231b16')+R(7,3,2,2,'#e11d48')+R(7,2,1,1,'#4ade80')+R(5,7,1,1,'#fff')+R(10,6,1,1,'#fde047'),
+      bk_strawberry_shortcake: R(2,7,12,7,'#231b16')+R(3,8,10,5,'#f7e4b5')+R(3,10,10,1,'#fffdf8')+R(3,11,10,1,'#f43f5e')+R(3,7,10,2,'#fffdf8')+R(4,5,8,2,'#231b16')+R(5,6,6,1,'#fff1f2')+R(6,3,4,3,'#231b16')+R(7,4,2,2,'#e11d48')+R(9,3,2,2,'#4ade80')+R(3,9,10,1,'#e6c57a'),
+      bk_blueberry_scone: R(2,6,12,8,'#231b16')+R(3,7,10,6,'#d9a05b')+R(4,5,8,2,'#231b16')+R(5,6,6,1,'#f3c98b')+R(3,11,10,2,'#a66d28')+R(5,8,2,2,'#312e81')+R(9,9,2,2,'#4338ca')+R(7,7,1,1,'#6366f1')+R(5,8,1,1,'#818cf8')+R(4,6,3,1,'#fde68a'),
+      bk_choco_eclair: R(1,6,14,7,'#231b16')+R(2,7,12,5,'#e3b26f')+R(2,10,12,2,'#c48e48')+R(2,8,12,1,'#fff8e7')+R(1,5,14,3,'#231b16')+R(2,6,12,2,'#4e2a1e')+R(3,6,4,1,'#7d4b37')+R(9,6,3,1,'#7d4b37')+R(4,7,1,1,'#2d160e')+R(10,7,1,1,'#2d160e'),
       truffle_bruschetta: R(2,8,12,5,'#e3b46b')+R(3,6,10,3,'#6b4431')+R(5,7,2,1,'#70a85c')+R(9,6,2,1,'#fffaf2'),
       // Industrial SLS & MJF Machines + Attachments
       slsPrinter: R(2,2,12,12,'#2f3742')+R(3,3,10,10,'#d9dee5')+R(4,4,6,5,'#16202c')+R(5,7,4,1,'#c9c2b2')+R(6,5,1,2,'#ff5a6e')+R(11,4,2,2,'#38bdf8')+R(4,10,8,2,'#9aa4b2'),
@@ -5222,6 +5392,9 @@ const AtriaArt = (() => {
     const g = cv.getContext('2d');
     const s = { ...st, printerLvl: lvl, resinLvl: lvl, metalLvl: lvl, pcLvl: lvl, fridgeLvl: Math.min(3, lvl), kitchenLvl: Math.min(3, lvl), printerAddon: {} };
     if (kind === 'fdm' || kind === 'resin' || kind === 'metal') drawMachineArt(g, s, kind, 0, false, false);
+    else if (kind === 'sls') drawSls(g, 2);
+    else if (kind === 'mjf') drawMjf(g, 2);
+    else if (kind === 'indAddon') drawIndAddon(g, id);
     else if (kind === 'pc') drawDesk(g, s, false, 0, null);
     else if (kind === 'fridge') drawFridge(g, s, 0, 0);
     else if (kind === 'kitchen') drawKitchenCounter(g, s, false, 0);

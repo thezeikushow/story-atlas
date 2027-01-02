@@ -1883,7 +1883,7 @@ const AtriaUI = (() => {
 
   // --- Atlopedia (Tokopedia-inspired Pixel Online Shop!) ---
   let shopTab = 'Shop', shopCat = 'Food', shopQuery = '';
-  const SHOP_CATS = ['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Cookware', 'Recipes', 'Filaments', 'Resins', 'Metals', 'Upgrades', 'Style', 'Property'];
+  const SHOP_CATS = ['Food', 'Drinks', 'Ingredients', 'Seasonings', 'Cookware', 'Recipes', 'Filaments', 'Resins', 'Metals', 'Materials', 'Upgrades', 'Style', 'Property'];
   // Marketplace Atlobook: Properti, Teknologi, Furniture + jual barang bekas
   const MARKET_CATS = { Property: 'Properti', Upgrades: 'Teknologi', Cookware: 'Furniture' };
   let shopMarket = false;
@@ -1967,6 +1967,14 @@ const AtriaUI = (() => {
             const owned = !!c.A.unlockedModels[p.id];
             return card(owned ? p.id : 'blueprint', p.name, `Metal 3D Blueprint · Base ${p.base} ATLO`, p.recipePrice, 'Owned OK', `AtriaUI.shopAdd('ModelRecipe','${p.id}')`, owned, 'ModelRecipe', p.id);
           }).join('') +
+          (window.AtriaIndustrial ? ['sls', 'mjf'].map(k => {
+            const bps = window.AtriaIndustrial.getBps(k).filter(([n]) => match(n));
+            if (!bps.length) return '';
+            return `<div class="fridge-sec">${k.toUpperCase()} Batch Blueprints</div>` + bps.map(([n, price]) => {
+              const owned = window.AtriaIndustrial.hasBp(n);
+              return card('blueprint', n, `${k.toUpperCase()} Industrial Batch Blueprint`, price, 'Owned OK', `window.AtriaIndustrial.buyBp('${k}','${n.replace(/'/g, "\\'")}').then(()=>AtriaUI.openAtlopedia('Recipes'))`, owned);
+            }).join('');
+          }).join('') : '') +
           `<div class="fridge-sec">Cooking Recipe Books (10s)</div>` +
           AtriaData.RECIPES.filter(r => r.unlock === 'shop' && match(r.name)).map(r => {
             const owned = !!c.A.unlockedRecipes[r.id];
@@ -1990,6 +1998,23 @@ const AtriaUI = (() => {
             const arr = c.A.metalInv[x.id] || [];
             return card(x.id, x.name, `${c.esc(x.desc)} · ${arr.length}/${AtriaData.SPOOL_STACK_MAX}${arr.length ? ` (${arr.map(v => v + '%').join(', ')})` : ''}`, x.price, 'MAX 5', `AtriaUI.shopAdd('Metals','${x.id}')`, Math.ceil(arr.reduce((t, v) => t + v, 0) / 100) >= AtriaData.SPOOL_STACK_MAX, 'Metals', x.id);
           }).join('');
+      } else if (shopCat === 'Materials') {
+        const ind = window.AtriaIndustrial;
+        if (!ind) body = `<p class="muted">Industrial materials unavailable.</p>`;
+        else {
+          body = `<small class="atlo-note">SLS (Property 4) &amp; MJF (Property 5) Industrial Powders · Buy directly by kg</small>` +
+            ['sls', 'mjf'].map(k => {
+              const cap = ind.capOf(k);
+              const mats = Object.entries(ind.getMats(k)).filter(([m]) => match(m));
+              if (!mats.length) return '';
+              return `<div class="fridge-sec">${k.toUpperCase()} Materials (Max ${cap} kg each)</div>` +
+                mats.map(([m, p]) => {
+                  const have = ind.stockOf(k, m);
+                  const inpId = `indMat_${k}_${m.replace(/\W+/g, '_')}`;
+                  return `<div class="atlo-item"><div class="item-l">${AtriaArt.icon(k === 'sls' ? 'slsPrinter' : 'mjfPrinter')}<div><b>${c.esc(m)}</b><small>${p} ATLO/kg · Stock: ${have}/${cap} kg</small><input type="number" id="${inpId}" min="0.1" step="0.1" value="1" style="width:72px;padding:3px 6px;margin-top:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:12px"></div></div><button class="atlo-buy" onclick="window.AtriaIndustrial.buyMat('${k}','${m.replace(/'/g, "\\'")}',document.getElementById('${inpId}')?.value).then(()=>AtriaUI.openAtlopedia('Materials'))">Buy</button></div>`;
+                }).join('');
+            }).join('');
+        }
       } else if (shopCat === 'Upgrades') {
         const nextPc = c.PC_TIERS[c.A.pcLvl + 1];
         const nextCh = c.CHAIR_TIERS[(c.A.chairLvl || 1) + 1];
@@ -2399,7 +2424,7 @@ const AtriaUI = (() => {
       out.push({ key: shopCat + ':' + id, cat, shopCat, id, name, price, locked: lockedReason || '', img: imgFn });
     };
     const inShop = c.A.location === 'shop' && !!c.A.shop;
-    (window.AtriaIndustrial?.items(kind) || []).filter(i => !c.A.own[i.id]).forEach(i => addAlways('Teknologi', 'Upgrades', i.id, i.name, i.price, () => AtriaArt.icon(i.id)));
+    (window.AtriaIndustrial?.items(kind) || []).filter(i => !c.A.own[i.id]).forEach(i => addAlways('Teknologi', 'Upgrades', i.id, i.name, i.price, () => thumb(i.id === 'slsPrinter' ? 'sls' : i.id === 'mjfPrinter' ? 'mjf' : 'indAddon', i.id, 1)));
     c.ROOMS.filter(x => x.price > 0).forEach(x => add('Properti', 'Rooms', x.id, 'room'));
     if (!inShop) {
       // Extra Print Slots (up to 4 slots per printer!) — placed FIRST in Teknologi with unmistakable SLOT badges!
