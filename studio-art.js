@@ -981,75 +981,93 @@ const AtriaArt = (() => {
     px(g, x, y, 22, 30, '#2b1d14'); px(g, x + 2, y + 2, 18, 28, '#8a5a3b'); disc(g, x + 16, y + 17, 2, '#f5cf78');
     g.fillStyle = '#fffaf0'; g.font = 'bold 5px monospace'; g.textAlign = 'center'; g.fillText(label, x + 11, y + 9);
   }
-  function drawSls(g, frame) { // detailed industrial SLS powder-bed laser sintering machine
+  function drawSls(g, frame, lvl = 1) { // detailed industrial SLS powder-bed laser sintering machine (Lv.1–5!)
     // Fits cleanly between PC desk (ends x=96) and Kitchen counter (starts x=144) with 4px gaps on both sides!
-    const x = 100, y = 42, o = '#231b16';
+    const x = 100, y = 42, o = '#231b16', lv = Math.max(1, Math.min(5, lvl || 1));
+    const body = ['#c8d0dc','#b0c4d9','#4a5568','#27303f','#1e2430'][lv - 1];
+    const bodyHi = ['#edf2f7','#dbeafe','#718096','#475569','#f5cf78'][lv - 1];
+    const bodySh = ['#7d8898','#6b82a0','#2d3748','#111827','#111827'][lv - 1];
+    const trim = ['#d9534f','#38bdf8','#f59e0b','#06b6d4','#facc15'][lv - 1];
+    const beam = ['#ff4d6d','#38bdf8','#fbbf24','#22d3ee','#fef08a'][lv - 1];
+    const beamGlow = ['#ffccd5','#bae6fd','#fef08a','#cffafe','#ffffff'][lv - 1];
     // Soft grounded shadow
     g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x + 2, y + 40, 38, 4);
-    // Top fume hood & exhaust vent cap
-    px(g, x + 6, y - 4, 28, 6, o); px(g, x + 7, y - 3, 26, 4, '#5a6678'); px(g, x + 7, y - 3, 26, 1, '#8c99ab');
-    for (let i = 0; i < 4; i++) px(g, x + 10 + i * 5, y - 2, 3, 2, '#2d3748');
+    // Top fume hood & exhaust vent cap (grows more industrial with level!)
+    px(g, x + 6, y - 4, 28, 6, o); px(g, x + 7, y - 3, 26, 4, lv >= 4 ? '#334155' : '#5a6678'); px(g, x + 7, y - 3, 26, 1, lv === 5 ? '#fde047' : '#8c99ab');
+    for (let i = 0; i < (lv >= 3 ? 5 : 4); i++) px(g, x + 9 + i * 5, y - 2, 3, 2, '#1e293b');
+    if (lv >= 2) { px(g, x + 2, y - 3, 4, 4, o); px(g, x + 3, y - 2, 2, 2, trim); }
+    if (lv >= 5) { px(g, x + 34, y - 3, 4, 4, o); px(g, x + 35, y - 2, 2, 2, '#facc15'); }
     // Main cabinet outer frame & steel bevel (w=40: x=100..140)
-    px(g, x, y, 40, 42, o); px(g, x + 1, y + 1, 38, 40, '#c8d0dc');
-    px(g, x + 1, y + 1, 38, 2, '#edf2f7'); px(g, x + 1, y + 1, 2, 40, '#e2e8f0');
-    px(g, x + 37, y + 1, 2, 40, '#7d8898'); px(g, x + 1, y + 38, 38, 3, '#647082');
-    // Accent header trim strip
-    px(g, x + 2, y + 2, 36, 4, '#2d3748'); px(g, x + 2, y + 5, 36, 1, '#d9534f');
-    px(g, x + 4, y + 3, 2, 2, '#4ade80'); px(g, x + 8, y + 3, 2, 2, '#f5cf78');
+    px(g, x, y, 40, 42, o); px(g, x + 1, y + 1, 38, 40, body);
+    px(g, x + 1, y + 1, 38, 2, bodyHi); px(g, x + 1, y + 1, 2, 40, lv >= 4 ? '#475569' : bodyHi);
+    px(g, x + 37, y + 1, 2, 40, bodySh); px(g, x + 1, y + 38, 38, 3, bodySh);
+    // Accent header trim strip + level LED pips
+    px(g, x + 2, y + 2, 36, 4, '#1e293b'); px(g, x + 2, y + 5, 36, 1, trim);
+    for (let i = 0; i < lv; i++) px(g, x + 4 + i * 4, y + 3, 2, 2, i === lv - 1 ? '#4ade80' : trim);
     // Build chamber window with dark interior & diagonal glass reflection
-    px(g, x + 3, y + 8, 24, 20, o); px(g, x + 4, y + 9, 22, 18, '#111827');
-    px(g, x + 4, y + 9, 22, 2, '#1f2937');
-    // Optical laser gantry & active beam
+    px(g, x + 3, y + 8, 24, 20, o); px(g, x + 4, y + 9, 22, 18, lv >= 4 ? '#091423' : '#111827');
+    px(g, x + 4, y + 9, 22, 2, lv >= 3 ? '#1e3a5f' : '#1f2937');
+    // Optical laser gantry & active beam (dual beam from Lv.3+)
     const lx = x + 8 + ((frame || 0) % 5) * 3;
-    px(g, x + 5, y + 10, 20, 2, '#475569'); px(g, lx - 1, y + 10, 4, 3, '#94a3b8');
-    px(g, lx, y + 13, 1, 9, '#ff4d6d'); px(g, lx - 1, y + 21, 3, 2, '#ffccd5');
+    px(g, x + 5, y + 10, 20, 2, lv >= 4 ? '#38bdf8' : '#475569'); px(g, lx - 1, y + 10, 4, 3, '#cbd5e1');
+    px(g, lx, y + 13, 1, 9, beam); px(g, lx - 1, y + 21, 3, 2, beamGlow);
+    if (lv >= 3) {
+      const lx2 = x + 20 - ((frame || 0) % 4) * 2;
+      px(g, lx2, y + 13, 1, 9, beam);
+    }
     // Powder bed layers & sintered 3D part
-    px(g, x + 5, y + 22, 20, 4, '#9e9585'); px(g, x + 5, y + 22, 20, 1, '#d6cfc2');
-    px(g, x + 11, y + 19, 8, 4, '#64748b'); px(g, x + 12, y + 19, 6, 1, '#cbd5e1');
+    px(g, x + 5, y + 22, 20, 4, lv >= 4 ? '#64748b' : '#9e9585'); px(g, x + 5, y + 22, 20, 1, lv >= 5 ? '#facc15' : '#d6cfc2');
+    px(g, x + 11, y + 19, 8, 4, lv >= 3 ? '#38bdf8' : '#64748b'); px(g, x + 12, y + 19, 6, 1, '#e0f2fe');
     // Glass diagonal sheen
     g.fillStyle = 'rgba(186,230,253,0.16)';
     g.fillRect(x + 6, y + 10, 2, 14); g.fillRect(x + 9, y + 10, 1, 10);
     // Side control panel (LCD + buttons + status bar)
     px(g, x + 29, y + 8, 8, 14, o); px(g, x + 30, y + 9, 6, 6, '#0f2942');
-    px(g, x + 31, y + 10, 4, 1, '#38bdf8'); px(g, x + 31, y + 12, 2, 1, '#7dd3fc');
-    px(g, x + 30, y + 16, 2, 2, '#4ade80'); px(g, x + 33, y + 16, 2, 2, '#f59e0b');
+    px(g, x + 31, y + 10, 4, 1, '#38bdf8'); px(g, x + 31, y + 12, 2, 1, lv >= 4 ? '#fde047' : '#7dd3fc');
+    px(g, x + 30, y + 16, 2, 2, '#4ade80'); px(g, x + 33, y + 16, 2, 2, trim);
     px(g, x + 30, y + 19, 6, 2, '#334155');
     // Lower powder recovery drawer with handle & cooling louvers
-    px(g, x + 3, y + 30, 24, 8, o); px(g, x + 4, y + 31, 22, 6, '#9aa5b4'); px(g, x + 4, y + 31, 22, 1, '#cfd6df');
-    px(g, x + 11, y + 33, 8, 2, '#334155'); px(g, x + 12, y + 33, 6, 1, '#f5cf78');
-    for (let i = 0; i < 3; i++) px(g, x + 29, y + 30 + i * 2, 8, 1, '#475569');
+    px(g, x + 3, y + 30, 24, 8, o); px(g, x + 4, y + 31, 22, 6, lv >= 3 ? '#475569' : '#9aa5b4'); px(g, x + 4, y + 31, 22, 1, lv === 5 ? '#facc15' : '#cfd6df');
+    px(g, x + 11, y + 33, 8, 2, '#1e293b'); px(g, x + 12, y + 33, 6, 1, trim);
+    for (let i = 0; i < 3; i++) px(g, x + 29, y + 30 + i * 2, 8, 1, lv >= 4 ? '#38bdf8' : '#475569');
     // Heavy rubber feet
     px(g, x + 3, y + 41, 5, 2, o); px(g, x + 32, y + 41, 5, 2, o);
   }
-  function drawMjf(g, frame) { // detailed wall-to-wall industrial MJF fusion line
-    const x = 6, y = 42, o = '#231b16';
+  function drawMjf(g, frame, lvl = 1) { // detailed wall-to-wall industrial MJF fusion line (Lv.1–5!)
+    const x = 6, y = 42, o = '#231b16', lv = Math.max(1, Math.min(5, lvl || 1));
+    const body = ['#d8dfe8','#bfdbfe','#475569','#1e293b','#1a1f2c'][lv - 1];
+    const bodyHi = ['#f1f5f9','#eff6ff','#94a3b8','#475569','#facc15'][lv - 1];
+    const gantry = ['#2563eb','#0284c7','#f59e0b','#06b6d4','#eab308'][lv - 1];
+    const gantryHi = ['#60a5fa','#7dd3fc','#fde68a','#67e8f9','#fef08a'][lv - 1];
+    const beam = ['#0ea5e9','#38bdf8','#fbbf24','#22d3ee','#fef08a'][lv - 1];
     g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x + 2, y + 40, 208, 4);
-    px(g, x, y, 212, 42, o); px(g, x + 1, y + 1, 210, 40, '#d8dfe8');
-    px(g, x + 1, y + 1, 210, 2, '#f1f5f9'); px(g, x + 1, y + 38, 210, 3, '#7b8798');
-    // Cobalt top gantry beam with status strip
-    px(g, x + 1, y + 1, 210, 6, '#2563eb'); px(g, x + 1, y + 1, 210, 2, '#60a5fa');
-    px(g, x + 1, y + 6, 210, 1, '#1e3a8a');
+    px(g, x, y, 212, 42, o); px(g, x + 1, y + 1, 210, 40, body);
+    px(g, x + 1, y + 1, 210, 2, bodyHi); px(g, x + 1, y + 38, 210, 3, lv >= 3 ? '#0f172a' : '#7b8798');
+    // Top gantry beam with evolving level pips
+    px(g, x + 1, y + 1, 210, 6, gantry); px(g, x + 1, y + 1, 210, 2, gantryHi);
+    px(g, x + 1, y + 6, 210, 1, '#0f172a');
+    for (let i = 0; i < lv; i++) px(g, x + 6 + i * 8, y + 3, 4, 2, '#ffffff');
     // 4 glass fusion bays with live powder beds & moving print bar
     for (let i = 0; i < 4; i++) {
       const bx = x + 10 + i * 47;
-      px(g, bx, y + 10, 40, 21, o); px(g, bx + 1, y + 11, 38, 19, '#111827');
-      px(g, bx + 2, y + 24, 36, 4, '#c2b9a7'); px(g, bx + 2, y + 24, 36, 1, '#e7e0d2');
-      px(g, bx + 10, y + 21, 18, 3, '#475569'); px(g, bx + 11, y + 21, 16, 1, '#94a3b8');
-      px(g, bx + 2, y + 12, 36, 2, '#334155');
+      px(g, bx, y + 10, 40, 21, o); px(g, bx + 1, y + 11, 38, 19, lv >= 4 ? '#081220' : '#111827');
+      px(g, bx + 2, y + 24, 36, 4, lv >= 3 ? '#64748b' : '#c2b9a7'); px(g, bx + 2, y + 24, 36, 1, lv === 5 ? '#facc15' : '#e7e0d2');
+      px(g, bx + 10, y + 21, 18, 3, lv >= 4 ? '#38bdf8' : '#475569'); px(g, bx + 11, y + 21, 16, 1, '#e0f2fe');
+      px(g, bx + 2, y + 12, 36, 2, lv >= 3 ? gantry : '#334155');
       // Subtle glass sheen
       g.fillStyle = 'rgba(186,230,253,0.14)'; g.fillRect(bx + 3, y + 12, 2, 16);
       // Lower drawer bay
-      px(g, bx, y + 33, 40, 6, o); px(g, bx + 1, y + 34, 38, 4, '#94a3b8');
-      px(g, bx + 14, y + 35, 12, 1, '#e2e8f0');
+      px(g, bx, y + 33, 40, 6, o); px(g, bx + 1, y + 34, 38, 4, lv >= 3 ? '#334155' : '#94a3b8');
+      px(g, bx + 14, y + 35, 12, 1, lv === 5 ? '#facc15' : '#e2e8f0');
     }
-    // Sweeping blue fusing energy bar
+    // Sweeping fusing energy bar
     const fx = x + 16 + ((frame || 0) % 8) * 22;
-    px(g, fx, y + 13, 8, 10, '#0ea5e9'); px(g, fx + 2, y + 13, 4, 10, '#bae6fd');
+    px(g, fx, y + 13, 8, 10, beam); px(g, fx + 2, y + 13, 4, 10, '#ffffff');
     // Right control console with live waveform screen
     px(g, x + 196, y + 10, 13, 28, o); px(g, x + 197, y + 11, 11, 26, '#334155');
     px(g, x + 198, y + 12, 9, 8, '#0b2239'); px(g, x + 199, y + 15, 7, 1, '#34d399');
-    px(g, x + 200, y + 14, 2, 1, '#6ee7b7'); px(g, x + 203, y + 16, 2, 1, '#38bdf8');
-    px(g, x + 199, y + 22, 3, 2, '#4ade80'); px(g, x + 203, y + 22, 3, 2, '#f5cf78');
+    px(g, x + 200, y + 14, 2, 1, '#6ee7b7'); px(g, x + 203, y + 16, 2, 1, beam);
+    px(g, x + 199, y + 22, 3, 2, '#4ade80'); px(g, x + 203, y + 22, 3, 2, gantryHi);
     for (let i = 0; i < 4; i++) px(g, x + 198, y + 27 + i * 2, 9, 1, '#1f2937');
   }
   function drawIndAddon(g, id) { // detailed 40×40 pixel art for industrial SLS/MJF attachments
@@ -4860,7 +4878,7 @@ const AtriaArt = (() => {
     const up = isUpstairs(st), lounge = st.room === 'penthouse' && !up;
     const pType = activePrinterType(st);
     if (up) {
-      if (st.own?.mjfPrinter) drawMjf(g, frame);
+      if (st.own?.mjfPrinter) drawMjf(g, frame, st.mjfLvl || 1);
       const stock = Object.values(st.ind?.mjf?.stock || {}); // powder storage, bottom right
       for (let i = 0; i < 5; i++) { const x = 144 + i * 15, h = Math.round(Math.min(1, (stock[i] || 0) / 50) * 20); px(g, x, 104, 13, 28, '#2f3742'); px(g, x + 2, 108, 9, 22, '#d9dee5'); px(g, x + 2, 130 - h, 9, h, '#c9a86a'); px(g, x, 101, 13, 4, '#4b8fd6'); }
       g.save(); g.translate(0, 34); drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null); g.restore();
@@ -4874,7 +4892,7 @@ const AtriaArt = (() => {
       drawDesk(g, st, !!opts.modeling, frame, opts.activeBuffId || null);
       if (pType === 'metal') drawMetalPrinter(g, st, !!opts.metalPrinting, frame);
       else if (pType === 'resin') drawResinPrinter(g, st, !!opts.resinPrinting, opts.resinWashCount || 0, frame);
-      else if (pType === 'sls') drawSls(g, frame);
+      else if (pType === 'sls') drawSls(g, frame, st.slsLvl || 1);
       else if (pType === 'fdm') drawPrinter(g, st, !!opts.printing, opts.readyCount || 0, frame);
     }
     if (!up) drawKitchenCounter(g, st, !!opts.cooking, frame);
@@ -5316,8 +5334,8 @@ const AtriaArt = (() => {
     const g = cv.getContext('2d');
     const s = { ...st, printerLvl: lvl, resinLvl: lvl, metalLvl: lvl, pcLvl: lvl, fridgeLvl: Math.min(3, lvl), kitchenLvl: Math.min(3, lvl), printerAddon: {} };
     if (kind === 'fdm' || kind === 'resin' || kind === 'metal') drawMachineArt(g, s, kind, 0, false, false);
-    else if (kind === 'sls') drawSls(g, 2);
-    else if (kind === 'mjf') drawMjf(g, 2);
+    else if (kind === 'sls') drawSls(g, 2, lvl || 1);
+    else if (kind === 'mjf') drawMjf(g, 2, lvl || 1);
     else if (kind === 'indAddon') drawIndAddon(g, id);
     else if (kind === 'pc') drawDesk(g, s, false, 0, null);
     else if (kind === 'fridge') drawFridge(g, s, 0, 0);

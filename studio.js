@@ -3310,6 +3310,8 @@
         else if (it.id === 'ultraclean') { if (targetRd) targetRd.ultraclean = 1; else A.own.ultraclean = 1; }
         else if (it.id === 'metalPrinter') { if (targetRd) targetRd.metalPrinter = 1; else A.own.metalPrinter = 1; }
         else if (it.id === 'slsPrinter' || it.id === 'mjfPrinter' || /^att_(sls|mjf)_/.test(it.id)) { A.own[it.id] = 1; if (targetRd) targetRd[it.id] = 1; }
+        else if (it.id === 'slsLvl') { const lv = Math.min(5, (A.slsLvl || 1) + 1); A.slsLvl = lv; if (targetRd) targetRd.slsLvl = lv; }
+        else if (it.id === 'mjfLvl') { const lv = Math.min(5, (A.mjfLvl || 1) + 1); A.mjfLvl = lv; if (targetRd) targetRd.mjfLvl = lv; }
       } else if (it.cat === 'Rooms') {
         A.own[it.id] = 1;
         if (!A.roomsData[it.id]) A.roomsData[it.id] = freshRoomData();

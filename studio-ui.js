@@ -2440,15 +2440,15 @@ const AtriaUI = (() => {
       if (r && id !== c.A.deed?.id) out.push({ key: shopCat + ':' + id, cat, shopCat, id, name: r.name, price: r.price, img: () => thumb(kind || id, id, lvl), ...(extra || {}) });
     };
     const kind = HOUSE_KIND[c.A.room] || 'fdm';
-    const addAlways = (cat, shopCat, id, name, price, imgFn, lockedReason) => {
+    const addAlways = (cat, shopCat, id, name, price, imgFn, lockedReason, desc) => {
       if (cat === 'Teknologi') { // only the machine gear that fits this property
         const k = { fdm: 'fdm', res: 'resin', met: 'metal' }[/^(fdm|res|met)_/.exec(id)?.[1]] || (/resin|ultraclean/i.test(id) ? 'resin' : /metal/i.test(id) ? 'metal' : /^(slot\d|printer|printerLvl)$/.test(id) ? 'fdm' : null);
         if (k && k !== kind && !/^(att|bp)_/.test(id)) return;
       }
-      out.push({ key: shopCat + ':' + id, cat, shopCat, id, name, price, locked: lockedReason || '', img: imgFn });
+      out.push({ key: shopCat + ':' + id, cat, shopCat, id, name, price, locked: lockedReason || '', img: imgFn, desc: desc || '' });
     };
     const inShop = c.A.location === 'shop' && !!c.A.shop;
-    (window.AtriaIndustrial?.items(kind) || []).filter(i => !c.A.own[i.id]).forEach(i => addAlways('Teknologi', 'Upgrades', i.id, i.name, i.price, () => thumb(i.id === 'slsPrinter' ? 'sls' : i.id === 'mjfPrinter' ? 'mjf' : 'indAddon', i.id, 1)));
+    (window.AtriaIndustrial?.items(kind) || []).filter(i => i.id === kind + 'Lvl' || !c.A.own[i.id]).forEach(i => addAlways('Teknologi', 'Upgrades', i.id, i.name, i.price, () => thumb(i.id === 'slsPrinter' || i.id === 'slsLvl' ? 'sls' : i.id === 'mjfPrinter' || i.id === 'mjfLvl' ? 'mjf' : 'indAddon', i.id, i.lvl || 1), '', i.desc));
     c.ROOMS.filter(x => x.price > 0).forEach(x => add('Properti', 'Rooms', x.id, 'room'));
     if (!inShop) {
       // Extra Print Slots (up to 4 slots per printer!) — placed FIRST in Teknologi with unmistakable SLOT badges!
@@ -2735,7 +2735,7 @@ const AtriaUI = (() => {
     }
     const all = [...AtriaData.COOKWARE, ...AtriaData.INTERACTIVES, ...c.ROOMS];
     const x = all.find(y => y.id === id) || {};
-    return x.desc || x.buff || x.perk || (isId
+    return item.desc || x.desc || x.buff || x.perk || (isId
       ? { Properti: 'Properti baru untuk ditinggali.', Teknologi: 'Upgrade peralatan.', Furniture: 'Menambah perlengkapan studio.', Decor: 'Mempercantik ruangan.' }[item.cat]
       : { Properti: 'A new property to live in.', Teknologi: 'Equipment upgrade.', Furniture: 'Adds studio furnishings.', Decor: 'Decorates your room.' }[item.cat]);
   }
