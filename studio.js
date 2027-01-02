@@ -4318,7 +4318,7 @@
     if (!rep || rep.stamped) return false;
     rep.stamped = true;
     rep.stampedAt = Date.now();
-    A.shop.lastReportStampedDay = rep.date;
+    A.shop.lastReportStampedDay = String(rep.date || '').split(' · ')[0] || day();
     const avgTier = shopAvgBondTier(A.shop);
     const closer = (A.shop.staff || []).find(s => s.id === rep.closerId) || highestBondStaff(A.shop);
 
@@ -4336,7 +4336,16 @@
       A.shop.keptCash = rep.net - bank;
       A.shop.cash = Math.max(0, (A.shop.cash || 0) - rep.rev) + A.shop.keptCash;
       rep.banked = bank;
-      if (bank > 0) pay(bank, 'shoprep:' + rep.id, `${A.shop.name} Daily Report profit (${rep.date})`);
+      const bankKey = 'shoprep:' + (A.shop.id || 'main') + ':' + rep.id;
+      if (bank > 0) {
+        addBondCapped('atlo', Math.min(4, bank / 15), 4);
+        checkBondRewards();
+        Atlo.earn(bank, bankKey, `${A.shop.name} Daily Report profit (${rep.date})`).then(r => {
+          updateHud();
+          if (r.ok && page === 'studio') studioPage();
+          if (!r.ok) showToast(`Bank transfer skipped (${r.reason}) for ${A.shop.name}.`);
+        });
+      }
       const tier = staffBondTier(closer);
       const order = SPLIT_BOSS[tier][bankPct];
       A.shop.staffMsgs.push({ id: 'sm_' + Date.now(), from: 'Boss (You)', text: order, me: true, at: Date.now() });
@@ -5145,7 +5154,7 @@
       const rev = shop.cash || 0;
       const net = rev - rent - payroll;
       const label = sk === 'night' ? 'Shift Malam' : 'Shift Siang';
-      const reportId = 'srep_' + rKey.replace(/\W/g, '');
+      const reportId = 'srep_' + (shop.id || 'main').replace(/\W/g, '') + '_' + rKey.replace(/\W/g, '');
       const repObj = { id: reportId, date: `${today} · ${label}`, rev, rent, payroll, payrollItems, net, closerId: closer?.id, closerName: closer?.name || 'Staff', stamped: false };
       shop.pendingReports.unshift(repObj);
       shop.pendingReports = shop.pendingReports.slice(0, 14);
@@ -5667,8 +5676,8 @@
     const prevDate = new Date(now - 86400000);
     const prevStr = prevDate.toLocaleDateString('en-CA');
     A.shop.lastSettleDay = today;
-    if (A.shop.lastReportStampedDay === prevStr) return;
-    const hasPendingPrev = (A.shop.pendingReports || []).some(r => r.date === prevStr && !r.stamped);
+    if ((A.shop.lastReportStampedDay || '').startsWith(prevStr)) return;
+    const hasPendingPrev = (A.shop.pendingReports || []).some(r => String(r.date || '').startsWith(prevStr) && !r.stamped);
     if (hasPendingPrev) return;
     const biz = AtriaData.SHOP_BIZ[A.shop.biz];
     if (!biz) return;
@@ -5678,7 +5687,7 @@
     const net = regCash - (exp + payroll);
     if (net > 0) {
       const kept = Math.min(A.shop.keptCash || 0, net);
-      if (net > kept) pay(net - kept, 'shopcash:' + prevStr, `${A.shop.name} midnight net payout`);
+      if (net > kept) pay(net - kept, 'shopcash:' + (A.shop.id || 'main') + ':' + prevStr, `${A.shop.name} midnight net payout`);
       A.shop.cash = kept;
     }
     A.shop.finance.expenses = (A.shop.finance.expenses || 0) + exp;
@@ -7010,6 +7019,33 @@
       A.credits = 0;
       keep();
     }
+    // Recover any stamped shop payouts silently dropped by the old multi-shop duplicate ledger key bug
+    try {
+      ensureShops();
+      const hist = await Atlo.history();
+      let recovered = 0;
+      for (const sh of (A.shops || [])) {
+        for (const rep of (sh.pendingReports || [])) {
+          if (!rep || !rep.stamped || !(rep.banked > 0) || rep.rescued) continue;
+          const newKey = 'shoprep:' + (sh.id || 'main') + ':' + rep.id;
+          const oldKey = 'shoprep:' + rep.id;
+          const hasNew = hist.some(h => h.key === newKey);
+          const hasOldForThisShop = hist.some(h => h.key === oldKey && String(h.note || '').startsWith(sh.name + ' '));
+          if (!hasNew && !hasOldForThisShop) {
+            const amt = Math.round(rep.banked);
+            const r = await Atlo.earn(amt, newKey, `${sh.name} Daily Report profit (${rep.date}) [recovered]`);
+            if (r.ok) {
+              rep.rescued = true;
+              recovered += amt;
+            }
+          }
+        }
+      }
+      if (recovered > 0) {
+        keep();
+        showToast(`Recovered +${fmtAtlo(recovered)} ATLO from missed shop payout(s)!`);
+      }
+    } catch (e) {}
     updateHud();
     if (page === 'studio') studioPage();
   });
