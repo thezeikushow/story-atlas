@@ -50,7 +50,15 @@ const act={
  accept(k){data()[k].job.status='Awaiting Signature';note('Kontrak baru diterima di AtloBook','New contract received in AtloBook')},
  reject(k){delete data()[k].job;save()},
  async sign(k){const x=data()[k].job;if(x.status!=='Awaiting Signature')return;x.status='Active';x.signed=Date.now();x.due=x.signed+x.hours*H;x.dp=Math.round(x.value*.25);note('Kontrak ditandatangani','Contract signed');await income(x.dp,'dp:'+x.id,'Down payment: '+x.company);note(`DP ${x.dp} ATLO diterima`,`Down payment ${x.dp} ATLO received`)},
- model(k,bpName){const h=data()[k],x=h.job;if(bpName&&(!x||x.product!==bpName)){h.modeling={name:bpName,end:Date.now()+20*6e4};return save();}if(x){x.modelEnd=Date.now()+20*6e4;save();}},
+ model(k,bpName){
+  const h=data()[k],x=h.job;
+  if(x&&x.run) return c().showToast(L('Selesaikan batch cetak dulu sebelum modelling!','Finish the active print batch before modelling!'));
+  if(h.modeling&&Date.now()<h.modeling.end) return c().showToast(L('Sedang modelling blueprint lain!','Already modelling another blueprint!'));
+  if(x&&x.signed&&x.modelEnd&&Date.now()<x.modelEnd) return c().showToast(L('Sedang modelling kontrak aktif!','Already modelling active contract!'));
+  if(x&&x.signed&&bpName&&x.product!==bpName) return c().showToast(L(`Selesaikan kontrak ${x.product} dulu!`,`Finish the ${x.product} contract first!`));
+  if(x&&x.signed&&(!bpName||x.product===bpName)){x.modelEnd=Date.now()+20*6e4;return save();}
+  if(bpName){h.modeling={name:bpName,end:Date.now()+20*6e4};save();}
+ },
  selMat(k,mat){data()[k].selMat=mat;save()},
  print(k,q){const h=data()[k],x=h.job,rest=x.qty-(x.printed||0),n=Math.max(1,Math.min(rest,parseInt(q,10)||rest));if(x.run)return;const mat=h.selMat&&K[k].mats[h.selMat]?h.selMat:x.mat;const kg=need(k,x,n);if((h.stock[mat]||0)<kg)return c().showToast(L(`Butuh ${kg} kg ${mat}`,`Need ${kg} kg ${mat}`));h.stock[mat]=Math.round((h.stock[mat]-kg)*10)/10;x.run={n,mat,end:Date.now()+Math.max(1/6,hours(k,x)*n/x.qty)*H};if(x.status!=='Overdue')x.status='In Production';note('Produksi batch dimulai','Batch production started')},
  collect(k){const x=data()[k].job;if(!x.run||Date.now()<x.run.end)return;const g=grades(k,{qty:x.run.n});x.g=x.g||{S:0,A:0,B:0,C:0};for(const z in g)x.g[z]+=g[z];x.printed=(x.printed||0)+x.run.n;delete x.run;save()},
@@ -111,17 +119,27 @@ function studioBody(k){
  let body='';
  if(tab==='Blueprint'){
   const ownedBps=pool(k);
+  const batchBusy=!!(signed&&x.run);
+  const modBusy=!!((h.modeling&&Date.now()<h.modeling.end)||(signed&&x.modelEnd&&Date.now()<x.modelEnd));
+  const anyLock=batchBusy||modBusy||(signed&&x.modelEnd);
   const rows=ownedBps.map(name=>{
    const isCon=signed&&x.product===name;
-   let actBtn=`<button class="chip-btn" data-a="model" data-k="${k}" data-v="${name}">${L('Model (20m)','Model (20m)')}</button>`;
+   let actBtn=`<button class="btn-solid" data-a="model" data-k="${k}" data-v="${name}" ${anyLock?'disabled':''}>${L('Model','Model')}</button>`;
    if(isCon){
-    actBtn=!x.modelEnd?`<button class="btn-solid" data-a="model" data-k="${k}" data-v="${name}">${L('Model (20m)','Model (20m)')}</button>`:Date.now()<x.modelEnd?`<span class="qty-b">${left(x.modelEnd)}</span>`:`<span class="qty-b" style="background:#dcfce7;color:#166534">${L('Siap','Ready')}</span>`;
+    if(x.run) actBtn=Date.now()<x.run.end?`<span class="qty-b" style="background:#dbeafe;color:#1e40af">${L('Printing','Printing')} · ${left(x.run.end)}</span>`:`<span class="qty-b" style="background:#fef3c7;color:#92400e">${L('Siap diambil','Collect')}</span>`;
+    else if((x.printed||0)>=x.qty) actBtn=`<span class="qty-b" style="background:#dcfce7;color:#166534">${L('Siap kirim','Deliver')}</span>`;
+    else if(!x.modelEnd) actBtn=`<button class="btn-solid" data-a="model" data-k="${k}" data-v="${name}" ${modBusy?'disabled':''}>${L('Model','Model')}</button>`;
+    else if(Date.now()<x.modelEnd) actBtn=`<span class="qty-b">${left(x.modelEnd)}</span>`;
+    else actBtn=`<span class="qty-b" style="background:#dcfce7;color:#166534">${L('Siap cetak','Ready')}</span>`;
    } else if(h.modeling?.name===name){
     actBtn=Date.now()<h.modeling.end?`<span class="qty-b">${left(h.modeling.end)}</span>`:`<span class="qty-b" style="background:#dcfce7;color:#166534">${L('Siap','Ready')}</span>`;
    }
-   return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(bpIcon(name))}<div><b>${name}</b>${isCon?` <span class="qty-b" style="background:#dbeafe;color:#1e40af">CONTRACT</span>`:''}<small>${isCon?`${x.company} · ${x.qty} unit · Deadline ${fmt(x.due)}`:`${k.toUpperCase()} ${L('Blueprint dimiliki','Owned Blueprint')}`}</small></div></div>${actBtn}</div>`;
+   const subTxt=isCon
+    ? `${x.company} · ${x.qty} unit · ~20 Mnt · Deadline ${fmt(x.due)}`
+    : `${k.toUpperCase()} Blueprint · ~20 Mnt · Batch ${d.min}–${d.max} unit`;
+   return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(bpIcon(name))}<div><b>${name}</b>${isCon?` <span class="qty-b" style="background:#dbeafe;color:#1e40af">CONTRACT</span>`:''}<small>${subTxt}</small></div></div>${actBtn}</div>`;
   }).join('');
-  body=`<div class="fridge-sec">${k.toUpperCase()} BLUEPRINTS (${ownedBps.length})</div>${rows}`;
+  body=`<div class="fridge-sec">${k.toUpperCase()} BLUEPRINTS (${ownedBps.length}) · MODELLING (${modBusy?1:0}/1)</div>${rows}`;
  } else if(tab==='Print'){
   const selM=h.selMat&&d.mats[h.selMat]?h.selMat:(signed?x.mat:Object.keys(d.mats)[0]);
   const matRows=Object.entries(d.mats).map(([m,p])=>{
@@ -171,7 +189,7 @@ function draw(){
   v.innerHTML=`<div style="background:var(--bg);color:var(--ink);max-width:460px;margin:auto;padding:16px;border-radius:14px"><div class="modalhead"><h2>Atlopedia · ${k.toUpperCase()}</h2><button data-a="close">${L('Tutup','Close')}</button></div>${goods(k)}</div>`;
  }
 }
-function open(k,mode='studio'){shown={k,mode,tab:'Blueprint'};document.getElementById('indVeil')?.remove();const v=document.createElement('div');v.id='indVeil';v.style.cssText='position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.62);display:grid;place-items:center;padding:14px;overflow:auto';
+function open(k,mode='studio',initTab='Blueprint'){shown={k,mode,tab:initTab};document.getElementById('indVeil')?.remove();const v=document.createElement('div');v.id='indVeil';v.style.cssText='position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.62);display:grid;place-items:center;padding:14px;overflow:auto';
  v.onclick=async e=>{e.stopPropagation();if(e.target===v)return v.remove();const t=e.target.closest('[data-a]');if(!t)return;if(t.dataset.a==='close')return v.remove();if(t.dataset.a==='atlopedia'){v.remove();return window.AtriaUI?.openAtlopedia?.(shown.k==='sls'?'Powder':'Photopolymer');}if(t.dataset.a==='tab'){shown.tab=t.dataset.v;return draw();}const q=v.querySelector('[data-qty]')?.value;t.disabled=true;await act[t.dataset.a](t.dataset.k,t.dataset.v||q);draw()};document.body.append(v);draw()}
 // Items sold in the Marketplace for a batch property: machine, 5-level upgrades, and attachments with clear descriptions.
 function items(k){

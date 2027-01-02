@@ -1459,6 +1459,10 @@ const AtriaUI = (() => {
   // --- 3D Printer Modal (FDM + Resin UV Printer + Ultrasound Wash + per-spool % durability!) ---
   function openPrinter() {
     const c = ctx();
+    const curRoomType = (typeof window.HOUSE_KIND !== 'undefined' && window.HOUSE_KIND[c.A.room]) || 'fdm';
+    if ((curRoomType === 'sls' || curRoomType === 'mjf') && window.AtriaIndustrial) {
+      return window.AtriaIndustrial.open(curRoomType, 'studio', 'Print');
+    }
     c.tick();
     const now = Date.now();
     const maxSlots = c.printerMaxSlots ? c.printerMaxSlots('fdm') : (c.A.own.slot2 ? 2 : 1);
