@@ -868,7 +868,7 @@ const AtriaUI = (() => {
         <h3>Assign Task — ${c.esc(st.name)}</h3>
         ${staffList.length > 1 ? `<div class="field"><label>Karyawan</label><select id="atStaffSel" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)">${staffOpts}</select></div>` : ''}
         <div class="field"><label>Plant / Product</label><select id="atProdSel" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)">${opts}</select></div>
-        <div class="item-l" style="margin:6px 0">${AtriaArt.icon(plantIcon(prod, shop))}<div><b>${c.esc(prod.name)}</b><small>${c.esc(stepTxt)}</small><small>${biz?.id === 'bakery' ? 'Topping' : 'Required Pot'}: <b>${c.esc(potName(biz, prod.potTier))}</b> (${prod.distinctMachines || new Set(prod.tools).size} machine${(prod.distinctMachines || new Set(prod.tools).size) > 1 ? 's' : ''})</small></div></div>
+        <div class="item-l" style="margin:6px 0">${AtriaArt.icon(plantIcon(prod, shop))}<div style="display:grid;gap:2px"><b>${c.esc(prod.name)}</b><small>${c.esc(stepTxt)}</small><small>${biz?.id === 'bakery' ? 'Topping' : 'Required Pot'}: <b>${c.esc(potName(biz, prod.potTier))}</b> (${prod.distinctMachines || new Set(prod.tools).size} machine${(prod.distinctMachines || new Set(prod.tools).size) > 1 ? 's' : ''})</small></div></div>
         <div style="padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--bg);display:grid;gap:2px;margin-bottom:6px">${matHtml}</div>
         <div class="field"><label>Quantity</label><input id="atQtyInp" type="number" min="1" max="99" value="5" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)"></div>
         <div class="field"><label>Jual Sebagai (Channel)</label><select id="atChanSel" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)"><option value="offline">Offline (Walk-in · 0% fee)</option><option value="online">Online (+5% demand · -3% fee)</option></select></div>
@@ -890,7 +890,8 @@ const AtriaUI = (() => {
     const stSel = document.getElementById('atStaffSel');
     if (stSel) stSel.onchange = e => openAssignTaskModal(e.target.value, document.getElementById('atProdSel')?.value || prod.id, document.getElementById('atNutChk')?.checked);
     document.getElementById('atProdSel').onchange = e => openAssignTaskModal(staffId, e.target.value, document.getElementById('atNutChk')?.checked);
-    document.getElementById('atNutChk').onchange = e => openAssignTaskModal(staffId, prod.id, e.target.checked);
+    const nutChk = document.getElementById('atNutChk');
+    if (nutChk) nutChk.onchange = e => openAssignTaskModal(staffId, prod.id, e.target.checked);
     document.getElementById('atAssignNo').onclick = () => closeId('confirmVeil');
     document.getElementById('atAssignYes').onclick = () => {
       const qty = parseInt(document.getElementById('atQtyInp')?.value || '5', 10);
