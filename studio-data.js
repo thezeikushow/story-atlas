@@ -659,11 +659,11 @@ const AtriaData = (() => {
         { id: 'sugar_mix', name: 'Sugar & Yeast',    icon: 'sugar_box',   price: 12, unit: 'box',  desc: 'Essential rising yeast & cane sugar.' }
       ],
       products: buildShopProds('bk', [
-        [1,'White Loaf',32,1,['t1']], [1,'Butter Roll',36,1,['t1']], [1,'Cookie Jar',38,1,['t1']], [1,'Choco Croissant',54,2,['t1','t2']], [1,'Garlic Bread',44,1,['t1']],
-        [2,'Milk Brioche',62,2,['t1','t2']], [2,'Cinnamon Roll',68,2,['t1','t3']], [2,'Cream Puff',58,1,['t2']], [2,'Fruit Danish',74,2,['t1','t3']], [2,'Sourdough Loaf',92,2,['t1','t2','t3']],
-        [3,'Matcha Mille',96,2,['t2','t3']], [3,'Focaccia Herb',84,2,['t1','t3']], [3,'Cheese Tart',90,2,['t1','t2']], [3,'Baguette Box',78,2,['t1','t3']], [3,'Layer Cake',132,3,['t1','t2','t3']],
-        [4,'Tiramisu Cup',112,2,['t2','t3']], [4,'Berry Entremet',138,3,['t1','t2','t3']], [4,'Pretzel Twist',88,2,['t1','t3']], [4,'Macaron Set',126,3,['t1','t2','t3']], [4,'Almond Galette',116,2,['t1','t2']],
-        [5,'Wedding Tier',210,4,['t1','t2','t3']], [5,'Gold Croissant',165,3,['t1','t2','t3']], [5,'Truffle Loaf',148,3,['t1','t3']], [5,'Chef Pastry Box',188,4,['t1','t2','t3']], [5,'Opera Cake',172,3,['t1','t2','t3']]
+        [1,'White Loaf',75,1,['t1']], [1,'Butter Roll',80,1,['t1']], [1,'Cookie Jar',85,1,['t1']], [1,'Choco Croissant',115,2,['t1','t2']], [1,'Garlic Bread',90,1,['t1']],
+        [2,'Milk Brioche',130,2,['t1','t2']], [2,'Cinnamon Roll',140,2,['t1','t3']], [2,'Cream Puff',115,1,['t2']], [2,'Fruit Danish',150,2,['t1','t3']], [2,'Sourdough Loaf',185,2,['t1','t2','t3']],
+        [3,'Matcha Mille',190,2,['t2','t3']], [3,'Focaccia Herb',170,2,['t1','t3']], [3,'Cheese Tart',180,2,['t1','t2']], [3,'Baguette Box',165,2,['t1','t3']], [3,'Layer Cake',245,3,['t1','t2','t3']],
+        [4,'Tiramisu Cup',220,2,['t2','t3']], [4,'Berry Entremet',265,3,['t1','t2','t3']], [4,'Pretzel Twist',195,2,['t1','t3']], [4,'Macaron Set',255,3,['t1','t2','t3']], [4,'Almond Galette',230,2,['t1','t2']],
+        [5,'Wedding Tier',420,4,['t1','t2','t3']], [5,'Gold Croissant',330,3,['t1','t2','t3']], [5,'Truffle Loaf',295,3,['t1','t3']], [5,'Chef Pastry Box',380,4,['t1','t2','t3']], [5,'Opera Cake',345,3,['t1','t2','t3']]
       ])
     },
     plants: {
@@ -1738,14 +1738,14 @@ const AtriaData = (() => {
     const TOP = [[['choco', 'Chocolate', 10], ['strawberry', 'Strawberry', 12], ['cheese', 'Cheese', 12], ['cinnamon', 'Cinnamon', 10]],
       [['almond', 'Almond', 22], ['matcha', 'Matcha', 24], ['blueberry', 'Blueberry', 24]], [['pistachio', 'Pistachio', 38], ['vanilla', 'Vanilla Bean', 40]]];
     TOP.flat().forEach(([id, name, price]) => bk.materials.push({ id: 'top_' + id, name, icon: 'sugar_box', price, unit: 'pack', desc: name + ' topping.' }));
-    bk.products.push(...buildShopProds('bk', [[1, 'Choco Muffin', 0, 1, ['t2']], [1, 'Strawberry Cupcake', 0, 1, ['t2']], [1, 'Strawberry Shortcake', 0, 3, ['t2', 't1']], [2, 'Blueberry Scone', 0, 1, ['t3']], [2, 'Choco Eclair', 0, 4, ['t2', 't3', 't1']]]));
-    const revs = n => pl.products.filter(p => !p.secret && p.distinctMachines === n).map(p => p.rev).sort((a, b) => a - b);
+    bk.products.push(...buildShopProds('bk', [[1, 'Choco Muffin', 95, 1, ['t2']], [1, 'Strawberry Cupcake', 100, 1, ['t2']], [1, 'Strawberry Shortcake', 155, 3, ['t2', 't1']], [2, 'Blueberry Scone', 120, 1, ['t3']], [2, 'Choco Eclair', 225, 4, ['t2', 't3', 't1']]]));
     const seen = [0, 0, 0, 0];
     [...bk.products].sort((a, b) => a.lvl - b.lvl).forEach(p => {
-      const n = Math.min(3, p.distinctMachines), k = seen[n]++, list = revs(n);
+      const n = Math.min(3, p.distinctMachines), k = seen[n]++;
       if (n === 1 && p.tools[0] === 't1' && p.lvl === 1 && k % 2) { p.tools = ['t2']; p.steps = [{ ...p.steps[0], tool: 't2' }]; }
       else if (n > 1) { const r = k % p.tools.length; p.tools = [...p.tools.slice(r), ...p.tools.slice(0, r)]; p.steps = [...p.steps.slice(r), ...p.steps.slice(0, r)]; }
-      if (list.length) p.rev = list[Math.min(list.length - 1, k)];
+      // Shorter baking step times so Bakery turns healthy daily profits
+      p.steps = p.steps.map(st => ({ ...st, min: Math.max(15, Math.min(28, Math.round(st.min * 0.6))) }));
       const match = TOP[n - 1].find(t => p.name.toLowerCase().includes(t[0]));
       const top = 'top_' + (match || TOP[n - 1][k % TOP[n - 1].length])[0];
       p.potTier = top;
