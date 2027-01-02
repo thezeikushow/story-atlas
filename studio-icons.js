@@ -1891,6 +1891,39 @@ window.AtriaIcons = (() => {
       b.outline(O);
     },
 
+    // --- Shop Grade Boosters (Nutrient equivalents per shop) ---
+    vit_bottle: b => {
+      // Warm amber glass Vitamin bottle for Bakery with cream cap & golden emblem
+      b.rect(9, 4, 6, 3, '#f5efe6'); b.rect(10, 4, 4, 1, '#fffdf9'); b.line(9, 6, 15, 6, '#d6cbb9');
+      b.rect(8, 7, 8, 2, '#d97706');
+      b.rect(6, 9, 12, 10, '#b45309'); b.rect(7, 10, 10, 8, '#f59e0b');
+      b.rect(7, 11, 10, 6, '#fef3c7'); b.rect(8, 12, 8, 4, '#fffdf5');
+      // Golden vitamin plus/spark emblem + bottle glass sheen
+      b.rect(11, 12, 2, 4, '#d97706'); b.rect(10, 13, 4, 2, '#d97706');
+      b.line(7, 9, 7, 18, '#fde68a'); b.set(16, 10, '#78350f');
+      b.outline(O);
+    },
+    gloss_bottle: b => {
+      // Sleek cyan-blue Gloss Coating bottle for Copy & Print
+      b.rect(10, 3, 4, 2, '#1e293b'); b.rect(9, 5, 6, 2, '#334155'); b.line(13, 4, 16, 4, '#64748b');
+      b.rect(7, 7, 10, 12, '#0284c7'); b.rect(8, 8, 8, 10, '#38bdf8');
+      b.rect(8, 11, 8, 5, '#f0f9ff'); b.line(9, 12, 15, 12, '#0284c7'); b.line(9, 14, 13, 14, '#7dd3fc');
+      // Glossy diagonal sheen streak
+      b.line(8, 8, 11, 10, '#e0f2fe'); b.line(9, 8, 9, 17, '#bae6fd');
+      b.outline(O);
+    },
+    paste_tube: b => {
+      // Silver-slate Thermal Paste syringe/tube for Electronics
+      b.rect(10, 3, 4, 2, '#0284c7'); b.rect(11, 5, 2, 2, '#38bdf8');
+      b.rect(8, 7, 8, 2, '#cbd5e1');
+      b.rect(9, 9, 6, 8, '#64748b'); b.rect(10, 9, 4, 7, '#e2e8f0');
+      // Cyan paste inside barrel + tick marks + nozzle tip
+      b.rect(10, 12, 4, 4, '#0ea5e9'); b.line(10, 12, 14, 12, '#7dd3fc');
+      b.dots([[13,10],[13,12],[13,14]], '#334155');
+      b.rect(11, 17, 2, 2, '#94a3b8'); b.set(11, 19, '#38bdf8');
+      b.outline(O);
+    },
+
     // --- Bakery Toppings (9 unique 24x24 icons for Atlo Supply) ---
     top_choco: b => {
       // Foil wrapper bottom + dark chocolate bar squares with bevels

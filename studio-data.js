@@ -656,7 +656,8 @@ const AtriaData = (() => {
       materials: [
         { id: 'flour',     name: 'Bread Flour',      icon: 'flour_sack',  price: 14, unit: 'sack', desc: 'High-protein milled bread flour.' },
         { id: 'butter',    name: 'Cultured Butter',  icon: 'butter_pack', price: 20, unit: 'pack', desc: 'Rich creamy baking butter.' },
-        { id: 'sugar_mix', name: 'Sugar & Yeast',    icon: 'sugar_box',   price: 12, unit: 'box',  desc: 'Essential rising yeast & cane sugar.' }
+        { id: 'sugar_mix', name: 'Sugar & Yeast',    icon: 'sugar_box',   price: 12, unit: 'box',  desc: 'Essential rising yeast & cane sugar.' },
+        { id: 'nutrient',  name: 'Vitamin',          icon: 'vit_bottle',  cat: 'Nutrient', price: 22, unit: 'bottle', desc: 'Optional Stand Mixer boost to raise pastry Grade odds.' }
       ],
       products: buildShopProds('bk', [
         [1,'White Loaf',75,1,['t1']], [1,'Butter Roll',80,1,['t1']], [1,'Cookie Jar',85,1,['t1']], [1,'Choco Croissant',115,2,['t1','t2']], [1,'Garlic Bread',90,1,['t1']],
@@ -753,7 +754,8 @@ const AtriaData = (() => {
       materials: [
         { id: 'paper', name: 'A4 Paper Ream', icon: 'paper_ream', price: 12, unit: 'ream', desc: 'Crisp bright white paper sheets.' },
         { id: 'toner', name: 'Laser Toner',   icon: 'toner_cart', price: 22, unit: 'cart', desc: 'High-yield black & color toner.' },
-        { id: 'cover', name: 'Bind Covers',   icon: 'bind_cover', price: 16, unit: 'pack', desc: 'Durable frosted & cardstock covers.' }
+        { id: 'cover', name: 'Bind Covers',   icon: 'bind_cover',   price: 16, unit: 'pack',   desc: 'Durable frosted & cardstock covers.' },
+        { id: 'nutrient', name: 'Gloss Coating', icon: 'gloss_bottle', cat: 'Nutrient', price: 22, unit: 'bottle', desc: 'Optional Binder Press finish to boost print Grade odds.' }
       ],
       products: buildShopProds('cp', [
         [1,'Doc Copies',28,1,['t1']], [1,'Color Flyers',36,1,['t1']], [1,'Trimmed Cards',34,1,['t1']], [1,'Spiral Notes',52,2,['t1','t2']], [1,'ID Print Set',30,1,['t1']],
@@ -779,7 +781,8 @@ const AtriaData = (() => {
       materials: [
         { id: 'pcb',    name: 'PCB Boards',    icon: 'pcb_board',  price: 18, unit: 'pack', desc: 'Clean multi-layer circuit boards.' },
         { id: 'chips',  name: 'IC Components', icon: 'ic_chip',    price: 24, unit: 'tray', desc: 'Microcontrollers & solder parts.' },
-        { id: 'casing', name: 'Shell Casings', icon: 'shell_case', price: 16, unit: 'box',  desc: 'Snap-fit plastic & metal shells.' }
+        { id: 'casing', name: 'Shell Casings', icon: 'shell_case', price: 16, unit: 'box',  desc: 'Snap-fit plastic & metal shells.' },
+        { id: 'nutrient', name: 'Thermal Paste', icon: 'paste_tube', cat: 'Nutrient', price: 22, unit: 'tube', desc: 'Optional Test Bench boost to raise electronics Grade odds.' }
       ],
       products: buildShopProds('el', [
         [1,'USB Cable',24,1,['t1']], [1,'LED Strip',28,1,['t1']], [1,'Fuse Pack',22,1,['t1']], [1,'Phone Repair',42,2,['t1','t2']], [1,'Power Plug',26,1,['t1']],
@@ -1750,7 +1753,6 @@ const AtriaData = (() => {
       const top = 'top_' + (match || TOP[n - 1][k % TOP[n - 1].length])[0];
       p.potTier = top;
       p.reqMats = { flour: 1, ...(n > 1 ? { butter: 1 } : {}), ...(n > 2 ? { sugar_mix: 1 } : {}), [top]: 1 };
-      p.usesNutrient = false;
     });
   })();
 

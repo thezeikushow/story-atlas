@@ -3904,16 +3904,7 @@
     shop.supplyOrders = shop.supplyOrders || [];
     shop.supplyCart = shop.supplyCart || [];
     shop.crafting = shop.crafting || [];
-    shop.crafting.forEach(j => {
-      if (!j.status) j.status = 'active';
-      if (biz.id !== 'plants') {
-        j.useNutrient = false;
-        if (j.status === 'nutrient_wait') j.status = 'waiting';
-      }
-    });
-    if (biz.id !== 'plants') {
-      (shop.staffTasks || []).forEach(tk => { tk.useNutrient = false; });
-    }
+    shop.crafting.forEach(j => { if (!j.status) j.status = 'active'; });
     shop.display = shop.display || [];
     // Attach species sprites to existing plant display items if missing
     shop.display.forEach(d => {
@@ -4414,9 +4405,12 @@
     const firstTool = prod.steps[0].tool;
     const staffObj = (A.shop.staff || []).find(s => s.id === opts.staffId) || A.shop.staff[0];
     const machineSlot = opts.machineSlot || pickStaffMachineSlot(A.shop, staffObj, firstTool);
-    // If step 0 is Mist System and Nutrient is enabled, check nutrient stock upfront before consuming other mats!
+    // If step 0 is the booster machine (t2) and booster is enabled, check stock upfront before consuming other mats!
+    const nutDef0 = biz.materials.find(x => x.id === 'nutrient');
+    const nutName0 = nutDef0?.name || 'Nutrient';
+    const t2Name0 = biz.tools.find(t => t.id === 't2')?.name || 'Mist System';
     if (useNutrient && firstTool === 't2' && (A.shop.stock.nutrient || 0) < 1) {
-      if (!opts.silent) showToast('Not enough Nutrient in Warehouse for Mist System!');
+      if (!opts.silent) showToast(`Not enough ${nutName0} in Warehouse for ${t2Name0}!`);
       return false;
     }
     // Atomic deduction of materials (including exact pot tier!)
@@ -4473,7 +4467,9 @@
     const canUseNut = !!prod.usesNutrient;
     const wantNut = !!(useNutrient && canUseNut);
     if (useNutrient && !canUseNut) {
-      showToast('Nutrient can ONLY be used through Mist System!');
+      const nutN = biz.materials.find(x => x.id === 'nutrient')?.name || 'Nutrient';
+      const t2N = biz.tools.find(t => t.id === 't2')?.name || 'Mist System';
+      showToast(`${nutN} can ONLY be used through ${t2N}!`);
       return false;
     }
     const ch = channel === 'online' ? 'online' : 'offline';
@@ -4832,7 +4828,9 @@
                 job.status = 'nutrient_wait';
                 job.stageStart = 0;
                 job.stageEnd = 0;
-                addShopStaffMsg(`Boss! Mist System paused for ${prod.name} — out of Nutrient in Warehouse!`, { prodId: prod.id, from: (shop.staff.find(s => s.id === job.staffId) || highestBondStaff(shop))?.name });
+                const nutN = biz.materials.find(x => x.id === 'nutrient')?.name || 'Nutrient';
+                const t2N = biz.tools.find(t => t.id === 't2')?.name || 'Mist System';
+                addShopStaffMsg(`Boss! ${t2N} paused for ${prod.name} — out of ${nutN} in Warehouse!`, { prodId: prod.id, from: (shop.staff.find(s => s.id === job.staffId) || highestBondStaff(shop))?.name });
                 keepJobs.push(job);
                 continue;
               }
