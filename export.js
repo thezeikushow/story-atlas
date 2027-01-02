@@ -189,9 +189,10 @@ function docxRunXml(r,defSize,media){
   return`<w:r><w:rPr>${pr.join('')}</w:rPr><w:t xml:space="preserve">${xEsc(r.text||'')}</w:t></w:r>`;
 }
 
-async function exportDocx(pid){
-  const p=await get('projects',pid),ch=await chaptersOf(pid);
+async function exportDocx(pid,chId){
+  const p=await get('projects',pid),all=await chaptersOf(pid),ch=chId?all.filter(x=>x.id===chId):all;
   if(!ch.length)return alert('Belum ada chapter.');
+  const fname=chId?`${safeName(p.title)} - ${safeName(ch[0].title)}`:safeName(p.title);
   const o=layoutOf(p),media=[];
   const jcMap={left:'left',center:'center',right:'right',justify:'both'};
   let bodyXml='';
@@ -255,7 +256,7 @@ async function exportDocx(pid){
     ...(o.footer&&o.num!=='none'?[{name:'word/footer1.xml',data:ftrXml}]:[]),
     ...media.map(m=>({name:m.name,data:m.data}))
   ];
-  download(safeName(p.title)+'.docx',zipFiles(files));
+  download(fname+'.docx',zipFiles(files));
 }
 
 // --- PDF Generator (Vector PDF 1.4, WinAnsiEncoding, Built-in Times Family) ---
@@ -283,9 +284,10 @@ const chW=(ch,b)=>{
 const strW=(s,sz,b)=>{let w=0;for(const c of s)w+=chW(c,b)*sz;return w};
 const fontKey=(b,i)=>b&&i?'F4':b?'F2':i?'F3':'F1';
 
-async function exportPdf(pid){
-  const p=await get('projects',pid),ch=await chaptersOf(pid);
+async function exportPdf(pid,chId){
+  const p=await get('projects',pid),all=await chaptersOf(pid),ch=chId?all.filter(x=>x.id===chId):all;
   if(!ch.length)return alert('Belum ada chapter.');
+  const fname=chId?`${safeName(p.title)} - ${safeName(ch[0].title)}`:safeName(p.title);
   const o=layoutOf(p);
   const W=o.w*CM_PT,H=o.h*CM_PT,T=o.t*CM_PT,B=o.b*CM_PT,L=o.l*CM_PT,R=o.r*CM_PT;
   const HD=Math.max(10,(o.hd??.8)*CM_PT),FD=Math.max(10,(o.fd??.8)*CM_PT);
@@ -453,17 +455,18 @@ async function exportPdf(pid){
   out+=`trailer\n<< /Size ${objs.length+1} /Root ${catId} 0 R >>\nstartxref\n${xrefOff}\n%%EOF`;
   const bytes=new Uint8Array(out.length);
   for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&0xff;
-  download(safeName(p.title)+'.pdf',new Blob([bytes],{type:'application/pdf'}));
+  download(fname+'.pdf',new Blob([bytes],{type:'application/pdf'}));
 }
 
 // Export dialog using Atlas's native modal styling
 window.exportBook=async id=>{
-  const p=await get('projects',id);
+  const p=await get('projects',id),ch=await chaptersOf(id);
   if(!p)return;
-  modal(`<div class="modalhead"><h2>Unduh cadangan</h2><button onclick="closeModal()">Tutup</button></div><p class="muted">${esc(p.title)}</p><div class="actions"><button class="primary" id="exDocx">DOCX (.docx)</button><button id="exPdf">PDF (.pdf)</button></div>`);
-  const b1=document.getElementById('exDocx'),b2=document.getElementById('exPdf');
-  if(b1)b1.onclick=()=>{closeModal();exportDocx(id).catch(e=>alert('Gagal export DOCX: '+e.message))};
-  if(b2)b2.onclick=()=>{closeModal();exportPdf(id).catch(e=>alert('Gagal export PDF: '+e.message))};
+  const opts=`<option value="">Semua chapter (${ch.length})</option>`+ch.map((c,i)=>`<option value="${esc(c.id)}">${i+1}. ${esc(c.title)}</option>`).join('');
+  modal(`<div class="modalhead"><h2>Unduh cadangan</h2><button onclick="closeModal()">Tutup</button></div><p class="muted">${esc(p.title)}</p><div class="field"><label>Pilih chapter</label><select id="exScope">${opts}</select></div><div class="actions"><button class="primary" id="exDocx">DOCX (.docx)</button><button id="exPdf">PDF (.pdf)</button></div>`);
+  const b1=document.getElementById('exDocx'),b2=document.getElementById('exPdf'),sel=document.getElementById('exScope');
+  if(b1)b1.onclick=()=>{const cid=sel?.value||'';closeModal();exportDocx(id,cid).catch(e=>alert('Gagal export DOCX: '+e.message))};
+  if(b2)b2.onclick=()=>{const cid=sel?.value||'';closeModal();exportPdf(id,cid).catch(e=>alert('Gagal export PDF: '+e.message))};
 };
 window.exportDocx=exportDocx;
 window.exportPdf=exportPdf;
