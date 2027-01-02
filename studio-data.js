@@ -1737,7 +1737,7 @@ const AtriaData = (() => {
     const bk = SHOP_BIZ.bakery, pl = SHOP_BIZ.plants;
     const TOP = [[['choco', 'Chocolate', 10], ['strawberry', 'Strawberry', 12], ['cheese', 'Cheese', 12], ['cinnamon', 'Cinnamon', 10]],
       [['almond', 'Almond', 22], ['matcha', 'Matcha', 24], ['blueberry', 'Blueberry', 24]], [['pistachio', 'Pistachio', 38], ['vanilla', 'Vanilla Bean', 40]]];
-    TOP.flat().forEach(([id, name, price]) => bk.materials.push({ id: 'top_' + id, name, icon: 'sugar_box', price, unit: 'pack', desc: name + ' topping.' }));
+    TOP.flat().forEach(([id, name, price]) => bk.materials.push({ id: 'top_' + id, name, icon: 'top_' + id, price, unit: 'pack', desc: name + ' topping.' }));
     bk.products.push(...buildShopProds('bk', [[1, 'Choco Muffin', 95, 1, ['t2']], [1, 'Strawberry Cupcake', 100, 1, ['t2']], [1, 'Strawberry Shortcake', 155, 3, ['t2', 't1']], [2, 'Blueberry Scone', 120, 1, ['t3']], [2, 'Choco Eclair', 225, 4, ['t2', 't3', 't1']]]));
     const seen = [0, 0, 0, 0];
     [...bk.products].sort((a, b) => a.lvl - b.lvl).forEach(p => {

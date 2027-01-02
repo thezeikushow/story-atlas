@@ -3904,7 +3904,16 @@
     shop.supplyOrders = shop.supplyOrders || [];
     shop.supplyCart = shop.supplyCart || [];
     shop.crafting = shop.crafting || [];
-    shop.crafting.forEach(j => { if (!j.status) j.status = 'active'; });
+    shop.crafting.forEach(j => {
+      if (!j.status) j.status = 'active';
+      if (biz.id !== 'plants') {
+        j.useNutrient = false;
+        if (j.status === 'nutrient_wait') j.status = 'waiting';
+      }
+    });
+    if (biz.id !== 'plants') {
+      (shop.staffTasks || []).forEach(tk => { tk.useNutrient = false; });
+    }
     shop.display = shop.display || [];
     // Attach species sprites to existing plant display items if missing
     shop.display.forEach(d => {
@@ -4395,7 +4404,7 @@
         return false;
       }
     }
-    const useNutrient = !!(opts.useNutrient && prod.tools.includes('t2'));
+    const useNutrient = !!(opts.useNutrient && prod.usesNutrient);
     // Verify exact required named seeds, soil, and required Pot Tier!
     const missing = checkShopMissingMats(A.shop, prod, 1);
     if (missing.length) {
@@ -4461,7 +4470,7 @@
       }
     }
     const n = clamp(parseInt(qty, 10) || 1, 1, 99);
-    const canUseNut = !!prod.tools.includes('t2');
+    const canUseNut = !!prod.usesNutrient;
     const wantNut = !!(useNutrient && canUseNut);
     if (useNutrient && !canUseNut) {
       showToast('Nutrient can ONLY be used through Mist System!');
@@ -4794,7 +4803,10 @@
 
       // Retry nutrient-paused Mist System jobs if player stocked Nutrient!
       if (job.status === 'nutrient_wait' && curTool === 't2') {
-        if ((shop.stock.nutrient || 0) >= 1 && shopMachineActiveCount(shop, 't2', job.id) < shopMachineCap(shop, 't2')) {
+        if (!prod.usesNutrient) {
+          job.useNutrient = false;
+          job.status = 'waiting';
+        } else if ((shop.stock.nutrient || 0) >= 1 && shopMachineActiveCount(shop, 't2', job.id) < shopMachineCap(shop, 't2')) {
           shop.stock.nutrient -= 1;
           job.nutrientApplied = true;
           job.status = 'active';
@@ -4812,7 +4824,7 @@
           const nextTool = prod.steps[job.stepIdx].tool;
           const free = shopMachineActiveCount(shop, nextTool, job.id) < shopMachineCap(shop, nextTool);
           if (free && shop.tools?.[nextTool]) {
-            if (nextTool === 't2' && job.useNutrient && !job.nutrientApplied) {
+            if (nextTool === 't2' && prod.usesNutrient && job.useNutrient && !job.nutrientApplied) {
               if ((shop.stock.nutrient || 0) >= 1) {
                 shop.stock.nutrient -= 1;
                 job.nutrientApplied = true;
@@ -4900,7 +4912,7 @@
       const slotOwned = slotId.length === 3 ? !!shop.f2Tools?.[slotId] : !!shop.tools?.[slotId];
       if (!slotOwned) continue;
       if (shopMachineActiveCount(shop, slotId, job.id) < shopMachineCap(shop, slotId)) {
-        if (tid === 't2' && job.useNutrient && !job.nutrientApplied) {
+        if (tid === 't2' && prod.usesNutrient && job.useNutrient && !job.nutrientApplied) {
           if ((shop.stock.nutrient || 0) >= 1) {
             shop.stock.nutrient -= 1;
             job.nutrientApplied = true;
@@ -4966,7 +4978,7 @@
       const activeForTaskNow = shop.crafting.filter(j => j.taskId === task.id && j.status === 'active').length;
       const remAfter = Math.max(0, task.qty - (task.done || 0) - activeForTaskNow);
       const missing = remAfter > 0 ? checkShopMissingMats(shop, prod, remAfter) : [];
-      const needNut = (remAfter > 0 && task.useNutrient) ? Math.max(0, remAfter - (shop.stock.nutrient || 0)) : 0;
+      const needNut = (remAfter > 0 && prod.usesNutrient && task.useNutrient) ? Math.max(0, remAfter - (shop.stock.nutrient || 0)) : 0;
       // Turn-based group chat lock: ONLY 1 unresolved restock request at a time in the whole shop!
       // Next staff (e.g. Dina) may only ask AFTER Boss replies ("Buy from Cash" / "I'll handle it" / "Cancel")!
       const anyPendingRestock = (shop.staffMsgs || []).some(m => m.restockReq && !m.restocked && !m.cancelled);

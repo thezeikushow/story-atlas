@@ -683,8 +683,9 @@ const AtriaUI = (() => {
         return p?.tools?.includes(t.id) ? s + Math.max(0, tk.qty - (tk.done || 0)) : s;
       }, 0);
 
+    const isPlants = biz?.id === 'plants';
     const activity = !lvl ? 'Not Installed'
-      : waitingJobs.some(j => j.status === 'nutrient_wait') ? 'Paused — Nutrient Needed'
+      : (isPlants && waitingJobs.some(j => j.status === 'nutrient_wait')) ? 'Paused — Nutrient Needed'
       : activeJobs.length ? `Running (${activeJobs.length}/${cap} slots occupied)`
       : 'Idle — Ready';
 
@@ -705,11 +706,11 @@ const AtriaUI = (() => {
     const queueHtml = (waitingJobs.length || queuedTasks.length) ? [
       ...waitingJobs.map(j => {
         const p = biz.products.find(x => x.id === j.prodId);
-        const badge = j.status === 'nutrient_wait'
+        const badge = (isPlants && j.status === 'nutrient_wait')
           ? '<span class="qty-b" style="background:#fee2e2;color:#991b1b">NO NUTRIENT</span>'
           : '<span class="qty-b" style="background:#fef3c7;color:#92400e">QUEUED</span>';
         return `<div class="fridge-row">
-          <div class="item-l">${AtriaArt.icon(plantIcon(p, shop))}<div><b>${c.esc(p?.name || j.prodId)}</b><small>Stage ${j.stepIdx + 1}/${p?.steps?.length || 1}${j.useNutrient ? ' · Waiting Nutrient' : ''}</small></div></div>
+          <div class="item-l">${AtriaArt.icon(plantIcon(p, shop))}<div><b>${c.esc(p?.name || j.prodId)}</b><small>Stage ${j.stepIdx + 1}/${p?.steps?.length || 1}${(isPlants && j.useNutrient) ? ' · Waiting Nutrient' : ''}</small></div></div>
           ${badge}
         </div>`;
       }),
@@ -742,7 +743,7 @@ const AtriaUI = (() => {
           <div class="fridge-row" style="padding:7px 9px">
             <div><small class="muted">Assigned Staff</small><b style="display:block;font-size:12.5px">${staffNames}</b></div>
           </div>
-          ${t.id === 't2' ? `<div class="fridge-row" style="padding:6px 9px"><div class="item-l">${AtriaArt.icon('fert_bottle')}<div><b>Nutrient Stock: ${shop.stock?.nutrient || 0}</b><small>Optional grade buff applies ONLY here in Mist System.</small></div></div></div>` : ''}
+          ${(isPlants && t.id === 't2') ? `<div class="fridge-row" style="padding:6px 9px"><div class="item-l">${AtriaArt.icon('fert_bottle')}<div><b>Nutrient Stock: ${shop.stock?.nutrient || 0}</b><small>Optional grade buff applies ONLY here in Mist System.</small></div></div></div>` : ''}
           <div class="fridge-sec">Active Plants (${activeJobs.length}/${cap})</div>
           ${activeHtml}
           <div class="fridge-sec">Production Queue (${totalQueued})</div>
@@ -845,7 +846,7 @@ const AtriaUI = (() => {
     const pid = selProdId || unlockedProds[0]?.id;
     const prod = biz.products.find(p => p.id === pid) || unlockedProds[0];
     if (!prod) return;
-    const canNut = !!prod.tools.includes('t2');
+    const canNut = !!prod.usesNutrient;
     const useNut = !!(wantNut && canNut);
     const reqMap = c.getShopReqMats(biz, prod);
     const dist = c.shopGradeDist(shop, prod, useNut);
@@ -871,10 +872,10 @@ const AtriaUI = (() => {
         <div style="padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--bg);display:grid;gap:2px;margin-bottom:6px">${matHtml}</div>
         <div class="field"><label>Quantity</label><input id="atQtyInp" type="number" min="1" max="99" value="5" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)"></div>
         <div class="field"><label>Jual Sebagai (Channel)</label><select id="atChanSel" style="width:100%;padding:7px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)"><option value="offline">Offline (Walk-in · 0% fee)</option><option value="online">Online (+5% demand · -3% fee)</option></select></div>
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:6px;opacity:${canNut ? 1 : 0.5}">
+        ${biz?.id === 'plants' ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:6px;opacity:${canNut ? 1 : 0.5}">
           <input type="checkbox" id="atNutChk" ${useNut ? 'checked' : ''} ${canNut ? '' : 'disabled'}>
           <span>Use Nutrient in Mist System (Stock: ${shop.stock?.nutrient || 0})${canNut ? '' : ' — Mist System not in recipe'}</span>
-        </label>
+        </label>` : ''}
         <div class="grade-bar" style="margin:4px 0 8px">
           ${dist.filter(d => d.pct > 0.5).map(d => `<div class="grade-seg" style="width:${d.pct.toFixed(1)}%;background:${d.color}">${d.pct >= 12 ? d.g + ' ' + Math.round(d.pct) + '%' : ''}</div>`).join('')}
         </div>
@@ -938,7 +939,7 @@ const AtriaUI = (() => {
       <div class="mini-card" style="text-align:left;max-height:86vh;overflow:auto">
         <div class="item-l" style="margin-bottom:6px">${AtriaArt.icon(plantIcon(prod, shop))}<div><h3 style="margin:0">${c.esc(prod.name)} ${prod.secret ? '<span class="qty-b" style="background:#fef3c7;color:#92400e">LOCKED</span>' : `<span class="qty-b">Lv.${prod.lvl}</span>`}</h3><small>${c.esc(prod.desc)}</small></div></div>
         ${!unlocked ? `<div class="fin-box neg" style="margin-bottom:6px"><small>Milestone Locked</small><b style="font-size:12px">${c.esc(prod.unlock?.label || 'Upgrade shop')}</b></div>` : ''}
-        <small class="muted" style="display:block;margin-bottom:4px">${biz?.id === 'bakery' ? 'Topping' : 'Required Pot Tier'}: <b>${c.esc(potName(biz, prod.potTier))}</b> · Optional Nutrient: <b>${prod.tools.includes('t2') ? 'Eligible (Mist System)' : 'Not eligible'}</b></small>
+        <small class="muted" style="display:block;margin-bottom:4px">${biz?.id === 'bakery' ? 'Topping' : 'Required Pot Tier'}: <b>${c.esc(potName(biz, prod.potTier))}</b>${biz?.id === 'plants' ? ` · Optional Nutrient: <b>${prod.usesNutrient ? 'Eligible (Mist System)' : 'Not eligible'}</b>` : ''}</small>
         <div class="fridge-sec" style="margin:4px 0">Required Materials</div>
         <div style="display:grid;gap:4px;margin-bottom:6px">${matRows}</div>
         <div class="fridge-sec" style="margin:4px 0">Machine Sequence (${prod.steps.length} stage${prod.steps.length > 1 ? 's' : ''})</div>

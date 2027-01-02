@@ -1802,6 +1802,171 @@ window.AtriaIcons = (() => {
       b.rect(5, 10, 14, 2, '#fde68a'); b.rect(5, 13, 14, 2, '#78350f');
       b.rect(5, 8, 14, 2, '#1c1917'); b.line(7, 9, 13, 9, '#facc15'); b.outline(O);
     },
+    bk_choco_muffin: b => {
+      // Fluted golden-kraft paper liner with ribbed depth shadows
+      b.rect(7, 13, 10, 6, '#b88342'); b.rect(8, 13, 8, 6, '#d9aa66');
+      b.line(8, 14, 8, 18, '#a66d28'); b.line(11, 14, 11, 18, '#a66d28');
+      b.line(13, 14, 13, 18, '#a66d28'); b.line(15, 14, 15, 18, '#a66d28');
+      b.line(9, 14, 9, 18, '#f0c888'); b.line(12, 14, 12, 18, '#f0c888');
+      b.rect(7, 18, 10, 1, '#8c561e');
+      // Rich tall domed dark chocolate muffin crown
+      b.ell(12, 10.6, 7.0, 4.2, '#3d1e12'); b.ell(12, 9.6, 6.2, 3.8, '#5c3120');
+      b.ell(11.0, 8.2, 4.0, 2.4, '#7d4630'); b.ell(10.0, 7.2, 2.0, 1.2, '#a36449');
+      // Muffin lip overhang + shadows
+      b.rect(6, 12, 12, 2, '#4a2517'); b.dots([[7,13],[10,13],[14,13],[16,13]], '#2d140b');
+      // Glossy chocolate chips + crumbs
+      b.dots([[8,9],[13,7],[15,10],[11,11],[10,8]], '#260f08');
+      b.dots([[8,8],[13,6],[15,9]], '#9c6650');
+      b.dots([[9,6],[12,9],[16,11]], '#fde68a');
+      b.outline(O);
+    },
+    bk_strawberry_cupcake: b => {
+      // Pleated cream-pastel liner with crisp vertical shading
+      b.rect(7, 13, 10, 6, '#e5d5bc'); b.rect(8, 13, 8, 6, '#f7efe0');
+      b.line(9, 13, 9, 18, '#cfb999'); b.line(12, 13, 12, 18, '#cfb999');
+      b.line(15, 13, 15, 18, '#cfb999'); b.rect(7, 18, 10, 1, '#b89f7d');
+      // Moist golden sponge rim
+      b.rect(6, 12, 12, 2, '#e8b976'); b.line(7, 12, 16, 12, '#f5d29a');
+      // Multi-tier swirled strawberry buttercream frosting
+      b.ell(12, 11.2, 6.6, 2.8, '#e15b84'); b.ell(12, 10.4, 6.0, 2.3, '#fb84a7');
+      b.ell(12, 8.6, 4.8, 2.2, '#f472b6'); b.ell(11.6, 8.0, 4.0, 1.8, '#fda4c0');
+      b.ell(12, 6.6, 3.0, 1.6, '#fbcfe8');
+      // Soft swirl highlight + sprinkles
+      b.line(8, 10, 11, 9, '#ffe4ec'); b.line(10, 8, 12, 7, '#fff1f5');
+      b.dots([[8,11],[14,10],[10,9],[13,11],[15,11]], '#fffdf5');
+      b.dots([[9,10],[13,8]], '#facc15'); b.dots([[11,11]], '#60a5fa');
+      // Fresh strawberry crown with leafy stem
+      b.ell(12, 4.8, 2.0, 2.0, '#be123c'); b.ell(11.5, 4.3, 1.3, 1.2, '#f43f5e');
+      b.set(11, 4, '#fda4af'); b.dots([[12,3],[13,3],[11,3]], '#16a34a'); b.set(12, 2, '#15803d');
+      b.outline(O);
+    },
+    bk_strawberry_shortcake: b => {
+      // Soft drop plate edge / sponge cake base
+      b.rect(4, 15, 16, 3, '#d9a45b'); b.rect(5, 15, 14, 2, '#f3cd8a');
+      // Lower cream & strawberry slice filling
+      b.rect(4, 13, 16, 2, '#fffdf9'); b.rect(4, 14, 16, 1, '#f3e7d8');
+      b.rect(5, 13, 4, 2, '#e11d48'); b.rect(10, 13, 5, 2, '#f43f5e'); b.rect(16, 13, 3, 2, '#e11d48');
+      b.dots([[6,13],[12,13],[17,13]], '#ffe4e6');
+      // Upper golden sponge layer
+      b.rect(4, 10, 16, 3, '#d9a45b'); b.rect(5, 10, 14, 2, '#f7d89c');
+      b.dots([[7,11],[13,11],[17,11]], '#c48a3e');
+      // Thick snow-white whipped cream frosting on top + slight side drip
+      b.rect(4, 7, 16, 3, '#f5eee6'); b.rect(5, 7, 14, 2, '#ffffff');
+      b.ell(6, 9.6, 1.4, 1.2, '#ffffff'); b.ell(18, 9.6, 1.2, 1.0, '#f5eee6');
+      // Piping rosette & glossy whole strawberry with leaves
+      b.ell(11.6, 6.2, 3.6, 1.8, '#e2e8f0'); b.ell(11.6, 5.8, 3.0, 1.4, '#ffffff');
+      b.ell(11.8, 4.4, 2.2, 2.2, '#be123c'); b.ell(11.2, 3.9, 1.5, 1.4, '#f43f5e');
+      b.set(11, 3, '#fda4af'); b.dots([[11,5],[13,5],[12,4]], '#fde047');
+      b.line(13, 3, 15, 2, '#15803d'); b.line(13, 3, 15, 4, '#22c55e');
+      b.outline(O);
+    },
+    bk_blueberry_scone: b => {
+      // Rustic golden-brown baked scone wedge with toasted base
+      b.ell(12, 14.4, 7.6, 4.0, '#8f5920'); b.ell(12, 12.6, 7.2, 4.6, '#c27e36');
+      b.ell(11.6, 11.2, 6.2, 3.8, '#e0a458'); b.ell(11.0, 9.6, 4.6, 2.6, '#f2c986');
+      // Pale crumbly sugar glaze drizzle across crest
+      b.line(8, 9, 15, 9, '#fffdf5'); b.line(9, 10, 14, 11, '#fff8eb');
+      b.dots([[10,8],[13,8],[16,10]], '#fef3c7');
+      // Plump dark-indigo blueberries with violet sheen peeking through
+      b.ell(8.2, 13.0, 1.9, 1.8, '#1e1b4b'); b.ell(8.0, 12.6, 1.3, 1.2, '#3730a3'); b.set(7, 12, '#a5b4fc');
+      b.ell(14.8, 13.2, 1.9, 1.8, '#1e1b4b'); b.ell(14.6, 12.8, 1.3, 1.2, '#4338ca'); b.set(14, 12, '#a5b4fc');
+      b.ell(11.8, 11.4, 1.7, 1.6, '#1e1b4b'); b.ell(11.6, 11.0, 1.1, 1.0, '#4f46e5'); b.set(11, 10, '#c7d2fe');
+      b.dots([[10,15],[13,15],[16,14]], '#784414');
+      b.outline(O);
+    },
+    bk_choco_eclair: b => {
+      // Baked golden choux pastry body with toasted bottom shadow
+      b.ell(12, 13.6, 8.2, 3.8, '#9e6222'); b.ell(12, 12.4, 8.0, 3.6, '#d9994a');
+      b.ell(12, 11.4, 7.6, 2.8, '#f0be73');
+      // Thick piped vanilla pastry cream layer peeking cleanly through the middle
+      b.rect(4, 11, 16, 3, '#f5e7c4'); b.rect(5, 11, 14, 2, '#fffcf2');
+      b.dots([[6,13],[10,13],[14,13],[18,13]], '#e6cfa1');
+      // Glossy dark chocolate ganache glaze on top with soft drips
+      b.ell(12, 9.2, 7.8, 2.8, '#2b130a'); b.ell(12, 8.6, 7.4, 2.3, '#4e2719');
+      b.ell(6, 10.6, 1.1, 1.3, '#3b1c11'); b.ell(12, 10.8, 1.2, 1.2, '#3b1c11'); b.ell(17, 10.5, 1.0, 1.2, '#3b1c11');
+      // Crisp diagonal specular sheen streaks on chocolate glaze
+      b.line(6, 8, 10, 8, '#854e39'); b.line(13, 8, 17, 8, '#854e39');
+      b.line(7, 7, 9, 7, '#b57b63'); b.line(14, 7, 16, 7, '#b57b63');
+      b.dots([[9,9],[15,9]], '#1f0c06');
+      b.outline(O);
+    },
+
+    // --- Bakery Toppings (9 unique 24x24 icons for Atlo Supply) ---
+    top_choco: b => {
+      // Foil wrapper bottom + dark chocolate bar squares with bevels
+      b.rect(5, 12, 14, 7, '#cbd5e1'); b.rect(6, 13, 12, 5, '#e2e8f0'); b.line(6, 12, 18, 12, '#94a3b8');
+      b.rect(6, 4, 12, 9, '#3b1c11'); b.rect(7, 5, 4, 3, '#6b3826'); b.rect(13, 5, 4, 3, '#6b3826');
+      b.rect(7, 9, 4, 3, '#542a1b'); b.rect(13, 9, 4, 3, '#542a1b');
+      b.line(7, 5, 10, 5, '#9c624d'); b.line(13, 5, 16, 5, '#9c624d'); b.line(7, 9, 10, 9, '#854e39');
+      b.outline(O);
+    },
+    top_strawberry: b => {
+      // Plump ruby strawberry with seeds, highlight & green calyx
+      b.ell(12, 13.0, 5.8, 5.4, '#9f1239'); b.ell(11.6, 12.2, 5.0, 4.6, '#e11d48');
+      b.ell(10.0, 10.6, 2.0, 2.2, '#fb7185'); b.set(9, 10, '#ffe4e6');
+      b.dots([[11,13],[14,12],[12,16],[15,15],[9,14]], '#fde047');
+      b.ell(12, 7.2, 4.4, 1.8, '#15803d'); b.line(9, 6, 12, 8, '#22c55e'); b.line(15, 6, 12, 8, '#22c55e');
+      b.line(12, 5, 12, 7, '#166534');
+      b.outline(O);
+    },
+    top_cheese: b => {
+      // Golden Swiss cheese wedge with carved round holes
+      b.rect(4, 11, 16, 7, '#d97706'); b.rect(5, 12, 14, 5, '#facc15');
+      b.ell(12, 10.6, 7.6, 3.2, '#eab308'); b.ell(12, 9.8, 6.8, 2.6, '#fef08a');
+      b.ell(8.6, 14.2, 1.6, 1.4, '#b45309'); b.ell(14.8, 13.4, 1.9, 1.6, '#b45309');
+      b.ell(11.8, 15.8, 1.2, 1.0, '#ca8a04'); b.ell(12.2, 9.6, 1.4, 1.0, '#eab308');
+      b.outline(O);
+    },
+    top_cinnamon: b => {
+      // Two crossed coiled cinnamon sticks tied with twine
+      b.line(5, 17, 17, 6, '#5c2d16'); b.line(6, 18, 18, 7, '#8c4a27'); b.line(6, 17, 17, 6, '#b56d45');
+      b.line(6, 7, 18, 17, '#4a2310'); b.line(7, 6, 19, 16, '#7a3f20'); b.line(7, 7, 18, 16, '#a6603a');
+      b.rect(10, 10, 4, 4, '#eab308'); b.line(11, 10, 11, 14, '#fef08a');
+      b.dots([[8,18],[15,18],[12,17]], '#b45309');
+      b.outline(O);
+    },
+    top_almond: b => {
+      // Pair of roasted teardrop almonds + sliced cream almond
+      b.ell(9.2, 12.6, 4.0, 5.4, '#783f1a'); b.ell(8.8, 12.0, 3.2, 4.4, '#b56f36');
+      b.line(8, 9, 8, 14, '#8c4d21'); b.line(10, 10, 10, 15, '#8c4d21'); b.set(7, 10, '#e0a970');
+      b.ell(15.2, 13.6, 3.6, 4.6, '#b56f36'); b.ell(15.0, 13.2, 2.8, 3.8, '#f5e1c0');
+      b.ell(14.6, 12.4, 1.4, 2.0, '#fff9eb');
+      b.outline(O);
+    },
+    top_matcha: b => {
+      // Ceramic matcha bowl filled with vibrant jade powder mound + scoop
+      b.ell(12, 11.4, 5.2, 3.8, '#15803d'); b.ell(12, 10.6, 4.4, 3.0, '#4ade80');
+      b.ell(11.0, 9.6, 2.2, 1.6, '#86efac'); b.dots([[14,10],[10,11]], '#22c55e');
+      b.ell(12, 14.6, 7.2, 4.2, '#475569'); b.rect(6, 12, 12, 4, '#64748b');
+      b.rect(7, 12, 10, 2, '#94a3b8'); b.line(14, 7, 18, 11, '#d9a45b');
+      b.outline(O);
+    },
+    top_blueberry: b => {
+      // Cluster of three plump indigo blueberries with dusty blue sheen & leaf
+      b.line(12, 8, 16, 6, '#15803d'); b.line(13, 8, 16, 8, '#22c55e');
+      b.ell(9.0, 14.0, 3.6, 3.4, '#1e1b4b'); b.ell(8.6, 13.4, 2.8, 2.6, '#3730a3'); b.set(7, 12, '#a5b4fc');
+      b.ell(15.0, 14.2, 3.5, 3.3, '#1e1b4b'); b.ell(14.6, 13.6, 2.7, 2.5, '#4338ca'); b.set(14, 12, '#a5b4fc');
+      b.ell(12.0, 10.6, 3.8, 3.6, '#1e1b4b'); b.ell(11.6, 10.0, 3.0, 2.8, '#4f46e5'); b.set(10, 9, '#c7d2fe');
+      b.dots([[12,13],[9,16],[15,16]], '#1e1b4b');
+      b.outline(O);
+    },
+    top_pistachio: b => {
+      // Two cracked ivory pistachio shells exposing bright green kernels
+      b.ell(8.8, 12.6, 3.8, 4.8, '#a8a29e'); b.ell(8.8, 12.4, 3.2, 4.2, '#f5f0e1');
+      b.ell(8.8, 12.2, 2.0, 2.8, '#4d7c0f'); b.ell(8.4, 11.8, 1.4, 2.0, '#84cc16'); b.set(8, 11, '#bef264');
+      b.ell(15.4, 13.4, 3.6, 4.4, '#a8a29e'); b.ell(15.4, 13.2, 3.0, 3.8, '#e7e2d1');
+      b.ell(15.4, 13.0, 1.8, 2.6, '#3f6212'); b.ell(15.0, 12.6, 1.3, 1.9, '#65a30d'); b.set(14, 12, '#bef264');
+      b.outline(O);
+    },
+    top_vanilla: b => {
+      // Dark cured glossy vanilla bean pods with creamy blossom flower
+      b.line(5, 16, 18, 8, '#291712'); b.line(5, 17, 18, 9, '#4a2c22'); b.line(6, 16, 17, 9, '#6e4537');
+      b.line(7, 18, 19, 12, '#1f100c'); b.line(7, 19, 19, 13, '#3b2119');
+      // Vanilla orchid star blossom on top-left
+      b.ell(9.0, 9.0, 3.4, 1.6, '#fef3c7'); b.ell(9.0, 9.0, 1.6, 3.4, '#fef3c7');
+      b.ell(9.0, 9.0, 2.2, 2.2, '#fffdf5'); b.ell(9.0, 9.0, 1.1, 1.1, '#f59e0b');
+      b.outline(O);
+    },
 
     // --- Copy & Print (25/25) ---
     cp_doc_copies: b => {
