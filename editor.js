@@ -11,8 +11,11 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .pg table{width:100%;border-collapse:collapse;clear:both}.pg td{border:1px solid #888;padding:0 4px;height:20px;vertical-align:top}
 #editor .paper{isolation:isolate;box-shadow:none;background:var(--sheet)}#editor .paper .ebody{position:relative;z-index:0;}
 #editor .paper h2{margin:0 0 20px}.gapf{float:left;clear:both;width:0;pointer-events:none;user-select:none}
-#editor .paper hr.pb{display:block;width:100%;margin:0;border:0;background:none;clear:both;pointer-events:none}
-.mtab{display:inline-block;width:1.27cm;height:1px;overflow:hidden;vertical-align:baseline;pointer-events:none;user-select:none}
+#editor .paper .ebody>div,#editor .paper .ebody>p,#editor .paper .ebody>hr,#editor .paper .ebody>blockquote,#editor .paper .ebody>ul,#editor .paper .ebody>ol{clear:both}
+#editor .paper hr.pb{display:block;width:100%;margin:0;border:0;background:none;clear:both;pointer-events:none;box-sizing:border-box}
+#editor .paper .blankpg{min-height:1.5em}
+#ecaret{position:absolute;width:2px;background:var(--accent);border-radius:1px;z-index:7;pointer-events:none;animation:ecblink 1s steps(1) infinite}
+@keyframes ecblink{0%,49%{opacity:1}50%,100%{opacity:0}}
 .gband{position:absolute;left:-2px;right:-2px;background:var(--bg);box-shadow:inset 0 6px 6px -6px #0005,inset 0 -6px 6px -6px #0005;z-index:3;user-select:none}
 .mhd,.mft,.rpn{position:absolute;min-height:20px;line-height:20px;font:italic 12px 'Noto Serif',serif;color:#999;z-index:4;outline:0;user-select:none}.mhd[contenteditable=true]{outline:1px dashed var(--accent);user-select:text}
 #editor{overflow:hidden;overscroll-behavior:contain;transition:height .24s cubic-bezier(.22,1,.36,1),top .24s cubic-bezier(.22,1,.36,1)}
@@ -127,6 +130,8 @@ const undo=()=>{const x=hist.pop();if(!x)return;b.innerHTML=x.h;sel=null;stamp=0
 const removeNearGaps=()=>{const s=getSelection();if(!s.rangeCount||!b.contains(s.anchorNode))return;if(!s.isCollapsed){const r=s.getRangeAt(0);b.querySelectorAll('.gapf').forEach(n=>{if(r.intersectsNode(n))n.remove()});return}let node=s.anchorNode;if(node.nodeType===3){if(s.anchorOffset>0)return;while(node&&node!==b&&!node.previousSibling)node=node.parentNode}let prev=node===b?b.childNodes[s.anchorOffset-1]:node?.previousSibling;while(prev&&prev.classList?.contains('gapf')){const rm=prev;prev=prev.previousSibling;rm.remove()}if(prev&&prev.lastChild?.classList?.contains('gapf')){while(prev.lastChild?.classList?.contains('gapf'))prev.lastChild.remove()}};
 b.addEventListener('beforeinput',v=>{if(v.inputType==='historyUndo'){v.preventDefault();return undo()}snap(v.inputType!=='insertText');if(/Paste/.test(v.inputType))b.querySelectorAll('.gapf').forEach(n=>n.remove());else if(/^delete/.test(v.inputType)||!getSelection().isCollapsed)removeNearGaps()});
 b.querySelectorAll('[contenteditable]').forEach(n=>n.removeAttribute('contenteditable'));b.querySelectorAll('[style*=user-select]').forEach(n=>n.style.userSelect='');
+// Convert any old non-editable .mtab spans into normal editable EM spaces (3em = 1.27cm, MS Word tab stop)
+b.querySelectorAll('.mtab').forEach(n=>n.replaceWith(document.createTextNode('\u2003\u2003\u2003')));
 const dirty=()=>{$e('#e_state').textContent='Menyimpan…';clearTimeout(timer);timer=setTimeout(save,600);later(180)};
 const later=(ms=120)=>{clearTimeout(lt);lt=setTimeout(layout,ms)};
 const caretY=()=>{const s=getSelection();if(!s.rangeCount||document.activeElement!==b||!b.contains(s.anchorNode))return null;const r=s.getRangeAt(0).cloneRange();r.collapse(true);const rect=r.getClientRects()[0]||r.getBoundingClientRect();if(!rect||(!rect.height&&!rect.top))return null;return rect.top-wrap.getBoundingClientRect().top};
@@ -136,14 +141,14 @@ function layout(){if(!e.isConnected||paper.querySelector('.mhd[contenteditable=t
  const gap=(n,at)=>{const a=document.createElement('i'),z=document.createElement('i');a.className=z.className='gapf';a.contentEditable=z.contentEditable='false';a.style.height=at+'px';z.style.cssText=`width:100%;height:${GAP}px`;/^(IMG|TABLE|HR)$/.test(n.tagName)?n.before(a,z):last?last.after(a,z):n.prepend(a,z);last=z};
  let last;
  for(const n of [...b.children]){if(n.matches('img[data-wrap=behind],img[data-wrap=front]'))continue;if(n.matches('hr.pb')){const ny=Math.max(0,y(n)),cur=Math.max(pages,Math.floor(ny/STEP)+1),h=Math.min(STEP,Math.max(0,cur*STEP-ny));n.style.height=h+'px';pages=cur+1;last=null;continue}
-  last=null;let bound=pages*CH+(pages-1)*GAP;while(y(n)+n.offsetHeight>bound&&pages<500){const whole=/^(IMG|TABLE)$/.test(n.tagName);gap(n,whole?0:Math.max(0,bound-(last?bound-STEP+GAP:y(n))));pages++;bound+=STEP}}
+  last=null;let bound=pages*CH+(pages-1)*GAP;const lh=parseFloat(getComputedStyle(n).lineHeight)||24;while(y(n)+n.offsetHeight>bound&&pages<500){const whole=/^(IMG|TABLE)$/.test(n.tagName);const raw=Math.max(0,bound-(last?bound-STEP+GAP:y(n)));const at=whole?0:Math.max(0,Math.floor(raw/lh)*lh);gap(n,at);pages++;bound+=STEP}}
  paper.style.height=T+pages*STEP-GAP+B+'px';
  for(let p=0;p<pages;p++){const t=p*STEP;paper.insertAdjacentHTML('beforeend',marks(G,project,p,L,t,'m')+(p<pages-1?`<div class="gband" style="top:${t+H}px;height:${STEP-H}px"></div>`:''))}
  b.querySelectorAll('img[data-wrap=behind],img[data-wrap=front]').forEach(i=>{i.style.left=i.dataset.x+'px';i.style.top=(+i.dataset.p*STEP+ +i.dataset.y-(b.offsetTop-T))+'px'});
  b.querySelectorAll('img[data-wrap=tight],img[data-wrap=through]').forEach(i=>{i.style.shapeOutside=`url(${i.src})`;i.style.shapeMargin=i.dataset.wrap==='tight'?'6px':'0px'});
  scale=Math.min(1.4,(wrap.clientWidth-16)/W)||1;paper.style.transform=`scale(${scale})`;sizer.style.width=W*scale+'px';sizer.style.height=paper.offsetHeight*scale+'px';
  if(cy0!==null){const cy1=caretY();if(cy1!==null&&Math.abs(cy1-cy0)>2)wrap.scrollTop=top+(cy1-cy0);else wrap.scrollTop=top}else wrap.scrollTop=top;
- mark()}
+ mark();showCaret()}
 const rect=n=>{const p=paper.getBoundingClientRect(),r=n.getBoundingClientRect();return{x:(r.left-p.left)/scale,y:(r.top-p.top)/scale,w:r.width/scale,h:r.height/scale,r}};
 const angle=n=>parseFloat((n.style.transform.match(/rotate\(([-\d.]+)/)||[])[1])||0;
 function mark(){paper.querySelector('#isel')?.remove();document.getElementById('itool')?.remove();if(!sel||!b.contains(sel))return sel=null;const q=rect(sel),s=document.createElement('div');s.id='isel';const free=/behind|front/.test(sel.dataset.wrap);
@@ -179,10 +184,12 @@ tool.onclick=v=>{const k=v.target.closest('button')?.dataset.k;if(!k)return;if(k
  restore();snap(1);if(k==='align'){al=(al+1)%4;document.execCommand(AL[al][0]);bar()}else if(k==='hl'){const s=getSelection();if(!s.rangeCount)return;const r=s.getRangeAt(0);
   if(marked(r).length){if(!r.collapsed)document.execCommand('hiliteColor',false,'transparent');if(r.collapsed)marked(r).forEach(n=>n.style.backgroundColor='')}else document.execCommand('hiliteColor',false,'#ffe066')}else document.execCommand(k);dirty();state()};
 const keep=()=>{const s=getSelection();if(s.rangeCount&&b.contains(s.anchorNode))range=s.getRangeAt(0).cloneRange();if(e.isConnected)state()};document.addEventListener('selectionchange',keep);
+// Ghost blinking caret shown while Layout/Font panel blurs the editor
+const showCaret=()=>{paper.querySelector('#ecaret')?.remove();if(!openPanel||!range||!b.contains(range.startContainer))return;try{const rc=range.cloneRange();rc.collapse(true);const r=rc.getClientRects()[0]||rc.getBoundingClientRect(),pr=paper.getBoundingClientRect();if(!r||(!r.height&&!r.top))return;const dot=document.createElement('i');dot.id='ecaret';dot.style.cssText=`left:${(r.left-pr.left)/scale}px;top:${(r.top-pr.top)/scale}px;height:${Math.max(16,r.height/scale)}px`;paper.append(dot)}catch(err){}};
 // Smooth bottom sheet helper for Layout & Font panels
 let panelTimer;
-function closePanel(){clearTimeout(panelTimer);openPanel='';state();const old=e.querySelector('.epanel');if(!old)return;old.classList.remove('open');panelTimer=setTimeout(()=>old.remove(),280)}
-function mountPanel(el,kind){clearTimeout(panelTimer);const old=e.querySelector('.epanel');const reuse=old&&old.id===el.id;if(old&&!reuse)old.remove();openPanel=kind;state();if(reuse){old.innerHTML=el.innerHTML;return old}e.insertBefore(el,tool);void el.offsetHeight;requestAnimationFrame(()=>el.classList.add('open'));return el}
+function closePanel(){clearTimeout(panelTimer);openPanel='';paper.querySelector('#ecaret')?.remove();state();const old=e.querySelector('.epanel');if(!old)return;old.classList.remove('open');panelTimer=setTimeout(()=>old.remove(),280)}
+function mountPanel(el,kind){clearTimeout(panelTimer);const old=e.querySelector('.epanel');const reuse=old&&old.id===el.id;if(old&&!reuse)old.remove();openPanel=kind;state();showCaret();if(reuse){old.innerHTML=el.innerHTML;return old}e.insertBefore(el,tool);void el.offsetHeight;requestAnimationFrame(()=>{el.classList.add('open');setTimeout(showCaret,60)});return el}
 // Font size in pt: selection, or next text typed
 let ptSet=0;const sized=()=>{if(ptSet)b.querySelectorAll('font[size="7"]').forEach(f=>{f.removeAttribute('size');f.style.fontSize=ptSet+'pt'})};
 const applyPt=val=>{pt=Math.max(8,Math.min(36,Math.round((parseFloat(val)||12)*2)/2));ptSet=pt;restore();snap(1);document.execCommand('styleWithCSS',false,false);document.execCommand('fontSize',false,'7');sized();dirty();const p=$e('#fnt');if(p){p.querySelector('.pbadge').textContent=pt+' pt';p.querySelector('input[type=number]').value=pt;p.querySelector('input[type=range]').value=pt;p.querySelectorAll('.fgrid button').forEach(btn=>btn.classList.toggle('on',+btn.dataset.pt===pt))}};
@@ -192,7 +199,9 @@ function showFont(){b.blur();const el=document.createElement('div');el.id='fnt';
  p.onclick=v=>{const t=v.target.closest('button');if(!t)return;if(t.dataset.v==='close')return closePanel();if(t.dataset.pt)return applyPt(t.dataset.pt);if(t.dataset.d)return applyPt(pt+ +t.dataset.d)};
  p.querySelector('input[type=range]').oninput=v=>applyPt(v.target.value);
  p.querySelector('input[type=number]').onchange=v=>applyPt(v.target.value)}
-const insertTab=(replaceRange)=>{const sp=document.createElement('span');sp.className='mtab';sp.contentEditable='false';sp.textContent='\u00a0';const s=getSelection();if(!s.rangeCount)return;const r=replaceRange||s.getRangeAt(0);r.deleteContents();r.insertNode(sp);const nr=document.createRange();nr.setStartAfter(sp);nr.collapse(true);s.removeAllRanges();s.addRange(nr);range=nr.cloneRange()};
+// Plain editable EM spaces (3em = 48px = 1.27cm, exact MS Word default tab stop) — never blocks cursor or backspace
+const TAB='\u2003\u2003\u2003';
+const insertTab=(replaceRange)=>{const s=getSelection();if(!s.rangeCount)return;if(replaceRange){s.removeAllRanges();s.addRange(replaceRange)}document.execCommand('insertText',false,TAB);if(s.rangeCount)range=s.getRangeAt(0).cloneRange()};
 b.addEventListener('keydown',v=>{if(v.key==='Tab'){v.preventDefault();snap(1);insertTab();dirty()}});
 b.oninput=ev=>{sized();if(ev.inputType!=='deleteContentBackward'&&ev.inputType!=='deleteContentForward'){const s=getSelection();if(s.rangeCount&&s.isCollapsed&&b.contains(s.anchorNode)){const n=s.anchorNode,off=s.anchorOffset;if(n.nodeType===3&&off>=3&&/^[ \u00a0]{3}$/.test(n.data.slice(off-3,off))){const r=document.createRange();r.setStart(n,off-3);r.setEnd(n,off);snap(1);insertTab(r)}}}dirty()};
 // Layout panel: Margins, Size, and Breaks only, with reference-style icons
