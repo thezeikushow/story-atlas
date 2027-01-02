@@ -60,7 +60,7 @@ const act={
   if(bpName){h.modeling={name:bpName,end:Date.now()+20*6e4};save();}
  },
  selMat(k,mat){data()[k].selMat=mat;save()},
- print(k,q){const h=data()[k],x=h.job,rest=x.qty-(x.printed||0),n=Math.max(1,Math.min(rest,parseInt(q,10)||rest));if(x.run)return;const mat=h.selMat&&K[k].mats[h.selMat]?h.selMat:x.mat;const kg=need(k,x,n);if((h.stock[mat]||0)<kg)return c().showToast(L(`Butuh ${kg} kg ${mat}`,`Need ${kg} kg ${mat}`));h.stock[mat]=Math.round((h.stock[mat]-kg)*10)/10;x.run={n,mat,end:Date.now()+Math.max(1/6,hours(k,x)*n/x.qty)*H};if(x.status!=='Overdue')x.status='In Production';note('Produksi batch dimulai','Batch production started')},
+ print(k,q){const h=data()[k],x=h.job,rest=x.qty-(x.printed||0),n=Math.max(1,Math.min(rest,parseInt(q,10)||rest));if(x.run)return;const mat=h.selMat&&K[k].mats[h.selMat]?h.selMat:x.mat;const kg=need(k,x,n);if((h.stock[mat]||0)<kg)return c().showToast(L(`Butuh ${kg} kg ${mat}`,`Need ${kg} kg ${mat}`));h.stock[mat]=Math.round((h.stock[mat]-kg)*10)/10;const dur=Math.max(1/6,hours(k,x)*n/x.qty)*H,now=Date.now();x.run={n,mat,start:now,end:now+dur};if(x.status!=='Overdue')x.status='In Production';note('Produksi batch dimulai','Batch production started')},
  collect(k){const x=data()[k].job;if(!x.run||Date.now()<x.run.end)return;const g=grades(k,{qty:x.run.n});x.g=x.g||{S:0,A:0,B:0,C:0};for(const z in g)x.g[z]+=g[z];x.printed=(x.printed||0)+x.run.n;delete x.run;save()},
  gift(k){const I=data(),x=I[k].job,A=c().A,day=new Date().toDateString();I.gifted=I.gifted||{};if(I.gifted[x.company]===day)return c().showToast(L('Gift hari ini sudah dikirim','Gift already sent today'));const r=wanted(x.company);if(!have(r.id))return c().showToast(L('Masak dulu: ','Cook it first: ')+r.name);
   const box=A.freezer?.[r.id]>0?A.freezer:A.fridge;if(--box[r.id]<=0)delete box[r.id];I.gifted[x.company]=day;reward(k,x.company,.25);note(`${r.name} terkirim ke ${x.name}`,`${r.name} sent to ${x.name}`)},
@@ -109,6 +109,14 @@ function contract(k){
  </div><div style="border-top:1px solid #e5e7eb">${rowHtml}</div>${acts}${giftHtml}`;
 }
 function ensure(k){const h=data()[k];const ownedPool=pool(k);if(!h.job||(h.job.status==='Proposal'&&!ownedPool.includes(h.job.product))){h.job=offer(k);save()}return h.job}
+const liveDone=(k,x)=>{
+ if(!x) return 0;
+ const base=x.printed||0;
+ if(!x.run) return base;
+ const dur=Math.max(1,x.run.end-(x.run.start||(x.run.end-Math.max(1/6,hours(k,x)*x.run.n/x.qty)*H)));
+ const frac=Math.max(0,Math.min(1,(Date.now()-(x.run.end-dur))/dur));
+ return Math.min(x.qty,base+Math.floor(x.run.n*frac));
+};
 const matIcon=m=>({'PA12':'mat_pa12','PA11':'mat_pa11','TPU Powder':'mat_tpu','TPU':'mat_tpu','Glass-Filled Nylon':'mat_gf','Carbon-Filled Nylon':'mat_cf','Polypropylene (PP)':'mat_pp','PA12 Glass Beads':'mat_pa12gb'}[m]||'mat_pa12');
 let shown=null;
 function studioBody(k){
@@ -148,12 +156,12 @@ function studioBody(k){
   }).join('');
   let jobHtml=`<p class="muted" style="margin:6px 0">${L('Belum ada kontrak aktif. Tanda tangani di AtloBook → Project VIP.','No contract yet. Sign one in AtloBook → Project VIP.')}</p>`;
   if(signed){
-   const done=x.printed||0,rest=x.qty-done;
+   const done=x.printed||0,prog=liveDone(k,x),rest=x.qty-done;
    let pAct='';
-   if(x.run) pAct=Date.now()<x.run.end?`<span class="qty-b">${x.run.n}u · ${left(x.run.end)}</span>`:`<button class="btn-solid" data-a="collect" data-k="${k}">${L(`Ambil ${x.run.n}u`,`Collect ${x.run.n}u`)}</button>`;
+   if(x.run) pAct=Date.now()<x.run.end?`<span class="qty-b">${left(x.run.end)}</span>`:`<button class="btn-solid" data-a="collect" data-k="${k}">${L(`Ambil ${x.run.n}u`,`Collect ${x.run.n}u`)}</button>`;
    else if(rest>0) pAct=(x.modelEnd&&Date.now()>=x.modelEnd)?`<div style="display:flex;align-items:center;gap:4px"><input type="number" data-qty min="1" max="${rest}" value="${rest}" style="width:52px;height:30px;text-align:center;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"><button class="btn-solid" data-a="print" data-k="${k}">${L('Cetak','Print')}</button></div>`:`<span class="chip-btn" style="opacity:.6">${L('Model dulu','Model First')}</span>`;
    else pAct=`<button class="btn-solid" data-a="deliver" data-k="${k}">${L('Kirim','Deliver')}</button>`;
-   jobHtml=`<div class="fridge-row"><div class="item-l">${AtriaArt.icon(bpIcon(x.product))}<div><b>${x.product}</b><small>${done}/${x.qty} unit · ${selM} · ${need(k,x,Math.max(1,rest))} kg</small><small>Deadline: ${fmt(x.due)}</small></div></div>${pAct}</div>`;
+   jobHtml=`<div class="fridge-row"><div class="item-l">${AtriaArt.icon(bpIcon(x.product))}<div><b>${x.product}</b><small>${prog}/${x.qty} unit · ${selM} · ${need(k,x,Math.max(1,rest))} kg</small><small>Deadline: ${fmt(x.due)}</small></div></div>${pAct}</div>`;
   }
   body=`<div class="fridge-sec">${L('PILIH MATERIAL & STOK','SELECT MATERIAL & STORAGE')} (MAX ${cap} KG)</div>${matRows}<button class="chip-btn" style="width:100%;margin:4px 0 8px" data-a="atlopedia">${L('Beli Material di Atlopedia →','Buy Materials in Atlopedia →')}</button><div class="fridge-sec">${k.toUpperCase()} BATCH PRINT</div>${jobHtml}`;
  } else {
@@ -166,7 +174,7 @@ function draw(){
  const v=document.getElementById('indVeil');if(!v)return;const{k,mode}=shown;
  if(mode==='studio'){
   const h=data()[k], x=h?.job, lv=lvlOf(k), cap=capOf(k), tab=shown.tab||'Blueprint';
-  const sub=x&&x.signed?`Lv.${lv}/5 · ${x.company} · ${x.printed||0}/${x.qty} unit`:`Lv.${lv}/5 · Max ${cap} kg · ${L('Batch Industri','Industrial Batch')}`;
+  const sub=x&&x.signed?`Lv.${lv}/5 · ${x.company} · ${liveDone(k,x)}/${x.qty} unit`:`Lv.${lv}/5 · Max ${cap} kg · ${L('Batch Industri','Industrial Batch')}`;
   const tabs=[['Blueprint','Blueprint'],['Print','Print'],['Attachment','Attachment']];
   // Build modal shell ONCE so switching tabs never re-plays the popup animation!
   if(!v.querySelector('.fridge-card')){
