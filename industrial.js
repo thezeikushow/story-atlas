@@ -92,7 +92,7 @@ let shown=null;
 function studio(k){
  const d=K[k],h=data()[k],I=data(),x=h.job,tab=shown.tab||'Blueprint',ico=k==='sls'?'slsPrinter':'mjfPrinter';
  const tabs=[['Blueprint',L('Blueprint','Blueprint')],['Print',L('Print','Print')],['Attachment',L('Attachment','Attachment')],['Storage',L('Storage','Storage')]];
- const tabBar=`<div class="atlo-tabs">${tabs.map(([id,lbl])=>`<button class="atlo-tab ${tab===id?'on':''}" data-a="tab" data-k="${k}" data-v="${id}">${lbl}</button>`).join('')}</div>`;
+ const tabBar=`<div class="s3d-tabs">${tabs.map(([id,lbl])=>`<button class="${tab===id?'on':''}" data-a="tab" data-k="${k}" data-v="${id}">${lbl}</button>`).join('')}</div>`;
  const debtHtml=I.debt?`<div class="fridge-row" style="border-color:#dc2626;margin-bottom:8px"><div><b>${L('Utang penalti','Penalty debt')}</b><small style="color:#dc2626">${I.debt} ATLO</small></div></div>`:'';
  if(!owned(k)) return `${tabBar}<p class="muted" style="margin:12px 0">${L(`Beli mesin ${k.toUpperCase()} di Marketplace dulu.`,`Buy the ${k.toUpperCase()} machine in the Marketplace first.`)}</p>`;
  const signed=x&&x.signed;
@@ -124,14 +124,14 @@ function studio(k){
    return `<div class="fridge-row"><div class="item-l">${AtriaArt.icon(ico)}<div style="min-width:0;flex:1"><b>${m}</b><small>${p} ATLO/kg · Stock: ${have}/${d.cap} kg</small><div style="display:inline-flex;align-items:center;gap:4px;margin-top:5px"><button type="button" class="chip-btn" style="padding:2px 8px;min-width:26px" onclick="const e=document.getElementById('indS_${k}_${mid}');if(e)e.value=Math.max(0.5,Math.round((parseFloat(e.value||1)-0.5)*10)/10)">−</button><input type="number" id="indS_${k}_${mid}" data-m="${m}" min="0.1" max="${rem||d.cap}" step="0.5" value="${rem>0?Math.min(1,rem):0}" ${rem<=0?'disabled':''} style="width:48px;height:26px;text-align:center;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:12px"><button type="button" class="chip-btn" style="padding:2px 8px;min-width:26px" onclick="const e=document.getElementById('indS_${k}_${mid}');if(e)e.value=Math.min(${rem},Math.round((parseFloat(e.value||1)+0.5)*10)/10)">+</button><small>kg</small></div></div></div><button class="btn-solid" data-a="buy" data-k="${k}" data-v="${m}" ${rem<=0?'disabled':''}>${rem<=0?L('Penuh','Full'):L('Beli','Buy')}</button></div>`;
   }).join('');
  }
- return `${tabBar}${debtHtml}<div style="display:grid;gap:6px;margin-top:6px">${body}</div>`;
+ return `${tabBar}${debtHtml}<div class="s3d-body">${body}</div>`;
 }
 function goods(k){const h=data()[k],I=data();return `<h3>Blueprint</h3>${BP[k].map(([n,p])=>(I.bp||[]).includes(n)?`<p>✓ ${n}</p>`:b('bp',k,`${n} · ${p} ATLO`,n)).join(' ')}<h3>Material (max ${K[k].cap} kg)</h3>${Object.entries(K[k].mats).map(([m,p])=>`<p>${m} · ${p}/kg<br><b>${h.stock[m]||0}/${K[k].cap} kg</b> <input type="number" min="0.1" max="${K[k].cap}" step="0.5" data-m="${m}" value="1" style="width:70px"> ${b('buy',k,L('Beli','Buy'),m)}</p>`).join('')}`}
 function draw(){const v=document.getElementById('indVeil');if(!v)return;const{k,mode}=shown;
  if(mode==='studio'){
-  const ico=k==='sls'?'slsPrinter':'mjfPrinter', h=data()[k], x=h?.job;
+  const h=data()[k], x=h?.job;
   const sub=x&&x.signed?`${x.company} · ${x.printed||0}/${x.qty} unit`:`Max ${K[k].cap} kg · ${L('Batch Industri','Industrial Batch')}`;
-  v.innerHTML=`<div class="fridge-card"><div class="ship-top"><div class="fridge-title">${AtriaArt.icon(ico)}<div><h3>3D Studio · ${k.toUpperCase()}</h3><small>${sub}</small></div></div><button class="ship-x" data-a="close">x</button></div>${studio(k)}<button class="chip-btn" style="width:100%;margin-top:10px" data-a="close">← ${L('Kembali','Back')}</button></div>`;
+  v.innerHTML=`<div class="fridge-card"><div class="ship-top"><div class="fridge-title">${AtriaArt.icon('studio3d')}<div><h3>3D Studio · ${k.toUpperCase()}</h3><small>${sub}</small></div></div><button class="ship-x" data-a="close">x</button></div>${studio(k)}<button class="chip-btn" style="width:100%;flex:none" data-a="close">← ${L('Kembali','Back')}</button></div>`;
  } else if(mode==='book'){
   const ico=k==='sls'?'slsPrinter':'mjfPrinter';
   v.innerHTML=`<div style="background:#ffffff;color:#0f172a;width:100%;max-width:420px;margin:auto;border-radius:16px;overflow:hidden;border:2px solid #1877f2;box-shadow:0 20px 50px rgba(0,0,0,.45)">
