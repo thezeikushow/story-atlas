@@ -1891,6 +1891,118 @@ window.AtriaIcons = (() => {
       b.outline(O);
     },
 
+    // --- Shopfront Utility, Seed Packet & Plant Species Icons (24x24 detailed) ---
+    shop_t1: b => {
+      b.rect(4, 7, 16, 11, '#475569'); b.rect(5, 8, 14, 9, '#64748b');
+      b.rect(6, 9, 12, 6, '#facc15'); b.rect(7, 10, 10, 4, '#fef08a');
+      b.rect(5, 17, 14, 2, '#1e293b'); b.line(6, 8, 18, 8, '#cbd5e1'); b.outline(O);
+    },
+    shop_t2: b => {
+      b.rect(5, 5, 14, 13, '#1d4ed8'); b.rect(6, 6, 12, 11, '#2a7eb8');
+      b.rect(7, 8, 10, 7, '#bae6fd'); b.rect(9, 10, 6, 3, '#38bdf8');
+      b.line(7, 6, 17, 6, '#7dd3fc'); b.rect(6, 17, 12, 2, '#1e3a5f'); b.outline(O);
+    },
+    shop_t3: b => {
+      b.rect(5, 5, 14, 13, '#166534'); b.rect(6, 6, 12, 11, '#3f8f4b');
+      b.rect(7, 8, 10, 7, '#dcfce7'); b.rect(8, 9, 8, 5, '#4ade80');
+      b.line(7, 6, 17, 6, '#86efac'); b.rect(6, 17, 12, 2, '#14532d'); b.outline(O);
+    },
+    mach_light: b => {
+      b.ell(12, 9.6, 5.4, 5.4, '#eab308'); b.ell(11.4, 8.8, 4.4, 4.4, '#fef08a');
+      b.ell(10.0, 7.6, 1.8, 2.0, '#ffffff');
+      b.rect(9, 14, 6, 3, '#94a3b8'); b.rect(10, 17, 4, 2, '#475569');
+      b.line(4, 9, 6, 9, '#facc15'); b.line(18, 9, 20, 9, '#facc15');
+      b.line(12, 2, 12, 3, '#fde047'); b.outline(O);
+    },
+    mach_mist: b => {
+      b.ell(12, 13.6, 5.6, 5.0, '#0284c7'); b.ell(11.6, 12.6, 4.8, 4.2, '#38bdf8');
+      b.ell(12, 8.6, 3.0, 3.4, '#38bdf8'); b.rect(11, 5, 2, 3, '#7dd3fc');
+      b.ell(9.8, 11.4, 1.6, 2.2, '#e0f2fe'); b.dots([[14,15],[12,16]], '#0369a1');
+      b.outline(O);
+    },
+    mach_soil: b => {
+      b.ell(12, 15.8, 6.8, 2.8, '#523420'); b.ell(12, 14.8, 6.0, 2.2, '#8f6544');
+      b.rect(11, 9, 2, 6, '#15803d');
+      b.ell(8.2, 8.6, 3.4, 2.0, '#22c55e'); b.ell(15.6, 7.6, 3.4, 2.0, '#4ade80');
+      b.dots([[7,8],[16,7]], '#bbf7d0'); b.outline(O);
+    },
+    warehouse: b => {
+      b.rect(4, 6, 16, 13, '#5c3d28'); b.rect(5, 7, 14, 11, '#8c6244');
+      b.rect(6, 8, 6, 5, '#d4a373'); b.rect(13, 8, 5, 5, '#c79972');
+      b.rect(6, 14, 12, 4, '#b88d63'); b.line(6, 14, 18, 14, '#e6c39c');
+      b.line(6, 10, 11, 10, '#f0d3b0'); b.outline(O);
+    },
+    shelf: b => {
+      b.rect(4, 4, 16, 16, '#5c3d28'); b.rect(6, 6, 12, 5, '#2b1b12'); b.rect(6, 13, 12, 5, '#2b1b12');
+      b.rect(7, 7, 4, 4, '#4ade80'); b.rect(13, 7, 3, 4, '#facc15');
+      b.rect(7, 14, 4, 4, '#e3b46b'); b.rect(13, 14, 4, 4, '#38bdf8');
+      b.line(5, 4, 19, 4, '#a6744c'); b.outline(O);
+    },
+    ...(() => {
+      const seedPkg = (hdr, body, art) => b => {
+        b.rect(6, 4, 12, 16, '#d9cbb2'); b.rect(7, 5, 10, 14, body);
+        b.rect(6, 4, 12, 4, hdr); b.line(7, 4, 17, 4, '#ffffff');
+        b.line(7, 8, 17, 8, '#b8a586'); b.line(7, 5, 7, 18, '#fffdf7');
+        art(b);
+        b.outline(O);
+      };
+      const potBase = (tier, art) => b => {
+        const P = tier === 'granite' ? ['#1e293b','#334155','#64748b','#facc15']
+          : tier === 'stone' ? ['#475569','#64748b','#cbd5e1','#334155']
+          : ['#8f4726','#c2714a','#e69f78','#78381b'];
+        b.rect(6, 13, 12, 2, P[1]); b.line(7, 13, 17, 13, P[2]);
+        b.rect(7, 15, 10, 4, P[0]); b.rect(8, 15, 8, 4, P[1]);
+        b.line(8, 15, 8, 18, P[2]); b.dots([[11,17],[14,16]], P[3]);
+        art(b);
+        b.outline(O);
+      };
+      return {
+        seed_pack:      seedPkg('#4e8f57', '#f5ebd6', b => { b.dots([[10,12],[14,12],[12,15]], '#784824'); b.line(12,11,12,14,'#4e8f57'); }),
+        seed_aloe:      seedPkg('#3f8f4b', '#f5ebd6', b => { b.line(12,16,12,10,'#4ade80'); b.line(12,16,9,12,'#22c55e'); b.line(12,16,15,12,'#22c55e'); }),
+        seed_cactus:    seedPkg('#166534', '#f5ebd6', b => { b.rect(11,10,2,6,'#15803d'); b.rect(9,12,2,2,'#22c55e'); b.rect(13,11,2,2,'#22c55e'); }),
+        seed_air:       seedPkg('#0284c7', '#f0f9ff', b => { b.ell(12,13,3.2,1.8,'#38bdf8'); b.line(9,12,12,10,'#4ade80'); b.line(15,12,12,10,'#4ade80'); }),
+        seed_moss:      seedPkg('#4d7c0f', '#f5ebd6', b => { b.ell(12,13.5,3.2,2.6,'#65a30d'); b.set(11,12,'#bef264'); }),
+        seed_succ:      seedPkg('#0f766e', '#f5ebd6', b => { b.ell(12,13.5,3.2,2.0,'#2dd4bf'); b.rect(11,12,2,2,'#f472b6'); }),
+        seed_fern:      seedPkg('#15803d', '#f5ebd6', b => { b.line(9,15,15,10,'#22c55e'); b.dots([[10,12],[12,11],[14,13]], '#4ade80'); }),
+        seed_pothos:    seedPkg('#65a30d', '#f5ebd6', b => { b.ell(11,12.5,2.4,2.0,'#84cc16'); b.ell(14,14.5,2.0,1.6,'#4ade80'); }),
+        seed_sunflower: seedPkg('#ca8a04', '#fefce8', b => { b.ell(12,13,3.2,3.2,'#facc15'); b.rect(11,12,2,2,'#78350f'); }),
+        seed_rose:      seedPkg('#be123c', '#fff1f2', b => { b.ell(12,12.2,2.6,2.2,'#f43f5e'); b.line(12,14,12,17,'#15803d'); }),
+        seed_snake:     seedPkg('#14532d', '#f5ebd6', b => { b.line(10,16,10,11,'#15803d'); b.line(12,16,12,9,'#22c55e'); b.line(14,16,14,12,'#15803d'); }),
+        seed_lily:      seedPkg('#15803d', '#f8fafc', b => { b.ell(12,12.5,2.0,2.8,'#ffffff'); b.set(12,12,'#facc15'); b.line(12,15,12,17,'#16a34a'); }),
+        seed_calathea:  seedPkg('#8a3d5a', '#f5ebd6', b => { b.ell(12,13,3.0,2.6,'#22c55e'); b.line(11,12,13,14,'#f472b6'); }),
+        seed_monstera:  seedPkg('#14532d', '#f5ebd6', b => { b.ell(12,13,3.2,3.0,'#16a34a'); b.dots([[10,13],[14,12]], '#f5ebd6'); }),
+        seed_jade:      seedPkg('#166534', '#f5ebd6', b => { b.rect(11,14,2,3,'#6e4e3a'); b.ell(12,12,3.4,1.8,'#4ade80'); }),
+        seed_orchid:    seedPkg('#a21caf', '#fdf4ff', b => { b.ell(12,12.5,3.2,2.2,'#e879f9'); b.set(12,12,'#fde047'); }),
+        seed_fiddle:    seedPkg('#166534', '#f5ebd6', b => { b.ell(12,12,2.6,3.0,'#15803d'); b.line(12,15,12,17,'#6e4e3a'); }),
+        seed_albo:      seedPkg('#15803d', '#f0fdf4', b => { b.rect(9,10,3,5,'#15803d'); b.rect(12,10,3,5,'#ffffff'); }),
+        seed_spiritus:  seedPkg('#0284c7', '#e0f2fe', b => { b.ell(12,13,2.6,3.2,'#15803d'); b.line(12,10,12,15,'#38bdf8'); }),
+        seed_royal:     seedPkg('#9d174d', '#fdf2f8', b => { b.ell(12,12.5,3.2,2.4,'#e0456f'); b.dots([[11,12],[13,12]], '#fde047'); }),
+        seed_crystal:   seedPkg('#0284c7', '#f0f9ff', b => { b.ell(12,12.5,2.6,3.0,'#7dd3fc'); b.set(11,11,'#ffffff'); }),
+        seed_lotus:     seedPkg('#ca8a04', '#fefce8', b => { b.ell(12,13,3.6,2.2,'#facc15'); b.ell(12,11.5,2.0,1.6,'#fffdf5'); }),
+        plant_aloe:      potBase('clay', b => { b.line(12,13,12,5,'#22c55e'); b.line(11,13,8,7,'#4ade80'); b.line(13,13,16,7,'#4ade80'); b.line(10,13,6,9,'#15803d'); b.line(14,13,18,9,'#15803d'); }),
+        plant_cactus:    potBase('clay', b => { b.rect(10,5,4,8,'#15803d'); b.rect(7,7,3,2,'#22c55e'); b.rect(7,5,2,3,'#22c55e'); b.rect(14,8,3,2,'#22c55e'); b.rect(15,6,2,3,'#22c55e'); b.rect(11,4,2,1,'#f472b6'); }),
+        plant_air:       potBase('clay', b => { b.ell(12,10,5.2,2.6,'#7dd3fc'); b.line(8,11,12,5,'#4ade80'); b.line(16,11,12,5,'#86efac'); b.set(12,4,'#bae6fd'); }),
+        plant_moss:      potBase('clay', b => { b.ell(12,9.2,5.0,4.2,'#4d7c0f'); b.ell(11.4,8.2,4.0,3.2,'#65a30d'); b.ell(10.4,7.2,2.0,1.4,'#a3e635'); }),
+        plant_succ:      potBase('clay', b => { b.ell(12,11.2,5.8,2.4,'#0d9488'); b.ell(12,9.4,4.2,2.0,'#2dd4bf'); b.ell(12,8.0,2.4,1.4,'#99f6e4'); b.set(12,8,'#f472b6'); }),
+        plant_fern:      potBase('stone', b => { b.ell(8,10,4.2,2.2,'#15803d'); b.ell(16,10,4.2,2.2,'#15803d'); b.ell(12,7.8,4.6,2.8,'#4ade80'); b.dots([[10,7],[14,7]], '#bbf7d0'); }),
+        plant_pothos:    potBase('stone', b => { b.ell(12,9.6,5.0,3.0,'#65a30d'); b.rect(6,11,3,5,'#84cc16'); b.rect(15,11,3,4,'#4ade80'); b.ell(11,7.8,3.2,1.6,'#a3e635'); }),
+        plant_sunflower: potBase('stone', b => { b.line(12,13,12,8,'#15803d'); b.ell(12,7.2,4.8,4.4,'#facc15'); b.ell(12,7.2,2.6,2.4,'#78350f'); b.set(11,6,'#fef08a'); }),
+        plant_rose:      potBase('stone', b => { b.line(12,13,12,8,'#15803d'); b.dots([[9,11],[15,11]], '#22c55e'); b.ell(12,6.8,4.0,3.4,'#be123c'); b.ell(11.4,6.2,3.0,2.4,'#f43f5e'); b.set(11,5,'#fda4af'); }),
+        plant_snake:     potBase('stone', b => { b.rect(8,6,2,7,'#15803d'); b.rect(11,4,2,9,'#22c55e'); b.rect(14,7,2,6,'#15803d'); b.dots([[11,6],[8,9],[14,10]], '#fde047'); }),
+        plant_lily:      potBase('stone', b => { b.ell(8,10.5,3.4,2.4,'#15803d'); b.ell(16,10.5,3.4,2.4,'#15803d'); b.ell(12,7.4,3.2,4.0,'#ffffff'); b.line(12,6,12,10,'#facc15'); }),
+        plant_calathea:  potBase('granite', b => { b.ell(8.2,8.8,3.4,4.0,'#15803d'); b.ell(15.8,8.8,3.4,4.0,'#15803d'); b.ell(12,7.2,3.2,4.2,'#8a3d5a'); b.dots([[8,8],[16,8]], '#f9a8d4'); }),
+        plant_monstera:  potBase('granite', b => { b.ell(8.6,8.4,3.8,4.0,'#14532d'); b.ell(15.2,7.6,4.0,4.2,'#16a34a'); b.dots([[7,8],[16,7],[15,9]], '#f5f0e1'); b.line(12,10,12,13,'#14532d'); }),
+        plant_jade:      potBase('granite', b => { b.rect(11,9,2,4,'#6e4e3a'); b.ell(8.4,8.2,3.6,2.2,'#16a34a'); b.ell(15.6,7.8,3.6,2.2,'#4ade80'); b.ell(12,5.8,3.8,2.0,'#86efac'); }),
+        plant_orchid:    potBase('granite', b => { b.line(12,13,12,6,'#15803d'); b.ell(8.4,7.4,3.2,2.6,'#f0abfc'); b.ell(15.6,6.4,3.2,2.6,'#e879f9'); b.ell(12,9.2,2.6,2.0,'#fae8ff'); b.dots([[8,7],[15,6]], '#fde047'); }),
+        plant_fiddle:    potBase('granite', b => { b.rect(11,8,2,5,'#6e4e3a'); b.ell(8.2,7.4,3.6,3.4,'#14532d'); b.ell(15.8,7.4,3.6,3.4,'#15803d'); b.ell(12,5.2,3.8,3.2,'#22c55e'); }),
+        plant_albo:      potBase('stone', b => { b.ell(8.6,8.4,3.8,4.0,'#15803d'); b.ell(15.2,7.6,4.0,4.2,'#ffffff'); b.dots([[14,8],[16,7]], '#4ade80'); b.line(12,10,12,13,'#15803d'); }),
+        plant_spiritus:  potBase('stone', b => { b.ell(8.4,9.6,3.4,2.4,'#0284c7'); b.ell(15.6,9.6,3.4,2.4,'#0284c7'); b.ell(12,7.0,3.2,4.4,'#15803d'); b.line(12,5,12,10,'#38bdf8'); }),
+        plant_royal:     potBase('granite', b => { b.line(12,13,12,6,'#15803d'); b.ell(8.4,7.4,3.6,3.0,'#e11d48'); b.ell(15.6,6.4,3.6,3.0,'#be185d'); b.dots([[8,7],[15,6]], '#fde047'); }),
+        plant_crystal:   potBase('granite', b => { b.rect(11,9,2,4,'#64748b'); b.ell(8.6,7.6,3.8,3.0,'#38bdf8'); b.ell(15.4,7.0,3.8,3.0,'#7dd3fc'); b.ell(12,5.4,4.2,2.4,'#e0f2fe'); }),
+        plant_lotus:     potBase('granite', b => { b.ell(12,10.2,6.2,2.6,'#eab308'); b.ell(12,8.0,4.8,2.6,'#fde047'); b.ell(12,6.0,2.8,2.4,'#fffdf5'); b.set(12,8,'#f59e0b'); })
+      };
+    })(),
+
     // --- Shopfront Supply Materials (24x24 detailed icons matching new art style) ---
     flour_sack: b => {
       // Rolled kraft-paper top & pinched tie folds
