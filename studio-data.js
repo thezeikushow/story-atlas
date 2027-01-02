@@ -1756,7 +1756,7 @@ const AtriaData = (() => {
 
   // Extra resin / metal blueprints (sold like the other shop recipes).
   const more = (list, cat, machine, rows) => rows.forEach(([id, name, price, base]) => list.push({ id, name, cat, machine, unlock: 'shop', recipePrice: price, energy: 26, modelMin: 16, printMin: 100, matPct: 24, base, diff: 14, desc: name + '.' }));
-  more(RESIN_PRODUCTS, 'Resin', 'resin', [['r_lamp', 'Crystal Lamp Shade', 70, 110], ['r_chess', 'Chess Set Pieces', 85, 125], ['r_jewel', 'Jewelry Master Mold', 95, 140], ['r_dental', 'Dental Study Model', 110, 155]]);
+  more(RESIN_PRODUCTS, 'Resin', 'resin', [['r_lamp', 'Crystal Lamp Shade', 70, 110], ['r_chess', 'Chess Set Pieces', 85, 125], ['r_jmold', 'Jewelry Master Mold', 95, 140], ['r_dental', 'Dental Study Model', 110, 155]]);
   more(METAL_PRODUCTS, 'Metal', 'metal', [['m_valve', 'Valve Manifold', 110, 160], ['m_impeller', 'Pump Impeller', 130, 180], ['m_ring', 'Signet Ring Blank', 90, 135], ['m_hinge', 'Aerospace Hinge', 150, 200]]);
   // Luxury dishes: only VIP clients give these recipes.
   const rich = [...RECIPES].filter(r => r.ing?.length).sort((a, b) => b.ing.length - a.ing.length);

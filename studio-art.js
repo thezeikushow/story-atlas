@@ -4955,7 +4955,7 @@ const AtriaArt = (() => {
   const R = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
   function icon(id) {
     // Newer items borrow an existing icon until they get their own art.
-    id = /^lux_/.test(id) ? 'telur_dadar' : /^r_(lamp|chess|jewel|dental)$/.test(id) ? 'r_mini' : /^m_(valve|impeller|ring|hinge)$/.test(id) ? 'm_bracket' : id;
+    id = /^lux_/.test(id) ? 'telur_dadar' : /^r_(lamp|chess|dental)$/.test(id) ? 'r_mini' : /^m_(valve|impeller|ring|hinge)$/.test(id) ? 'm_bracket' : id;
     if (typeof AtriaIcons !== 'undefined' && AtriaIcons.has(id)) {
       return AtriaIcons.svg(id, 'px-ico');
     }

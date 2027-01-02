@@ -751,6 +751,14 @@ window.AtriaIcons = (() => {
       b.line(11, 3, 7, 8, O); b.line(12, 3, 16, 8, O); b.line(7, 8, 11, 11, O); b.line(16, 8, 12, 11, O);
       b.ell(11.5, 7.2, 3.4, 2.5, '#a855f7'); b.rect(10, 5, 3, 2, '#f3e8ff'); b.set(10, 5, '#ffffff');
     },
+    r_jmold: b => {
+      // Wax-cast jewelry master mold block with recessed ruby ring cavity
+      b.rect(3, 5, 18, 15, O); b.rect(4, 6, 16, 13, '#64748b'); b.rect(4, 6, 16, 2, '#cbd5e1'); b.rect(4, 17, 16, 2, '#334155');
+      b.rect(6, 8, 12, 8, O); b.rect(7, 9, 10, 6, '#1e293b');
+      b.ell(12, 12.5, 3.8, 3, '#f59e0b'); b.ell(12, 12.5, 2.1, 1.6, '#1e293b');
+      b.rect(10, 7, 4, 3, '#e11d48'); b.set(11, 7, '#fda4af');
+      b.dots([[5,7],[18,7],[5,16],[18,16]], '#e2e8f0');
+    },
     r_lens: b => {
       b.rect(3, 6, 18, 12, O); b.rect(4, 7, 16, 10, '#334155');
       b.ell(12, 12, 5.4, 5.4, O); b.ell(12, 12, 4.4, 4.4, '#0f172a');

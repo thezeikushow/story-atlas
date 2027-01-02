@@ -4121,8 +4121,8 @@
     if (A.shop.lastGroupGiftShift === token) { showToast(`Already sent a treat for Shift ${sk === 'night' ? 'Malam' : 'Siang'}!`); return false; }
     if (!(A.shop.staff || []).length) { showToast('Hire a staff member first!'); return false; }
     const cost = AtriaData.SHOP_STAFF_TREAT_PRICE || 25;
-    const r = await Atlo.spend(cost, 'stafftreat:' + token, `Shift treat for ${A.shop.name} (${sk})`);
-    if (!r.ok) { showToast(`Need ${fmtAtlo(cost)} ATLO in Bank for group treats.`); return false; }
+    const r = await Atlo.spend(cost, 'stafftreat:' + A.shop.id + ':' + token + ':' + Date.now(), `Shift treat for ${A.shop.name} (${sk})`);
+    if (!r.ok && r.reason !== 'duplicate') { showToast(`Need ${fmtAtlo(cost)} ATLO in Bank for group treats.`); return false; }
     A.shop.lastGroupGiftShift = token;
     const tb = AtriaData.SHOP_TREAT_BUFF || { speedPct: 12, trafficPct: 10, qualityPts: 6 };
     const shiftLabel = sk === 'night' ? 'Shift Malam' : sk === 'day' ? 'Shift Siang' : 'Off-shift';
